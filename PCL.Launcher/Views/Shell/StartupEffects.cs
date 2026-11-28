@@ -39,7 +39,6 @@ public sealed class StartupEffects(
             UiLogBridge.Install();
             GameWatcherUiService.ShutdownButtonRefreshRequested +=
                 extraButtons.RefreshShutdownButton;
-            GameWatcherUiService.FeedbackRequested += ShowFeedbackPage;
             GameFolders.ApplySelectedFolder(States.Game.SelectedFolder);
             LauncherCommon.ModeDebug = Config.Debug.Enabled;
             PrepareWindowAnimation();
@@ -239,8 +238,10 @@ public sealed class StartupEffects(
             var problems = issues.Select(issue => Lang.Text(
                 issue switch
                 {
-                    RuntimeEnvironmentIssue.OutdatedSystem =>
+                    RuntimeEnvironmentIssue.OutdatedSystem when OperatingSystem.IsWindows() =>
                         "Application.EnvironmentWarning.WindowsVersion",
+                    RuntimeEnvironmentIssue.OutdatedSystem when OperatingSystem.IsMacOS() =>
+                        "Application.EnvironmentWarning.MacOsVersion",
                     RuntimeEnvironmentIssue.System32Bit =>
                         "Application.EnvironmentWarning.System32Bit",
                     RuntimeEnvironmentIssue.TempFolder =>
@@ -307,11 +308,6 @@ public sealed class StartupEffects(
                 Buttons = DialogButtons.AgreeDecline
             })).Button;
         Config.System.TelemetryConfig.SetValue(button == 1, forceNewValue: true);
-    }
-
-    private static void ShowFeedbackPage()
-    {
-        PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupFeedback);
     }
 
     private static void OpenWebsite(string url)

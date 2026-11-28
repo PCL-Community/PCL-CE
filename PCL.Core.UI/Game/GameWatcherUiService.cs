@@ -24,9 +24,6 @@ public sealed class GameWatcherUiService : GeneralService
     /// <summary>请求外壳刷新“关闭游戏”快捷按钮。</summary>
     public static event Action? ShutdownButtonRefreshRequested;
 
-    /// <summary>请求打开崩溃反馈页面。</summary>
-    public static event Action? FeedbackRequested;
-
     public override void Start()
     {
         GameWatcherService.ActiveSessionsChanged += OnActiveSessionsChanged;
@@ -85,7 +82,6 @@ public sealed class GameWatcherUiService : GeneralService
         UiDispatcher.Post(() =>
         {
             HintService.Show(HintPresets.Info(Lang.Text("Watcher.Crash.Hint")));
-            Raise(FeedbackRequested);
         });
     }
 
