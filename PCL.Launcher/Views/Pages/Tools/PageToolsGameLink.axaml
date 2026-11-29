@@ -8,60 +8,21 @@
                 x:CompileBindings="True"
                 x:Class="PCL.Views.Pages.Tools.PageToolsGameLink">
     <Grid>
-        <Grid x:Name="PanLoad"
-              IsVisible="{Binding ShowLoader}">
-            <ui:MyCard x:Name="CardLoad"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center">
-                <Grid ColumnDefinitions="30,Auto,25,Auto,*,Auto,20"
-                      RowDefinitions="18,Auto,Auto,*,23">
-                    <ui:MyLoading x:Name="Load"
-                                  Grid.Row="1"
-                                  Grid.RowSpan="3"
-                                  Grid.Column="1"
-                                  Margin="0,0,0,-30"
-                                  HorizontalAlignment="Center"
-                                  IsHitTestVisible="False"
-                                  Text=""
-                                  TextError=""
-                                  TextErrorInherit="False" />
-                    <TextBlock x:Name="LabLoadTitle"
-                               Grid.Row="1"
-                               Grid.Column="3"
-                               Grid.ColumnSpan="2"
-                               Margin="0,0,25,1"
-                               VerticalAlignment="Center"
-                               FontSize="19"
-                               IsHitTestVisible="False"
-                               Text="{Binding LoadTitle}" />
-                    <TextBlock x:Name="LabLoadDesc"
-                               Grid.Row="2"
-                               Grid.Column="3"
-                               Grid.ColumnSpan="3"
-                               MaxWidth="400"
-                               MaxHeight="220"
-                               Margin="0,5,10,-5"
-                               VerticalAlignment="Center"
-                               FontSize="14"
-                               Foreground="{DynamicResource ColorBrushGray3}"
-                               IsHitTestVisible="False"
-                               LineHeight="19"
-                               Text="{Binding LoadDescription}"
-                               TextWrapping="Wrap" />
-                    <ui:MyIconButton x:Name="BtnLoadCancel"
-                                     Grid.Row="1"
-                                     Grid.Column="5"
-                                     Width="28"
-                                     Height="28"
-                                     VerticalAlignment="Top"
-                                     IsVisible="{Binding CancelVisible}"
-                                     LogoScale="0.72"
-                                     Opacity="0.5"
-                                     SvgIcon="lucide/x"
-                                     ToolTip.Tip="{loc:Loc Common.Action.Cancel}" />
-                </Grid>
-            </ui:MyCard>
-        </Grid>
+        <ui:MyCard x:Name="CardLoad"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Margin="40,0"
+                   IsVisible="{Binding ShowLoader}"
+                   UseAnimation="False">
+            <ui:MyLoading x:Name="Load"
+                          Margin="20,20,20,17"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Text="{Binding LoadTitle}"
+                          TextError="{Binding LoadTitle}"
+                          TextErrorInherit="False"
+                          ToolTip.Tip="{Binding LoadDescription}" />
+        </ui:MyCard>
 
         <ui:MyScrollViewer x:Name="PanContent"
                            IsVisible="{Binding ShowContent}"

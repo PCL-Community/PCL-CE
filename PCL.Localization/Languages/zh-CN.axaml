@@ -1565,6 +1565,13 @@
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">处理回调出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">回调参数解析出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">读取回调内容出错</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.CloseBlocked">浏览器不允许此页面自行关闭，请手动关闭此标签页。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">出现错误</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">授权失败，请返回启动器重试。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">获取授权结果失败（HTTP {0}）。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Success">已完成登录授权，现在可以安全关闭浏览器窗口。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Title">授权结果已返回</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Welcome">欢迎回来，{0}！</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.ProfileFetchFailed">获取用户信息失败，请尝试重新登录</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuthLogin">开始 OAuth 登录</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Password">密码</sys:String>

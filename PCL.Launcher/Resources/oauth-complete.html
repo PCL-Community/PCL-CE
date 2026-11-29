@@ -1,144 +1,447 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="__PCL_OAUTH_LANGUAGE__">
 <head>
     <meta charset="UTF-8">
     <meta content="noindex" name="robots">
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <meta content="light dark" name="color-scheme">
     <link id="favicon" rel="icon">
     <title>PCL Community Edition</title>
     <style>
         :root {
-            --hue: 210deg;
-            --sat: 85%;
-            --light: 80%;
-            --lighter: 90%;
-            --hue1: 195deg;
-            --hue2: 225deg;
-            --fg: #111;
-            --bg-panel: #fff8;
-            @media (prefers-color-scheme: dark) {
-                --light: 12%;
-                --lighter: 8%;
-                --fg: #eee;
-                --bg-panel: #4446;
+            --bg: #fafafa;
+            --surface: #ffffff;
+            --fill: #efeff1;
+            --fill-hover: #e4e4e7;
+            --line: rgb(0 0 0 / .07);
+            --text: #18181b;
+            --secondary: #5f5f67;
+            --tertiary: #a1a1aa;
+            --blue: #0068de;
+            --red: #e5484d;
+            --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui,
+                    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0c0c0d;
+                --surface: #161618;
+                --fill: #1f1f22;
+                --fill-hover: #2a2a2e;
+                --line: rgb(255 255 255 / .08);
+                --text: #f4f4f5;
+                --secondary: #a1a1aa;
+                --tertiary: #62626a;
+                --blue: #3b8bff;
+                --red: #ff6166;
             }
+        }
+
+        :lang(zh-TW) {
+            --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui,
+                    "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
+        }
+
+        :lang(ja) {
+            --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui,
+                    "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "Noto Sans CJK JP", sans-serif;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        html {
+            height: 100%;
         }
 
         body {
-            --bg-root-url: none;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            min-height: 100%;
             margin: 0;
-            color: var(--fg);
-            background-image: linear-gradient(to bottom left,
-            hsl(var(--hue1), var(--sat), var(--light)),
-            hsl(var(--hue), var(--sat), var(--lighter)),
-            hsl(var(--hue2), var(--sat), var(--light))),
-            var(--bg-root-url);
-            background-size: cover;
-            background-position: center;
-            transition: background-image 0.5s ease-in-out;
-        }
-
-        @keyframes expand {
-            0% {
-                transform: scaleY(0%);
-            }
-            30% {
-                transform: scaleY(0%);
-            }
-            70% {
-                transform: scaleY(115%)
-            }
-            100% {
-                transform: scaleY(100%);
-            }
-        }
-
-        .panel {
-            max-width: 34em;
-            padding: 4em;
-            overflow: hidden;
-            will-change: transform;
-            animation: expand 0.5s forwards;
-            animation-timing-function: ease-out;
-            animation-play-state: paused;
-            background-color: var(--bg-panel);
-            border-radius: .6em;
-        }
-
-        .title {
-            font-size: 2em;
-            font-weight: bold;
-            margin-bottom: 1em;
             display: flex;
+            flex-direction: column;
             align-items: center;
+            padding: 48px 24px 28px;
+            background: var(--bg);
+            color: var(--text);
+            font: 15px/1.6 var(--font);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
-        .content {
-            font-size: 1.5em;
+        .backdrop {
+            position: fixed;
+            inset: 0;
+            background: center / cover no-repeat;
+            opacity: 0;
+            transition: opacity .8s ease;
         }
 
-        .stacktrace {
-            font-size: .5em;
-            font-family: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+        .has-photo .backdrop {
+            opacity: 1;
+        }
+
+        main {
+            position: relative;
+            width: 100%;
+            max-width: 420px;
+            margin: auto 0;
+            text-align: center;
+            animation: enter .6s cubic-bezier(.2, .7, .2, 1) both;
+        }
+
+        .has-photo main {
+            max-width: 460px;
+            padding: 44px 36px 36px;
+            border-radius: 20px;
+            background: color-mix(in srgb, var(--surface) 88%, transparent);
+            -webkit-backdrop-filter: blur(24px) saturate(1.4);
+            backdrop-filter: blur(24px) saturate(1.4);
+            box-shadow: 0 0 0 1px var(--line), 0 24px 60px -24px rgb(0 0 0 / .4);
+        }
+
+        /* 图标与状态 */
+
+        .mark {
+            position: relative;
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 32px;
+        }
+
+        .mark img {
+            display: block;
+            width: 64px;
+            height: 64px;
+            filter: drop-shadow(0 2px 6px rgb(0 0 0 / .12));
+        }
+
+        .status {
+            --ring: var(--bg);
+            position: absolute;
+            right: -7px;
+            bottom: -7px;
+            display: grid;
+            place-items: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--ring);
+            color: var(--tertiary);
+            box-shadow: 0 0 0 3px var(--ring);
+            transition: background-color .3s ease, color .3s ease;
+        }
+
+        .has-photo .status {
+            --ring: var(--surface);
+        }
+
+        [data-state="success"] .status {
+            background: var(--blue);
+            color: #fff;
+        }
+
+        [data-state="error"] .status {
+            background: var(--red);
+            color: #fff;
+        }
+
+        .status svg {
+            display: none;
+            width: 14px;
+            height: 14px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2.6;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        [data-state="loading"] .icon-spin,
+        [data-state="success"] .icon-check,
+        [data-state="error"] .icon-alert {
+            display: block;
+        }
+
+        .icon-spin {
+            animation: spin .9s linear infinite;
+        }
+
+        /* 文本 */
+
+        .text.swap > * {
+            animation: enter .45s cubic-bezier(.2, .7, .2, 1) both;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 26px;
+            line-height: 1.3;
+            font-weight: 600;
+            text-wrap: balance;
+        }
+
+        :lang(en) h1, :lang(fr) h1, :lang(es) h1 {
+            letter-spacing: -.02em;
+        }
+
+        .message {
+            margin: 12px auto 0;
+            max-width: 30em;
+            color: var(--secondary);
+            text-wrap: balance;
+            overflow-wrap: anywhere;
+        }
+
+        .trace {
+            position: relative;
+            margin-top: 28px;
+            border-radius: 12px;
+            background: var(--fill);
+            text-align: left;
+        }
+
+        .trace pre {
+            margin: 0;
+            max-height: 168px;
+            padding: 14px 48px 14px 16px;
+            overflow: auto;
+            color: var(--secondary);
+            font: 12px/1.65 var(--mono);
+            white-space: pre;
+            scrollbar-width: thin;
+        }
+
+        .copy {
+            position: absolute;
+            top: 7px;
+            right: 7px;
+            display: grid;
+            place-items: center;
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            border: 0;
+            border-radius: 8px;
+            background: var(--fill);
+            box-shadow: -10px 0 10px var(--fill);
+            color: var(--tertiary);
+            cursor: pointer;
+            transition: color .15s ease;
+        }
+
+        .copy:hover {
+            color: var(--text);
+        }
+
+        .copy svg {
+            width: 15px;
+            height: 15px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .copy .icon-done,
+        .copy.done .icon-copy {
+            display: none;
+        }
+
+        .copy.done .icon-done {
+            display: block;
+        }
+
+        /* 操作 */
+
+        .actions {
+            margin-top: 36px;
+        }
+
+        [data-state="loading"] .actions {
+            visibility: hidden;
+        }
+
+        .button {
+            height: 38px;
+            padding: 0 22px;
+            border: 0;
+            border-radius: 999px;
+            background: var(--fill);
+            color: var(--text);
+            font: inherit;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color .15s ease;
+        }
+
+        .button:hover {
+            background: var(--fill-hover);
+        }
+
+        .button:focus-visible,
+        .copy:focus-visible {
+            outline: 2px solid var(--blue);
+            outline-offset: 2px;
+        }
+
+        .hint {
+            margin: 14px 0 0;
+            color: var(--tertiary);
+            font-size: 13px;
+        }
+
+        footer {
+            position: relative;
+            margin-top: 32px;
+            color: var(--tertiary);
+            font-size: 12px;
+        }
+
+        .has-photo footer {
+            visibility: hidden;
+        }
+
+        @keyframes enter {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(1turn);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .01ms !important;
+            }
         }
     </style>
 </head>
-<body id="root">
-<div class="panel" id="panel">
-    <div class="title">
-        <img alt="icon" src="/assets/icon" style="margin-right:.4em" width="64">
-        <span id="title">加载中... / Loading...</span>
+<body data-state="loading">
+<div aria-hidden="true" class="backdrop" id="backdrop"></div>
+<main aria-busy="true" id="main">
+    <div class="mark">
+        <img alt="PCL" height="64" id="logo" width="64">
+        <span aria-hidden="true" class="status">
+            <svg class="icon-spin" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 8 8"/></svg>
+            <svg class="icon-check" viewBox="0 0 24 24"><path d="M6.5 12.5l3.75 3.75L17.5 8.5"/></svg>
+            <svg class="icon-alert" viewBox="0 0 24 24"><path d="M12 7v6"/><path d="M12 17h.01"/></svg>
+        </span>
     </div>
-    <div class="content" id="content">加载中... / Loading...</div>
-    <div class="stacktrace" id="stacktrace"></div>
-</div>
+    <div aria-live="polite" class="text" id="text" role="status">
+        <h1 id="title"></h1>
+        <p class="message" hidden id="message"></p>
+    </div>
+    <div class="trace" hidden id="trace">
+        <pre id="stacktrace"></pre>
+        <button class="copy" id="copy" type="button">
+            <svg class="icon-copy" viewBox="0 0 24 24"><rect height="12" rx="2.5" width="12" x="8.5" y="8.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></svg>
+            <svg class="icon-done" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </button>
+    </div>
+    <div class="actions">
+        <button class="button" id="close" type="button"></button>
+        <p aria-live="polite" class="hint" hidden id="hint"></p>
+    </div>
+</main>
+<footer>PCL Community Edition</footer>
 <script>
-    let root = document.getElementById("root");
-    let panel = document.getElementById("panel");
-    let title = document.getElementById("title");
-    let content = document.getElementById("content");
-    let stacktrace = document.getElementById("stacktrace");
-    let favicon = document.getElementById("favicon");
-    fetch("/assets/background").then(async response => {
-        if (!response.ok) {
-            console.warn(`Fetching background image returns ${response.status}`);
-            return;
-        }
-        const blob = await response.blob();
-        root.style.setProperty("--bg-root-url", `url(${URL.createObjectURL(blob)})`);
-    });
-    fetch("/assets/icon").then(async response => {
-        if (!response.ok) {
-            console.warn(`Fetching favicon image returns ${response.status}`);
-            return;
-        }
-        const blob = await response.blob();
-        favicon.href = URL.createObjectURL(blob);
-    });
-    fetch("/status").then(async response => {
-        if (!response.ok) {
-            console.warn(`Fetching status returns ${response.status}`);
-            return;
-        }
-        const status = await response.json();
-        if (status.success) {
-            title.innerText = `欢迎回来, ${status.username}！/ Welcome back, ${status.username}!`;
-            content.innerText = "已完成登录授权，现在可以安全关闭浏览器窗口 / Authorization complete. You can now safely close this browser window.";
+    const page = "__PCL_OAUTH_PAGE__";
+    const icon = "__PCL_OAUTH_ICON__";
+    const texts = page.Texts;
+    const $ = id => document.getElementById(id);
+    const [main, text, title, message, trace, stacktrace, copy, closeButton, hint] =
+        ["main", "text", "title", "message", "trace", "stacktrace", "copy", "close", "hint"].map($);
+
+    const format = (template, value) => template.replaceAll("{0}", () => value);
+
+    if (icon) {
+        $("logo").src = icon;
+        $("favicon").href = icon;
+    }
+    closeButton.textContent = texts.Close;
+    copy.title = texts.Copy;
+    copy.setAttribute("aria-label", texts.Copy);
+
+    function render(state, heading, body, details) {
+        document.body.dataset.state = state;
+        main.setAttribute("aria-busy", String(state === "loading"));
+        title.textContent = heading;
+        message.textContent = body || "";
+        message.hidden = !body;
+        stacktrace.textContent = details || "";
+        trace.hidden = !details;
+        text.classList.remove("swap");
+        void text.offsetWidth; // 重新触发切换动画
+        text.classList.add("swap");
+    }
+
+    function showStatus(status) {
+        if (status.Success) {
+            render("success",
+                status.Username ? format(texts.Welcome, status.Username) : texts.Title,
+                status.Message || texts.Success);
         } else {
-            title.innerText = "出现错误 / An error occurred";
-            title.style.color = "red";
-            content.innerText = status.message;
-            if (status.stacktrace) {
-                content.style.marginBottom = "1em";
-                stacktrace.innerText = status.stacktrace;
-            }
+            render("error", texts.ErrorTitle, status.Message || texts.Failed, status.Stacktrace);
         }
-        panel.style.animationPlayState = "running";
+    }
+
+    closeButton.addEventListener("click", () => {
+        window.close();
+        // 浏览器通常只允许脚本关闭由脚本打开的页面，关闭失败时提示手动关闭
+        setTimeout(() => {
+            if (window.closed) return;
+            hint.textContent = texts.CloseBlocked;
+            hint.hidden = false;
+        }, 300);
     });
+
+    copy.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(stacktrace.textContent);
+        } catch {
+            getSelection().selectAllChildren(stacktrace);
+            return;
+        }
+        copy.classList.add("done");
+        setTimeout(() => copy.classList.remove("done"), 1600);
+    });
+
+    if (page.Status) {
+        showStatus(page.Status);
+    } else {
+        render("loading", texts.Loading);
+        fetch("/assets/background").then(async response => {
+            if (!response.ok) return;
+            const url = URL.createObjectURL(await response.blob());
+            const image = new Image();
+            image.onload = () => {
+                $("backdrop").style.backgroundImage = `url("${url}")`;
+                document.body.classList.add("has-photo");
+            };
+            image.onerror = () => URL.revokeObjectURL(url);
+            image.src = url;
+        }).catch(() => {});
+        fetch("/status", { cache: "no-store" }).then(async response => {
+            if (!response.ok) throw new Error(format(texts.StatusFetchFailed, response.status));
+            showStatus(await response.json());
+        }).catch(error => showStatus({ Success: false, Message: error.message }));
+    }
 </script>
 </body>
 </html>

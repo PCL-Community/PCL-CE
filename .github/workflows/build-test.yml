@@ -59,7 +59,8 @@ jobs:
       platform: ${{ matrix.platform }}
       runner: ${{ matrix.runner }}
       version: 0.0.0-ci
-      include_secrets: false
+      include_secrets: true
+    secrets: inherit
 
   test:
     name: test (${{ matrix.os }})

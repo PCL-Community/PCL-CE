@@ -1526,6 +1526,13 @@
     <sys:String x:Key="Launch.Account.Auth.OAuthLogin">Start OAuth login</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UsePassword">»  Use password login</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UseOAuth">»  Use OAuth login</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.CloseBlocked">Your browser doesn't allow this page to close itself. Please close the tab manually.</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">An error occurred</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">Authorisation failed. Please return to the launcher and try again.</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">Could not retrieve the authorisation result (HTTP {0}).</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Success">Authorisation complete. You can now safely close this browser window.</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Title">Authorisation response received</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Welcome">Welcome back, {0}!</sys:String>
 
     <!-- Launch.Account.LoginDialog -->
 
