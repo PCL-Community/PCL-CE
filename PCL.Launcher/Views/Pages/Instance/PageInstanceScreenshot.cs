@@ -32,9 +32,10 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
 
     public PageInstanceScreenshotViewModel ViewModel { get; } = new();
 
-    public void Refresh()
+    public async void Refresh()
     {
         PanBack.ScrollToHome();
+        await Task.Yield();
         Reload();
     }
 

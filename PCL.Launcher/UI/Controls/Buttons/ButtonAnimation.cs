@@ -120,6 +120,9 @@ internal static class ButtonAnimation
         if (iconName is null || !SpinIcons.Contains(iconName) || !CanAnimate(icon))
             return;
 
+        if (icon.RenderTransform is RotateTransform rotate)
+            rotate.Angle = 0d;
+
         AnimationService.Run(
             new RotateTransformAnimation(
                 icon,
