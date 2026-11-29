@@ -52,21 +52,32 @@ internal sealed class RadioButtonSelectionIndicator
         _indicator.Width = bounds.Width;
         _indicator.IsVisible = true;
 
-        AnimationService.CancelAnimationByName(_animationKey);
-        var deltaX = bounds.X - _transform.X;
-        var deltaY = bounds.Y - _transform.Y;
+        SlideTo(_indicator, _transform, bounds, _animationKey, animate);
+    }
+
+    internal static void SlideTo(
+        Visual indicator,
+        TranslateTransform transform,
+        Rect targetBounds,
+        string animationKey,
+        bool animate,
+        int time = 240)
+    {
+        AnimationService.CancelAnimationByName(animationKey);
+        var deltaX = targetBounds.X - transform.X;
+        var deltaY = targetBounds.Y - transform.Y;
         if (animate && (Math.Abs(deltaX) >= 0.1d || Math.Abs(deltaY) >= 0.1d))
             AnimationService.Run(
                 new List<IAnimation>
                 {
-                    new TranslateXAnimation(_indicator, deltaX, 240, ease: new FluentEaseOut(EasePower.Weak)),
-                    new TranslateYAnimation(_indicator, deltaY, 240, ease: new FluentEaseOut(EasePower.Weak))
+                    new TranslateXAnimation(indicator, deltaX, time, ease: new FluentEaseOut(EasePower.Weak)),
+                    new TranslateYAnimation(indicator, deltaY, time, ease: new FluentEaseOut(EasePower.Weak))
                 },
-                _animationKey);
+                animationKey);
         else
         {
-            _transform.X = bounds.X;
-            _transform.Y = bounds.Y;
+            transform.X = targetBounds.X;
+            transform.Y = targetBounds.Y;
         }
     }
 

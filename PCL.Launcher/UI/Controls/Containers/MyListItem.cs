@@ -55,18 +55,8 @@ public partial class MyListItem : Grid, IMyRadio
         _columnPaddingRight = PanBackElement.ColumnDefinitions[5];
 
         ContainerTheme.BindDynamic(this, ForegroundProperty, "ColorBrush1");
-        LabTitleElement.Bind(
-            TextBlock.ForegroundProperty,
-            new Binding(nameof(Foreground))
-            {
-                Source = this
-            });
-        LabTitleElement.Bind(
-            TextBlock.FontSizeProperty,
-            new Binding(nameof(FontSize))
-            {
-                Source = this
-            });
+        LabTitleElement.Bind(TextBlock.ForegroundProperty, new Binding(nameof(Foreground)) { Source = this });
+        LabTitleElement.Bind(TextBlock.FontSizeProperty, new Binding(nameof(FontSize)) { Source = this });
         // 副文本与 WPF 一致：沿用全局 TextBlock 样式的 ColorBrush1，仅靠 0.6 透明度弱化
         FocusAdorner = null;
 
@@ -78,11 +68,7 @@ public partial class MyListItem : Grid, IMyRadio
         PointerEntered += (_, _) => RefreshColor(this, EventArgs.Empty);
         GotFocus += (_, e) => OnFocusChanged(e.NavigationMethod);
         LostFocus += (_, _) => OnFocusLost();
-        KeyboardActivation.Attach(
-            this,
-            modifiers => PerformClick(modifiers),
-            null,
-            false);
+        KeyboardActivation.Attach(this, modifiers => PerformClick(modifiers), null, false);
         Loaded += (_, _) => MyListItem_Loaded();
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         ThemeRefreshWatcher.Watch(this, () => OnActualThemeVariantChanged(this, EventArgs.Empty));
@@ -416,6 +402,7 @@ public partial class MyListItem : Grid, IMyRadio
     {
         AnimationService.CancelAnimationByName("ListItem Color " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid);
+        AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid + " Color");
         _isMouseDown = false;
         _stateLast = null;
         base.OnDetachedFromVisualTree(e);
@@ -550,12 +537,17 @@ public partial class MyListItem : Grid, IMyRadio
                         1d - backScale.ScaleX,
                         (int)Math.Round(time * 1.6d),
                         ease: new FluentEaseOut()));
-                animations.Add(
-                    new ScaleTransformAnimation(
-                        PanBackElement,
-                        (_isMouseDown ? 0.98d : 1d) - selfScale.ScaleX,
-                        (int)Math.Round(time * (_isMouseDown ? 0.9d : 1.2d)),
-                        ease: new FluentEaseOut()));
+                if (!(Type == CheckType.RadioBox && stateNew == "MouseDown"))
+                {
+                    animations.Add(
+                        new ScaleTransformAnimation(
+                            PanBackElement,
+                            (_isMouseDown ? 0.98d : 1d) - selfScale.ScaleX,
+                            _isMouseDown
+                                ? Math.Min(AnimationTimeIn, 80)
+                                : (int)Math.Round(time * 1.2d),
+                            ease: new FluentEaseOut()));
+                }
             }
         }
         else
@@ -572,7 +564,7 @@ public partial class MyListItem : Grid, IMyRadio
                     new ScaleTransformAnimation(
                         PanBackElement,
                         1d - selfScale.ScaleX,
-                        time * 3,
+                        (int)Math.Round(time * 1.5d),
                         ease: new FluentEaseOut()));
                 animations.Add(
                     new ScaleTransformAnimation(
@@ -1061,114 +1053,106 @@ public partial class MyListItem : Grid, IMyRadio
         }
     }
 
-    /// <summary>选中/取消时的左侧竖条弹性缩放与前景色过渡。</summary>
+    /// <summary>切换选中时竖条从上一项滑到当前项；没有可用起点时仅淡入。</summary>
     private void RefreshCheckedVisual(bool value, bool anime)
     {
-        const double customHeight = 20d;
         var animationKey = "MyListItem Checked " + Uuid;
+        var colorKey = animationKey + " Color";
         var check = RectCheckElement;
+        var canAnimate = anime && ContainerAnimation.CanAnimatePage(this);
+        AnimationService.CancelAnimationByName(animationKey);
+        AnimationService.CancelAnimationByName(colorKey);
 
         if (Type is CheckType.None or CheckType.Clickable)
         {
             _checkedSource = null;
             check.IsVisible = false;
-            check.Height = 0d;
             check.Opacity = 0d;
             ApplyCheckedForeground();
             return;
         }
 
         check.IsVisible = true;
-        var source = _checkedSource is { } pendingSource && value && anime
-            ? pendingSource
-            : null;
-        if (source is not null)
+        PrepareCheckBar(check);
+        var translate = check.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        check.RenderTransform = translate;
+
+        if (!value)
         {
-            var sourcePoint = source.TranslatePoint(default, this);
-            if (sourcePoint is not null && ContainerAnimation.CanAnimatePage(this))
+            translate.Y = 0d;
+            if (!canAnimate)
             {
-                _checkedSource = null;
-                check.Height = customHeight;
-                check.VerticalAlignment = VerticalAlignment.Center;
-                check.Margin = new Thickness(-1d, 0d, 0d, 0d);
-                check.Opacity = 1d;
-                var offset = sourcePoint.Value.Y
-                    + (source.Bounds.Height - Bounds.Height) * 0.5d;
-                check.RenderTransform = new TranslateTransform(0d, offset);
-                AnimationService.CancelAnimationByName(animationKey);
-                AnimationService.Run(
-                    new List<IAnimation>
-                    {
-                        new TranslateYAnimation(
-                            check,
-                            -offset,
-                            160,
-                            ease: new FluentEaseOut(EasePower.Weak)),
-                        new ColorAnimation(
-                            this,
-                            ForegroundProperty,
-                            CheckedForegroundKey,
-                            200)
-                    },
-                    animationKey);
+                check.Opacity = 0d;
                 ApplyCheckedForeground();
                 return;
             }
-        }
 
-        if (anime && ContainerAnimation.CanAnimatePage(this))
-        {
             var animations = new List<IAnimation>();
-            if (value)
+            if (Type == CheckType.CheckBox)
             {
-                check.Height = customHeight;
-                check.VerticalAlignment = VerticalAlignment.Center;
-                check.Margin = new Thickness(-1d, 0d, 0d, 0d);
-                check.Opacity = 1d;
-                check.RenderTransformOrigin = RelativePoint.Center;
-                var scale = new ScaleTransform(1d, 0d);
-                check.RenderTransform = scale;
-
-                animations.Add(
-                    new DoubleAnimation(
-                        delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
-                        1d - scale.ScaleY,
-                        300,
-                        ease: new BackEaseWithPowerOut(EasePower.Weak)));
-                animations.Add(
-                    new ColorAnimation(
-                        this,
-                        ForegroundProperty,
-                        CheckedForegroundKey,
-                        200));
+                var scale = ContainerAnimation.EnsureScale(check);
+                animations.Add(new DoubleAnimation(
+                    d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120, ease: new FluentEaseIn(EasePower.Weak)));
+                animations.Add(new OpacityAnimation(check, -check.Opacity, 70, 40));
             }
             else
             {
-                var scale = ContainerAnimation.EnsureScale(check);
-                animations.Add(
-                    new DoubleAnimation(
-                        delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
-                        -scale.ScaleY,
-                        120,
-                        ease: new FluentEaseIn(EasePower.Weak)));
-                animations.Add(new OpacityAnimation(check, -check.Opacity, 70, 40));
-                animations.Add(
-                    new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120));
+                check.Opacity = 0d;
             }
 
-            animations.Add(new ActionAnimation(ApplyCheckedForeground, true));
+            animations.Add(new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120));
+            animations.Add(new ActionAnimation(ApplyCheckedForeground, after: true));
             AnimationService.Run(animations, animationKey);
             return;
         }
 
-        AnimationService.CancelAnimationByName(animationKey);
+        var source = _checkedSource;
         _checkedSource = null;
-        check.Height = value ? customHeight : 0d;
-        check.Margin = new Thickness(-1d, 0d, 0d, 0d);
-        check.Opacity = value ? 1d : 0d;
+        var sourcePoint = canAnimate ? source?.TranslatePoint(default, this) : null;
+        var canSlide = sourcePoint is not null
+            && source!.Bounds.Height > 0d
+            && Bounds.Height > 0d;
+
+        translate.X = 0d;
+        translate.Y = canSlide
+            ? sourcePoint!.Value.Y + (source!.Bounds.Height - Bounds.Height) * 0.5d
+            : 0d;
+
+        check.Opacity = 1d;
+        if (!canAnimate)
+        {
+            translate.Y = 0d;
+        }
+        else if (canSlide)
+        {
+            RadioButtonSelectionIndicator.SlideTo(check, translate, default, animationKey, true, 180);
+        }
+        else
+        {
+            // 首次出现或无法确定起点：只淡入
+            check.Opacity = 0d;
+            AnimationService.Run(new OpacityAnimation(check, 1d, 160), animationKey);
+        }
+
+        if (canAnimate)
+            AnimationService.Run(
+                new List<IAnimation>
+                {
+                    new ColorAnimation(this, ForegroundProperty, CheckedForegroundKey, 180),
+                    new ActionAnimation(ApplyCheckedForeground, after: true)
+                },
+                colorKey);
+        else
+            ApplyCheckedForeground();
+    }
+
+    private static void PrepareCheckBar(Border check)
+    {
+        const double height = 20d;
+        check.Height = height;
         check.VerticalAlignment = VerticalAlignment.Center;
-        check.RenderTransform = null;
-        ApplyCheckedForeground();
+        check.Margin = new Thickness(-1d, 0d, 0d, 0d);
+        check.CornerRadius = new CornerRadius(height * 0.5d);
     }
 
     private string CheckedForegroundKey => IsCompact ? "ColorBrush3" : "ColorBrush2";
@@ -1222,6 +1206,7 @@ public partial class MyListItem : Grid, IMyRadio
                 SetCheckedValue(false);
             RectCheckElement.Height = 0d;
             RectCheckElement.Opacity = 0d;
+            RectCheckElement.RenderTransform = null;
             ApplyCheckedForeground();
         }
         else if (Checked)
