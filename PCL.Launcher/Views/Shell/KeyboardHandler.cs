@@ -175,7 +175,12 @@ public sealed class KeyboardHandler
         }
 
         if (!refreshed)
+        {
             LogWrapper.Info("UI", "当前页面不支持刷新，F5 已忽略");
+            return;
+        }
+
+        UiInteraction.Hint(Lang.Text("Event.Refresh.Success"), NotificationType.Success);
     }
 
     private void LaunchGame()
