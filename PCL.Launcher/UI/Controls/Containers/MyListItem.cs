@@ -1080,26 +1080,29 @@ public partial class MyListItem : Grid, IMyRadio
         if (!value)
         {
             translate.Y = 0d;
-            if (canAnimate && Type == CheckType.CheckBox)
+            if (!canAnimate)
+            {
+                check.Opacity = 0d;
+                ApplyCheckedForeground();
+                return;
+            }
+
+            var animations = new List<IAnimation>();
+            if (Type == CheckType.CheckBox)
             {
                 var scale = ContainerAnimation.EnsureScale(check);
-                AnimationService.Run(
-                    new List<IAnimation>
-                    {
-                        new DoubleAnimation(d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120,
-                            ease: new FluentEaseIn(EasePower.Weak)),
-                        new OpacityAnimation(check, -check.Opacity, 70, 40),
-                        new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120),
-                        new ActionAnimation(ApplyCheckedForeground, after: true)
-                    },
-                    animationKey);
+                animations.Add(new DoubleAnimation(
+                    d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120, ease: new FluentEaseIn(EasePower.Weak)));
+                animations.Add(new OpacityAnimation(check, -check.Opacity, 70, 40));
             }
             else
             {
                 check.Opacity = 0d;
-                ApplyCheckedForeground();
             }
 
+            animations.Add(new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120));
+            animations.Add(new ActionAnimation(ApplyCheckedForeground, after: true));
+            AnimationService.Run(animations, animationKey);
             return;
         }
 
@@ -1122,7 +1125,6 @@ public partial class MyListItem : Grid, IMyRadio
         }
         else if (canSlide)
         {
-            // 从旧项位置滑回原位，与其他滑块共用同一套手感
             RadioButtonSelectionIndicator.SlideTo(check, translate, default, animationKey, true, 180);
         }
         else
