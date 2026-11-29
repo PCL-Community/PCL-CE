@@ -12,7 +12,8 @@ public class WebServerTest
 {
     private class TestHttpServer : HttpServer
     {
-        public TestHttpServer(IPAddress[] listenAddr, ushort port = 0) : base(listenAddr, port)
+        public TestHttpServer(IPAddress[] listenAddr, ushort port = 0, string? hostName = null)
+            : base(listenAddr, port, hostName)
         {
         }
 
@@ -76,6 +77,19 @@ public class WebServerTest
         
         server.Dispose();
         Console.WriteLine("Test complete.");
+    }
+
+    [TestMethod]
+    public async Task TestLocalhostPrefix()
+    {
+        using var server = new TestHttpServer([IPAddress.Loopback], hostName: "localhost");
+        server.Start();
+
+        using var client = new HttpClient();
+        using var response = await client.GetAsync($"http://localhost:{server.Port}/test");
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual("/test", await response.Content.ReadAsStringAsync());
     }
 
     public TestContext TestContext { get; set; }

@@ -125,16 +125,16 @@
             return;
         }
         const status = await response.json();
-        if (status.success) {
-            title.innerText = `欢迎回来, ${status.username}！/ Welcome back, ${status.username}!`;
+        if (status.Success) {
+            title.innerText = `欢迎回来, ${status.Username}！/ Welcome back, ${status.Username}!`;
             content.innerText = "已完成登录授权，现在可以安全关闭浏览器窗口 / Authorization complete. You can now safely close this browser window.";
         } else {
             title.innerText = "出现错误 / An error occurred";
             title.style.color = "red";
-            content.innerText = status.message;
-            if (status.stacktrace) {
+            content.innerText = status.Message;
+            if (status.Stacktrace) {
                 content.style.marginBottom = "1em";
-                stacktrace.innerText = status.stacktrace;
+                stacktrace.innerText = status.Stacktrace;
             }
         }
         panel.style.animationPlayState = "running";

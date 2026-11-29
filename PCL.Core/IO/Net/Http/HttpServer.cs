@@ -18,7 +18,7 @@ public abstract class HttpServer : IDisposable
     private readonly Dictionary<(HttpMethod method, string path), Func<HttpListenerRequest, Task<HttpRouteResponse>>> _handlers = new();
     private bool _initialized = false;
 
-    protected HttpServer(IPAddress[] listenAddr, ushort port = 0)
+    protected HttpServer(IPAddress[] listenAddr, ushort port = 0, string? hostName = null)
     {
         // Check parameters
         ArgumentNullException.ThrowIfNull(listenAddr);
@@ -37,6 +37,8 @@ public abstract class HttpServer : IDisposable
             _server.Prefixes.Add($"http://{address}:{port}/");
             hosts.Add(address.ToString());
         }
+        if (!string.IsNullOrWhiteSpace(hostName))
+            _server.Prefixes.Add($"http://{hostName}:{port}/");
         Host = hosts.ToArray();
     }
 

@@ -11,7 +11,7 @@ public static partial class WebServer
         string serviceName,
         OAuthComplete completeCallback,
         string? picAddress)
-        : HttpServer([IPAddress.Parse("127.0.0.1")])
+        : HttpServer([IPAddress.Parse("127.0.0.1")], hostName: "localhost")
     {
         private string? _callbackContent;
         private IDictionary<string, string>? _callbackParameters;
