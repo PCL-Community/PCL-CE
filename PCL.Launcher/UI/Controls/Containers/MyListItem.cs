@@ -1089,16 +1089,17 @@ public partial class MyListItem : Grid, IMyRadio
                         new DoubleAnimation(d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120,
                             ease: new FluentEaseIn(EasePower.Weak)),
                         new OpacityAnimation(check, -check.Opacity, 70, 40),
-                        new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120)
+                        new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120),
+                        new ActionAnimation(ApplyCheckedForeground, after: true)
                     },
                     animationKey);
             }
             else
             {
                 check.Opacity = 0d;
+                ApplyCheckedForeground();
             }
 
-            ApplyCheckedForeground();
             return;
         }
 
@@ -1133,10 +1134,14 @@ public partial class MyListItem : Grid, IMyRadio
 
         if (canAnimate)
             AnimationService.Run(
-                new ColorAnimation(this, ForegroundProperty, CheckedForegroundKey, 180),
+                new List<IAnimation>
+                {
+                    new ColorAnimation(this, ForegroundProperty, CheckedForegroundKey, 180),
+                    new ActionAnimation(ApplyCheckedForeground, after: true)
+                },
                 colorKey);
-
-        ApplyCheckedForeground();
+        else
+            ApplyCheckedForeground();
     }
 
     private static void PrepareCheckBar(Border check)
