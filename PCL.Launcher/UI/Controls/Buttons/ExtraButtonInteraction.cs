@@ -33,7 +33,7 @@ internal static class ExtraButtonInteraction
         bool animate = true)
     {
         if (!isHeld && animate)
-            StartScale(owner, scaleSurface, animationKey, 0.85d, -0.05d);
+            StartScale(owner, scaleSurface, animationKey, 0.92d, -0.02d);
         isHeld = true;
     }
 
