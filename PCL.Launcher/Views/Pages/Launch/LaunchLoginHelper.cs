@@ -302,11 +302,13 @@ public static class LaunchLoginHelper
                    ?? throw new InvalidDataException("获取玩家档案失败");
         var textures = (JsonNode.Parse(json) as JsonObject)?["properties"]
             ?.AsArray()
-            .FirstOrDefault(property => property?["name"]?.ToString() == "textures")?["value"]?.ToString()
-                       ?? throw new InvalidDataException("玩家档案中没有皮肤信息");
+            .FirstOrDefault(property => property?["name"]?.ToString() == "textures")?["value"]?.ToString();
+        if (string.IsNullOrEmpty(textures))
+            return GetOfflineSkinAddress(profile.Uuid);
         var decoded = JsonNode.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(textures)));
-        var skinUrl = decoded?["textures"]?["SKIN"]?["url"]?.ToString()
-                      ?? throw new InvalidDataException("玩家档案中没有皮肤地址");
+        var skinUrl = decoded?["textures"]?["SKIN"]?["url"]?.ToString();
+        if (string.IsNullOrEmpty(skinUrl))
+            return GetOfflineSkinAddress(profile.Uuid);
 
         var downloaded = PCL.UI.Controls.MyImage.DownloadImageAsync(skinUrl)
             .GetAwaiter()
