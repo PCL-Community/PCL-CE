@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using PCL.Core.Minecraft.Profile.Models;
 using PCL.UI.Controls;
 
@@ -38,6 +40,31 @@ public partial class PageLoginProfile : LoginPageBase
             _panProfiles.Children.Add(CreateProfileItem(item));
     }
 
+    private async Task LoadAvatarAsync(MyListItem listItem, McProfile profile)
+    {
+        try
+        {
+            var address = profile.ProfileType == ProfileType.Offline
+                ? LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid)
+                : await Task.Run(() => LaunchLoginHelper.GetOnlineSkinAddress(profile));
+            using var stream = address.StartsWith("avares://")
+                ? AssetLoader.Open(new Uri(address))
+                : File.OpenRead(address);
+            using var skin = new Bitmap(stream);
+            using var head = PageToolsTestViewModel.CreateHeadBitmap(skin, 64);
+            var folder = Path.Combine(LauncherPaths.Temp, "Cache", "Skin", "Head");
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, LauncherCommon.GetHash(address) + ".png");
+            head.Save(path, PngBitmapEncoderOptions.Default);
+            listItem.Logo = path;
+            listItem.SvgIcon = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, $"[Profile] 加载头像失败：{profile.UserName}");
+        }
+    }
+
     private Control CreateProfileItem(ProfileItem item)
     {
         var profile = item.Profile;
@@ -72,6 +99,8 @@ public partial class PageLoginProfile : LoginPageBase
 
         listItem.Buttons = buttons;
         listItem.Click += (_, _) => ViewModel.SelectCommand.Execute(item);
+        if (string.IsNullOrEmpty(item.Logo))
+            _ = LoadAvatarAsync(listItem, profile);
         return listItem;
 
         void AddButton(string svgIcon, string toolTipKey, Action action)

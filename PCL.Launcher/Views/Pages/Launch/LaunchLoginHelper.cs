@@ -291,7 +291,7 @@ public static class LaunchLoginHelper
         var baseUrl = profile.ProfileType switch
         {
             ProfileType.Authlib or ProfileType.YggdrasilConnect when !string.IsNullOrEmpty(profile.Server) =>
-                profile.Server.Replace("/authserver", ""),
+                profile.Server.Replace("/authserver", "").TrimEnd('/') + "/sessionserver",
             _ => "https://sessionserver.mojang.com"
         };
         var url = $"{baseUrl.TrimEnd('/')}/session/minecraft/profile/{profile.Uuid}";
