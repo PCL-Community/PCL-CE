@@ -15,7 +15,8 @@ public partial class HintStateTest
     [TestMethod]
     public void EveryHintSetupKeyShouldBeResettable()
     {
-        var resettable = typeof(States).GetNestedType("HintStatesGroup", BindingFlags.Public)!
+        var resettable = typeof(States)
+            .GetNestedType("HintStatesGroup", BindingFlags.Public | BindingFlags.NonPublic)!
             .GetProperties()
             .SelectMany(property => CustomAttributeData.GetCustomAttributes(property))
             .Where(attribute => attribute.AttributeType.Name == "ConfigItemAttribute`1")
