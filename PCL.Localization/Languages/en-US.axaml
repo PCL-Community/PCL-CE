@@ -3147,7 +3147,6 @@
     <sys:String x:Key="Setup.Misc.System.ResetHints.Title">Confirm reset</sys:String>
     <sys:String x:Key="Setup.Misc.System.ResetHints.Message">Reset all hint states? PCL will restart and this cannot be undone.</sys:String>
     <sys:String x:Key="Setup.Misc.System.ResetHints.Confirm">Confirm and restart</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints.Failed">Failed to reset hint states</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines">Real-time log lines</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.ToolTip">Maximum number of lines displayed in the real-time log feature. Old logs are automatically deleted when exceeded.</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.Unlimited">Unlimited</sys:String>

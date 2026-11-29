@@ -152,13 +152,6 @@ public partial class PageSetupLauncherMisc : MyPageRight, ISetupResetPage
             if (!result.IsConfirmed) return;
 
             States.Hint.Reset();
-            if (!States.Hint.IsDefault())
-            {
-                var message = Lang.Text("Setup.Misc.System.ResetHints.Failed");
-                LauncherCommon.Log(message, LauncherLogLevel.Msgbox, userSummary: message);
-                return;
-            }
-
             UiInteraction.Restart();
         }
         catch (Exception ex)

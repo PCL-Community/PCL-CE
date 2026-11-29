@@ -200,7 +200,9 @@ public class MyHint : Border
         set => _btnClose.IsVisible = value;
     }
 
-    /// <summary>关联的配置项键；配置项已存在用户值时不再显示提示条，点击关闭按钮会写入该配置项。</summary>
+    /// <summary>
+    /// 关联的配置项键。值偏离默认值时视为用户已关闭提示，不再显示；点击关闭按钮会写入偏离默认值。
+    /// </summary>
     public string RelativeSetup { get; set; } = string.Empty;
 
     private string DisposeKey => FeedbackAnimation.Name("MyHint Dispose", Uuid);
@@ -210,7 +212,7 @@ public class MyHint : Border
         if (CanClose
             && !string.IsNullOrEmpty(RelativeSetup)
             && ConfigService.TryGetConfigItemNoType(RelativeSetup, out var item)
-            && !item.IsDefault())
+            && !Equals(item.GetValueNoType(), item.DefaultValueNoType))
             SetCurrentValue(IsVisibleProperty, false);
     }
 
@@ -218,7 +220,8 @@ public class MyHint : Border
     {
         if (!string.IsNullOrEmpty(RelativeSetup)
             && ConfigService.TryGetConfigItemNoType(RelativeSetup, out var item))
-            item.SetValueNoType(true);
+            // 写入与默认值相反的值，使“关闭提示”与 _OnLoaded 的判断保持一致
+            item.SetValueNoType(item.DefaultValueNoType is bool defaultValue ? !defaultValue : true);
 
         Close();
     }
