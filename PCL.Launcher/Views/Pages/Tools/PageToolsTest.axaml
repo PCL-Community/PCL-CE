@@ -74,20 +74,20 @@
                                    Grid.Column="0"
                                    VerticalAlignment="Center"
                                    Text="{loc:Loc Tools.Test.CustomDownload.SaveTo}" />
-                        <ui:MyTextBox x:Name="TextDownloadFolder"
-                                      Grid.Row="2"
-                                      Grid.Column="1"
-                                      Grid.ColumnSpan="2"
-                                      Margin="0,10,38,10"
-                                      Text="{Binding DownloadFolder, Mode=TwoWay}" />
-                        <ui:MyTextButton x:Name="BtnDownloadSelectFolder"
-                                         Grid.Row="2"
+                        <Grid Grid.Row="2"
+                              Grid.Column="1"
+                              Grid.ColumnSpan="2"
+                              Margin="0,10"
+                              ColumnDefinitions="*,Auto">
+                            <ui:MyTextBox x:Name="TextDownloadFolder"
+                                          Text="{Binding DownloadFolder, Mode=TwoWay}" />
+                            <ui:MyButton x:Name="BtnDownloadSelectFolder"
                                          Grid.Column="1"
-                                         Grid.ColumnSpan="2"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Center"
+                                         Margin="8,0,0,0"
+                                         Padding="13,0"
                                          Command="{Binding SelectDownloadFolderCommand}"
                                          Text="{loc:Loc Tools.Test.CustomDownload.Select}" />
+                        </Grid>
 
                         <TextBlock Grid.Row="3"
                                    Grid.Column="0"
