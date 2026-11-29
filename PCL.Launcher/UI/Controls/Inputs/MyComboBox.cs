@@ -72,10 +72,10 @@ public class MyComboBox : ComboBox
         DropDownOpened += MyComboBox_DropDownOpened;
         DropDownClosed += MyComboBox_DropDownClosed;
         SelectionChanged += MyComboBox_SelectionChanged;
-        PointerPressed += (_, _) =>
+        PointerPressed += (_, e) =>
         {
             NotifyPointerActivity();
-            _isMouseDown = true;
+            _isMouseDown = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
             RefreshColor();
         };
         PointerReleased += (_, _) =>
@@ -228,6 +228,8 @@ public class MyComboBox : ComboBox
         _contentPresenter = e.NameScope.Find("PART_ContentPresenter") as ContentPresenter
             ?? this.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault();
         _popup = e.NameScope.Find<Popup>("PART_Popup");
+        if (_popup is not null)
+            _popup.OverlayInputPassThroughElement = this;
         _dropDownGlyph = e.NameScope.Find<Path>("DropDownGlyph");
         RefreshGlyphRotation(false);
 
@@ -598,6 +600,29 @@ public class MyComboBox : ComboBox
         }
 
         TextChanged?.Invoke(sender ?? this, e);
+    }
+
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+            base.OnPointerPressed(e);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Right)
+            base.OnPointerReleased(e);
+    }
+
+    public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs eventArgs)
+    {
+        var isRightButton = eventArgs is PointerEventArgs
+        {
+            Properties.PointerUpdateKind: PointerUpdateKind.RightButtonPressed
+            or PointerUpdateKind.RightButtonReleased
+        };
+        return !isRightButton && base.UpdateSelectionFromEvent(container, eventArgs);
     }
 
     // 容器
