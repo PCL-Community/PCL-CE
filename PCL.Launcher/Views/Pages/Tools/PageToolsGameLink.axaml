@@ -14,27 +14,14 @@
                    Margin="40,0"
                    IsVisible="{Binding ShowLoader}"
                    UseAnimation="False">
-            <Grid>
-                <ui:MyLoading x:Name="Load"
-                              Margin="20,20,20,17"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              Text="{Binding LoadTitle}"
-                              TextError="{Binding LoadTitle}"
-                              TextErrorInherit="False"
-                              ToolTip.Tip="{Binding LoadDescription}" />
-                <ui:MyIconButton x:Name="BtnLoadCancel"
-                                 Width="20"
-                                 Height="20"
-                                 Margin="4"
-                                 HorizontalAlignment="Right"
-                                 VerticalAlignment="Top"
-                                 IsVisible="{Binding CancelVisible}"
-                                 LogoScale="0.72"
-                                 Opacity="0.5"
-                                 SvgIcon="lucide/x"
-                                 ToolTip.Tip="{loc:Loc Common.Action.Cancel}" />
-            </Grid>
+            <ui:MyLoading x:Name="Load"
+                          Margin="20,20,20,17"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Text="{Binding LoadTitle}"
+                          TextError="{Binding LoadTitle}"
+                          TextErrorInherit="False"
+                          ToolTip.Tip="{Binding LoadDescription}" />
         </ui:MyCard>
 
         <ui:MyScrollViewer x:Name="PanContent"

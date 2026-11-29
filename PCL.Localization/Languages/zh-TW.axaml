@@ -1526,6 +1526,13 @@
     <sys:String x:Key="Launch.Account.Auth.OAuthLogin">開始 OAuth 登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UsePassword">»   使用密碼登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UseOAuth">»   使用 OAuth 登入</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.CloseBlocked">瀏覽器不允許此頁面自行關閉，請手動關閉此分頁。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">發生錯誤</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">授權失敗，請返回啟動器重試。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">無法取得授權結果（HTTP {0}）。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Success">已完成登入授權，現在可以安全關閉瀏覽器視窗。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Title">授權結果已傳回</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Welcome">歡迎回來，{0}！</sys:String>
 
     <!-- Launch.Account.LoginDialog -->
 
