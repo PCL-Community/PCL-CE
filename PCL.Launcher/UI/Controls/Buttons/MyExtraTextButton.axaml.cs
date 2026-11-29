@@ -299,8 +299,7 @@ public partial class MyExtraTextButton : Grid
     {
         RefreshColor(animate, IsPointerOver);
     }
-
-    /// <summary>按指定悬停状态刷新底色；用于 <c>PointerExited</c> 等 <see cref="IsPointerOver" /> 尚未更新的时机。</summary>
+    
     public void RefreshColor(bool animate, bool isPointerOver)
     {
         if (!IsLoaded)
