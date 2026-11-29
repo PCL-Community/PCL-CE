@@ -163,6 +163,8 @@ public partial class MyExtraTextButton : Grid
 
     private string ColorKey => ButtonAnimation.Name("MyExtraTextButton Color", Uuid);
 
+    private string SpinKey => ButtonAnimation.Name("MyExtraTextButton Spin", Uuid);
+
     public event ClickEventHandler? Click;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -353,6 +355,10 @@ public partial class MyExtraTextButton : Grid
     {
         if (!Show || !IsEnabled) return;
         LogWrapper.Debug("[Control] 按下附加图标按钮：" + Text);
+        ButtonAnimation.AnimateSpin(
+            IsUsingSvgIcon ? ShapeSvgIcon : Path,
+            SpinKey,
+            SvgIcon);
         Click?.Invoke(this, null!);
         CustomEventService.Raise(this);
         RefreshColor();

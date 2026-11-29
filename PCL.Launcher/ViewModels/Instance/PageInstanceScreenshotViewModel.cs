@@ -11,7 +11,7 @@ using PCL.Views.Pages.Instance;
 
 namespace PCL;
 
-/// <summary>实例截图页的视图模型：维护文件集合、分页装填、复制/删除与刷新状态。</summary>
+/// <summary>实例截图页的视图模型：维护文件集合、分页装填与复制/删除。</summary>
 public partial class PageInstanceScreenshotViewModel : ViewModelBase
 {
     private static readonly string[] AllowedSuffix =
@@ -22,8 +22,6 @@ public partial class PageInstanceScreenshotViewModel : ViewModelBase
     private int _appendOffset;
 
     [ObservableProperty] public partial bool ShowContent { get; set; }
-
-    [ObservableProperty] public partial bool IsRefreshing { get; set; }
 
     [ObservableProperty] public partial ScreenshotItemViewModel? SelectedScreenshot { get; set; }
 
@@ -60,7 +58,6 @@ public partial class PageInstanceScreenshotViewModel : ViewModelBase
     /// <summary>重新扫描截图目录；返回是否存在截图。</summary>
     public bool Reload()
     {
-        IsRefreshing = true;
         try
         {
             _files.Clear();
@@ -113,10 +110,6 @@ public partial class PageInstanceScreenshotViewModel : ViewModelBase
             ShowContent = false;
             InstancePageHelper.ReportError("Instance.Screenshot.OpenFailed", ex);
             return false;
-        }
-        finally
-        {
-            IsRefreshing = false;
         }
     }
 
@@ -275,11 +268,5 @@ public partial class PageInstanceScreenshotViewModel : ViewModelBase
             InstancePageHelper.ReportError("Instance.Screenshot.DeleteFailed", ex);
             return Task.FromResult(false);
         }
-    }
-
-    public void Refresh()
-    {
-        HintService.Show(Hints.Info(Lang.Text("Instance.Saves.Status.Refreshing"), false));
-        Reload();
     }
 }

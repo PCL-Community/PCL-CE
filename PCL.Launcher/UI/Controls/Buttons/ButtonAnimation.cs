@@ -110,6 +110,25 @@ internal static class ButtonAnimation
         visual.RenderTransform = new ScaleTransform(scale, scale);
     }
 
+    private static readonly string[] SpinIcons =
+        ["refresh-cw", "refresh-ccw", "rotate-cw", "rotate-ccw"];
+
+    /// <summary>初始化/刷新类图标点击后转一圈（顺时针，<c>*-ccw</c> 逆时针）。</summary>
+    internal static void AnimateSpin(Control icon, string name, string? svgIcon)
+    {
+        var iconName = svgIcon?.Split('/')[^1];
+        if (iconName is null || !SpinIcons.Contains(iconName) || !CanAnimate(icon))
+            return;
+
+        AnimationService.Run(
+            new RotateTransformAnimation(
+                icon,
+                iconName.EndsWith("-ccw", StringComparison.Ordinal) ? -360d : 360d,
+                420,
+                ease: new FluentEaseOut()),
+            name);
+    }
+
     /// <summary>以“目标值 - 当前值”的增量播放缩放动画；已到位时不做任何事。</summary>
     internal static void AnimateScale(
         Control control,

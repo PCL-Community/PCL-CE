@@ -391,7 +391,6 @@ public partial class PageInstanceCompResource
             page.ViewModel.SetCurrentFolder(string.Empty);
             page.ViewModel.ClearSelection();
             page.ReloadList();
-            HintService.Show(Hints.Info(Lang.Text("Instance.Left.Refreshing"), false));
         }
     }
 
