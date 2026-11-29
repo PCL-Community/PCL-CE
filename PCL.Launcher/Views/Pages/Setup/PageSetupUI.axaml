@@ -721,6 +721,13 @@
                                      Padding="13,0"
                                      HorizontalAlignment="Left"
                                      Text="{loc:Loc Setup.Ui.Homepage.Tutorial}" />
+                        <ui:MyButton x:Name="BtnCustomFolder"
+                                     Grid.Column="2"
+                                     MinWidth="140"
+                                     Margin="0,0,20,0"
+                                     Padding="13,0"
+                                     HorizontalAlignment="Left"
+                                     Text="{loc:Loc Common.Action.OpenFolder}" />
                     </Grid>
                     <Grid x:Name="PanCustomNet"
                           Margin="0,10,0,5"
