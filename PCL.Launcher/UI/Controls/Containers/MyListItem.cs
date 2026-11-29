@@ -402,7 +402,7 @@ public partial class MyListItem : Grid, IMyRadio
     {
         AnimationService.CancelAnimationByName("ListItem Color " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid);
-        AnimationService.CancelAnimationByName("MyListItem CheckedColor " + Uuid);
+        AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid + " Color");
         _isMouseDown = false;
         _stateLast = null;
         base.OnDetachedFromVisualTree(e);
@@ -1057,10 +1057,11 @@ public partial class MyListItem : Grid, IMyRadio
     private void RefreshCheckedVisual(bool value, bool anime)
     {
         var animationKey = "MyListItem Checked " + Uuid;
+        var colorKey = animationKey + " Color";
         var check = RectCheckElement;
         var canAnimate = anime && ContainerAnimation.CanAnimatePage(this);
-        if (canAnimate)
-            AnimationService.CancelAnimationByName(animationKey);
+        AnimationService.CancelAnimationByName(animationKey);
+        AnimationService.CancelAnimationByName(colorKey);
 
         if (Type is CheckType.None or CheckType.Clickable)
         {
@@ -1078,8 +1079,25 @@ public partial class MyListItem : Grid, IMyRadio
 
         if (!value)
         {
-            check.Opacity = 0d;
             translate.Y = 0d;
+            if (canAnimate && Type == CheckType.CheckBox)
+            {
+                var scale = ContainerAnimation.EnsureScale(check);
+                AnimationService.Run(
+                    new List<IAnimation>
+                    {
+                        new DoubleAnimation(d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120,
+                            ease: new FluentEaseIn(EasePower.Weak)),
+                        new OpacityAnimation(check, -check.Opacity, 70, 40),
+                        new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120)
+                    },
+                    animationKey);
+            }
+            else
+            {
+                check.Opacity = 0d;
+            }
+
             ApplyCheckedForeground();
             return;
         }
@@ -1116,7 +1134,7 @@ public partial class MyListItem : Grid, IMyRadio
         if (canAnimate)
             AnimationService.Run(
                 new ColorAnimation(this, ForegroundProperty, CheckedForegroundKey, 180),
-                animationKey + " Color");
+                colorKey);
 
         ApplyCheckedForeground();
     }
