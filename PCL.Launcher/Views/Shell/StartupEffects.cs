@@ -7,6 +7,7 @@ using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
+using PCL.Core.UI.Background;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.Utils.OS;
 using PCL.UI;
@@ -69,7 +70,7 @@ public sealed class StartupEffects(
         }
 
         root.Opacity = 1d;
-        if (!AnimationService.IsEnabled)
+        if (!AnimationService.IsEnabled || PlatformStartup.Shell.UsesNativeWindowAnimation)
         {
             window.Opacity = target;
             return;
@@ -232,8 +233,10 @@ public sealed class StartupEffects(
             var problems = issues.Select(issue => Lang.Text(
                 issue switch
                 {
-                    RuntimeEnvironmentIssue.OutdatedSystem =>
+                    RuntimeEnvironmentIssue.OutdatedSystem when OperatingSystem.IsWindows() =>
                         "Application.EnvironmentWarning.WindowsVersion",
+                    RuntimeEnvironmentIssue.OutdatedSystem when OperatingSystem.IsMacOS() =>
+                        "Application.EnvironmentWarning.MacOsVersion",
                     RuntimeEnvironmentIssue.System32Bit =>
                         "Application.EnvironmentWarning.System32Bit",
                     RuntimeEnvironmentIssue.TempFolder =>

@@ -40,6 +40,7 @@ public partial class MyListItem : Grid, IMyRadio
     private bool _isSettingChecked;
     private bool _isSyncingGroup;
     private bool _isUserInteraction;
+    private MyListItem? _checkedSource;
     private bool _showButtonsOnKeyboardFocus;
 
     private string? _stateLast;
@@ -84,6 +85,7 @@ public partial class MyListItem : Grid, IMyRadio
             false);
         Loaded += (_, _) => MyListItem_Loaded();
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        ThemeRefreshWatcher.Watch(this, () => OnActualThemeVariantChanged(this, EventArgs.Empty));
     }
 
     #region 菜单与事件
@@ -917,6 +919,13 @@ public partial class MyListItem : Grid, IMyRadio
             _isUserInteraction = user;
             if (Type == CheckType.RadioBox)
             {
+                if (value && anime && _checkedSource is null && Parent is Panel panel)
+                    _checkedSource = panel.Children.OfType<MyListItem>().FirstOrDefault(item =>
+                        item.Type == CheckType.RadioBox
+                        && item.IsVisible
+                        && item.Checked
+                        && !ReferenceEquals(item, this));
+
                 if (IsInitialized && value != Checked)
                 {
                     SetCheckedValue(value);
@@ -981,6 +990,7 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void RevertChecked(bool rawValue)
     {
+        _checkedSource = null;
         SetCheckedValue(rawValue);
         RefreshCheckedVisual(rawValue, false);
     }
@@ -1060,6 +1070,7 @@ public partial class MyListItem : Grid, IMyRadio
 
         if (Type is CheckType.None or CheckType.Clickable)
         {
+            _checkedSource = null;
             check.IsVisible = false;
             check.Height = 0d;
             check.Opacity = 0d;
@@ -1068,7 +1079,44 @@ public partial class MyListItem : Grid, IMyRadio
         }
 
         check.IsVisible = true;
-        if (anime && ContainerAnimation.CanAnimate(this))
+        var source = _checkedSource is { } pendingSource && value && anime
+            ? pendingSource
+            : null;
+        if (source is not null)
+        {
+            var sourcePoint = source.TranslatePoint(default, this);
+            if (sourcePoint is not null && ContainerAnimation.CanAnimatePage(this))
+            {
+                _checkedSource = null;
+                check.Height = customHeight;
+                check.VerticalAlignment = VerticalAlignment.Center;
+                check.Margin = new Thickness(-1d, 0d, 0d, 0d);
+                check.Opacity = 1d;
+                var offset = sourcePoint.Value.Y
+                    + (source.Bounds.Height - Bounds.Height) * 0.5d;
+                check.RenderTransform = new TranslateTransform(0d, offset);
+                AnimationService.CancelAnimationByName(animationKey);
+                AnimationService.Run(
+                    new List<IAnimation>
+                    {
+                        new TranslateYAnimation(
+                            check,
+                            -offset,
+                            160,
+                            ease: new FluentEaseOut(EasePower.Weak)),
+                        new ColorAnimation(
+                            this,
+                            ForegroundProperty,
+                            CheckedForegroundKey,
+                            200)
+                    },
+                    animationKey);
+                ApplyCheckedForeground();
+                return;
+            }
+        }
+
+        if (anime && ContainerAnimation.CanAnimatePage(this))
         {
             var animations = new List<IAnimation>();
             if (value)
@@ -1114,6 +1162,7 @@ public partial class MyListItem : Grid, IMyRadio
         }
 
         AnimationService.CancelAnimationByName(animationKey);
+        _checkedSource = null;
         check.Height = value ? customHeight : 0d;
         check.Margin = new Thickness(-1d, 0d, 0d, 0d);
         check.Opacity = value ? 1d : 0d;

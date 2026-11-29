@@ -54,6 +54,10 @@ public partial class MyRadioButton : UserControl
             nameof(Checked),
             defaultBindingMode: BindingMode.TwoWay);
 
+    public static readonly StyledProperty<bool> UseExternalSelectionIndicatorProperty =
+        AvaloniaProperty.Register<MyRadioButton, bool>(
+            nameof(UseExternalSelectionIndicator));
+
     public static readonly StyledProperty<string?> GroupNameProperty =
         AvaloniaProperty.Register<MyRadioButton, string?>(nameof(GroupName));
 
@@ -85,6 +89,7 @@ public partial class MyRadioButton : UserControl
         InitializeComponent();
         PanBackElement.Padding = Padding;
         RefreshLogoHostVisibility();
+        ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
 
         Loaded += (_, _) =>
         {
@@ -164,6 +169,12 @@ public partial class MyRadioButton : UserControl
     {
         get => GetValue(CheckedProperty);
         set => SetChecked(value, false, true);
+    }
+
+    public bool UseExternalSelectionIndicator
+    {
+        get => GetValue(UseExternalSelectionIndicatorProperty);
+        set => SetValue(UseExternalSelectionIndicatorProperty, value);
     }
 
     public string? GroupName
@@ -545,7 +556,9 @@ public partial class MyRadioButton : UserControl
                 foreground = Colors.White;
                 if (Checked)
                 {
-                    background = Colors.White;
+                    background = UseExternalSelectionIndicator
+                        ? Colors.Transparent
+                        : Colors.White;
                     foreground = accent;
                     time = AnimationTimeOfCheck;
                 }
@@ -561,7 +574,9 @@ public partial class MyRadioButton : UserControl
                 }
                 else
                 {
-                    background = semiTransparent;
+                    background = UseExternalSelectionIndicator
+                        ? Colors.Transparent
+                        : semiTransparent;
                     time = AnimationTimeOfMouseOut;
                 }
             }
@@ -594,6 +609,12 @@ public partial class MyRadioButton : UserControl
                     background = semiTransparent;
                     time = AnimationTimeOfMouseOut;
                 }
+            }
+
+            if (UseExternalSelectionIndicator)
+            {
+                var alpha = Checked ? 0 : _isMouseDown ? 0x78 : IsPointerOver ? 0x32 : 0;
+                background = WithAlpha(ColorType == ColorState.White ? Colors.White : accent, (byte)alpha);
             }
 
             var effective = animate && InputAnimation.CanAnimate(this);
@@ -674,6 +695,10 @@ public partial class MyRadioButton : UserControl
         {
             if (PanBackElement is not null && change.NewValue is Thickness padding)
                 PanBackElement.Padding = padding;
+        }
+        else if (change.Property == UseExternalSelectionIndicatorProperty)
+        {
+            RefreshColor();
         }
     }
 

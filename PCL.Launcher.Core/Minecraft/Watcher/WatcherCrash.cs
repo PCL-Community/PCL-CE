@@ -21,7 +21,6 @@ public static partial class GameWatcher
                 WatcherLog(Lang.Text("Watcher.Crash.Detected"));
                 WatcherUi.Current?.ShowHint(Lang.Text("Watcher.Crash.Hint"));
 
-                WatcherUi.Current?.ShowFeedback();
                 LauncherCommon.RunInNewThread(
                     () =>
                     {
@@ -34,9 +33,7 @@ public static partial class GameWatcher
                             [
                                 Path.Combine(version.PathInstance, $"{version.Name}.json"),
                                 LogWrapper.CurrentLogger.CurrentLogFiles.Last(),
-                                Path.Combine(
-                                    Paths.Data,
-                                    "LatestLaunch.bat")
+                                GameLaunch.LatestLaunchScriptPath
                             ]);
                     },
                     "Crash Analyzer");
