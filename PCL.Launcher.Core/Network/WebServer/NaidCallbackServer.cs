@@ -1,7 +1,7 @@
 ﻿using System.Net;
-using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO.Net.Http;
+using PCL.Core.Minecraft.IdentityModel.OAuth;
 
 namespace PCL;
 
@@ -24,7 +24,6 @@ public static partial class WebServer
             Register(HttpMethod.Post, "/callback", HandleCallback);
             Register(HttpMethod.Get, "/status", HandleStatus);
             Register(HttpMethod.Get, "/assets/background", HandleBackground);
-            Register(HttpMethod.Get, "/assets/icon", HandleIcon);
             Register(HttpMethod.Get, "/complete", HandleComplete);
         }
 
@@ -142,23 +141,9 @@ public static partial class WebServer
                 .AsTask();
         }
 
-        private static Task<HttpRouteResponse> HandleIcon(HttpListenerRequest request)
-        {
-            return HttpRouteResponse
-                .Input(
-                    Basics.GetResourceStream("Images/icon.ico")
-                    ?? throw new FileNotFoundException("无法找到内置图标资源"))
-                .AsTask();
-        }
-
         private static Task<HttpRouteResponse> HandleComplete(HttpListenerRequest request)
         {
-            return HttpRouteResponse
-                .Input(
-                    Basics.GetResourceStream("Resources/oauth-complete.html")
-                    ?? throw new FileNotFoundException("无法找到内置回调页面资源"),
-                    "text/html")
-                .AsTask();
+            return HttpRouteResponse.Text(OAuthCompletionPage.Render(), "text/html").AsTask();
         }
     }
 }

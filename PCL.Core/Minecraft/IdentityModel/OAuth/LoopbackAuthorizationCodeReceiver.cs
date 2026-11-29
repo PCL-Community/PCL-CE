@@ -23,10 +23,9 @@ public sealed class LoopbackAuthorizationCodeReceiver : IAuthorizationCodeReceiv
     /// <param name="completionMessage">回调后浏览器页面显示的提示文本。</param>
     public LoopbackAuthorizationCodeReceiver(string completionMessage)
     {
+        _page = _Response("200 OK", OAuthCompletionPage.Render(completionMessage));
         _listener.Start();
         RedirectUri = $"http://localhost:{((IPEndPoint)_listener.LocalEndpoint).Port}/";
-        _page = _Response("200 OK",
-            $"<!DOCTYPE html><meta charset=\"utf-8\"><title>PCL</title><p>{WebUtility.HtmlEncode(completionMessage)}</p>");
     }
 
     public string RedirectUri { get; }
@@ -55,7 +54,10 @@ public sealed class LoopbackAuthorizationCodeReceiver : IAuthorizationCodeReceiv
             var isCallback = query["code"] is not null || query["error"] is not null;
             try
             {
-                await stream.WriteAsync(isCallback ? _page : _NotFound, token).ConfigureAwait(false);
+                var response = query["error"] is { } error
+                    ? _Response("200 OK", OAuthCompletionPage.Render(query["error_description"] ?? error, success: false))
+                    : isCallback ? _page : _NotFound;
+                await stream.WriteAsync(response, token).ConfigureAwait(false);
             }
             catch (IOException)
             {
