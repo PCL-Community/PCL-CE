@@ -98,7 +98,6 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
     public void UpdateLayout()
     {
         if (IsDisposed || !_unified || _applying) return;
-        // 首次显示前以及 AppKit 重排后立即定位，不把系统默认位置留到下一轮 Dispatcher。
         CancelPendingUpdate();
         Update(_updateVersion);
     }
@@ -186,7 +185,6 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
         }
         else
         {
-            // 工具栏挂载或系统重排可能改写容器位置；先刷新基准，再处理同一轮重建的按钮。
             var nativeTopLeft = original.TopLeft;
             if (Math.Abs(topLeft.X - original.AppliedTopLeft.X) > 0.01d) nativeTopLeft.X = topLeft.X;
             if (Math.Abs(topLeft.Y - original.AppliedTopLeft.Y) > 0.01d) nativeTopLeft.Y = topLeft.Y;
@@ -204,11 +202,9 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
             }
             else if (position.Handle != button.View.Value)
             {
-                // 同一个原生父视图替换按钮时，保留既有基准，不能采样含父容器偏移的位置。
                 position = position with { Handle = button.View.Value };
                 _originalPositions[button.Kind] = position;
             }
-            // AppKit 按窗口坐标重排时会抵消父容器偏移，先恢复按钮在容器内的原生基准。
             if (Math.Abs(button.Frame.Origin.X - position.Origin.X) > 0.01d
                 || Math.Abs(button.Frame.Origin.Y - position.Origin.Y) > 0.01d)
                 button.View.SendMessage(SetFrameOrigin, position.Origin);
@@ -216,14 +212,12 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
         buttons = GetButtons(nsWindow);
         var close = buttons[0];
 
-        // 原生顶边高光随容器下移后会落到标题栏内部；只隐藏绘制边缘的装饰层。
         SetTitleBarDecorationsHidden(container, true);
 
         var views = GetTitleBarViews(buttons, root);
         if (_nativeResizeObserver?.Observes(views) != true)
         {
             _nativeResizeObserver?.Dispose();
-            // 录屏开始/结束会重排原生视图，但不一定触发 NSWindowDidResizeNotification。
             _nativeResizeObserver = new MacOsNativeResizeObserver(nsWindow, OnNativeLayoutChanged, views);
         }
 
@@ -246,8 +240,6 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
             AppliedTopLeft = new NativePoint { X = topLeft.X + dx, Y = topLeft.Y + (flipped ? dy : -dy) }
         };
 
-        // 通过父容器统一施加目标偏移，使录屏胶囊、标题栏装饰与红绿灯的位置一致。
-        // 保持容器尺寸及内部原生布局，AppKit 显隐按钮时也不会丢失按钮的相对位置。
         if (Math.Abs(dx) > 0.01d || Math.Abs(dy) > 0.01d)
         {
             var frame = ReadRect(container, Frame);
@@ -351,7 +343,6 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
 
     private static ObjCObject GetTitleBarContainer(ObjCObject view, ObjCObject root)
     {
-        // 从系统按钮向上找原生根视图的直接子视图，不依赖 AppKit 私有类名。
         for (var depth = 0; depth < 16 && !view.IsNull && view.Value != root.Value; depth++)
         {
             var parent = view.SendMessage<ObjCObject>(Superview);
@@ -381,7 +372,6 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
     {
         if (IsDisposed || !_unified || _applying) return;
         UpdateLayout();
-        // AppKit 可能在通知后继续替换按钮视图；重排结束后复核并更新订阅。
         ScheduleUpdate();
     }
 

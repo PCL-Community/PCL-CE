@@ -100,7 +100,6 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
             nsWindow.SendMessage(_SetAnimationBehavior, DocumentWindowAnimationBehavior);
             nsWindow.SendMessage(_SetOpaque, (byte)1);
         }
-        // 必须在首次 Show 之前完成原生装饰和工具栏布局，避免 AppKit 动画使用旧的窗口边界。
         if (window is MainWindow mainWindow)
         {
             mainWindow.UseSystemWindowChrome();
