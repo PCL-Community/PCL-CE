@@ -27,7 +27,7 @@
                              IconBrush="{Binding Fill, ElementName=ShapeLogo}" />
             </Grid>
             <TextBlock x:Name="LabText"
-                       Margin="7,0,12,1"
+                       Margin="7,0,12,0"
                        VerticalAlignment="Center" />
         </StackPanel>
         <Border x:Name="FocusRing"
