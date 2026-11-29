@@ -11,7 +11,7 @@ public static class AnnouncementService
             return;
 
         var showedAnnounced = States
-            .Hint.ShowedAnnouncements
+            .ShowedAnnouncements
             .Split("|".ToCharArray(), StringSplitOptions.RemoveEmptyEntries)
             .ToList();
 
@@ -50,6 +50,6 @@ public static class AnnouncementService
 
         showedAnnounced.AddRange(showAnnounce.Select(x => x.Id));
         showedAnnounced = [.. showedAnnounced.Distinct()];
-        States.Hint.ShowedAnnouncements = showedAnnounced.Join("|");
+        States.ShowedAnnouncements = showedAnnounced.Join("|");
     }
 }

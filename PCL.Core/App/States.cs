@@ -20,6 +20,11 @@ public static partial class States
     [AnyConfigItem<Dictionary<string, string>>("CustomVariables", ConfigSource.Local)] public static partial Dictionary<string, string> CustomVariables { get; set; }
 
     /// <summary>
+    /// 已显示的公告。
+    /// </summary>
+    [ConfigItem<string>("SystemSystemAnnouncement", "")] public static partial string ShowedAnnouncements { get; set; }
+
+    /// <summary>
     /// 提示状态。
     /// </summary>
     [ConfigGroup("Hint")] partial class HintStatesGroup
@@ -117,11 +122,6 @@ public static partial class States
         /// 投影管理首次使用提示。
         /// </summary>
         [ConfigItem<bool>("UiSchematicFirstTimeHintShown", false)] public partial bool SchematicFirstTime { get; set; }
-
-        /// <summary>
-        /// 已显示的公告。
-        /// </summary>
-        [ConfigItem<string>("SystemSystemAnnouncement", "")] public partial string ShowedAnnouncements { get; set; }
 
         /// <summary>
         /// 数据包更新警告。

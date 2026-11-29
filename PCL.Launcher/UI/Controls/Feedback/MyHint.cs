@@ -210,8 +210,8 @@ public class MyHint : Border
         if (CanClose
             && !string.IsNullOrEmpty(RelativeSetup)
             && ConfigService.TryGetConfigItemNoType(RelativeSetup, out var item)
-            && item.GetValueNoType() is not null)
-            IsVisible = false;
+            && !item.IsDefault())
+            SetCurrentValue(IsVisibleProperty, false);
     }
 
     private void _OnCloseClick()
