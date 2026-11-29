@@ -44,9 +44,16 @@ public partial class PageLoginProfile : LoginPageBase
     {
         try
         {
-            var address = profile.ProfileType == ProfileType.Offline
-                ? LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid)
-                : await Task.Run(() => LaunchLoginHelper.GetOnlineSkinAddress(profile));
+            var address = LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
+            try
+            {
+                if (profile.ProfileType != ProfileType.Offline)
+                    address = await Task.Run(() => LaunchLoginHelper.GetOnlineSkinAddress(profile));
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(ex, $"[Profile] 获取在线皮肤失败：{profile.UserName}");
+            }
             var folder = Path.Combine(LauncherPaths.Temp, "Cache", "Skin", "Head");
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, LauncherCommon.GetHash(address) + ".png");
