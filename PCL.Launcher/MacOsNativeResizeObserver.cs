@@ -4,7 +4,7 @@ using PlainToolkit.ObjectiveC.Runtime;
 
 namespace PCL;
 
-/// <summary>在 AppKit 完成窗口缩放后同步回调；创建、回调和释放均在 UI 线程。</summary>
+/// <summary>在 AppKit 改变窗口或标题栏视图几何后同步回调；创建、回调和释放均在 UI 线程。</summary>
 internal sealed class MacOsNativeResizeObserver : IDisposable
 {
     private const string ObjectiveCLibrary = "/usr/lib/libobjc.A.dylib";
@@ -23,28 +23,52 @@ internal sealed class MacOsNativeResizeObserver : IDisposable
 
     private readonly ObjCObject _center = ObjCObject.GetClass("NSNotificationCenter")
         .SendMessage<ObjCObject>(DefaultCenter);
+    private static readonly ObjCSel Retain = ObjCSel.FromString("retain");
+    private static readonly ObjCSel PostsFrameChangedNotifications = ObjCSel.FromString("postsFrameChangedNotifications");
+    private static readonly ObjCSel SetPostsFrameChangedNotifications = ObjCSel.FromString("setPostsFrameChangedNotifications:");
+
+    private readonly List<(ObjCObject View, byte PostedNotifications)> _views = [];
     private ObjCObject _observer;
 
-    public MacOsNativeResizeObserver(ObjCObject window, Action callback)
+    public MacOsNativeResizeObserver(ObjCObject window, Action callback, IEnumerable<ObjCObject> views)
     {
-        var name = ObjCString.FromString("NSWindowDidResizeNotification");
         try
         {
             _observer = ObserverClass.Value.SendMessage<ObjCObject>(Alloc).SendMessage<ObjCObject>(Init);
-            if (_observer.IsNull) throw new InvalidOperationException("Could not create the resize observer.");
+            if (_observer.IsNull) throw new InvalidOperationException("Could not create the layout observer.");
             Callbacks.Add(_observer.Value, callback);
-            _center.SendMessage(AddObserver, _observer, ReceiveResize, name.Value, window);
+            Observe("NSWindowDidResizeNotification", window);
+            foreach (var view in views.DistinctBy(view => view.Value))
+            {
+                var posted = view.SendMessage<byte>(PostsFrameChangedNotifications);
+                view.SendMessage(Retain);
+                _views.Add((view, posted));
+                Observe("NSViewFrameDidChangeNotification", view);
+                view.SendMessage(SetPostsFrameChangedNotifications, (byte)1);
+            }
         }
         catch
         {
             Dispose();
             throw;
         }
+    }
+
+    private void Observe(string notificationName, ObjCObject source)
+    {
+        var name = ObjCString.FromString(notificationName);
+        try
+        {
+            _center.SendMessage(AddObserver, _observer, ReceiveResize, name.Value, source);
+        }
         finally
         {
             new ObjCObject(name.Value).SendMessage(Release);
         }
     }
+
+    public bool Observes(IReadOnlyCollection<ObjCObject> views) =>
+        views.Count == _views.Count && views.All(view => _views.Any(observed => observed.View.Value == view.Value));
 
     public void Dispose()
     {
@@ -59,6 +83,12 @@ internal sealed class MacOsNativeResizeObserver : IDisposable
         finally
         {
             observer.SendMessage(Release);
+            foreach (var (view, posted) in _views)
+            {
+                try { view.SendMessage(SetPostsFrameChangedNotifications, posted); }
+                finally { view.SendMessage(Release); }
+            }
+            _views.Clear();
         }
     }
 
