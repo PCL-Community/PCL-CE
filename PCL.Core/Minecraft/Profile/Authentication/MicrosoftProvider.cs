@@ -12,7 +12,7 @@ using PCL.Core.Minecraft.Profile.Models;
 namespace PCL.Core.Minecraft.Profile.Authentication;
 
 /// <summary>
-/// Microsoft 消费者账号认证：按请求选择授权命令（授权码 + PKCE 或刷新令牌）获取 OAuth 令牌，
+/// Microsoft 消费者账号认证：按请求选择授权命令（刷新令牌、授权码 + PKCE 或设备代码）获取 OAuth 令牌，
 /// 再交由 <see cref="IMinecraftTokenExchanger" /> 兑换为 Minecraft 档案。
 /// </summary>
 public sealed class MicrosoftProvider(
@@ -34,7 +34,12 @@ public sealed class MicrosoftProvider(
             new SimpleOAuthClient(new OAuthClientOptions
             {
                 ClientId = clientId,
-                Meta = new EndpointMeta { AuthorizeEndpoint = Authority + "authorize", TokenEndpoint = Authority + "token" },
+                Meta = new EndpointMeta
+                {
+                    AuthorizeEndpoint = Authority + "authorize",
+                    DeviceEndpoint = Authority + "devicecode",
+                    TokenEndpoint = Authority + "token"
+                },
                 RedirectUri = string.Empty, // 由每次授权的回调通道提供
                 GetClient = () => NetworkService.GetClient(NetworkService.MicrosoftEntraId)
             }),
@@ -58,10 +63,13 @@ public sealed class MicrosoftProvider(
         !profile.IsExpired && !string.IsNullOrWhiteSpace(profile.AccessToken)
         && await MojangUtils.CheckLicenseAsync(profile, token).ConfigureAwait(false);
 
+    /// <summary>有刷新令牌时静默刷新，否则按调用方提供的交互界面选择授权代码流或设备代码流。</summary>
     private IOAuthTokenCommand _CreateCommand(AuthenticationRequest request) => request switch
     {
         { RefreshToken: { Length: > 0 } refreshToken } => new RefreshTokenCommand(client, refreshToken, _Scopes),
         { AuthorizationPrompt: { } prompt } => new AuthorizationCodeCommand(client, receiverFactory, prompt, _Scopes),
-        _ => throw new IdentityModelConfigurationException("Microsoft login requires a refresh token or an authorization prompt.")
+        { DeviceCodeHandler: { } handler } => new DeviceCodeCommand(client, handler, _Scopes),
+        _ => throw new IdentityModelConfigurationException(
+            "Microsoft login requires a refresh token, an authorization prompt or a device code handler.")
     };
 }

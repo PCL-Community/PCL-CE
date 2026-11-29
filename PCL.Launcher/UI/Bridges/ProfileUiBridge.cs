@@ -10,7 +10,7 @@ using PCL.Core.Utils;
 
 namespace PCL.UI.Bridges;
 
-/// <summary>登录档案相关的界面桥接：档案校验、Yggdrasil Connect 设备码登录与微软登录错误处理。</summary>
+/// <summary>登录档案相关的界面桥接：档案校验、设备码登录与微软登录错误处理。</summary>
 public sealed class ProfileUiBridge : IProfileUi
 {
     public GameLaunch.McLoginData? GetLoginData()
