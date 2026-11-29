@@ -179,10 +179,9 @@
                                        Grid.Column="1"
                                        Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch"
-                                       IsEnabled="False"
                                        SelectedIndex="{Binding MsAuthTypeIndex, Mode=TwoWay}"
                                        ToolTip.Tip="{loc:Loc Setup.Launch.Options.MsAuth.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.MsAuth.WebManager}" />
+                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.MsAuth.AuthorizationCode}" />
                             <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.MsAuth.DeviceCode}" />
                         </ui:MyComboBox>
 

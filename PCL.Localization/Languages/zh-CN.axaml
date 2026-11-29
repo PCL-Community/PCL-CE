@@ -1577,6 +1577,8 @@
 
     <!-- Launch.Account.LoginDialog -->
 
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserCompleted">授权结果已发送至启动器，现在可以关闭此页面。</sys:String>
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserInstructions">已在浏览器中打开 Microsoft 登录页面，请在网页中完成登录。&#xA;&#xA;登录完成后启动器会自动继续。如果网页没有打开或加载失败，请点击 [重新打开网页]。</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.CopyCode">复制代码</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Init">正版验证弹窗初始化失败</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Load">正版验证弹窗加载失败</sys:String>
@@ -2888,10 +2890,10 @@
     <sys:String x:Key="Setup.Launch.Options.IpStack.JavaDefault">Java 默认</sys:String>
     <sys:String x:Key="Setup.Launch.Options.IpStack.Label">IP 协议偏好</sys:String>
     <sys:String x:Key="Setup.Launch.Options.IpStack.ToolTip">通过设置 Java 虚拟机参数来设置 MC 的 IP 协议版本偏好。&#xA;一般建议设置为 "IPv4 优先"，这能确保 PCL CE 大厅正常工作。&#xA;如果有手动 IPv6 联机等需要，可以选择其他选项。&#xA;&#xA;IPv4 优先：-Djava.net.preferIPv4Stack=true&#xA;默认：不添加额外参数&#xA;IPv6 优先：-Djava.net.preferIPv6Stack=true</sys:String>
+    <sys:String x:Key="Setup.Launch.Options.MsAuth.AuthorizationCode">授权代码流</sys:String>
     <sys:String x:Key="Setup.Launch.Options.MsAuth.DeviceCode">设备代码流</sys:String>
     <sys:String x:Key="Setup.Launch.Options.MsAuth.Label">正版验证方式</sys:String>
-    <sys:String x:Key="Setup.Launch.Options.MsAuth.ToolTip">Web 账户管理器的正版验证流程更为简单，而设备代码流允许你在任意设备上打开网页进行验证。&#xA;如果使用 Web 账户管理器登录遇到问题，可以尝试使用设备代码流。&#xA;如果正在公共计算机上临时登录账号，推荐使用设备代码流。&#xA;&#xA;由于部分依赖组件存在较多问题，该选项暂时强制指定为设备代码流。</sys:String>
-    <sys:String x:Key="Setup.Launch.Options.MsAuth.WebManager">Web 账户管理器（暂时强制设备代码流）</sys:String>
+    <sys:String x:Key="Setup.Launch.Options.MsAuth.ToolTip">授权代码流会在浏览器中打开 Microsoft 登录页面，登录完成后自动返回启动器，流程更为简单。&#xA;设备代码流需要在网页中输入授权码，但允许你在任意设备上打开网页进行验证。&#xA;如果使用授权代码流登录遇到问题，可以尝试使用设备代码流。&#xA;如果正在公共计算机上临时登录账号，推荐使用设备代码流。</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.AboveNormal">高（优先保证游戏运行，游戏性能更佳，但可能造成其他程序卡顿）</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.BelowNormal">低（优先保证其他程序运行，但可能让游戏卡顿，适合挂机时使用）</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.High">极高（谨慎使用，可能严重影响其他程序运行）</sys:String>

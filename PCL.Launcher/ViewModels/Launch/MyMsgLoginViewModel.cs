@@ -12,7 +12,7 @@ using PCL.UI;
 
 namespace PCL;
 
-/// <summary>微软设备码登录弹窗的视图模型：设备码、验证网页、轮询与取消。</summary>
+/// <summary>设备码登录弹窗（Microsoft / Yggdrasil Connect）的视图模型：设备码、验证网页、轮询与取消。</summary>
 public partial class MyMsgLoginViewModel : ViewModelBase
 {
     private readonly CancellationTokenSource _cancellation = new();

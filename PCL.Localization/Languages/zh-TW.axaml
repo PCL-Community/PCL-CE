@@ -1529,6 +1529,8 @@
 
     <!-- Launch.Account.LoginDialog -->
 
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserCompleted">授權結果已傳送至啟動器，現在可以關閉此頁面。</sys:String>
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserInstructions">已在瀏覽器中開啟 Microsoft 登入頁面，請在網頁中完成登入。&#xA;&#xA;登入完成後啟動器會自動繼續。如果網頁沒有開啟或載入失敗，請點擊 [重新開啟網頁]。</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.CopyCode">複製代號</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Init">微軟驗證對話方塊初始化失敗</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Load">微軟驗證對話方塊載入失敗</sys:String>
@@ -2820,10 +2822,10 @@
     <sys:String x:Key="Setup.Launch.Options.IpStack.JavaDefault">Java 預設</sys:String>
     <sys:String x:Key="Setup.Launch.Options.IpStack.Label">IP 協議偏好</sys:String>
     <sys:String x:Key="Setup.Launch.Options.IpStack.ToolTip">透過設定 Java 虛擬機器參數來設定 Minecraft 的 IP 協議版本偏好。&#xA;一般建議設定為 "IPv4 優先"，這能確保 PCL CE 大廳正常運作。&#xA;如果有手動 IPv6 連線等需要，可以選擇其他選項。&#xA;&#xA;IPv4 優先：-Djava.net.preferIPv4Stack=true&#xA;預設：不新增額外參數&#xA;IPv6 優先：-Djava.net.preferIPv6Stack=true</sys:String>
+    <sys:String x:Key="Setup.Launch.Options.MsAuth.AuthorizationCode">授權程式碼流</sys:String>
     <sys:String x:Key="Setup.Launch.Options.MsAuth.DeviceCode">裝置程式碼流</sys:String>
     <sys:String x:Key="Setup.Launch.Options.MsAuth.Label">微軟驗證方式</sys:String>
-    <sys:String x:Key="Setup.Launch.Options.MsAuth.ToolTip">Web 帳戶管理器的微軟驗證流程更為簡單，而裝置程式碼流允許你在任意裝置上開啟網頁進行驗證。&#xA;如果使用 Web 帳戶管理器登入遇到問題，可以嘗試使用裝置程式碼流。&#xA;如果正在公用電腦上臨時登入帳戶，推薦使用裝置程式碼流。&#xA;&#xA;由於部分依賴元件存在較多問題，該選項暫時強制指定為裝置程式碼流。</sys:String>
-    <sys:String x:Key="Setup.Launch.Options.MsAuth.WebManager">Web 帳戶管理器（暫時強制裝置程式碼流）</sys:String>
+    <sys:String x:Key="Setup.Launch.Options.MsAuth.ToolTip">授權程式碼流會在瀏覽器中開啟 Microsoft 登入頁面，登入完成後自動返回啟動器，流程更為簡單。&#xA;裝置程式碼流需要在網頁中輸入授權碼，但允許你在任意裝置上開啟網頁進行驗證。&#xA;如果使用授權程式碼流登入遇到問題，可以嘗試使用裝置程式碼流。&#xA;如果正在公用電腦上臨時登入帳戶，推薦使用裝置程式碼流。</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.AboveNormal">高（優先保證遊戲執行，遊戲效能更佳，但可能造成其他程式卡頓）</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.BelowNormal">低（優先保證其他程式執行，但可能讓遊戲卡頓，適合掛機時使用）</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.High">極高（謹慎使用，可能嚴重影響其他程式執行）</sys:String>

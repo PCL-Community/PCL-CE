@@ -20,15 +20,15 @@ public sealed record AuthenticationRequest
     public string? ClientId { get; init; }
     public bool ForceRefresh { get; init; }
     public bool ForceReselectProfile { get; init; }
+    /// <summary>设备代码流所需的界面。</summary>
     public Func<DeviceCodeAuthenticationContext, CancellationToken, Task<AuthorizeResult?>>? DeviceCodeHandler { get; init; }
+    /// <summary>授权代码流（授权码 + PKCE）所需的界面；与 <see cref="DeviceCodeHandler" /> 同时提供时优先。</summary>
+    public IAuthorizationPrompt? AuthorizationPrompt { get; init; }
     public Func<Exception, CancellationToken, Task<bool>>? RefreshFailureHandler { get; init; }
     public Func<IReadOnlyList<AuthenticationCandidate>, CancellationToken, Task<AuthenticationCandidate?>>? ProfileSelector { get; init; }
 }
 
 public sealed record AuthenticationCandidate(string Id, string Name);
-
-public sealed record DeviceCodeAuthenticationContext(DeviceCodeData Data,
-    Func<CancellationToken, Task<AuthorizeResult?>> PollAsync);
 
 public sealed class AuthenticationResult
 {

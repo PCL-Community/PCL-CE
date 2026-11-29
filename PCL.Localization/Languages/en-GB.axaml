@@ -1529,6 +1529,8 @@
 
     <!-- Launch.Account.LoginDialog -->
 
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserCompleted">The authorisation result has been sent to the launcher. You can close this page now.</sys:String>
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserInstructions">The Microsoft sign-in page has been opened in your browser. Please complete the login there.&#xA;&#xA;The launcher will continue automatically once you are done. If the page did not open or failed to load, click 'Reopen webpage'.</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.CopyCode">Copy code</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Init">Failed to initialise Microsoft login dialogue</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Load">Failed to load Microsoft login dialogue</sys:String>
@@ -2820,10 +2822,10 @@
     <sys:String x:Key="Setup.Launch.Options.IpStack.JavaDefault">Java default</sys:String>
     <sys:String x:Key="Setup.Launch.Options.IpStack.Label">IP protocol preference</sys:String>
     <sys:String x:Key="Setup.Launch.Options.IpStack.ToolTip">Set the Minecraft IP protocol preference through JVM arguments.&#xA;In general, IPv4 preferred is recommended to ensure that the PCL CE lobby works properly.&#xA;If you need manual IPv6 networking, you can choose another option.&#xA;&#xA;IPv4 preferred: -Djava.net.preferIPv4Stack=true&#xA;Default: no extra arguments&#xA;IPv6 preferred: -Djava.net.preferIPv6Stack=true</sys:String>
+    <sys:String x:Key="Setup.Launch.Options.MsAuth.AuthorizationCode">Authorization Code Flow</sys:String>
     <sys:String x:Key="Setup.Launch.Options.MsAuth.DeviceCode">Device Code Flow</sys:String>
     <sys:String x:Key="Setup.Launch.Options.MsAuth.Label">Microsoft login method</sys:String>
-    <sys:String x:Key="Setup.Launch.Options.MsAuth.ToolTip">The Web Account Manager has a simpler Microsoft login flow, whilst the Device Code Flow allows you to authenticate on any device with a web browser.&#xA;If you encounter issues with the Web Account Manager, try using the Device Code Flow.&#xA;If you are temporarily logging in on a public computer, Device Code Flow is recommended.&#xA;&#xA;Due to issues with some dependencies, this option is temporarily forced to Device Code Flow.</sys:String>
-    <sys:String x:Key="Setup.Launch.Options.MsAuth.WebManager">Web Account Manager (temporarily forced to Device Code Flow)</sys:String>
+    <sys:String x:Key="Setup.Launch.Options.MsAuth.ToolTip">The Authorization Code Flow opens the Microsoft sign-in page in your browser and returns to the launcher automatically after you sign in, which is simpler.&#xA;The Device Code Flow asks you to enter a code on a web page, but lets you authenticate on any device with a web browser.&#xA;If you encounter issues with the Authorization Code Flow, try using the Device Code Flow.&#xA;If you are temporarily logging in on a public computer, Device Code Flow is recommended.</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.AboveNormal">High (prioritises game performance, but may cause other programmes to lag)</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.BelowNormal">Low (prioritises other programmes, but may cause the game to lag; suitable for running in the background)</sys:String>
     <sys:String x:Key="Setup.Launch.Options.Priority.High">Very high (use with caution, may severely impact other programmes)</sys:String>

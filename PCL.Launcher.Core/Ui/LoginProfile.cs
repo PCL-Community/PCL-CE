@@ -25,6 +25,9 @@ public static class LoginProfile
 {
     public static IProfileUi? Current => ApplicationRuntime.GetService<IProfileUi>();
 
+    /// <summary>Microsoft 浏览器授权（授权码 + PKCE）界面。</summary>
+    public static IAuthorizationPrompt? AuthorizationPrompt => ApplicationRuntime.GetService<IAuthorizationPrompt>();
+
     public static GameLaunch.McLoginData? GetLoginData()
     {
         return Current?.GetLoginData();
