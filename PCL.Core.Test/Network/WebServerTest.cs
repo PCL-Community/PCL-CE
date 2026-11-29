@@ -12,8 +12,11 @@ public class WebServerTest
 {
     private class TestHttpServer : HttpServer
     {
-        public TestHttpServer(IPAddress[] listenAddr, ushort port = 0, string? hostName = null)
-            : base(listenAddr, port, hostName)
+        public TestHttpServer(IPAddress[] listenAddr, ushort port = 0) : base(listenAddr, port)
+        {
+        }
+
+        public TestHttpServer(IPAddress[] listenAddr, string hostName) : base(listenAddr, 0, hostName)
         {
         }
 
@@ -82,7 +85,7 @@ public class WebServerTest
     [TestMethod]
     public async Task TestLocalhostPrefix()
     {
-        using var server = new TestHttpServer([IPAddress.Loopback], hostName: "localhost");
+        using var server = new TestHttpServer([IPAddress.Loopback], "localhost");
         server.Start();
 
         using var client = new HttpClient();

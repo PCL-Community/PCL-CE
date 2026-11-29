@@ -18,7 +18,12 @@ public abstract class HttpServer : IDisposable
     private readonly Dictionary<(HttpMethod method, string path), Func<HttpListenerRequest, Task<HttpRouteResponse>>> _handlers = new();
     private bool _initialized = false;
 
-    protected HttpServer(IPAddress[] listenAddr, ushort port = 0, string? hostName = null)
+    protected HttpServer(IPAddress[] listenAddr, ushort port = 0)
+        : this(listenAddr, port, null)
+    {
+    }
+
+    protected HttpServer(IPAddress[] listenAddr, ushort port, string? hostName)
     {
         // Check parameters
         ArgumentNullException.ThrowIfNull(listenAddr);
