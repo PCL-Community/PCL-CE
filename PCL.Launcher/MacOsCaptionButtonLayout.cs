@@ -31,6 +31,7 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
     private readonly double _verticalOffset;
     private readonly double _minimumLeadingInset;
     private readonly Dictionary<nuint, OriginalPosition> _originalPositions = [];
+    private readonly Dictionary<nint, byte> _decorationVisibility = [];
     private OriginalContainerPosition? _originalContainer;
     private MacOsNativeResizeObserver? _nativeResizeObserver;
     private bool _unified;
@@ -215,6 +216,9 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
         buttons = GetButtons(nsWindow);
         var close = buttons[0];
 
+        // 原生顶边高光随容器下移后会落到标题栏内部；只隐藏绘制边缘的装饰层。
+        SetTitleBarDecorationsHidden(container, true);
+
         var views = GetTitleBarViews(buttons, root);
         if (_nativeResizeObserver?.Observes(views) != true)
         {
@@ -284,6 +288,26 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
         return new NativePoint { X = origin.X + current.X - native.X, Y = origin.Y + current.Y - native.Y };
     }
 
+    private void SetTitleBarDecorationsHidden(ObjCObject container, bool hidden)
+    {
+        var decorationClass = ObjCObject.GetClass("_NSTitlebarDecorationView");
+        if (decorationClass.IsNull) return;
+        var children = container.SendMessage<ObjCObject>(ObjCSel.FromString("subviews"));
+        var count = children.SendMessage<nuint>(ObjCSel.FromString("count"));
+        for (nuint i = 0; i < count; i++)
+        {
+            var child = children.SendMessage<nuint, ObjCObject>(ObjCSel.FromString("objectAtIndex:"), i);
+            if (child.SendMessage<ObjCObject, byte>(ObjCSel.FromString("isKindOfClass:"), decorationClass) == 0) continue;
+            if (hidden)
+            {
+                _decorationVisibility.TryAdd(child.Value, child.SendMessage<byte>(ObjCSel.FromString("isHidden")));
+                child.SendMessage(ObjCSel.FromString("setHidden:"), (byte)1);
+            }
+            else if (_decorationVisibility.TryGetValue(child.Value, out var original))
+                child.SendMessage(ObjCSel.FromString("setHidden:"), original);
+        }
+    }
+
     private void ReleaseContainer(bool restore)
     {
         var observer = _nativeResizeObserver;
@@ -294,10 +318,12 @@ internal sealed class MacOsCaptionButtonLayout : IDisposable
         try
         {
             if (!restore || original.View.SendMessage<ObjCObject>(Superview).Value != original.Parent.Value) return;
+            SetTitleBarDecorationsHidden(original.View, false);
             RestoreContainerPosition(original);
         }
         finally
         {
+            _decorationVisibility.Clear();
             original.View.SendMessage(Release);
             original.Parent.SendMessage(Release);
         }
