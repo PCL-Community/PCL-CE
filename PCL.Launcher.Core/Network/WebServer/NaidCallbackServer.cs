@@ -11,7 +11,7 @@ public static partial class WebServer
         string serviceName,
         OAuthComplete completeCallback,
         string? picAddress)
-        : HttpServer([IPAddress.Parse("127.0.0.1")])
+        : HttpServer([IPAddress.Parse("127.0.0.1")], 0, "localhost")
     {
         private string? _callbackContent;
         private IDictionary<string, string>? _callbackParameters;
@@ -83,6 +83,8 @@ public static partial class WebServer
 
         private Task<HttpRouteResponse> HandleStatus(HttpListenerRequest request)
         {
+            if (!request.IsLocal)
+                return HttpRouteResponse.Forbidden.AsTask();
             if (_callbackParameters is null)
                 return HttpRouteResponse.NotFound.AsTask();
 
@@ -124,6 +126,8 @@ public static partial class WebServer
 
         private Task<HttpRouteResponse> HandleBackground(HttpListenerRequest request)
         {
+            if (!request.IsLocal)
+                return HttpRouteResponse.Forbidden.AsTask();
             if (string.IsNullOrWhiteSpace(picAddress))
                 return Task.FromResult(HttpRouteResponse.NotFound);
             return HttpRouteResponse

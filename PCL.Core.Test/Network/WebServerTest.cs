@@ -16,6 +16,10 @@ public class WebServerTest
         {
         }
 
+        public TestHttpServer(IPAddress[] listenAddr, string hostName) : base(listenAddr, 0, hostName)
+        {
+        }
+
         protected override void Init()
         {
             // 注册测试路由
@@ -76,6 +80,19 @@ public class WebServerTest
         
         server.Dispose();
         Console.WriteLine("Test complete.");
+    }
+
+    [TestMethod]
+    public async Task TestLocalhostPrefix()
+    {
+        using var server = new TestHttpServer([IPAddress.Loopback], "localhost");
+        server.Start();
+
+        using var client = new HttpClient();
+        using var response = await client.GetAsync($"http://localhost:{server.Port}/test");
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual("/test", await response.Content.ReadAsStringAsync());
     }
 
     public TestContext TestContext { get; set; }
