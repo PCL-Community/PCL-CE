@@ -126,6 +126,8 @@ public static partial class WebServer
 
         private Task<HttpRouteResponse> HandleBackground(HttpListenerRequest request)
         {
+            if (!request.IsLocal)
+                return HttpRouteResponse.Forbidden.AsTask();
             if (string.IsNullOrWhiteSpace(picAddress))
                 return Task.FromResult(HttpRouteResponse.NotFound);
             return HttpRouteResponse
