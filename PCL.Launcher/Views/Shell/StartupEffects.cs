@@ -12,6 +12,7 @@ using PCL.Core.UI.Dialogs;
 using PCL.Core.Utils.OS;
 using PCL.UI;
 using PCL.UI.Controls;
+using PlainToolkit.ObjectiveC.Runtime;
 
 namespace PCL.Views.Shell;
 
@@ -55,6 +56,12 @@ public sealed class StartupEffects(
 
     private void ApplyWindowOpacity()
     {
+        if (OperatingSystem.IsMacOS() && window.TryGetPlatformHandle()?.Handle is { } handle && handle != 0)
+        {
+            window.Opacity = 1d;
+            new ObjCObject(handle).SendMessage(ObjCSel.FromString("setAlphaValue:"), WindowTargetOpacity);
+            return;
+        }
         window.Opacity = WindowTargetOpacity;
     }
 
@@ -65,14 +72,14 @@ public sealed class StartupEffects(
         var target = WindowTargetOpacity;
         if (window.Content is not Control root)
         {
-            window.Opacity = target;
+            ApplyWindowOpacity();
             return;
         }
 
         root.Opacity = 1d;
         if (!AnimationService.IsEnabled || PlatformStartup.Shell.UsesNativeWindowAnimation)
         {
-            window.Opacity = target;
+            ApplyWindowOpacity();
             return;
         }
 

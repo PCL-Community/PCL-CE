@@ -209,6 +209,7 @@ public partial class MainWindow : Window
     {
         _useSystemWindowChrome = true;
         WindowDecorations = WindowDecorations.Full;
+        TransparencyLevelHint = [WindowTransparencyLevel.None];
         CanMaximize = false;
 
         ShadowHost.ShadowRadius = 0d;
