@@ -282,18 +282,21 @@ public static class LaunchLoginHelper
 
     public static string GetOnlineSkinAddress(McProfile profile)
     {
-        var cacheFolder = Path.Combine(LauncherPaths.Temp, "Cache", "Skin");
-        Directory.CreateDirectory(cacheFolder);
-        var cacheFile = Path.Combine(cacheFolder, LauncherCommon.GetHash(profile.Uuid + profile.ProfileType) + ".png");
-        if (File.Exists(cacheFile) && new FileInfo(cacheFile).Length > 0L)
-            return cacheFile;
-
         var baseUrl = profile.ProfileType switch
         {
             ProfileType.Authlib or ProfileType.YggdrasilConnect when !string.IsNullOrEmpty(profile.Server) =>
-                profile.Server.Replace("/authserver", "").TrimEnd('/') + "/sessionserver",
+                profile.Server.Trim().Replace("/authserver", "", StringComparison.OrdinalIgnoreCase).TrimEnd('/') + "/sessionserver",
             _ => "https://sessionserver.mojang.com"
         };
+        var cacheKey = profile.Uuid + profile.ProfileType;
+        if (profile.ProfileType is ProfileType.Authlib or ProfileType.YggdrasilConnect)
+            cacheKey += "|" + new Uri(baseUrl).AbsoluteUri;
+        var cacheFolder = Path.Combine(LauncherPaths.Temp, "Cache", "Skin");
+        Directory.CreateDirectory(cacheFolder);
+        var cacheFile = Path.Combine(cacheFolder, LauncherCommon.GetHash(cacheKey) + ".png");
+        if (File.Exists(cacheFile) && new FileInfo(cacheFile).Length > 0L)
+            return cacheFile;
+
         var url = $"{baseUrl.TrimEnd('/')}/session/minecraft/profile/{profile.Uuid}";
         var json = NetFacade.NetGetCodeByRequestRetry(url) as string
                    ?? throw new InvalidDataException("获取玩家档案失败");

@@ -47,15 +47,17 @@ public partial class PageLoginProfile : LoginPageBase
             var address = profile.ProfileType == ProfileType.Offline
                 ? LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid)
                 : await Task.Run(() => LaunchLoginHelper.GetOnlineSkinAddress(profile));
-            using var stream = address.StartsWith("avares://")
-                ? AssetLoader.Open(new Uri(address))
-                : File.OpenRead(address);
-            using var skin = new Bitmap(stream);
-            using var head = PageToolsTestViewModel.CreateHeadBitmap(skin, 64);
             var folder = Path.Combine(LauncherPaths.Temp, "Cache", "Skin", "Head");
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, LauncherCommon.GetHash(address) + ".png");
-            head.Save(path, PngBitmapEncoderOptions.Default);
+            var isAsset = address.StartsWith("avares://");
+            if (!File.Exists(path) || (!isAsset && File.GetLastWriteTimeUtc(path) < File.GetLastWriteTimeUtc(address)))
+            {
+                using var stream = isAsset ? AssetLoader.Open(new Uri(address)) : File.OpenRead(address);
+                using var skin = new Bitmap(stream);
+                using var head = PageToolsTestViewModel.CreateHeadBitmap(skin, 64);
+                head.Save(path, PngBitmapEncoderOptions.Default);
+            }
             listItem.Logo = path;
             listItem.SvgIcon = string.Empty;
         }
