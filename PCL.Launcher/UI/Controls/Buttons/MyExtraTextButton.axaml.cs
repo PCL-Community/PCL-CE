@@ -295,14 +295,15 @@ public partial class MyExtraTextButton : Grid
     }
 
     /// <summary>按当前悬停/禁用状态刷新底色。</summary>
-    public void RefreshColor(bool animate = true)
+    public void RefreshColor(bool animate = true, bool? isPointerOver = null)
     {
         if (!IsLoaded)
             return;
 
+        var hovered = isPointerOver ?? IsPointerOver;
         var key = !IsEnabled
             ? "ColorBrushGray4"
-            : IsPointerOver
+            : hovered
                 ? "ColorBrush4"
                 : "ColorBrush3";
 
@@ -311,7 +312,7 @@ public partial class MyExtraTextButton : Grid
             Border.BackgroundProperty,
             key,
             null,
-            !IsEnabled || IsPointerOver ? AnimationColorIn : AnimationColorOut,
+            !IsEnabled || hovered ? AnimationColorIn : AnimationColorOut,
             animate,
             ColorKey);
     }
@@ -339,6 +340,8 @@ public partial class MyExtraTextButton : Grid
         PerformClick();
         e.Handled = true;
         ExtraButtonInteraction.ReleaseScale(this, PanScale, ScaleKey);
+        if (!IsPointerOver)
+            RefreshColor(false, false);
     }
 
     /// <summary>执行点击语义；鼠标释放、键盘 Enter/Space 与自动化调用共用。</summary>
@@ -355,7 +358,8 @@ public partial class MyExtraTextButton : Grid
     private void _OnPointerExited(object? sender, PointerEventArgs e)
     {
         _isLeftMouseHeld = false;
-        ExtraButtonInteraction.OnPointerExited(this, PanScale, ScaleKey, () => RefreshColor());
+        ExtraButtonInteraction.ResetScale(this, PanScale, ScaleKey);
+        RefreshColor(true, false);
     }
 
     private void ExecuteCommand()
