@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using PCL.Core.App.Localization;
+using PCL.Core.UI.Hints;
 
 namespace PCL.UI.Controls;
 
@@ -113,12 +115,21 @@ internal static class ButtonAnimation
     private static readonly string[] SpinIcons =
         ["refresh-cw", "refresh-ccw", "rotate-cw", "rotate-ccw"];
 
+    private static readonly string[] RefreshIcons = ["refresh-cw", "refresh-ccw"];
+
     /// <summary>初始化/刷新类图标点击后转一圈（顺时针，<c>*-ccw</c> 逆时针）。</summary>
     internal static void AnimateSpin(Control icon, string name, string? svgIcon)
     {
         var iconName = svgIcon?.Split('/')[^1];
-        if (iconName is null || !SpinIcons.Contains(iconName) || !CanAnimate(icon))
+        if (iconName is null || !SpinIcons.Contains(iconName))
             return;
+
+        if (!CanAnimate(icon))
+        {
+            if (RefreshIcons.Contains(iconName))
+                HintService.Show(Hints.Success(Lang.Text("Event.Refresh.Success"), false));
+            return;
+        }
 
         if (icon.RenderTransform is RotateTransform rotate)
             rotate.Angle = 0d;
