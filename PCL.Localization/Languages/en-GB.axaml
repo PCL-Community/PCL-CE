@@ -1529,6 +1529,8 @@
 
     <!-- Launch.Account.LoginDialog -->
 
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserCompleted">The authorisation result has been sent to the launcher. You can close this page now.</sys:String>
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserInstructions">The Microsoft sign-in page has been opened in your browser. Please complete the login there.&#xA;&#xA;The launcher will continue automatically once you are done. If the page did not open or failed to load, click 'Reopen webpage'.</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.CopyCode">Copy code</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Init">Failed to initialise Microsoft login dialogue</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Load">Failed to load Microsoft login dialogue</sys:String>

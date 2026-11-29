@@ -128,7 +128,7 @@ public static partial class GameLaunch
                     new AuthenticationRequest
                     {
                         ForceRefresh = data.isForceRestarting,
-                        DeviceCodeHandler = LoginProfile.ShowDeviceCodeLoginAsync,
+                        AuthorizationPrompt = LoginProfile.AuthorizationPrompt,
                         RefreshFailureHandler = _ConfirmMicrosoftRefreshFailureAsync
                     },
                     existing,

@@ -1529,6 +1529,8 @@
 
     <!-- Launch.Account.LoginDialog -->
 
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserCompleted">授權結果已傳送至啟動器，現在可以關閉此頁面。</sys:String>
+    <sys:String x:Key="Launch.Account.LoginDialog.BrowserInstructions">已在瀏覽器中開啟 Microsoft 登入頁面，請在網頁中完成登入。&#xA;&#xA;登入完成後啟動器會自動繼續。如果網頁沒有開啟或載入失敗，請點擊 [重新開啟網頁]。</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.CopyCode">複製代號</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Init">微軟驗證對話方塊初始化失敗</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Error.Load">微軟驗證對話方塊載入失敗</sys:String>

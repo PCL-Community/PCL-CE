@@ -21,6 +21,8 @@ public sealed record AuthenticationRequest
     public bool ForceRefresh { get; init; }
     public bool ForceReselectProfile { get; init; }
     public Func<DeviceCodeAuthenticationContext, CancellationToken, Task<AuthorizeResult?>>? DeviceCodeHandler { get; init; }
+    /// <summary>浏览器授权（授权码 + PKCE）所需的界面，Microsoft 登录使用。</summary>
+    public IAuthorizationPrompt? AuthorizationPrompt { get; init; }
     public Func<Exception, CancellationToken, Task<bool>>? RefreshFailureHandler { get; init; }
     public Func<IReadOnlyList<AuthenticationCandidate>, CancellationToken, Task<AuthenticationCandidate?>>? ProfileSelector { get; init; }
 }
