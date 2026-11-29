@@ -111,7 +111,7 @@ public partial class PageLoginMsViewModel : ViewModelBase
                 }
             });
         }
-        catch (ThreadInterruptedException)
+        catch (Exception ex) when (ex is ThreadInterruptedException or OperationCanceledException)
         {
             if (!loginSucceeded && previousProfile is not null)
                 ProfileService.Select(previousProfile);
