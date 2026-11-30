@@ -176,7 +176,8 @@
                                      Grid.Column="1"
                                      MaxValue="30" />
                     </Grid>
-                    <Grid Height="28"
+                    <Grid x:Name="PanDebugLinuxProtocol"
+                          Height="28"
                           Margin="0,0,0,10"
                           ColumnDefinitions="Auto,*">
                         <TextBlock VerticalAlignment="Center"
@@ -184,8 +185,7 @@
                                    Text="{loc:Loc Setup.Misc.Debug.LinuxProtocol}" />
                         <ui:MyComboBox x:Name="ComboDebugLinuxProtocol"
                                        Grid.Column="1"
-                                       HorizontalAlignment="Stretch"
-                                       ToolTip.Tip="{loc:Loc Setup.Misc.Debug.LinuxProtocol.ToolTip}">
+                                       HorizontalAlignment="Stretch">
                             <ui:MyComboBoxItem x:Name="ComboDebugLinuxProtocolAuto"
                                                Content="{loc:Loc Setup.Misc.Debug.LinuxProtocol.Auto}"
                                                Tag="0"
