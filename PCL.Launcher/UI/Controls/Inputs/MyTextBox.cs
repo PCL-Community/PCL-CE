@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using FluentValidation;
@@ -51,6 +52,8 @@ public class MyTextBox : TextBox
     public int Uuid = InputTheme.NewUuid();
 
     private TextBlock? _errorText;
+    private ScrollViewer? _scrollViewer;
+    private double _wheelTarget;
     private bool _isErrorVisible;
     private bool _isTextChangedFromUser;
     private bool _isValidated = true;
@@ -81,6 +84,9 @@ public class MyTextBox : TextBox
 
         TextChanged += OnTextChanged;
 
+        // 隧道阶段处理滚轮，让多行文本框内部也走与页面一致的平滑滚动
+        AddHandler(PointerWheelChangedEvent, OnPreviewPointerWheel, RoutingStrategies.Tunnel);
+
         PointerEntered += (_, _) => RefreshColor();
         PointerExited += (_, _) => RefreshColor();
         GotFocus += (_, _) => RefreshColor();
@@ -104,6 +110,7 @@ public class MyTextBox : TextBox
     private string BackgroundColorKey => InputAnimation.Key("MyTextBox BackgroundColor", Uuid);
     private string TextColorKey => InputAnimation.Key("MyTextBox TextColor", Uuid);
     private string ErrorLayerKey => InputAnimation.Key("MyTextBox ErrorLayer", Uuid);
+    private string WheelScrollKey => InputAnimation.Key("MyTextBox WheelScroll", Uuid);
 
     // 自定义属性
 
@@ -178,11 +185,46 @@ public class MyTextBox : TextBox
     {
         base.OnApplyTemplate(e);
 
+        _scrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
+
         // 错误文本由 ControlTheme 的 PART_Error 承载：与输入区一同参与模板测量，
         // 高度在 0 与 21 之间切换，布局随模板自动更新。
         _errorText = e.NameScope.Find<TextBlock>("PART_Error");
         _isErrorVisible = false;
         UpdateErrorLayer(false);
+    }
+
+    private void OnPreviewPointerWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (e.Handled || e.Delta.Y == 0d || _scrollViewer is not { } viewer)
+            return;
+
+        var scale = MyScrollViewer.PreciseWheelScale;
+        var step = scale > 0d ? scale : 120d;
+        var from = AnimationService.IsAnimationRunning(WheelScrollKey) ? _wheelTarget : viewer.Offset.Y;
+        var maximum = Math.Max(0d, viewer.Extent.Height - viewer.Viewport.Height);
+        var target = Math.Clamp(from - e.Delta.Y * step, 0d, maximum);
+        if (Math.Abs(target - from) < 0.01d)
+            return;
+
+        e.Handled = true;
+
+        if (!InputAnimation.CanAnimate(this) || scale > 0d || Math.Abs(e.Delta.Y) < 0.5d)
+        {
+            AnimationService.CancelAnimationByName(WheelScrollKey);
+            viewer.Offset = new Vector(viewer.Offset.X, target);
+            return;
+        }
+
+        _wheelTarget = target;
+        AnimationService.Run(
+            new DoubleAnimation(
+                delta => viewer.Offset += new Vector(0d, delta),
+                target - viewer.Offset.Y,
+                300,
+                0,
+                new FluentEaseOut((EasePower)6)),
+            WheelScrollKey);
     }
 
     // 输入验证
@@ -484,7 +526,7 @@ public class MyTextBox : TextBox
 
     private void StopAnimations()
     {
-        InputAnimation.Stop(BorderColorKey, BackgroundColorKey, TextColorKey, ErrorLayerKey);
+        InputAnimation.Stop(BorderColorKey, BackgroundColorKey, TextColorKey, ErrorLayerKey, WheelScrollKey);
     }
 
     /// <summary>

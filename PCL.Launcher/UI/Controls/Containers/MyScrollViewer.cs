@@ -126,18 +126,17 @@ public class MyScrollViewer : ScrollViewer
 
     private void OnPreviewPointerWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (e.Delta.Y == 0d || Extent.Height - Viewport.Height <= 0d)
+        if (e.Handled || e.Delta.Y == 0d || Extent.Height - Viewport.Height <= 0d)
             return;
 
-        // 下拉框展开、多行文本框、复选框中不抢滚轮
+        // 下拉框展开、复选框中不抢滚轮
         if (e.Source is ComboBox { IsDropDownOpen: true }
             or ComboBoxItem
-            or CheckBox
-            or TextBox { AcceptsReturn: true })
+            or CheckBox)
             return;
 
-        // 内层 ScrollViewer 优先
-        if (IsInnerScrollSource(e.Source))
+        // 内层滚动容器还有滚动空间时交给它
+        if (IsInnerScrollSource(e.Source, e.Delta.Y))
             return;
 
         // macOS 触控板跟手滚动，保留系统惯性
@@ -234,6 +233,11 @@ public class MyScrollViewer : ScrollViewer
     private static IScrollGestureService _ScrollGestures =>
         ApplicationRuntime.GetService<IScrollGestureService>() ?? UnsupportedScrollGestureService.Instance;
 
+    internal static double PreciseWheelScale =>
+        _ScrollGestures.TryGetCurrent(out var gesture) && gesture.HasPreciseDeltas
+            ? _ScrollGestures.PreciseDeltaScale
+            : 0d;
+
     private void _OnScrollPhaseChanged(ScrollGestureInfo info)
     {
         if ((info.Phase & (ScrollGesturePhase.Ended | ScrollGesturePhase.Cancelled)) == 0
@@ -261,7 +265,7 @@ public class MyScrollViewer : ScrollViewer
         Offset = new Vector(Offset.X, offset);
     }
 
-    private bool IsInnerScrollSource(object? source)
+    private bool IsInnerScrollSource(object? source, double deltaY)
     {
         if (source is not Visual visual)
             return false;
@@ -270,11 +274,24 @@ public class MyScrollViewer : ScrollViewer
         {
             if (ReferenceEquals(ancestor, this))
                 return false;
-            if (ancestor is ScrollViewer)
-                return true;
+            if (ancestor is ScrollViewer inner)
+                return CanScrollVertically(inner, deltaY);
+            if (ancestor is TextBox box)
+                return CanScrollVertically(box.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(), deltaY);
         }
 
         return false;
+    }
+
+    private static bool CanScrollVertically(ScrollViewer? viewer, double deltaY)
+    {
+        if (viewer is null)
+            return false;
+
+        var offset = viewer is MyScrollViewer smooth ? smooth._realOffset : viewer.Offset.Y;
+        return deltaY < 0d
+            ? viewer.Extent.Height - viewer.Viewport.Height - offset > 0.5d
+            : offset > 0.5d;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
