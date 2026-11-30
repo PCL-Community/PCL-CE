@@ -8,7 +8,6 @@ namespace PCL.Navigation.Catalog;
 
 public sealed class DownloadPageModule : IPageModule
 {
-    /// <summary>「安装包」分组（版本列表与各加载器）的可见性。</summary>
     private static bool InstallVisible() =>
         HiddenFeatureState.ForceShow || !Config.Preference.Hide.DownloadInstall;
 
