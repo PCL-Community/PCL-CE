@@ -171,7 +171,8 @@ public static class PageRouter
         var route = WarmUpQueue.Dequeue();
         try
         {
-            if (PageRegistry.GetHost(route.Page) is { } host
+            if (route.Page != Current.Page && route.Page != PageIds.Tools
+                && PageRegistry.GetHost(route.Page) is { } host
                 && host.GetRight(route) is { } page
                 && !ReferenceEquals(page, _mountedRight))
                 _warmUpHost.Child = page;

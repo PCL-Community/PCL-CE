@@ -99,8 +99,8 @@ public partial class MainWindow : Window
         var effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
         Lifecycle.When(LifecycleState.WindowCreated, effects.Run);
 
-        if (AnimationService.IsEnabled)
-            AnimationService.Run(new ActionAnimation(PageRouter.WarmUpMainTabs, 1200));
+        DispatcherTimer.RunOnce(
+            PageRouter.WarmUpMainTabs, TimeSpan.FromMilliseconds(1200), DispatcherPriority.Background);
 
         try
         {
