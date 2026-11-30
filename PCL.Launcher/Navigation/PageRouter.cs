@@ -164,8 +164,14 @@ public static class PageRouter
 
     private static void DrainWarmUp()
     {
-        if (_warmUpHost is null || _isNavigating) return;
+        if (_warmUpHost is null) return;
         _warmUpHost.Child = null;
+        if (_isNavigating || AnimationService.IsAnimationRunning(TransitionAnimationKey))
+        {
+            DispatcherTimer.RunOnce(DrainWarmUp, TimeSpan.FromMilliseconds(200), DispatcherPriority.Background);
+            return;
+        }
+
         if (WarmUpQueue.Count == 0) return;
 
         var route = WarmUpQueue.Dequeue();
