@@ -53,12 +53,11 @@ public partial class PageSetupLauncherMisc : MyPageRight, ISetupResetPage
         var supportsProtocol = ApplicationRuntime.Current.Platform.Capabilities
             .SupportsDisplayProtocolSelection;
         ComboDebugLinuxProtocol.IsEnabled = supportsProtocol;
-        ComboDebugLinuxProtocol.SetLocalizedValue(
-            ToolTip.TipProperty,
-            supportsProtocol
-                ? "Setup.Misc.Debug.LinuxProtocol.ToolTip"
-                : "Setup.Misc.Debug.LinuxProtocol.OnlyLinux");
-        ToolTip.SetShowOnDisabled(ComboDebugLinuxProtocol, true);
+        Control protocolTipHost =
+            supportsProtocol ? ComboDebugLinuxProtocol : PanDebugLinuxProtocol;
+        protocolTipHost.SetLocalizedValue(ToolTip.TipProperty, supportsProtocol
+            ? "Setup.Misc.Debug.LinuxProtocol.ToolTip"
+            : "Setup.Misc.Debug.LinuxProtocol.OnlyLinux");
         ComboDebugLinuxProtocol.SelectionChanged += (_, _) =>
         {
             if (_reloading) return;

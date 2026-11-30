@@ -108,12 +108,8 @@ public sealed class Tooltip
             RoutingStrategies.Tunnel | RoutingStrategies.Bubble,
             true);
         _cursorSubscription = InputElement.PointerMovedEvent.AddClassHandler<InputElement>(
-            (sender, e) =>
-            {
-                _cursorOwner = sender;
-                _cursorPoint = e.GetPosition(sender);
-            },
-            RoutingStrategies.Tunnel | RoutingStrategies.Bubble,
+            _OnPointerMoved,
+            RoutingStrategies.Tunnel,
             true);
 
         if (Application.Current is { } application)
@@ -197,7 +193,6 @@ public sealed class Tooltip
         if (GetFollowCursor(target))
             _ApplyFollowPlacement(_CursorFor(target));
 
-        target.PointerMoved += _OnTargetPointerMoved;
         target.PointerExited += _OnTargetPointerExited;
         target.DetachedFromVisualTree += _OnTargetDetached;
         target.PointerCaptureLost += _OnTargetCaptureLost;
@@ -377,13 +372,19 @@ public sealed class Tooltip
         };
     }
 
-    private static void _OnTargetPointerMoved(object? sender, PointerEventArgs e)
+    private static void _OnPointerMoved(InputElement sender, PointerEventArgs e)
     {
-        if (_closing || _flyout is not { IsOpen: true } || _shell is null || _target is null)
-            return;
-        if (!GetFollowCursor(_target)) return;
+        if (e.Source is { } source && !ReferenceEquals(sender, source)) return;
 
-        _ApplyFollowPlacement(e.GetPosition(_target));
+        _cursorOwner = sender;
+        _cursorPoint = e.GetPosition(sender);
+        if (_target is not { } target || _closing || _flyout is not { IsOpen: true }) return;
+
+        if (sender.TranslatePoint(_cursorPoint, target) is not { } point) return;
+        if (!new Rect(target.Bounds.Size).Contains(point))
+            _WindDown();
+        else if (GetFollowCursor(target))
+            _ApplyFollowPlacement(point);
     }
 
     private static void _OnFlyoutOpened(object? sender, EventArgs e)
@@ -470,7 +471,6 @@ public sealed class Tooltip
     {
         if (_target is null) return;
 
-        _target.PointerMoved -= _OnTargetPointerMoved;
         _target.PointerExited -= _OnTargetPointerExited;
         _target.DetachedFromVisualTree -= _OnTargetDetached;
         _target.PointerCaptureLost -= _OnTargetCaptureLost;
