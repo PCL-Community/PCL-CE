@@ -244,7 +244,7 @@ public partial class PageInstanceCompResource
     public override void OnNavigatedFrom()
     {
         _searchTimer.Stop();
-        _swipeSelector.Cancel();
+        UpdateSelection(ViewModel.ClearSelection);
     }
 
     public void Refresh()
