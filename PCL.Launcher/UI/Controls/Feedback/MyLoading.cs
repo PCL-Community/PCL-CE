@@ -644,7 +644,7 @@ public class MyLoading : Grid
             var brush = InnerState == LoadingState.Error
                 ? FeedbackTheme.GetBrush(this, "ColorBrushError", Brushes.Red)
                 : FeedbackTheme.GetBrush(this, "ColorBrush3", Brushes.DodgerBlue);
-            _foregroundBrush = brush as SolidColorBrush ?? new SolidColorBrush(Colors.Black);
+            _foregroundBrush = brush as SolidColorBrush ?? new SolidColorBrush((brush as ISolidColorBrush)?.Color ?? Colors.Black);
 
             // 只有画刷真的变化时才写自身属性，避免触发多余的属性变更与重入
             if (!ReferenceEquals(Foreground, _foregroundBrush))
