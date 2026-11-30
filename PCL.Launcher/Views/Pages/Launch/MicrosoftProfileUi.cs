@@ -1,5 +1,7 @@
 using System.Net;
+using Avalonia;
 using Avalonia.Media.Imaging;
+using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Profile;
@@ -92,19 +94,24 @@ public static class MicrosoftProfileUi
 
             HintService.Show(Hints.Info(Lang.Text("Launch.Skin.Cape.FetchingList")));
             var capes = await MicrosoftAccountService.GetCapesAsync(current).ConfigureAwait(true);
+            var capeFronts = await Task
+                .WhenAll(capes.Select(cape => GetCapeFrontAsync(cape.Url, cape.Alias)))
+                .ConfigureAwait(true);
 
             List<DialogOption> options =
             [
                 new()
                 {
                     Text = Lang.Text("Launch.Skin.Cape.None"),
+                    Description = "Null",
                     IsChecked = capes.All(cape => !cape.IsActive),
                     Tag = null
                 },
-                .. capes.Select(cape => new DialogOption
+                .. capes.Select((cape, index) => new DialogOption
                 {
                     Text = MySkinViewModel.GetCapeDisplayName(cape.Alias),
-                    Image = cape.Url,
+                    Description = cape.Alias,
+                    Image = capeFronts[index],
                     ImageScale = 0.8d,
                     IsChecked = cape.IsActive,
                     Tag = cape.Id
@@ -145,6 +152,56 @@ public static class MicrosoftProfileUi
         finally
         {
             CapeGate.Release();
+        }
+    }
+
+    private static async Task<string?> GetCapeFrontAsync(string? url, string alias)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+
+        var directory = Path.Combine(Paths.Temp, "Cache", "Capes");
+        var frontPath = Path.Combine(directory, $"{alias}-front.png");
+        try
+        {
+            using var cached = ReadCapeCache(frontPath);
+            if (cached?.PixelSize is { Width: 12, Height: 17 })
+                return frontPath;
+
+            using var texture = ReadCapeCache(MyImage.GetTempPath(url))
+                ?? new Bitmap(await MyImage.DownloadImageAsync(url)
+                    .WaitAsync(TimeSpan.FromSeconds(3))
+                    .ConfigureAwait(true));
+            using var front = new RenderTargetBitmap(new PixelSize(12, 17));
+            using (var context = front.CreateDrawingContext())
+            {
+                context.DrawImage(
+                    texture,
+                    new Rect(1d, 0d, 10d, 17d),
+                    new Rect(1d, 0d, 10d, 17d));
+            }
+
+            Directory.CreateDirectory(directory);
+            front.Save(frontPath, PngBitmapEncoderOptions.Default);
+            return frontPath;
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Debug(ex, "Launch", $"提取披风正面视图失败：{alias}");
+            return null;
+        }
+    }
+
+    private static Bitmap? ReadCapeCache(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            return new Bitmap(path);
+        }
+        catch (ArgumentException)
+        {
+            File.Delete(path);
+            return null;
         }
     }
 
