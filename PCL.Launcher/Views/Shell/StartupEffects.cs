@@ -5,11 +5,14 @@ using Avalonia.Media;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
+using PCL.Core.App.Media;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
 using PCL.Core.UI.Background;
 using PCL.Core.UI.Dialogs;
+using PCL.Core.UI.Game;
 using PCL.Core.Utils.OS;
+using PCL.Navigation;
 using PCL.UI;
 using PCL.UI.Controls;
 using PlainToolkit.ObjectiveC.Runtime;
@@ -35,6 +38,8 @@ public sealed class StartupEffects(
         try
         {
             UiLogBridge.Install();
+            GameWatcherUiService.ShutdownButtonRefreshRequested +=
+                extraButtons.RefreshShutdownButton;
             GameFolders.ApplySelectedFolder(States.Game.SelectedFolder);
             LauncherCommon.ModeDebug = Config.Debug.Enabled;
             PrepareWindowAnimation();
