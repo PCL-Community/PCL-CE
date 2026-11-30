@@ -163,19 +163,14 @@ public static class MicrosoftProfileUi
         var frontPath = Path.Combine(directory, $"{alias}-front.png");
         try
         {
-            if (File.Exists(frontPath))
-            {
-                using var cached = new Bitmap(frontPath);
-                if (cached.PixelSize is { Width: 12, Height: 17 })
-                    return frontPath;
-            }
+            using var cached = ReadCapeCache(frontPath);
+            if (cached?.PixelSize is { Width: 12, Height: 17 })
+                return frontPath;
 
-            var source = MyImage.GetTempPath(url);
-            if (!File.Exists(source))
-                source = await MyImage.DownloadImageAsync(url).ConfigureAwait(true);
-            if (string.IsNullOrEmpty(source) || !File.Exists(source)) return null;
-
-            using var texture = new Bitmap(source);
+            using var texture = ReadCapeCache(MyImage.GetTempPath(url))
+                ?? new Bitmap(await MyImage.DownloadImageAsync(url)
+                    .WaitAsync(TimeSpan.FromSeconds(3))
+                    .ConfigureAwait(true));
             using var front = new RenderTargetBitmap(new PixelSize(12, 17));
             using (var context = front.CreateDrawingContext())
             {
@@ -192,6 +187,20 @@ public static class MicrosoftProfileUi
         catch (Exception ex)
         {
             LogWrapper.Debug(ex, "Launch", $"提取披风正面视图失败：{alias}");
+            return null;
+        }
+    }
+
+    private static Bitmap? ReadCapeCache(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            return new Bitmap(path);
+        }
+        catch (ArgumentException)
+        {
+            File.Delete(path);
             return null;
         }
     }
