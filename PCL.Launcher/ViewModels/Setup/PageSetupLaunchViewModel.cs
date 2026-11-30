@@ -49,7 +49,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
         0,
         1);
 
-    [ObservableProperty] private int _msAuthTypeIndex = Math.Max(0, Config.Launch.LoginMsAuthType);
+    [ObservableProperty] private int _msAuthTypeIndex = Math.Max(0, (int)Config.Launch.MsLoginMethod);
 
     [ObservableProperty] private bool _noJavaw = Config.Launch.NoJavaw;
 
@@ -157,7 +157,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             WindowTypeIndex = Math.Clamp((int)Config.Launch.GameWindowMode, 0, 4);
             WindowWidthText = Config.Launch.GameWindowWidth.ToString();
             WindowHeightText = Config.Launch.GameWindowHeight.ToString();
-            MsAuthTypeIndex = Math.Clamp(Config.Launch.LoginMsAuthType, 0, 1);
+            MsAuthTypeIndex = Math.Clamp((int)Config.Launch.MsLoginMethod, 0, 1);
             PreferredIpStackIndex = Math.Clamp((int)Config.Launch.PreferredIpStack, 0, 2);
             RendererIndex = Math.Clamp(Config.Launch.Renderer, 0, 3);
             JvmArgsText = Config.Launch.JvmArgs;
@@ -463,7 +463,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
 
     partial void OnMsAuthTypeIndexChanged(int value)
     {
-        if (!_reloading && value >= 0) Config.Launch.LoginMsAuthType = value;
+        if (!_reloading && value >= 0) Config.Launch.MsLoginMethod = (MicrosoftLoginMethod)value;
     }
 
     partial void OnPreferredIpStackIndexChanged(int value)

@@ -565,7 +565,7 @@ public partial class PageToolsTestViewModel : ViewModelBase
         }
     }
 
-    private static RenderTargetBitmap CreateHeadBitmap(Bitmap skin, int headSize)
+    internal static RenderTargetBitmap CreateHeadBitmap(Bitmap skin, int headSize)
     {
         var scale = Math.Max(1, skin.PixelSize.Width / 64);
         var faceRect = new Rect(8 * scale, 8 * scale, 8 * scale, 8 * scale);

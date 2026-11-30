@@ -20,7 +20,7 @@ public partial class PageLoginProfileViewModel : ViewModelBase
 
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
 
-    [ObservableProperty] public partial bool ShowSelectHint { get; set; } = true;
+    [ObservableProperty] public partial bool ShowSelectHint { get; set; }
 
     [ObservableProperty] public partial bool ShowCreateHint { get; set; }
 
@@ -39,13 +39,15 @@ public partial class PageLoginProfileViewModel : ViewModelBase
     public async Task ReloadAsync()
     {
         LauncherCommon.Log("[Profile] 刷新档案列表");
-        var profiles = await RunAsync(ct => Task.Run(
-            () =>
-            {
-                ProfileService.Load();
-                return ProfileService.Profiles.ToList();
-            },
-            ct));
+        var profiles = await RunAsync(ct => ProfileService.IsLoaded
+            ? Task.FromResult(ProfileService.Profiles.ToList())
+            : Task.Run(
+                () =>
+                {
+                    ProfileService.Load();
+                    return ProfileService.Profiles.ToList();
+                },
+                ct));
         if (profiles is null)
             return;
 
@@ -67,7 +69,7 @@ public partial class PageLoginProfileViewModel : ViewModelBase
         finally
         {
             var isEmpty = Profiles.Count == 0;
-            ShowSelectHint = !isEmpty;
+            ShowSelectHint = !isEmpty && !States.Hint.LaunchWithProfile;
             ShowMicrosoftHint = isEmpty;
             ShowCreateHint = isEmpty;
             if (isEmpty)

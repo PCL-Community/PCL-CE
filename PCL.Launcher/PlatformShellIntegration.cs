@@ -67,13 +67,14 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
 
     private static readonly ObjCSel _InitWithIdentifier = ObjCSel.FromString("initWithIdentifier:");
     private static readonly ObjCSel _SetAnimationBehavior = ObjCSel.FromString("setAnimationBehavior:");
+    private static readonly ObjCSel _SetOpaque = ObjCSel.FromString("setOpaque:");
     private static readonly ObjCSel _SetToolbar = ObjCSel.FromString("setToolbar:");
     private static readonly ObjCSel _SetToolbarStyle = ObjCSel.FromString("setToolbarStyle:");
     private static readonly ObjCSel _SetTitlebarSeparatorStyle = ObjCSel.FromString("setTitlebarSeparatorStyle:");
 
     private const nint DocumentWindowAnimationBehavior = 3;
     private const nint AutomaticToolbarStyle = 0;
-    private const nint UnifiedToolbarStyle = 4;
+    private const nint UnifiedCompactToolbarStyle = 4;
     private const nint AutomaticTitlebarSeparator = 0;
     private const nint NoTitlebarSeparator = 1;
     private const double UnifiedTitleBarHeight = 50d;
@@ -94,11 +95,11 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
     public void OnWindowCreating(Window window)
     {
         if (window.TryGetPlatformHandle()?.Handle is { } handle && handle != 0)
-            new ObjCObject(handle).SendMessage(_SetAnimationBehavior, DocumentWindowAnimationBehavior);
-    }
-
-    public void OnWindowCreated(Window window)
-    {
+        {
+            var nsWindow = new ObjCObject(handle);
+            nsWindow.SendMessage(_SetAnimationBehavior, DocumentWindowAnimationBehavior);
+            nsWindow.SendMessage(_SetOpaque, (byte)1);
+        }
         if (window is MainWindow mainWindow)
         {
             mainWindow.UseSystemWindowChrome();
@@ -114,7 +115,10 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
             Config.Preference.MacTitleBarStyleConfig.Observe(observer);
             mainWindow.Closed += (_, _) => Config.Preference.MacTitleBarStyleConfig.Unobserve(observer);
         }
+    }
 
+    public void OnWindowCreated(Window window)
+    {
         _AttachMenus(window);
     }
 
@@ -139,7 +143,7 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
 
         window.Height = height;
         window.ApplyExtendedTitleBarLayout(unified ? UnifiedTitleBarLeadingInset : 0d);
-        captionButtons.ScheduleUpdate();
+        captionButtons.UpdateLayout();
     }
 
     private static void _AttachUnifiedToolbar(Window window)
@@ -163,7 +167,7 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
             if (!identifier.IsNull) new ObjCObject(identifier.Value).SendMessage(Release);
         }
 
-        nsWindow.SendMessage(_SetToolbarStyle, UnifiedToolbarStyle);
+        nsWindow.SendMessage(_SetToolbarStyle, UnifiedCompactToolbarStyle);
         nsWindow.SendMessage(_SetTitlebarSeparatorStyle, NoTitlebarSeparator);
     }
 

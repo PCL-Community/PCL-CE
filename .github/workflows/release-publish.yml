@@ -60,6 +60,7 @@ jobs:
       runner: ${{ matrix.runner }}
       version: ${{ inputs.version }}
       include_secrets: true
+      include_apple_signing: true
     secrets: inherit
 
   changelog:

@@ -1,3 +1,4 @@
+using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.IdentityModel;
@@ -120,6 +121,7 @@ public static partial class GameLaunch
         Loading.LoaderTask<McLoginMs, McLoginResult> data,
         McProfile? existing)
     {
+        var useDeviceCode = Config.Launch.MsLoginMethod == MicrosoftLoginMethod.DeviceCode;
         try
         {
             return ProfileService
@@ -128,7 +130,8 @@ public static partial class GameLaunch
                     new AuthenticationRequest
                     {
                         ForceRefresh = data.isForceRestarting,
-                        DeviceCodeHandler = LoginProfile.ShowDeviceCodeLoginAsync,
+                        AuthorizationPrompt = useDeviceCode ? null : LoginProfile.AuthorizationPrompt,
+                        DeviceCodeHandler = useDeviceCode ? LoginProfile.ShowDeviceCodeLoginAsync : null,
                         RefreshFailureHandler = _ConfirmMicrosoftRefreshFailureAsync
                     },
                     existing,

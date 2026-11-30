@@ -33,7 +33,6 @@ public partial class PageToolsGameLink : MyPageRight
     private readonly MyIconTextButton _btnFinishExit;
     private readonly MyButton _btnInputPort;
     private readonly MyButton _btnJoin;
-    private readonly MyIconButton _btnLoadCancel;
     private readonly MyButton _btnPasteCode;
     private readonly MyButton _btnRefreshWorlds;
     private readonly MyHint _hintAnnounce;
@@ -49,7 +48,6 @@ public partial class PageToolsGameLink : MyPageRight
 
         _load = this.FindControl<MyLoading>("Load")!;
         _hintAnnounce = this.FindControl<MyHint>("HintAnnounce")!;
-        _btnLoadCancel = this.FindControl<MyIconButton>("BtnLoadCancel")!;
         _txtJoinCode = this.FindControl<MyTextBox>("TxtJoinCode")!;
         _btnCreate = this.FindControl<MyButton>("BtnCreate")!;
         _btnJoin = this.FindControl<MyButton>("BtnJoin")!;
@@ -88,7 +86,6 @@ public partial class PageToolsGameLink : MyPageRight
         _btnPasteCode.Click += (_, _) => _ = _PasteLobbyCodeAsync();
         _btnEulaAgree.Click += (_, _) => ViewModel.AgreeEula();
         _btnEulaStop.Click += (_, _) => _ = ViewModel.RevokeEulaAsync();
-        _btnLoadCancel.Click += (_, _) => _ = ViewModel.CancelLoadAsync();
         _btnFinishCopy.Click += (_, _) => _ = _CopyLobbyCodeAsync();
         _btnFinishCopyIp.Click += (_, _) => _ = _ShowCopyIpDialogAsync();
         _btnFinishExit.Click += (_, _) => _ = ViewModel.LeaveLobbyAsync();

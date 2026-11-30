@@ -406,10 +406,10 @@ public sealed class Tooltip
     private static Point _CursorFor(Control target)
     {
         if (_cursorOwner is Visual owner
-            && (ReferenceEquals(owner, target) || target.IsVisualAncestorOf(owner)))
-            return _cursorPoint;
+            && owner.TranslatePoint(_cursorPoint, target) is { } point)
+            return point;
 
-        return target.Bounds.Center;
+        return new Rect(target.Bounds.Size).Center;
     }
 
     private static void _OnTargetPointerExited(object? sender, PointerEventArgs e)
