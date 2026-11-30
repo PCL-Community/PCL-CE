@@ -926,6 +926,10 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             ]);
 
         AddHideGroup(
+            "Setup.Ui.FeatureHide.SubDownload", false,
+            [new HideCheckDefinition("UiHiddenDownloadInstall", "Setup.Ui.FeatureHide.Item.Installation")]);
+
+        AddHideGroup(
             "Setup.Ui.FeatureHide.SpecificFeature",
             false,
             [

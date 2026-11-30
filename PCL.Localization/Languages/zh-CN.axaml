@@ -3241,6 +3241,7 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.SubInstance">子页面 实例设置</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubSetup">子页面 设置</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubTools">子页面 工具</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.SubDownload">子页面 下载</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TemporaryHint">按 F12 即可暂时关闭功能隐藏设置。千万别忘了，要不然设置就改不回来了……</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Title">功能隐藏</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TitleTemporarilyDisabled">功能隐藏（已暂时关闭，按 F12 以重新启用）</sys:String>
@@ -3258,6 +3259,7 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.GameManage">管理</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect">实例管理</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect.ToolTip">隐藏启动按钮下方的实例选择与实例设置入口。</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.Item.Installation">安装包</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Java">Java</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Language">语言</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Launch">启动</sys:String>

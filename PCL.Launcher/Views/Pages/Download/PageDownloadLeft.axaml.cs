@@ -4,6 +4,7 @@ using PCL.Core.UI.Hints;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Navigation;
+using PCL.Views.Shell;
 
 namespace PCL.Views.Pages.Download;
 
@@ -22,6 +23,7 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
         InitializeComponent();
         AnimatedControl = PanItem;
         BuildItems();
+        HiddenFeatureState.Changed += OnHiddenStateChanged;
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)
@@ -77,7 +79,7 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
         var result = PageNavigationListBuilder.Build(
             Page,
             PanItem,
-            true,
+            HiddenFeatureState.ForceShow,
             sub =>
             {
                 if (_isSynchronizing)
@@ -99,6 +101,16 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
                 if (_current == SubPageIds.DownloadInstall && install.Checked)
                     InstallItemReselected?.Invoke();
             };
+    }
+
+    private void OnHiddenStateChanged()
+    {
+        BuildItems();
+        var normalized = Page.NormalizeSubPage(_current);
+        if (normalized != _current && PageRouter.Current.Page == PageIds.Download)
+            PageRouter.Navigate(PageIds.Download, normalized);
+        else
+            Select(normalized);
     }
 
     private void OnRefreshClicked(SubPageId subPage)
