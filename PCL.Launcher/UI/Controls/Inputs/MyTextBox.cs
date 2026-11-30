@@ -53,6 +53,7 @@ public class MyTextBox : TextBox
 
     private TextBlock? _errorText;
     private ScrollViewer? _scrollViewer;
+    private double _wheelTarget;
     private bool _isErrorVisible;
     private bool _isTextChangedFromUser;
     private bool _isValidated = true;
@@ -109,6 +110,7 @@ public class MyTextBox : TextBox
     private string BackgroundColorKey => InputAnimation.Key("MyTextBox BackgroundColor", Uuid);
     private string TextColorKey => InputAnimation.Key("MyTextBox TextColor", Uuid);
     private string ErrorLayerKey => InputAnimation.Key("MyTextBox ErrorLayer", Uuid);
+    private string WheelScrollKey => InputAnimation.Key("MyTextBox WheelScroll", Uuid);
 
     // 自定义属性
 
@@ -197,18 +199,29 @@ public class MyTextBox : TextBox
         if (e.Handled || e.Delta.Y == 0d || _scrollViewer is not { } viewer)
             return;
 
+        var from = AnimationService.IsAnimationRunning(WheelScrollKey) ? _wheelTarget : viewer.Offset.Y;
         var maximum = Math.Max(0d, viewer.Extent.Height - viewer.Viewport.Height);
-        var delta = Math.Clamp(-e.Delta.Y * 50d, -viewer.Offset.Y, maximum - viewer.Offset.Y);
-        if (delta == 0d)
+        var target = Math.Clamp(from - e.Delta.Y * 120d, 0d, maximum);
+        if (Math.Abs(target - from) < 0.01d)
             return;
 
         e.Handled = true;
 
-        if (!InputAnimation.CanAnimate(this) || Math.Abs(e.Delta.Y) < 0.5d)
-            viewer.Offset += new Vector(0d, delta);
-        else
-            AnimationService.Run(new DoubleAnimation(
-                d => viewer.Offset += new Vector(0d, d), delta, 300, 0, new FluentEaseOut((EasePower)6)));
+        if (!InputAnimation.CanAnimate(this) || MyScrollViewer.IsPreciseWheel || Math.Abs(e.Delta.Y) < 0.5d)
+        {
+            viewer.Offset = new Vector(viewer.Offset.X, target);
+            return;
+        }
+
+        _wheelTarget = target;
+        AnimationService.Run(
+            new DoubleAnimation(
+                delta => viewer.Offset += new Vector(0d, delta),
+                target - viewer.Offset.Y,
+                300,
+                0,
+                new FluentEaseOut((EasePower)6)),
+            WheelScrollKey);
     }
 
     // 输入验证
@@ -510,7 +523,7 @@ public class MyTextBox : TextBox
 
     private void StopAnimations()
     {
-        InputAnimation.Stop(BorderColorKey, BackgroundColorKey, TextColorKey, ErrorLayerKey);
+        InputAnimation.Stop(BorderColorKey, BackgroundColorKey, TextColorKey, ErrorLayerKey, WheelScrollKey);
     }
 
     /// <summary>
