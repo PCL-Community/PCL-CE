@@ -23,7 +23,14 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
         InitializeComponent();
         AnimatedControl = PanItem;
         BuildItems();
-        HiddenFeatureState.Changed += OnHiddenStateChanged;
+        AttachedToVisualTree += (_, _) =>
+        {
+            HiddenFeatureState.Changed -= OnHiddenStateChanged;
+            HiddenFeatureState.Changed += OnHiddenStateChanged;
+            OnHiddenStateChanged();
+        };
+        DetachedFromVisualTree += (_, _) =>
+            HiddenFeatureState.Changed -= OnHiddenStateChanged;
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)
