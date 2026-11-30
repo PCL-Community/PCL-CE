@@ -58,6 +58,10 @@
                                         IsVisible="False" />
                         <ContentControl x:Name="PageRightHost"
                                         Grid.Column="1" />
+                        <Border x:Name="PageWarmUpHost"
+                                Grid.Column="1"
+                                Opacity="0"
+                                IsHitTestVisible="False" />
                     </Grid>
                     <Grid x:Name="PanHintAnchor"
                           Grid.RowSpan="2"

@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
+using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Background;
 using PCL.Navigation;
 using PCL.UI;
@@ -52,7 +53,7 @@ public partial class MainWindow : Window
         _ = new KeyboardHandler(this, PageLeftHost);
         _ = new ExitFlow(this);
 
-        PageRouter.Attach(PageLeftHost, PageRightHost);
+        PageRouter.Attach(PageLeftHost, PageRightHost, PageWarmUpHost);
         PreloadLaunchPage();
         PageRouter.Navigated += OnNavigated;
         PageRouter.PageHostSwapped += OnPageHostSwapped;
@@ -97,6 +98,9 @@ public partial class MainWindow : Window
 
         var effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
         Lifecycle.When(LifecycleState.WindowCreated, effects.Run);
+
+        if (AnimationService.IsEnabled)
+            AnimationService.Run(new ActionAnimation(PageRouter.WarmUpMainTabs, 1200));
 
         try
         {
