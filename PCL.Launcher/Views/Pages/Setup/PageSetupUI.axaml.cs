@@ -228,6 +228,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         };
         BtnCustomTutorial.Click += (_, _) =>
             Basics.OpenPath("https://docs.pclc.cc/ce/customization/xaml-format");
+        BtnCustomFolder.Click += (_, _) => OpenFolder(Paths.Data);
 
         BuildHideGrid();
         BuildThemeColorItems();
