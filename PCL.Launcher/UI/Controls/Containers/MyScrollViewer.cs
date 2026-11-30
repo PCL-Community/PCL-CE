@@ -233,8 +233,10 @@ public class MyScrollViewer : ScrollViewer
     private static IScrollGestureService _ScrollGestures =>
         ApplicationRuntime.GetService<IScrollGestureService>() ?? UnsupportedScrollGestureService.Instance;
 
-    internal static bool IsPreciseWheel =>
-        _ScrollGestures.TryGetCurrent(out var gesture) && gesture.HasPreciseDeltas;
+    internal static double PreciseWheelScale =>
+        _ScrollGestures.TryGetCurrent(out var gesture) && gesture.HasPreciseDeltas
+            ? _ScrollGestures.PreciseDeltaScale
+            : 0d;
 
     private void _OnScrollPhaseChanged(ScrollGestureInfo info)
     {

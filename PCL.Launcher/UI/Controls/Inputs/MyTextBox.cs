@@ -199,16 +199,19 @@ public class MyTextBox : TextBox
         if (e.Handled || e.Delta.Y == 0d || _scrollViewer is not { } viewer)
             return;
 
+        var scale = MyScrollViewer.PreciseWheelScale;
+        var step = scale > 0d ? scale : 120d;
         var from = AnimationService.IsAnimationRunning(WheelScrollKey) ? _wheelTarget : viewer.Offset.Y;
         var maximum = Math.Max(0d, viewer.Extent.Height - viewer.Viewport.Height);
-        var target = Math.Clamp(from - e.Delta.Y * 120d, 0d, maximum);
+        var target = Math.Clamp(from - e.Delta.Y * step, 0d, maximum);
         if (Math.Abs(target - from) < 0.01d)
             return;
 
         e.Handled = true;
 
-        if (!InputAnimation.CanAnimate(this) || MyScrollViewer.IsPreciseWheel || Math.Abs(e.Delta.Y) < 0.5d)
+        if (!InputAnimation.CanAnimate(this) || scale > 0d || Math.Abs(e.Delta.Y) < 0.5d)
         {
+            AnimationService.CancelAnimationByName(WheelScrollKey);
             viewer.Offset = new Vector(viewer.Offset.X, target);
             return;
         }
