@@ -3075,6 +3075,10 @@
     <sys:String x:Key="Setup.Misc.System.ImportSettings.SelectTitle">選擇設定檔</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Message">設定匯入成功！請重啟 PCL CE 以應用設定……</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Restart">重啟</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints">重置提示狀態</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Title">重置確認</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Message">是否要重置提示狀態？該操作會重新啟動 PCL 且無法復原。</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Confirm">確定並重新啟動</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines">即時日誌行數</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.ToolTip">即時日誌功能中最大顯示行數，超過該值會自動刪除舊的日誌。</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.Unlimited">無限制</sys:String>

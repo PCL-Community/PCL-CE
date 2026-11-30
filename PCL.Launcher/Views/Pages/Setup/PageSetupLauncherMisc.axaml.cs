@@ -102,6 +102,7 @@ public partial class PageSetupLauncherMisc : MyPageRight, ISetupResetPage
         BtnSystemSettingExp.Click += (_, _) => ExportSettings();
         BtnSystemSettingImp.Click += async (_, _) => await ImportSettingsAsync();
         BtnSystemStopUsingPclCe.Click += async (_, _) => await StopUsingPclCeAsync();
+        BtnSystemResetHints.Click += async (_, _) => await ResetHintsAsync();
 
         Loaded += (_, _) =>
         {
@@ -132,6 +133,32 @@ public partial class PageSetupLauncherMisc : MyPageRight, ISetupResetPage
         }
 
         Reload();
+    }
+
+    private static async Task ResetHintsAsync()
+    {
+        try
+        {
+            var result = await DialogService.Instance.ShowAsync(
+                new TextDialogRequest
+                {
+                    Title = Lang.Text("Setup.Misc.System.ResetHints.Title"),
+                    Content = Lang.Text("Setup.Misc.System.ResetHints.Message"),
+                    Buttons = DialogButtons.Create(
+                        "Setup.Misc.System.ResetHints.Confirm",
+                        "Common.Action.Cancel"),
+                    IsWarn = true
+                });
+            if (!result.IsConfirmed) return;
+
+            States.Hint.Reset();
+            UiInteraction.Restart();
+        }
+        catch (Exception ex)
+        {
+            var message = Lang.Text("Setup.Error.OperationFailed");
+            LauncherCommon.Log(ex, message, LauncherLogLevel.Msgbox, userSummary: message);
+        }
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)

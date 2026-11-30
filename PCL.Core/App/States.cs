@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using PCL.Core.App.Configuration;
 
@@ -20,10 +21,26 @@ public static partial class States
     [AnyConfigItem<Dictionary<string, string>>("CustomVariables", ConfigSource.Local)] public static partial Dictionary<string, string> CustomVariables { get; set; }
 
     /// <summary>
+    /// 已显示的公告。
+    /// </summary>
+    [ConfigItem<string>("SystemSystemAnnouncement", "")] public static partial string ShowedAnnouncements { get; set; }
+
+    /// <summary>
     /// 提示状态。
     /// </summary>
     [ConfigGroup("Hint")] partial class HintStatesGroup
     {
+        /// <summary>
+        /// 已显示的公告。仅为保持 <c>States.Hint.ShowedAnnouncements</c> 的向后兼容而保留，
+        /// 不属于可重置的提示状态，请改用 <see cref="States.ShowedAnnouncements" />。
+        /// </summary>
+        [Obsolete("请改用 States.ShowedAnnouncements。")]
+        public string ShowedAnnouncements
+        {
+            get => States.ShowedAnnouncements;
+            set => States.ShowedAnnouncements = value;
+        }
+
         /// <summary>
         /// 过大下载线程警告。
         /// </summary>
@@ -117,11 +134,6 @@ public static partial class States
         /// 投影管理首次使用提示。
         /// </summary>
         [ConfigItem<bool>("UiSchematicFirstTimeHintShown", false)] public partial bool SchematicFirstTime { get; set; }
-
-        /// <summary>
-        /// 已显示的公告。
-        /// </summary>
-        [ConfigItem<string>("SystemSystemAnnouncement", "")] public partial string ShowedAnnouncements { get; set; }
 
         /// <summary>
         /// 数据包更新警告。

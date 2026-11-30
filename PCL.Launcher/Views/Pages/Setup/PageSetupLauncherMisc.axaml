@@ -77,6 +77,11 @@
                                      Padding="13,0"
                                      ColorType="Red"
                                      Text="{loc:Loc Setup.Misc.System.StopUsingPclCe}" />
+                        <ui:MyButton x:Name="BtnSystemResetHints"
+                                     Grid.Column="3"
+                                     MinWidth="140"
+                                     Padding="13,0"
+                                     Text="{loc:Loc Setup.Misc.System.ResetHints}" />
                     </Grid>
                 </Grid>
             </ui:MyCard>
