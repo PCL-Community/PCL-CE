@@ -649,7 +649,6 @@ internal static class LoaderSpecialInstall
         lock (JavaRuntime.JavaLock)
         {
             var java = JavaRuntime.JavaSelect(
-                Lang.Text("Minecraft.Download.Error.InstallationCanceled"),
                 javaVersion,
                 enforceVersionRange: enforceVersionRange);
             if (java is not null)
@@ -677,7 +676,6 @@ internal static class LoaderSpecialInstall
             if (task.State == LoadState.Aborted)
                 throw new CancelledException();
             java = JavaRuntime.JavaSelect(
-                Lang.Text("Minecraft.Download.Error.InstallationCanceled"),
                 javaVersion,
                 enforceVersionRange: enforceVersionRange);
             return java

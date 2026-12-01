@@ -145,7 +145,7 @@ public static partial class GameLaunch
                   || LoginProfile.HandleMicrosoftNotOwnedError(ex)
                   || LoginProfile.HandleMicrosoftCreateProfileError(ex))
         {
-            throw new IdentityModelException("$$", ex);
+            throw new UserAlreadyNotifiedException(ex);
         }
     }
 
