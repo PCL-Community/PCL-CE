@@ -227,7 +227,7 @@ public static partial class Comp
         LogWrapper.Debug($"[Comp] 工程列表搜索最终文本：{request.searchText}");
         task.Progress = 0.1;
 
-        var realResults = _FetchProjectResults(request, storage, task);
+        var realResults = _FetchProjectResultsAsync(request, storage, task).GetAwaiter().GetResult();
         if (realResults is null)
             return;
 
@@ -533,7 +533,7 @@ public static partial class Comp
         return text;
     }
 
-    private static List<CompProject>? _FetchProjectResults(
+    private static async Task<List<CompProject>?> _FetchProjectResultsAsync(
         CompProjectRequest request,
         CompProjectStorage storage,
         Loading.LoaderTask<CompProjectRequest, int> task)
@@ -558,32 +558,27 @@ public static partial class Comp
             var modrinthUrl = request.GetModrinthAddress();
             if (isOldForgeRequest) request.modLoader = CompLoaderType.Forge;
 
-            var tasks = new List<Task>();
+            var tasks = new List<Task<Exception?>>();
 
             if (curseForgeUrl is not null)
                 tasks.Add(
-                    Task.Run(() =>
-                    {
-                        lastError = _FetchCurseForgePage(
-                            curseForgeUrl,
-                            request,
-                            storage,
-                            rawResults,
-                            resultsLock);
-                    }));
+                    _FetchCurseForgePageAsync(
+                        curseForgeUrl,
+                        request,
+                        storage,
+                        rawResults,
+                        resultsLock));
 
             if (modrinthUrl is not null)
                 tasks.Add(
-                    Task.Run(() =>
-                    {
-                        lastError = _FetchModrinthPage(
-                            modrinthUrl,
-                            storage,
-                            rawResults,
-                            resultsLock);
-                    }));
+                    _FetchModrinthPageAsync(
+                        modrinthUrl,
+                        storage,
+                        rawResults,
+                        resultsLock));
 
-            Task.WaitAll(tasks.ToArray());
+            var errors = await Task.WhenAll(tasks).ConfigureAwait(false);
+            lastError = errors.FirstOrDefault(error => error is not null);
             task.Progress += 0.4;
             if (task.IsAborted) return null;
 
@@ -623,7 +618,7 @@ public static partial class Comp
         return realResults;
     }
 
-    private static Exception? _FetchCurseForgePage(
+    private static async Task<Exception?> _FetchCurseForgePageAsync(
         string curseForgeUrl,
         CompProjectRequest request,
         CompProjectStorage storage,
@@ -633,7 +628,8 @@ public static partial class Comp
         try
         {
             LogWrapper.Info($"[Comp] 开始从 CurseForge 获取列表：{curseForgeUrl}");
-            var json = GameDownload.DlModRequest<JsonObject>(curseForgeUrl);
+            var json = await GameDownload.DlModRequestAsync<JsonObject>(curseForgeUrl)
+                .ConfigureAwait(false);
             var projects = (json["data"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
                 .Select(j => new CompProject(j))
@@ -658,7 +654,7 @@ public static partial class Comp
         }
     }
 
-    private static Exception? _FetchModrinthPage(
+    private static async Task<Exception?> _FetchModrinthPageAsync(
         string modrinthUrl,
         CompProjectStorage storage,
         List<CompProject> rawResults,
@@ -667,7 +663,8 @@ public static partial class Comp
         try
         {
             LogWrapper.Info($"[Comp] 开始从 Modrinth 获取列表：{modrinthUrl}");
-            var json = GameDownload.DlModRequest<JsonObject>(modrinthUrl);
+            var json = await GameDownload.DlModRequestAsync<JsonObject>(modrinthUrl)
+                .ConfigureAwait(false);
             var projects = (json["hits"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
                 .Select(j => new CompProject(j))

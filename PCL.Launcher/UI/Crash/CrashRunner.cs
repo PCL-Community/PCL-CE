@@ -47,7 +47,7 @@ internal sealed class CrashRunner
             return;
 
         Analyze(InstanceList.McMcInstanceSelected);
-        Output(true, null);
+        _ = OutputAsync(true, null);
     }
 
     public bool Prepare()
@@ -64,7 +64,7 @@ internal sealed class CrashRunner
         _context.LogAll = logs.All;
     }
 
-    public async void Output(bool isHandAnalyze, List<string>? extraFiles)
+    public async Task OutputAsync(bool isHandAnalyze, List<string>? extraFiles)
     {
         try
         {

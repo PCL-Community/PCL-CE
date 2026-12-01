@@ -51,7 +51,12 @@ public sealed class EventUiBridge : IEventUi
         PageRouter.Navigate(page, sub);
     }
 
-    public async void StartModpackInstall()
+    public void StartModpackInstall()
+    {
+        _ = StartModpackInstallAsync();
+    }
+
+    private static async Task StartModpackInstallAsync()
     {
         try
         {

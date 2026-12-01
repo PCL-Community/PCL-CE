@@ -257,6 +257,10 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
             AnimationService.DisposeControl(_panHint, true);
             States.Hint.CEMessage = false;
         }
+        catch (Exception ex)
+        {
+            LogWrapper.Error(ex, "UI", "隐藏社区提示失败");
+        }
         finally
         {
             _communityHintDialogOpen = false;

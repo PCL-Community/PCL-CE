@@ -17,7 +17,7 @@ public sealed class CrashAnalysisBridge : ICrashAnalysisService
             runner.Collect(pathIndie, [.. logs]);
             runner.Prepare();
             runner.Analyze(version);
-            runner.Output(false, [.. outputPaths]);
+            _ = runner.OutputAsync(false, [.. outputPaths]);
         }
         catch (Exception ex)
         {

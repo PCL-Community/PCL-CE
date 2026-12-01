@@ -41,11 +41,18 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
 
     public async void Refresh()
     {
-        PanBack.ScrollToHome();
-        ViewModel.IsRefreshing = true;
-        await Task.Yield();
-        HintService.Show(Hints.Info(Lang.Text("Instance.Saves.Status.Refreshing"), false));
-        Reload();
+        try
+        {
+            PanBack.ScrollToHome();
+            ViewModel.IsRefreshing = true;
+            await Task.Yield();
+            HintService.Show(Hints.Info(Lang.Text("Instance.Saves.Status.Refreshing"), false));
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "刷新截图页失败", LauncherLogLevel.Developer);
+        }
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)

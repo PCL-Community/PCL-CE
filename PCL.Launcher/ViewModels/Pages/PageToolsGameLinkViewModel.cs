@@ -67,10 +67,22 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     private int _operationBusy;
     private bool _refreshingWorlds;
     private int _serverLifecycleBusy;
+    private bool _serviceEventsSubscribed;
     private bool _tokenExpiredHintShown;
 
     public PageToolsGameLinkViewModel()
     {
+        SubscribeServiceEvents();
+
+        UpdateAccountDisplay();
+        NotifyNatText();
+    }
+
+    private void SubscribeServiceEvents()
+    {
+        if (_serviceEventsSubscribed) return;
+        _serviceEventsSubscribed = true;
+
         LobbyService.StateChanged += OnLobbyStateChanged;
         LobbyService.OnClientPing += OnClientPing;
         LobbyService.OnNeedDownloadEasyTier += OnNeedDownloadEasyTier;
@@ -80,9 +92,22 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         LobbyService.OnServerException += OnServerException;
         LobbyService.DiscoveredWorlds.CollectionChanged += OnDiscoveredWorldsChanged;
         LobbyService.Players.CollectionChanged += OnPlayersChanged;
+    }
 
-        UpdateAccountDisplay();
-        NotifyNatText();
+    private void UnsubscribeServiceEvents()
+    {
+        if (!_serviceEventsSubscribed) return;
+        _serviceEventsSubscribed = false;
+
+        LobbyService.StateChanged -= OnLobbyStateChanged;
+        LobbyService.OnClientPing -= OnClientPing;
+        LobbyService.OnNeedDownloadEasyTier -= OnNeedDownloadEasyTier;
+        LobbyService.OnUserStopGame -= OnUserStopGame;
+        LobbyService.OnServerShutDown -= OnServerShutDown;
+        LobbyService.OnServerStarted -= OnServerStarted;
+        LobbyService.OnServerException -= OnServerException;
+        LobbyService.DiscoveredWorlds.CollectionChanged -= OnDiscoveredWorldsChanged;
+        LobbyService.Players.CollectionChanged -= OnPlayersChanged;
     }
 
     #region 预检
@@ -532,6 +557,7 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
             return;
         }
 
+        SubscribeServiceEvents();
         BeginAnnouncementReload();
         SyncWorldsFromService();
         EnsureAccountState();
@@ -557,8 +583,14 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         RefreshLayout();
     }
 
-    /// <summary>页面离开视觉树后停止公告轮播，返回时由 <see cref="Reload" /> 重新启动。</summary>
+    /// <summary>页面离开视觉树后停止公告轮播并解除静态事件订阅。</summary>
     public void Suspend()
+    {
+        StopAnnouncementCarousel();
+        UnsubscribeServiceEvents();
+    }
+
+    private void StopAnnouncementCarousel()
     {
         _announcementCarouselCts?.Cancel();
         _announcementCarouselCts?.Dispose();
@@ -935,7 +967,7 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     private void BeginAnnouncementReload()
     {
         var requestId = BeginAnnouncementRequest();
-        Suspend();
+        StopAnnouncementCarousel();
 
         _announcementCarouselCts = new CancellationTokenSource();
         _announcementIndex = 0;

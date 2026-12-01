@@ -723,12 +723,12 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
     private static async void OnChangeLogo()
     {
-        var fileName = await SystemDialogs.SelectFileAsync(
-            Lang.Text("Setup.Ui.ImageFile.Filter"),
-            Lang.Text("Setup.Ui.ImageFile.SelectTitle"));
-        if (string.IsNullOrEmpty(fileName)) return;
         try
         {
+            var fileName = await SystemDialogs.SelectFileAsync(
+                Lang.Text("Setup.Ui.ImageFile.Filter"),
+                Lang.Text("Setup.Ui.ImageFile.SelectTitle"));
+            if (string.IsNullOrEmpty(fileName)) return;
             File.Copy(fileName, LogoPath, true);
             RefreshTitleBar();
         }
@@ -777,6 +777,14 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                     userSummary: Lang.Text("Setup.Ui.Error.OperationFailed"));
                 e.handled = true;
             }
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(
+                ex,
+                "显示标题栏图片选择失败",
+                LauncherLogLevel.Feedback,
+                userSummary: Lang.Text("Setup.Ui.Error.OperationFailed"));
         }
         finally
         {

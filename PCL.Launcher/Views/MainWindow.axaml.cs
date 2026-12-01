@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         PreloadLaunchPage();
         PageRouter.Navigated += OnNavigated;
         PageRouter.PageHostSwapped += OnPageHostSwapped;
-        PageRouter.PageChanged += _ => _extraButtons.RefreshAllStates();
+        PageRouter.PageChanged += OnPageChanged;
         PageLeftHost.SizeChanged += (_, _) => ScheduleLeftWidthUpdate();
         LocalizationService.LanguageChanged += OnLanguageChangedForLeftWidth;
 
@@ -150,6 +150,11 @@ public partial class MainWindow : Window
     private void OnPageHostSwapped()
     {
         ScheduleLeftWidthUpdate();
+    }
+
+    private void OnPageChanged(PageRoute _)
+    {
+        _extraButtons.RefreshAllStates();
     }
 
     private void OnLanguageChangedForLeftWidth()
@@ -338,12 +343,13 @@ public partial class MainWindow : Window
 
     private async void OnClosed()
     {
-        PageRouter.Navigated -= OnNavigated;
-        PageRouter.PageHostSwapped -= OnPageHostSwapped;
-        LocalizationService.LanguageChanged -= OnLanguageChangedForLeftWidth;
-        BackgroundHost.Detach(_background);
         try
         {
+            PageRouter.Navigated -= OnNavigated;
+            PageRouter.PageHostSwapped -= OnPageHostSwapped;
+            PageRouter.PageChanged -= OnPageChanged;
+            LocalizationService.LanguageChanged -= OnLanguageChangedForLeftWidth;
+            BackgroundHost.Detach(_background);
             await _background.RemoveAsync();
         }
         catch (Exception ex)

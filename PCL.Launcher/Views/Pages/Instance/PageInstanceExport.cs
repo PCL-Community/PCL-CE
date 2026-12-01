@@ -181,16 +181,30 @@ public partial class PageInstanceExport : MyPageRight, IRefreshable
 
     private async void ImportConfig()
     {
-        if (await ViewModel.ImportConfig())
+        try
         {
-            BuildOptionTree();
-            SyncUiFromViewModel();
+            if (await ViewModel.ImportConfig())
+            {
+                BuildOptionTree();
+                SyncUiFromViewModel();
+            }
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "导入配置失败");
         }
     }
 
     private async void ExportConfig()
     {
-        await ViewModel.ExportConfig();
+        try
+        {
+            await ViewModel.ExportConfig();
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "导出配置失败");
+        }
     }
 
     private static string? GetSingleTxtFile(DragEventArgs e)

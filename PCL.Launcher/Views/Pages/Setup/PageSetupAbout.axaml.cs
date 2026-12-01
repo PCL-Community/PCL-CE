@@ -92,7 +92,14 @@ public partial class PageSetupAbout : MyPageRight
     private async void ImgPCLLogo_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        await ViewModel.HandleLogoClickAsync(sender);
+        try
+        {
+            await ViewModel.HandleLogoClickAsync(sender);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "处理 Logo 点击失败");
+        }
     }
 
     #endregion
