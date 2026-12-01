@@ -64,7 +64,7 @@ public static class LauncherPaths
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 ".minecraft"));
 
-    /// <summary>当前 Minecraft 文件夹路径，由 WPF 宿主同步设置。</summary>
+    /// <summary>当前 Minecraft 文件夹路径，由文件夹选择同步设置。</summary>
     public static string? MinecraftFolder { get; set; }
 
     private static string _GetUserDataRoot()

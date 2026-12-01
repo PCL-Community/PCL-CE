@@ -6,7 +6,7 @@ namespace PCL.Views.Pages.Setup;
 
 /// <summary>
 /// 联机设置页：EasyTier 用户名、传输协议偏好与中继策略开关，全部写入 <c>Config.Link</c>。 状态由
-/// <see cref="PageSetupGameLinkViewModel" /> 持有；NAT/IPv6 测试卡按 WPF 默认折叠。
+/// <see cref="PageSetupGameLinkViewModel" /> 持有；NAT/IPv6 测试卡默认折叠。
 /// </summary>
 public partial class PageSetupGameLink : MyPageRight, ISetupResetPage
 {

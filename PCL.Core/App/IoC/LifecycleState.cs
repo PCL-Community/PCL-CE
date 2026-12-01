@@ -210,7 +210,7 @@ public enum LifecycleState
     Running,
 
     /// <summary>
-    /// <b>尝试关闭程序</b><br /> 可能有服务需要阻止启动器退出？类似 WPF 窗体的 Closing 事件，但启动器应该没这需求吧...<br />
+    /// <b>尝试关闭程序</b><br /> 可能有服务需要阻止启动器退出？类似窗体的 Closing 事件，但启动器应该没这需求吧...<br />
     /// 非异步启动将在 STA 线程执行，耗时操作可能导致主窗体卡顿。
     /// </summary>
     Closing,

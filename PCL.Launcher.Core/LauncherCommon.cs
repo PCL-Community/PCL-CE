@@ -28,7 +28,7 @@ public enum LauncherLogLevel
 /// </summary>
 public static class LauncherCommon
 {
-    /// <summary>UI 日志处理器；由 WPF 宿主在启动时注入。</summary>
+    /// <summary>UI 日志处理器；由界面层在启动时注入。</summary>
     public delegate void LauncherLogHandler(
         Exception? ex,
         string text,

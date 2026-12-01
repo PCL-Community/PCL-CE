@@ -12,7 +12,7 @@ namespace PCL.Core.App.Localization;
 ///     <p>本地化文本与展示格式访问辅助。</p>
 ///     <p>
 ///     <see cref="Lang" /> 用于代码中读取本地化文本资源，以及按照当前展示区域性格式化文本参数、日期时间和数值。 它面向 C# 代码侧调用；XAML
-///     中的静态文本使用 <see cref="LocExtension" />（页面迁移中逐步接入）。
+///     中的静态文本使用 <see cref="LocExtension" />。
 ///     </p>
 ///     <p>
 ///     文本资源来自当前应用的资源字典。正常运行时优先通过 <see cref="Application.Current" /> 查找资源；在应用生命周期早期或测试环境中，

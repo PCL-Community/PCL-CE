@@ -72,7 +72,6 @@
                 </StackPanel>
             </ui:MyCard>
 
-            <!-- WPF 中该卡片默认折叠（Visibility=Collapsed）；真实 NAT/IPv6 检测在 Phase 3 接入。 -->
             <ui:MyCard x:Name="CardNetworkTest"
                        Margin="10"
                        IsVisible="False"
