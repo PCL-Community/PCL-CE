@@ -39,16 +39,6 @@ public static class PageRegistry
         }
     }
 
-    public static void Register(IPageHost host)
-    {
-        ArgumentNullException.ThrowIfNull(host);
-        lock (Lock)
-        {
-            EnsureInitializedCore();
-            Hosts[host.Page] = host;
-        }
-    }
-
     public static IPageHost? GetHost(PageId page)
     {
         lock (Lock)

@@ -55,16 +55,4 @@
             <LogicalName>PCL.metadata.json</LogicalName>
         </EmbeddedResource>
     </ItemGroup>
-    <ItemGroup>
-        <Compile Remove="Net\**" />
-    </ItemGroup>
-    <ItemGroup>
-        <EmbeddedResource Remove="Net\**" />
-    </ItemGroup>
-    <ItemGroup>
-        <Page Remove="Net\**" />
-    </ItemGroup>
-    <ItemGroup>
-        <None Remove="Net\**" />
-    </ItemGroup>
 </Project>

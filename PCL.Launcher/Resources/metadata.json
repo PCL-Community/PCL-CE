@@ -104,12 +104,6 @@
       "license": "https://github.com/HMCL-dev/lwjgl-unsafe-agent/blob/main/LICENSE"
     },
     {
-      "name": "Markdig.Wpf",
-      "info": "Copyright © 2016-2021 Nicolas Musset",
-      "website": "https://github.com/Kryptos-FR/markdig.wpf",
-      "license": "https://github.com/Kryptos-FR/markdig.wpf/blob/main/LICENSE.md"
-    },
-    {
       "name": "Mesa Loader Windows",
       "info": "Copyright © 2024 Glavo\nLicensed under the Apache 2 License.",
       "website": "https://github.com/HMCL-dev/mesa-loader-windows",
