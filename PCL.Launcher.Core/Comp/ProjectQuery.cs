@@ -696,16 +696,22 @@ public static partial class Comp
     {
         var scores = new Dictionary<CompProject, double>();
 
+        var uniqueResults = new List<CompProject>(realResults.Count);
+        var seen = new HashSet<CompProject>();
+        foreach (var project in realResults)
+            if (seen.Add(project))
+                uniqueResults.Add(project);
+
         if (string.IsNullOrEmpty(rawFilter))
         {
-            foreach (var res in realResults)
+            foreach (var res in uniqueResults)
                 scores[res] = res.DownloadCount * _GetDownloadCountMultiplier(request, res);
 
             return scores;
         }
 
         var searchEntries = new List<SearchService.SearchEntry<CompProject>>();
-        foreach (var res in realResults)
+        foreach (var res in uniqueResults)
         {
             scores[res] =
                 (Lang.IsChineseMainland && res.WikiId > 0 ? 0.2 : 0)
