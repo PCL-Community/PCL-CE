@@ -205,19 +205,14 @@ public static partial class Loading
                                 $"加载线程 {name} ({Task.CurrentId}) 已触发线程中断，已完成 {Math.Round(Progress * 100d)}%");
                         if (!IsAborted) State = LoadState.Aborted;
                     }
-                    catch (UserAlreadyNotifiedException ex)
-                    {
-                        if (IsAborted) return;
-                        Error = ex;
-                        State = LoadState.Failed;
-                    }
                     catch (Exception ex)
                     {
                         if (IsAborted) return;
-                        LauncherCommon.Log(
-                            ex,
-                            $"加载线程 {name} ({Task.CurrentId}) 出错，已完成 {Math.Round(Progress * 100d)}%",
-                            LauncherLogLevel.Developer);
+                        if (!_IsAlreadyNotified(ex))
+                            LauncherCommon.Log(
+                                ex,
+                                $"加载线程 {name} ({Task.CurrentId}) 出错，已完成 {Math.Round(Progress * 100d)}%",
+                                LauncherLogLevel.Developer);
                         Error = ex;
                         State = LoadState.Failed;
                     }
@@ -246,5 +241,10 @@ public static partial class Loading
             lastRunningTask = null;
             _cancelToken = null;
         }
+
+        /// <summary>复合加载器会用普通异常包装子加载器的错误，因此需要检查整个内部异常链。</summary>
+        private static bool _IsAlreadyNotified(Exception exception) =>
+            exception is UserAlreadyNotifiedException
+            || (exception.InnerException is not null && _IsAlreadyNotified(exception.InnerException));
     }
 }

@@ -605,8 +605,6 @@ public static partial class GameLaunch
                 ? Lang.Text("Minecraft.Launch.Error.LaunchFailed")
                 : Lang.Text("Minecraft.Launch.Error.ExportScriptFailed"));
     }
-
-    /// <summary>判断异常链是否表示取消或已提示过的失败，此类异常不应再次报告给用户。</summary>
     private static bool _IsSilentException(Exception exception)
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)

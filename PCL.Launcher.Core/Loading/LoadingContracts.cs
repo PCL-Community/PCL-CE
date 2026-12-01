@@ -19,10 +19,7 @@ public enum LoadingState
     Error
 }
 
-/// <summary>
-///     指示用户手动取消了操作，或用户已知晓操作被取消的原因。
-///     此类异常不应再作为错误提示或写入错误日志，因此不携带面向用户的消息。
-/// </summary>
+/// <summary>指示用户手动取消了操作，或用户已知晓操作被取消的原因。</summary>
 public class CancelledException : Exception
 {
     public CancelledException() : base(string.Empty)
@@ -34,10 +31,7 @@ public class CancelledException : Exception
     }
 }
 
-/// <summary>
-///     指示失败原因已经通过弹窗或提示告知用户，调用方不应再次提示或记录该异常。
-///     与 <see cref="CancelledException" /> 不同，它表示操作已经失败，而不是用户主动取消。
-/// </summary>
+/// <summary>指示失败原因已经通过弹窗或提示告知用户，调用方不应再次提示或记录该异常。</summary>
 public class UserAlreadyNotifiedException : Exception
 {
     public UserAlreadyNotifiedException() : base(string.Empty)
