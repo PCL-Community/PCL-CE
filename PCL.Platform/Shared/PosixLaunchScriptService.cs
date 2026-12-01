@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using PCL.Core.Platform;
 
 namespace PCL.Platform;
@@ -18,6 +19,7 @@ public sealed class PosixLaunchScriptService(string fileExtension) : ILaunchScri
             + $"echo {options.ExitedText}\n";
     }
 
+    [UnsupportedOSPlatform("windows")]
     public void MakeExecutable(string path)
     {
         File.SetUnixFileMode(

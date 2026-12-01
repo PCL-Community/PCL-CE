@@ -28,7 +28,7 @@ public static class UpdateManager
                 "GitHub")
         });
 
-    public static Loading.LoaderCombo<JsonObject> updateLoader;
+    public static Loading.LoaderCombo<JsonObject>? updateLoader;
 
     public static Loading.LoaderTask<int, int> serverLoader =
         new(

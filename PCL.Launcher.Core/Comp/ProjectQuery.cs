@@ -699,7 +699,7 @@ public static partial class Comp
         if (string.IsNullOrEmpty(rawFilter))
         {
             foreach (var res in realResults)
-                scores.Add(res, res.DownloadCount * _GetDownloadCountMultiplier(request, res));
+                scores[res] = res.DownloadCount * _GetDownloadCountMultiplier(request, res);
 
             return scores;
         }
@@ -707,12 +707,11 @@ public static partial class Comp
         var searchEntries = new List<SearchService.SearchEntry<CompProject>>();
         foreach (var res in realResults)
         {
-            scores.Add(
-                res,
+            scores[res] =
                 (Lang.IsChineseMainland && res.WikiId > 0 ? 0.2 : 0)
                 + Math.Log10(
                     Math.Max(res.DownloadCount, 1) * _GetDownloadCountMultiplier(request, res))
-                / 9);
+                / 9;
             searchEntries.Add(
                 new SearchService.SearchEntry<CompProject>
                 {

@@ -61,5 +61,7 @@ public class MyLoadingStateSimulator : ILoadingTrigger
     public Exception? Error => null;
 
     public event ILoadingTrigger.LoadingStateChangedEventHandler? LoadingStateChanged;
+#pragma warning disable CS0067
     public event ILoadingTrigger.ProgressChangedEventHandler? ProgressChanged;
+#pragma warning restore CS0067
 }

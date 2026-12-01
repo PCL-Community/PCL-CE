@@ -1,8 +1,10 @@
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 using PCL.Core.Platform;
 
 namespace PCL.Platform;
 
+[SupportedOSPlatform("windows")]
 public sealed class WindowsGpuPreferenceService : IGpuPreferenceService
 {
     private const string KeyPath = @"Software\Microsoft\DirectX\UserGpuPreferences";

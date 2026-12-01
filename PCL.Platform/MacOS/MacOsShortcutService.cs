@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Text;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
@@ -6,6 +7,7 @@ using PlainToolkit.ObjectiveC.Runtime;
 
 namespace PCL.Platform;
 
+[SupportedOSPlatform("macos")]
 public sealed class MacOsShortcutService : IShortcutService
 {
     private static readonly ObjCSel DefaultManager =

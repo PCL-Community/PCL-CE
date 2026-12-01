@@ -80,7 +80,7 @@ public partial class PageComp : UserControl
         {
             if (ViewModel.PageIds == value) return;
             ViewModel.PageIds = value;
-            if (IsInitialized) ApplyPageIdsUi();
+            if (IsPageInitialized) ApplyPageIdsUi();
         }
     }
 
@@ -95,7 +95,7 @@ public partial class PageComp : UserControl
         {
             if (ViewModel.SupportCurseForge == value) return;
             ViewModel.SupportCurseForge = value;
-            if (IsInitialized) ApplySourceVisibility();
+            if (IsPageInitialized) ApplySourceVisibility();
         }
     }
 
@@ -106,7 +106,7 @@ public partial class PageComp : UserControl
         {
             if (ViewModel.SupportModrinth == value) return;
             ViewModel.SupportModrinth = value;
-            if (IsInitialized) ApplySourceVisibility();
+            if (IsPageInitialized) ApplySourceVisibility();
         }
     }
 
@@ -122,7 +122,7 @@ public partial class PageComp : UserControl
 
     internal Loading.LoaderBase PageLoader => ViewModel.Loader!;
 
-    internal bool IsInitialized { get; private set; }
+    internal bool IsPageInitialized { get; private set; }
 
     public string? SelectedGameVersion => ViewModel.SelectedGameVersion;
 
@@ -138,13 +138,13 @@ public partial class PageComp : UserControl
                 tag.TextKey,
                 tag.Tag,
                 tag.IsIndented)));
-        if (IsInitialized) ApplyCategoryTags();
+        if (IsPageInitialized) ApplyCategoryTags();
     }
 
     public void ApplySearchContext(string? gameVersion, Comp.CompLoaderType modLoader)
     {
         ViewModel.ApplySearchContext(gameVersion, modLoader);
-        if (!IsInitialized) return;
+        if (!IsPageInitialized) return;
         TextSearchVersion.Text = ViewModel.SearchVersionText;
         TextSearchVersion.SelectedIndex = string.IsNullOrEmpty(ViewModel.SearchVersionText)
             ? -1
@@ -178,8 +178,8 @@ public partial class PageComp : UserControl
         if (context is not null)
             ApplySearchContext(context.TargetGameVersion, context.TargetModLoader);
 
-        if (IsInitialized) return;
-        IsInitialized = true;
+        if (IsPageInitialized) return;
+        IsPageInitialized = true;
 
         ApplyPageIdsUi();
         ApplyCategoryTags();

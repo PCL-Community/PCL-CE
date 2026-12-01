@@ -36,10 +36,9 @@ public static partial class GameLaunch
         _ShowDonateHint();
 #endif
 
-#if DEBUG || DEBUGCI
-        return;
-#endif
+#if !DEBUG && !DEBUGCI
         _ShowPurchaseHint();
+#endif
     }
 
     private static void _ValidateLaunchPath()

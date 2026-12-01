@@ -127,7 +127,7 @@ public static class FileDownloader
                 break;
 
             LauncherCommon.Log(
-                lastException,
+                lastException!,
                 $"[Download] 重试 {retry + 1}/{MaxDownloadRetries}：{localPath}");
             await Task
                 .Delay(RandomUtils.NextInt(300, 500 + retry * 300), cancellationToken)

@@ -346,6 +346,11 @@ public static class GameFolders
                 && Type == folder.Type;
         }
 
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Name ?? "", Location ?? "", Type);
+        }
+
         public override string ToString()
         {
             return Location;

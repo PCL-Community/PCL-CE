@@ -18,8 +18,8 @@ public readonly struct FromToAnimationFrame<T>(
     {
         var current = IsRelative ? Target.GetValue() : null;
         var absolute = current is null
-            ? ValueProcessorManager.Add(StartValue, Value)
-            : ValueProcessorManager.Add(current, Value);
+            ? ValueProcessorManager.Add(StartValue!, Value!)
+            : ValueProcessorManager.Add(current, Value!);
         Target.SetValue(absolute!);
     }
 

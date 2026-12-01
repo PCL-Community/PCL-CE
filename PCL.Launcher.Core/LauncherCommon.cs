@@ -61,13 +61,7 @@ public static class LauncherCommon
     public static string VersionBaseName => Basics.VersionName;
     public static int VersionCode => Basics.VersionCode;
 
-#if DEBUG
-    public const string VersionBranchCode = "100";
-#elif DEBUGCI
-    public const string VersionBranchCode = "50";
-#else
-    public const string VersionBranchCode = "0";
-#endif
+    public static string VersionBranchCode => Basics.Metadata.Version.BranchCode.ToString();
 
     public static void Log(
         string text,

@@ -6,8 +6,8 @@ namespace PCL;
 public class UpdatesWrapperModel : IUpdateSource
 {
     private readonly IEnumerable<IUpdateSource> _sources;
-    private IUpdateSource _announcementSource;
-    private IUpdateSource _versionSource;
+    private IUpdateSource? _announcementSource;
+    private IUpdateSource? _versionSource;
 
     public UpdatesWrapperModel(IEnumerable<IUpdateSource> sources)
     {
