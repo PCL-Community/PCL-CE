@@ -1,5 +1,7 @@
 using Avalonia.Threading;
 using PCL.Core.App;
+using PCL.Core.Platform;
+using PCL.Core.Updates;
 using PCL.Navigation;
 using PCL.UI.Controls;
 
@@ -16,6 +18,8 @@ public partial class PageSetupUpdate : MyPageRight
 
     public PageSetupUpdate()
     {
+        ViewModel = ApplicationRuntime.GetService<PageSetupUpdateViewModel>()
+            ?? throw new InvalidOperationException("更新页视图模型尚未注册");
         InitializeComponent();
         Current = this;
         PanScroll = PanBack;
@@ -44,7 +48,7 @@ public partial class PageSetupUpdate : MyPageRight
 
     public static PageSetupUpdate? Current { get; private set; }
 
-    public PageSetupUpdateViewModel ViewModel { get; } = new();
+    public PageSetupUpdateViewModel ViewModel { get; }
 
     public void SetUpdateButton(string textKey, bool enabled, params object?[] args)
     {
@@ -80,7 +84,7 @@ public partial class PageSetupUpdate : MyPageRight
             ComboSystemUpdateChannel.SelectedIndex = Math.Clamp(
                 (int)Config.Update.UpdateChannel,
                 0,
-                2);
+                1);
             ComboSystemUpdateMode.SelectedIndex = Math.Clamp(
                 (int)Config.Update.UpdateMode,
                 0,
@@ -104,7 +108,7 @@ public partial class PageSetupUpdate : MyPageRight
                 ComboSystemUpdateChannel.SelectedIndex = Math.Clamp(
                     (int)Config.Update.UpdateChannel,
                     0,
-                    2);
+                    1);
             }
             finally
             {

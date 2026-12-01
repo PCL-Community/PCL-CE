@@ -48,20 +48,6 @@ cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/PCL.Launcher.Core/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher.Core"
 printf 'macos-app\n' > "$APP/Contents/Resources/package-kind"
 
-cat > "$APP/Contents/MacOS/launcher" <<'LAUNCHER'
-#!/bin/sh
-set -eu
-
-HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-
-export PCL_PACKAGE_KIND=macos-app
-export PCL_DATA_DIR="${PCL_DATA_DIR:-$HOME/PCLCE}"
-export PCL_MINECRAFT_DIR="${PCL_MINECRAFT_DIR:-$HOME/PCLCE/.minecraft}"
-
-exec "$HERE/PCL.Launcher" "$@"
-LAUNCHER
-chmod 0755 "$APP/Contents/MacOS/launcher"
-
 BUILD_VERSION="${PCL_BUILD_VERSION:-}"
 if [ -z "$BUILD_VERSION" ]; then
   BUILD_VERSION="$(python3 - "$ROOT/PCL.Launcher/Resources/metadata.json" <<'PY' 2>/dev/null || true
@@ -89,7 +75,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>cc.pclc.pcl-ce</string>
     <key>CFBundleExecutable</key>
-    <string>launcher</string>
+    <string>PCL.Launcher</string>
     <key>CFBundleIconFile</key>
     <string>icon.icns</string>
     <key>CFBundlePackageType</key>

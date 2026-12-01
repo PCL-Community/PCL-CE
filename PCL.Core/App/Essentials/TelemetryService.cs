@@ -160,7 +160,7 @@ public sealed partial class TelemetryService
             {
                 UpdateChannel.Release => "Release",
                 UpdateChannel.Beta => "Beta",
-                UpdateChannel.Dev => "Dev",
+                UpdateChannel.Nightly => "Nightly",
                 _ => "Unknown"
             },
             // 官方启动器 EULA 记录在 Windows 注册表中，非 Windows 没有对应概念（不可抗力），固定为 false

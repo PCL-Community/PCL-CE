@@ -4,6 +4,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Core.Updates;
 using PCL.Navigation;
 
 namespace PCL.UI;
@@ -91,24 +92,17 @@ public static class FeedbackUiService
                 message += Environment.NewLine + Environment.NewLine + exception.Message;
 
             var status = await Task.Run(UpdateManager.GetVersionStatus).ConfigureAwait(false);
-            if (status != UpdateEnums.VersionStatus.Latest)
+            if (status == UpdateManager.VersionStatus.NotLatest)
             {
-                var (messageKey, actionKey) = status == UpdateEnums.VersionStatus.NotLatest
-                    ? (
-                        "Setup.Feedback.Unavailable.NotLatest.Message",
-                        "Setup.Feedback.Unavailable.NotLatest.Action")
-                    : (
-                        "Setup.Feedback.Unavailable.CheckFailed.Message",
-                        "Setup.Feedback.Unavailable.CheckFailed.Action");
-
                 var unavailable = await DialogService
                     .Instance.ShowAsync(
                         new TextDialogRequest
                         {
                             Title = Lang.Text("Setup.Feedback.Unavailable.Title"),
-                            Content = Lang.Text(messageKey),
+                            Content = Lang.Text("Setup.Feedback.Unavailable.NotLatest.Message"),
                             Buttons = DialogButtons.From(
-                                DialogButton.Create(Lang.Text(actionKey)),
+                                DialogButton.Create(
+                                    Lang.Text("Setup.Feedback.Unavailable.NotLatest.Action")),
                                 DialogButton.Create(Lang.Text("Common.Action.Cancel"))),
                             IsWarn = true
                         })

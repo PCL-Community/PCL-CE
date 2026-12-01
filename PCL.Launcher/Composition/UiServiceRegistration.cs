@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App.Media;
 using PCL.Core.Minecraft.IdentityModel.OAuth;
 using PCL.Core.Platform;
+using PCL.Core.Updates;
 using PCL.UI;
 using PCL.UI.Bridges;
 

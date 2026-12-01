@@ -1,8 +1,20 @@
+using System;
 using PCL.Core.Platform;
 
-namespace PCL;
+namespace PCL.Core.Updates;
 
-/// <summary>更新业务向 UI 层发出的通知。</summary>
+public enum UpdateHintKind
+{
+    Info,
+    Success,
+    Warning,
+    Error
+}
+
+public sealed record UpdateApplyResult(
+    bool ShouldExit,
+    string? Error = null);
+
 public interface IUpdateUi
 {
     int ShowMessageBox(
@@ -16,11 +28,16 @@ public interface IUpdateUi
         Action? button2Action = null,
         Action? button3Action = null);
 
-    void ShowHint(string text, NotificationType type = NotificationType.Info);
+    void ShowHint(string text, UpdateHintKind kind = UpdateHintKind.Info);
+
     void NavigateSetupUpdate();
+
     void ShowUpdateRestartButton(string tooltipKey, params object?[] args);
+
     void RefreshDownloadButton();
+
     void UpdateSetupButton(string textKey, bool enabled, params object?[] args);
+
     void ExitApplication(bool restart);
 }
 
@@ -29,7 +46,6 @@ public static class UpdateUi
     public static IUpdateUi? Current => ApplicationRuntime.GetService<IUpdateUi>();
 }
 
-/// <summary>公告按钮动作的处理者。</summary>
 public interface IAnnouncementActionHandler
 {
     void Execute(string command, string? parameter);

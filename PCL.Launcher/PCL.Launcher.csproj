@@ -50,9 +50,9 @@
         </EmbeddedResource>
     </ItemGroup>
     <ItemGroup>
-        <Content Include="Assets\Images\icon.png" Link="Assets\Images\icon.png" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\PCL.Launcher.Core\LICENCE" Link="LICENCE.PCL.Launcher.Core" CopyToOutputDirectory="PreserveNewest" />
+        <EmbeddedResource Include="Assets\Images\icon.png" LogicalName="PCL.Resources.icon.png" />
+        <EmbeddedResource Include="..\LICENSE" LogicalName="PCL.LICENSE" />
+        <EmbeddedResource Include="..\PCL.Launcher.Core\LICENCE" LogicalName="PCL.LICENCE.PCL.Launcher.Core" />
     </ItemGroup>
     <ItemGroup>
         <AvaloniaResource Include="Assets/IconPacks/**" />

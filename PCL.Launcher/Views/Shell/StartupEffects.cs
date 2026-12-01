@@ -11,8 +11,8 @@ using PCL.Core.Platform;
 using PCL.Core.UI.Background;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Game;
+using PCL.Core.UI.Updates;
 using PCL.Core.Utils.OS;
-using PCL.Navigation;
 using PCL.UI;
 using PCL.UI.Controls;
 using PlainToolkit.ObjectiveC.Runtime;
@@ -61,12 +61,17 @@ public sealed class StartupEffects(
 
     private void ApplyWindowOpacity()
     {
-        if (OperatingSystem.IsMacOS() && window.TryGetPlatformHandle()?.Handle is { } handle && handle != 0)
+        if (OperatingSystem.IsMacOS()
+            && window.TryGetPlatformHandle()?.Handle is { } handle
+            && handle != 0)
         {
             window.Opacity = 1d;
-            new ObjCObject(handle).SendMessage(ObjCSel.FromString("setAlphaValue:"), WindowTargetOpacity);
+            new ObjCObject(handle).SendMessage(
+                ObjCSel.FromString("setAlphaValue:"),
+                WindowTargetOpacity);
             return;
         }
+
         window.Opacity = WindowTargetOpacity;
     }
 
@@ -167,7 +172,7 @@ public sealed class StartupEffects(
         try
         {
             GameDownload.dlClientListMojangLoader.Start(1);
-            UpdateManager.serverLoader.Start(1);
+            _ = UpdateScheduler.StartBackgroundCheckAsync();
             States.System.StartupCount += 1;
         }
         catch (Exception ex)

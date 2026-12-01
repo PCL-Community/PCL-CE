@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using PCL.Core.App;
 using PCL.Core.Logging;
@@ -21,11 +22,8 @@ public static class LinuxDesktopEntry
             if (Paths.PackageKind is "deb" or "rpm" or "appimage") return;
 
             var executable = Environment.ProcessPath;
-            var iconPath = Path.Combine(
-                AppContext.BaseDirectory,
-                "Assets",
-                "Images",
-                "icon.png");
+            var iconPath = Path.Combine(Paths.State, "icon.png");
+            EnsureEmbeddedIcon(iconPath);
             if (string.IsNullOrWhiteSpace(executable) || !File.Exists(iconPath))
                 return;
 
@@ -47,6 +45,26 @@ public static class LinuxDesktopEntry
         catch (Exception ex)
         {
             LogWrapper.Warn(ex, "UI", "创建 Wayland desktop entry 失败");
+        }
+    }
+
+    private static void EnsureEmbeddedIcon(string iconPath)
+    {
+        try
+        {
+            using var stream = Assembly
+                .GetEntryAssembly()
+                ?.GetManifestResourceStream("PCL.Resources.icon.png");
+            if (stream is null) return;
+
+            var directory = Path.GetDirectoryName(iconPath);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            using var file = File.Create(iconPath);
+            stream.CopyTo(file);
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "UI", "写入 Wayland 图标失败");
         }
     }
 }

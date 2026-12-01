@@ -1,5 +1,6 @@
 using Avalonia;
 using Microsoft.Extensions.DependencyInjection;
+using PCL.Core.App;
 using PCL.Core.App.Essentials;
 using PCL.Core.App.IoC;
 using PCL.Core.Platform;
@@ -17,6 +18,12 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args.Contains("--version"))
+        {
+            Console.WriteLine(Basics.VersionName);
+            return;
+        }
+
         var platform = PlatformDetector.Detect();
 
         PlatformStartup.Initialize(platform, args);

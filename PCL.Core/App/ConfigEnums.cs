@@ -1,17 +1,13 @@
 namespace PCL.Core.App;
 
-/// <summary>
-/// 联机协议偏好
-/// </summary>
+/// <summary>联机协议偏好</summary>
 public enum LinkProtocolPreference
 {
     Tcp,
     Udp
 }
 
-/// <summary>
-/// 文件下载使用的 HTTP 协议模式。
-/// </summary>
+/// <summary>文件下载使用的 HTTP 协议模式。</summary>
 public enum DownloadHttpMode
 {
     Auto = 0,
@@ -19,9 +15,7 @@ public enum DownloadHttpMode
     Http2 = 2
 }
 
-/// <summary>
-/// 主题模式（亮/暗/系统）
-/// </summary>
+/// <summary>主题模式（亮/暗/系统）</summary>
 public enum ColorMode
 {
     Light = 0,
@@ -29,9 +23,7 @@ public enum ColorMode
     System = 2
 }
 
-/// <summary>
-/// 配色主题
-/// </summary>
+/// <summary>配色主题</summary>
 public enum ColorTheme
 {
     SkyBlue = 0,
@@ -41,19 +33,15 @@ public enum ColorTheme
     Custom = 4
 }
 
-/// <summary>
-/// 更新通道
-/// </summary>
+/// <summary>更新通道</summary>
 public enum UpdateChannel
 {
     Release = 0,
     Beta = 1,
-    Dev = 2
+    Nightly = 2
 }
 
-/// <summary>
-/// 游戏窗口大小模式
-/// </summary>
+/// <summary>游戏窗口大小模式</summary>
 public enum GameWindowSizeMode
 {
     Fullscreen = 0,
@@ -63,9 +51,7 @@ public enum GameWindowSizeMode
     Maximized = 4
 }
 
-/// <summary>
-/// 游戏进程优先级
-/// </summary>
+/// <summary>游戏进程优先级</summary>
 public enum GameProcessPriority
 {
     AboveNormal = 0,
@@ -75,9 +61,7 @@ public enum GameProcessPriority
     RealTime = 4
 }
 
-/// <summary>
-/// 游戏启动后启动器可见性
-/// </summary>
+/// <summary>游戏启动后启动器可见性</summary>
 public enum LauncherVisibility
 {
     ExitImmediately = 0,
@@ -88,9 +72,7 @@ public enum LauncherVisibility
     DoNothing = 5
 }
 
-/// <summary>
-/// JVM 优先 IP 栈类型
-/// </summary>
+/// <summary>JVM 优先 IP 栈类型</summary>
 public enum JvmPreferredIpStack
 {
     PreferV4 = 0,
@@ -98,18 +80,14 @@ public enum JvmPreferredIpStack
     PreferV6 = 2
 }
 
-/// <summary>
-/// 联机中继行为
-/// </summary>
+/// <summary>联机中继行为</summary>
 public enum LinkRelayBehavior
 {
     Default = 0,
     ForceRelay = 1
 }
 
-/// <summary>
-/// 启动器更新行为
-/// </summary>
+/// <summary>启动器更新行为</summary>
 public enum LauncherAutoUpdateBehavior
 {
     DownloadAndInstall = 0,
@@ -126,9 +104,7 @@ public enum LauncherTitleType
     Image = 3
 }
 
-/// <summary>
-/// 正版（Microsoft）登录方式
-/// </summary>
+/// <summary>正版（Microsoft）登录方式</summary>
 public enum MicrosoftLoginMethod
 {
     AuthorizationCode = 0,

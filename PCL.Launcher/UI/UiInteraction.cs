@@ -11,6 +11,7 @@ using PCL.Core.Minecraft.Watcher;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Core.Updates;
 using PCL.Navigation;
 using PCL.Views.Pages.Launch;
 using PCL.Views.Pages.Log;
@@ -398,14 +399,21 @@ public sealed class UpdateUiBridge : IUpdateUi
             button3Action);
     }
 
-    public void ShowHint(string text, NotificationType type = NotificationType.Info)
+    public void ShowHint(string text, UpdateHintKind kind = UpdateHintKind.Info)
     {
+        var type = kind switch
+        {
+            UpdateHintKind.Success => NotificationType.Success,
+            UpdateHintKind.Warning => NotificationType.Warning,
+            UpdateHintKind.Error => NotificationType.Error,
+            _ => NotificationType.Info
+        };
         UiInteraction.Hint(text, type);
     }
 
     public void NavigateSetupUpdate()
     {
-        PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate);
+        UiInteraction.RunOnUi(() => PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate));
     }
 
     public void ShowUpdateRestartButton(string tooltipKey, params object?[] args)
@@ -436,13 +444,16 @@ public sealed class UpdateUiBridge : IUpdateUi
 
     public void ExitApplication(bool restart)
     {
-        if (restart)
+        UiInteraction.RunOnUi(() =>
         {
-            UiInteraction.Restart();
-            return;
-        }
+            if (restart)
+            {
+                UiInteraction.Restart();
+                return;
+            }
 
-        UiInteraction.Shutdown();
+            UiInteraction.Shutdown();
+        });
     }
 }
 

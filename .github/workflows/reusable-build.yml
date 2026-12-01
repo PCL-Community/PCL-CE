@@ -93,16 +93,13 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
           case "$(uname -m)" in
-            x86_64) NFPM_ARCH=x86_64; APPIMAGE_ARCH=x86_64 ;;
-            aarch64|arm64) NFPM_ARCH=arm64; APPIMAGE_ARCH=aarch64 ;;
+            x86_64) NFPM_ARCH=x86_64 ;;
+            aarch64|arm64) NFPM_ARCH=arm64 ;;
             *) echo "unsupported runner architecture: $(uname -m)" >&2; exit 2 ;;
           esac
           curl -sSfL \
             "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_${NFPM_ARCH}.tar.gz" \
             | tar -xz -C "$HOME/.local/bin" nfpm
-          curl -sSfL -o "$HOME/.local/bin/appimagetool" \
-            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage"
-          chmod 0755 "$HOME/.local/bin/appimagetool"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Package Windows
@@ -139,7 +136,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*.dmg
-            dist/*.AppImage
+            dist/*.tar.gz
             dist/*.deb
             dist/*.rpm
           if-no-files-found: error

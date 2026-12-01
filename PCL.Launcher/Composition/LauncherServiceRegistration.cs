@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using PCL.Composition;
+using PCL.Core.App;
 using PCL.Core.Platform;
 using PCL.Core.UI;
+using PCL.Core.Updates;
+using PCL.Core.Utils.OS;
 using PCL.Navigation;
 using PCL.Platform;
 using PCL.UI.Controls;
@@ -43,11 +46,18 @@ public static class LauncherServiceRegistration
         services.AddLauncherUi();
         UiServiceRegistration.Validate(services);
 
-        services.AddSingleton<IUpdatePolicy>(_ => kind switch
-        {
-            PlatformKind.Windows => new WindowsUpdatePolicy(),
-            _ => new ManualUpdatePolicy()
-        });
+        var updateTarget = new UpdateTarget(
+            kind switch
+            {
+                PlatformKind.Windows => UpdateOs.Windows,
+                PlatformKind.MacOs => UpdateOs.MacOs,
+                _ => UpdateOs.Linux
+            },
+            SystemInfo.IsArm64System ? UpdateArch.Arm64 : UpdateArch.X64,
+            ResolvePackageKind());
+        services.AddSingleton(updateTarget);
+        services.AddSingleton(UpdatePolicy.Create(updateTarget));
+        services.AddSingleton(UpdateManager.CreateBackend(updateTarget));
         services.AddSingleton<IPlatformFontProvider>(_ => kind switch
         {
             PlatformKind.Windows => new WindowsFontProvider(),
@@ -77,6 +87,7 @@ public static class LauncherServiceRegistration
         services.AddTransient<PageLogRight>();
         services.AddTransient<PageHelpDetail>();
         services.AddTransient<PageDownloadCompDetail>();
+        services.AddTransient<PageSetupUpdateViewModel>();
         services.AddTransient<PageSetupLeftViewModel>();
         services.AddTransient<PageSetupJavaViewModel>();
 
@@ -87,6 +98,21 @@ public static class LauncherServiceRegistration
                 ValidateScopes = true
             });
         applicationServices.Services = provider;
+        UpdateManager.Configure(
+            provider.GetRequiredService<UpdateBackend>(),
+            provider.GetRequiredService<UpdatePolicy>());
         return provider;
+    }
+
+    private static UpdatePackageKind ResolvePackageKind()
+    {
+        return Paths.PackageKind switch
+        {
+            "deb" => UpdatePackageKind.Deb,
+            "rpm" => UpdatePackageKind.Rpm,
+            "macos-app" => UpdatePackageKind.MacOsApp,
+            null or "" => UpdatePackageKind.Portable,
+            _ => UpdatePackageKind.Unknown
+        };
     }
 }

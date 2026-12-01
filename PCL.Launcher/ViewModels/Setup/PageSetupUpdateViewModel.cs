@@ -1,10 +1,10 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
-using PCL.Core.Utils;
-using PCL.Core.Utils.OS;
+using PCL.Core.Updates;
 using PCL.Core.ViewModel;
 using PCL.Text;
 
@@ -13,20 +13,25 @@ namespace PCL;
 /// <summary>设置页面中「更新」页的视图模型。</summary>
 public partial class PageSetupUpdateViewModel : ViewModelBase
 {
-    private string _changelogSummary = string.Empty;
+    private readonly UpdateBackend _backend;
+    private readonly UpdatePolicy _policy;
 
     private bool _checking;
-
     private object?[] _descArgs = [];
     private string _descKey = "Setup.Update.Checking";
     private object?[] _externalUpdateButtonArgs = [];
     private string? _externalUpdateButtonKey;
     private bool _hasStatusText;
-
-    private VersionDataModel? _latestVersion;
+    private UpdateSnapshot _snapshot = new(UpdateStage.Idle);
     private UpdateButtonState _updateButtonState = UpdateButtonState.Install;
-
     private double _updateProgress;
+
+    public PageSetupUpdateViewModel(UpdateBackend backend, UpdatePolicy policy)
+    {
+        _backend = backend;
+        _policy = policy;
+        _backend.SnapshotChanged += OnSnapshotChanged;
+    }
 
     [ObservableProperty] public partial bool ChangelogDetailEnabled { get; set; } = true;
 
@@ -56,13 +61,13 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     public string ChangelogText =>
         !ShowUpdateCard
             ? Lang.Text("Setup.Update.Changelog.Placeholder")
-            : string.IsNullOrWhiteSpace(_changelogSummary)
+            : string.IsNullOrWhiteSpace(_snapshot.Changelog)
                 ? Lang.Text("Setup.Update.Changelog.Empty")
-                : _changelogSummary;
+                : _snapshot.Changelog;
 
     public string CurrentDescText => _hasStatusText ? Lang.Text(_descKey, _descArgs) : string.Empty;
 
-    public string? LatestChangelog => _latestVersion?.Changelog;
+    public string? LatestChangelog => _snapshot.Changelog;
 
     public string UpdateButtonText =>
         _externalUpdateButtonKey is { } externalKey
@@ -71,21 +76,18 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
             {
                 UpdateButtonState.Progress => Lang.Number(_updateProgress, "P2"),
                 UpdateButtonState.RestartInstall => Lang.Text("Setup.Update.RestartInstall"),
-                UpdateButtonState.Flatpak => Lang.Text("Setup.Update.Flatpak"),
+                UpdateButtonState.PackageManager => Lang.Text(_policy.InstallButtonKey),
                 UpdateButtonState.OpenDownload => Lang.Text("Setup.Update.OpenDownload"),
                 _ => Lang.Text("Setup.Update.Install")
             };
 
-    /// <summary>Flatpak 包由软件中心更新，不能展示假的安装入口。</summary>
-    public static bool IsFlatpak =>
-        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FLATPAK_ID"));
-
-    private static UpdateButtonState InstallButtonState =>
-        IsFlatpak
-            ? UpdateButtonState.Flatpak
-            : UpdateManager.SupportsInAppUpdate
-                ? UpdateButtonState.Install
-                : UpdateButtonState.OpenDownload;
+    private UpdateButtonState InstallButtonState =>
+        _policy.Capability switch
+        {
+            UpdateCapability.PackageManager => UpdateButtonState.PackageManager,
+            UpdateCapability.Manual => UpdateButtonState.OpenDownload,
+            _ => UpdateButtonState.Install
+        };
 
     partial void OnMirrorChyanKeyChanged(string value)
     {
@@ -104,11 +106,10 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
 
     public void Reload()
     {
-        CurrentVersionText = "PCL CE " + VersionNameFormat(LauncherCommon.VersionBaseName);
+        CurrentVersionText = "PCL CE " + VersionNameFormat(Basics.VersionName);
         MirrorChyanKey = Config.Update.MirrorChyanKey;
         UpdateModeIndex = Math.Clamp((int)Config.Update.UpdateMode, 0, 3);
-        SetUpdateButtonState(InstallButtonState);
-        UpdateButtonEnabled = !IsFlatpak;
+        ApplySnapshot(_backend.Snapshot);
     }
 
     public async Task CheckUpdateAsync()
@@ -121,46 +122,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         CheckAgainEnabled = false;
         try
         {
-            var channel = UpdateManager.IsCurrentVersionBeta
-                ? UpdateSourceChannel.Beta
-                : UpdateSourceChannel.Stable;
-            var arch = SystemInfo.IsArm64System ? UpdateArch.Arm64 : UpdateArch.X64;
-            var isLatest = await UpdateManager.remoteServer.IsLatestAsync(
-                channel,
-                arch,
-                SemVer.Parse(LauncherCommon.VersionBaseName),
-                LauncherCommon.VersionCode);
-            if (isLatest)
-            {
-                SetStatusText("Setup.Update.Latest");
-                return;
-            }
-
-            var version = await Task.Run(() =>
-                UpdateManager.remoteServer.GetLatestVersion(channel, arch));
-            _latestVersion = version;
-            UpdateNameText = "PCL CE " + VersionNameFormat(version.VersionName);
-            _changelogSummary = ExtractSummary(version.Changelog);
-            OnPropertyChanged(nameof(ChangelogText));
-
-            if (UpdateManager.updateLoader is { State: LoadState.Loading })
-            {
-                UpdateButtonEnabled = false;
-                _ = MonitorAndRestoreAsync();
-            }
-            else if (UpdateManager.isUpdateWaitingRestart)
-            {
-                SetUpdateButtonState(UpdateButtonState.RestartInstall);
-                UpdateButtonEnabled = !IsFlatpak;
-            }
-            else
-            {
-                SetUpdateButtonState(InstallButtonState);
-                UpdateButtonEnabled = !IsFlatpak;
-            }
-
-            ShowUpdateCard = true;
-            ShowCheckCard = false;
+            ApplySnapshot(await _backend.CheckAsync());
         }
         catch (Exception ex)
         {
@@ -178,76 +140,53 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         }
     }
 
-    /// <summary>点击安装：等待重启时直接重启安装，否则启动更新并轮询下载进度。</summary>
     public async Task StartUpdateAsync()
     {
-        if (IsFlatpak)
-            return;
-
-        if (!UpdatePolicies.Current.SupportsInAppUpdate)
+        switch (_policy.Capability)
         {
-            OpenReleasesPage();
-            return;
+            case UpdateCapability.Manual:
+                OpenReleasesPage();
+                return;
+
+            case UpdateCapability.PackageManager:
+                await ShowPackageManagerAsync();
+                return;
         }
 
-        if (UpdateManager.isUpdateWaitingRestart)
+        if (_snapshot.IsReadyToInstall)
         {
-            UpdateManager.UpdateRestart(true);
+            await UpdateManager.UpdateRestartAsync(true);
             return;
         }
 
         UpdateButtonEnabled = false;
-        UpdateManager.UpdateStart(UpdateEnums.UpdateType.UpdateNow);
-        await MonitorAndRestoreAsync();
-    }
+        try
+        {
+            await _backend.StartUpdateAsync();
+            ApplySnapshot(_backend.Snapshot);
 
-    private async Task MonitorAndRestoreAsync()
-    {
-        await MonitorUpdateProgressAsync();
-        SetUpdateButtonState(
-            UpdateManager.isUpdateWaitingRestart
-                ? UpdateButtonState.RestartInstall
-                : InstallButtonState);
-        UpdateButtonEnabled = !IsFlatpak;
-    }
-
-    /// <summary>页面重新进入时同步更新按钮状态，若下载仍在进行则恢复进度显示。</summary>
-    public async Task SyncUpdateButtonStateAsync()
-    {
-        if (UpdateManager.updateLoader is { State: LoadState.Loading })
-        {
-            UpdateButtonEnabled = false;
-            SetUpdateButtonState(InstallButtonState);
-            await MonitorAndRestoreAsync();
+            if (_snapshot.IsReadyToInstall) await UpdateManager.UpdateRestartAsync(true);
         }
-        else if (UpdateManager.isUpdateWaitingRestart)
+        catch (Exception ex)
         {
-            SetUpdateButtonState(UpdateButtonState.RestartInstall);
-            UpdateButtonEnabled = !IsFlatpak;
+            LauncherCommon.Log(
+                ex,
+                "安装更新失败",
+                LauncherLogLevel.Feedback,
+                userSummary: Lang.Text("Setup.Update.Error.NetworkFailed"));
+            HintService.Show(Hints.Error(Lang.Text("Setup.Update.CheckFailed")));
         }
-        else
+        finally
         {
-            SetUpdateButtonState(InstallButtonState);
-            UpdateButtonEnabled = !IsFlatpak;
+            UpdateButtonEnabled = true;
+            ApplySnapshot(_backend.Snapshot);
         }
     }
 
-    private async Task MonitorUpdateProgressAsync()
+    public Task SyncUpdateButtonStateAsync()
     {
-        // UpdateStart 在后台线程准备任务，先等待 updateLoader 出现，避免错过进度。
-        for (var i = 0; i < 150; i++)
-        {
-            if (UpdateManager.updateLoader is not null || UpdateManager.isUpdateWaitingRestart)
-                break;
-            await Task.Delay(200);
-        }
-
-        while (UpdateManager.updateLoader is { State: LoadState.Loading } loader)
-        {
-            var progress = loader.Progress;
-            LauncherCommon.RunInUi(() => SetUpdateProgress(progress));
-            await Task.Delay(200);
-        }
+        ApplySnapshot(_backend.Snapshot);
+        return Task.CompletedTask;
     }
 
     public async Task ShowChangelogAsync()
@@ -255,7 +194,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         ChangelogDetailEnabled = false;
         try
         {
-            var content = _latestVersion?.Changelog;
+            var content = _snapshot.Changelog;
             if (string.IsNullOrWhiteSpace(content))
             {
                 await Dialog.ShowAsync(
@@ -292,9 +231,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
 
     public static void OpenReleasesPage()
     {
-        Basics.OpenPath(
-            "https://github.com/PCL-Community/PCL2-CE/releases/v"
-            + LauncherCommon.VersionBaseName);
+        Basics.OpenPath("https://github.com/PCL-Community/PCL2-CE/releases");
     }
 
     /// <summary>切换更新通道；返回 false 表示用户取消，调用方需要把下拉恢复原值。</summary>
@@ -366,6 +303,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
             }
 
             Config.Update.UpdateChannel = (UpdateChannel)index;
+            await _backend.SetChannelAsync((ReleaseChannel)index);
             return true;
         }
         catch (Exception ex)
@@ -383,19 +321,101 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         }
     }
 
+    public void SetExternalUpdateButtonText(string textKey, params object?[] args)
+    {
+        _externalUpdateButtonKey = textKey;
+        _externalUpdateButtonArgs = args;
+        OnPropertyChanged(nameof(UpdateButtonText));
+    }
+
+    private void OnSnapshotChanged(object? sender, UpdateSnapshot snapshot)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            ApplySnapshot(snapshot);
+        else
+            Dispatcher.UIThread.Post(() => ApplySnapshot(snapshot));
+    }
+
+    private void ApplySnapshot(UpdateSnapshot snapshot)
+    {
+        _snapshot = snapshot;
+
+        ShowCheckCard = !snapshot.HasUpdate;
+        ShowUpdateCard = snapshot.HasUpdate;
+        UpdateNameText = snapshot.Version is null
+            ? string.Empty
+            : "PCL CE " + VersionNameFormat(snapshot.Version.Name);
+
+        switch (snapshot.Stage)
+        {
+            case UpdateStage.Checking:
+                SetStatusText("Setup.Update.Checking");
+                UpdateButtonEnabled = false;
+                break;
+            case UpdateStage.UpToDate:
+                SetStatusText("Setup.Update.Latest");
+                SetUpdateButtonState(InstallButtonState);
+                UpdateButtonEnabled = true;
+                break;
+            case UpdateStage.UpdateAvailable:
+                SetUpdateButtonState(InstallButtonState);
+                UpdateButtonEnabled = true;
+                break;
+            case UpdateStage.Downloading:
+            case UpdateStage.Verifying:
+                SetUpdateProgress(snapshot.Progress);
+                UpdateButtonEnabled = false;
+                break;
+            case UpdateStage.ReadyToInstall:
+                SetUpdateButtonState(UpdateButtonState.RestartInstall);
+                UpdateButtonEnabled = true;
+                break;
+            case UpdateStage.Installing:
+                SetUpdateButtonState(UpdateButtonState.Progress);
+                _updateProgress = 1d;
+                UpdateButtonEnabled = false;
+                break;
+            case UpdateStage.Failed:
+                SetStatusText("Setup.Update.CheckFailed");
+                SetUpdateButtonState(InstallButtonState);
+                UpdateButtonEnabled = true;
+                break;
+            case UpdateStage.Unsupported:
+                SetStatusText(
+                    _policy.Capability == UpdateCapability.PackageManager
+                        ? "Setup.Update.PackageManager"
+                        : "Update.ManualDownloadRequired");
+                SetUpdateButtonState(InstallButtonState);
+                UpdateButtonEnabled = true;
+                break;
+            default:
+                SetUpdateButtonState(InstallButtonState);
+                UpdateButtonEnabled = true;
+                break;
+        }
+
+        OnPropertyChanged(nameof(ChangelogText));
+        OnPropertyChanged(nameof(LatestChangelog));
+    }
+
+    private async Task ShowPackageManagerAsync()
+    {
+        // TODO: 确认 deb/rpm 包名、仓库配置和升级命令后再展示具体命令。
+        await Dialog.ShowAsync(
+            new TextDialogRequest
+            {
+                Title = Lang.Text("Update.Title"),
+                Content = Lang.Text("Setup.Update.PackageManager"),
+                Buttons = DialogButtons.Ok
+            });
+    }
+
     private void SetStatusText(string key, params object?[] args)
     {
         _descKey = key;
         _descArgs = args;
         _hasStatusText = true;
         OnPropertyChanged(nameof(CurrentDescText));
-    }
-
-    public void SetExternalUpdateButtonText(string textKey, params object?[] args)
-    {
-        _externalUpdateButtonKey = textKey;
-        _externalUpdateButtonArgs = args;
-        OnPropertyChanged(nameof(UpdateButtonText));
     }
 
     private void SetUpdateButtonState(UpdateButtonState state)
@@ -423,23 +443,11 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         return $"{str} {add.Replace(".", " ").Replace("beta", "Beta").Replace("rc", "RC")}";
     }
 
-    private static string ExtractSummary(string? changelog)
-    {
-        if (string.IsNullOrEmpty(changelog)) return string.Empty;
-        const string startTag = "<summary>";
-        const string endTag = "</summary>";
-        var start = changelog.IndexOf(startTag, StringComparison.OrdinalIgnoreCase);
-        if (start < 0) return string.Empty;
-        start += startTag.Length;
-        var end = changelog.IndexOf(endTag, start, StringComparison.OrdinalIgnoreCase);
-        return end < 0 ? string.Empty : changelog[start..end].Trim();
-    }
-
     private enum UpdateButtonState
     {
         Install,
         OpenDownload,
-        Flatpak,
+        PackageManager,
         RestartInstall,
         Progress
     }

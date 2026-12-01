@@ -1,5 +1,6 @@
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
+using PCL.Core.Updates;
 using PCL.Core.Utils;
 using PCL.Core.Utils.Exts;
 
@@ -514,9 +515,9 @@ internal sealed class CrashResultFormatter
     {
         try
         {
-            return UpdateManager.GetVersionStatus() == UpdateEnums.VersionStatus.Latest
-                ? null
-                : Lang.Text("Crash.Suggestion.LauncherOutdated");
+            return UpdateManager.GetVersionStatus() == UpdateManager.VersionStatus.NotLatest
+                ? Lang.Text("Crash.Suggestion.LauncherOutdated")
+                : null;
         }
         catch (Exception ex)
         {

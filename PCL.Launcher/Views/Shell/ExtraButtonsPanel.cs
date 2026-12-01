@@ -7,6 +7,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.App.Media;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Watcher;
+using PCL.Core.Updates;
 using PCL.Navigation;
 using PCL.Network;
 using PCL.UI;
@@ -67,7 +68,7 @@ public sealed class ExtraButtonsPanel : StackPanel
         _music.CanRightClick = true;
         _music.RightClick += (_, _) => MusicNextAction?.Invoke();
 
-        _updateRestart.showCheck = () => UpdateManager.isUpdateWaitingRestart;
+        _updateRestart.showCheck = () => UpdateManager.IsUpdateWaitingRestart;
         _backToTop.showCheck = CanScrollToTop;
         _download.showCheck = () => NetFacade.HasDownloadingTask()
             && PageRouter.Current.Page != PageIds.TaskManager;

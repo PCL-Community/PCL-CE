@@ -16,6 +16,7 @@ partial class Lifecycle
     private static bool _hasRequestedRestart;
     private static string? _requestRestartArguments;
     private static ILifecycleService? _requestRestartService;
+    private static IProcessRelauncher? _requestRestartLauncher;
     private static readonly Lock _ExitLock = new();
     private static int _fatalExitStarted;
 

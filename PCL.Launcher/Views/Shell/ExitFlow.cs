@@ -7,6 +7,7 @@ using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.UI.Dialogs;
+using PCL.Core.Updates;
 using PCL.Network;
 
 namespace PCL.Views.Shell;
@@ -47,7 +48,7 @@ public sealed class ExitFlow
 
             IsExiting = true;
 
-            if (UpdateManager.isUpdateWaitingRestart)
+            if (UpdateManager.IsUpdateWaitingRestart)
                 try
                 {
                     UpdateManager.UpdateRestart(false, false);
