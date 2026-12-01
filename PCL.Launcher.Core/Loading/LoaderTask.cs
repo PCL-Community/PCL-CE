@@ -205,6 +205,12 @@ public static partial class Loading
                                 $"加载线程 {name} ({Task.CurrentId}) 已触发线程中断，已完成 {Math.Round(Progress * 100d)}%");
                         if (!IsAborted) State = LoadState.Aborted;
                     }
+                    catch (UserAlreadyNotifiedException ex)
+                    {
+                        if (IsAborted) return;
+                        Error = ex;
+                        State = LoadState.Failed;
+                    }
                     catch (Exception ex)
                     {
                         if (IsAborted) return;
