@@ -127,7 +127,6 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
             if (subPage != _current)
                 PageRouter.Navigate(PageIds.Download, subPage);
             RefreshRequested?.Invoke(subPage);
-            HintService.Show(Hints.Info(Lang.Text("Download.Left.Hint.Refreshing"), false));
         }
         catch (Exception ex)
         {
