@@ -341,10 +341,13 @@ public static partial class GameLaunch
             return;
         }
 
-        LauncherUi.Interaction?.ShowHint(
-            Lang.Text("Minecraft.Launch.Error.NoJava"),
-            NotificationType.Error);
-        throw new UserAlreadyNotifiedException();
+        if (LauncherUi.Interaction is { } interaction)
+        {
+            interaction.ShowHint(Lang.Text("Minecraft.Launch.Error.NoJava"), NotificationType.Error);
+            throw new UserAlreadyNotifiedException();
+        }
+
+        throw new Exception(Lang.Text("Minecraft.Launch.Error.NoJava"));
     }
 
     private static void _LogJavaRequirement(
