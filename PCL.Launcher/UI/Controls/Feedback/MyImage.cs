@@ -369,7 +369,7 @@ public class MyImage : Image
             {
                 using var response = await HttpRequest
                     .Create(url)
-                    .SendAsync(addMetedata: false)
+                    .SendAsync(addMetadata: false)
                     .ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
 
