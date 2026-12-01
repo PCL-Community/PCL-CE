@@ -15,7 +15,7 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
 {
     private readonly string _baseUrl;
 
-    private Dictionary<string, string> _remoteCache = null!;
+    private Dictionary<string, string>? _remoteCache;
 
     public UpdatesMinioModel(string baseUrl, string name = "Minio")
     {
@@ -38,7 +38,7 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
                 Requester.FetchString(
                     $"{_baseUrl}apiv2/cache.json",
                     RequestParam.WithRetry));
-        _remoteCache = remoteCache.ToObject<Dictionary<string, string>>() ?? [];
+        _remoteCache = remoteCache.ToObject<Dictionary<string, string>>();
         return true;
     }
 
@@ -201,7 +201,7 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
     {
         var localInfoFile = Path.Combine(LauncherPaths.Temp, "Cache", "Update", $"{name}.json");
         JsonNode jsonData;
-        if (IsCacheValid($"{name}.json", _remoteCache[name]))
+        if (IsCacheValid($"{name}.json", _remoteCache![name]))
         {
             jsonData = LauncherCommon.GetJson(Files.ReadAllTextOrEmpty(localInfoFile));
         }
