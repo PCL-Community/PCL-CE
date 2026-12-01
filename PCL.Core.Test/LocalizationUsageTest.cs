@@ -15,7 +15,7 @@ public partial class LocalizationUsageTest
     public void StaticLocalizationKeysShouldExistInBaseLanguage()
     {
         var root = GetRepositoryRoot();
-        var baseKeys = LoadKeys(Path.Combine(root, "PCL.Localization", "Languages", "zh-CN.axaml"));
+        var baseKeys = LoadKeys(Path.Combine(root, "PCL.Core.UI", "Resources", "Languages", "zh-CN.axaml"));
         var used = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var directory in new[]

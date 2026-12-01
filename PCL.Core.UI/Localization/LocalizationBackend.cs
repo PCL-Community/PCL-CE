@@ -16,7 +16,7 @@ namespace PCL.Core.UI;
 public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizationBackend
 {
     private const string ModuleName = "Localization";
-    private const string ResourcePathFormat = "Localization/Languages/{0}.axaml";
+    private const string ResourcePathFormat = "Resources/Languages/{0}.axaml";
 
     private static readonly string AssemblyName =
         typeof(LocalizationBackend).Assembly.GetName().Name!;
