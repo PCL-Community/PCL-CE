@@ -50,14 +50,15 @@
                                         BorderThickness="{TemplateBinding BorderThickness}"
                                         CornerRadius="{TemplateBinding CornerRadius}" />
 
-                                <ScrollViewer Name="PART_ScrollViewer"
-                                              Margin="8.5,0,0,0"
-                                              Cursor="IBeam"
-                                              HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
-                                              VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
-                                              IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
-                                              AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
-                                              BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}">
+                                <ui:MyScrollViewer Name="PART_ScrollViewer"
+                                                   Margin="8.5,0,0,0"
+                                                   Padding="0,0,8.5,0"
+                                                   Cursor="IBeam"
+                                                   HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                                   VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                                   IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                                                   AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                                                   BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}">
                                     <Panel>
                                         <TextPresenter Name="PART_TextPresenter"
                                                        Margin="{TemplateBinding Padding}"
@@ -79,7 +80,7 @@
                                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                                     </Panel>
-                                </ScrollViewer>
+                                </ui:MyScrollViewer>
 
                                 <Border Margin="{TemplateBinding Padding}"
                                         IsHitTestVisible="False"
@@ -87,7 +88,7 @@
                                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                         BorderThickness="0">
                                     <TextBlock Name="PART_Placeholder"
-                                               Margin="8.5,0,0,0"
+                                               Margin="8.5,0"
                                                FontFamily="{TemplateBinding FontFamily}"
                                                FontSize="{TemplateBinding FontSize}"
                                                Foreground="{TemplateBinding PlaceholderForeground}"
