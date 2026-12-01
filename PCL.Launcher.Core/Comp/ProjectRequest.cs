@@ -223,11 +223,11 @@ public static partial class Comp
             return HashCode.Combine(
                 type,
                 targetResultCount,
-                tag,
+                tag ?? "",
                 modLoader,
                 source,
-                gameVersion,
-                searchText,
+                gameVersion ?? "",
+                searchText ?? "",
                 sort);
         }
     }
