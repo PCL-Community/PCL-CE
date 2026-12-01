@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Text;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
@@ -6,6 +7,7 @@ using PCL.Core.Utils.OS;
 
 namespace PCL.Platform;
 
+[SupportedOSPlatform("linux")]
 public sealed class LinuxShortcutService : IShortcutService
 {
     public string GetPreferredExtension(string target)

@@ -31,8 +31,6 @@ public static partial class GameDownload
     public static Loading.LoaderTask<string, DlClientListResult> dlClientListMojangLoader =
         new("DlClientList Mojang", DlClientListMojangMain);
 
-    private static bool _isNewClientVersionHinted = false;
-
     private static bool _dlClientListMojangMainIsHinted;
 
     /// <summary>Minecraft 客户端 版本列表，BMCLAPI 源加载器。</summary>

@@ -646,7 +646,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                     : null,
                 forgeEntry = currentVersion.HasForge
                     ? new GameDownload.DlForgeVersionEntry(
-                        currentVersion.Forge,
+                        currentVersion.Forge ?? "",
                         null,
                         currentVersion.VanillaName)
                     {

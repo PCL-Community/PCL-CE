@@ -28,19 +28,21 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
             .GetAwaiter()
             .GetResult();
         var ret = (JsonObject)LauncherCommon.GetJson(response.AsString());
-        if ((int)ret["code"] != 0)
+        if ((int)ret["code"]! != 0)
             throw new Exception("Mirror 酱获取数据不成功");
         var data = ret["data"];
+        if (data is null)
+            throw new Exception("Mirror 酱返回数据为空");
         var updUrl = data["url"]?.ToString();
-        if (data is not null && string.IsNullOrWhiteSpace(updUrl))
+        if (string.IsNullOrWhiteSpace(updUrl))
             throw new Exception("无效 CDK");
         return new VersionDataModel
         {
             Source = SourceName,
-            VersionCode = (int)data["version_number"],
-            VersionName = (string)data["version_name"],
-            Sha256 = (string)data["sha256"],
-            Changelog = (string)data["release_note"]
+            VersionCode = (int)data["version_number"]!,
+            VersionName = data["version_name"]?.ToString() ?? "",
+            Sha256 = data["sha256"]?.ToString() ?? "",
+            Changelog = data["release_note"]?.ToString() ?? ""
         };
     }
 
@@ -78,7 +80,7 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
                     var ret = (JsonObject)Requester.FetchJson(
                         GetUrl(channel, arch),
                         RequestParam.WithRetry);
-                    var dlUrl = ret["data"]["url"]?.ToString();
+                    var dlUrl = ret["data"]?["url"]?.ToString();
                     if (dlUrl is null)
                         throw new Exception("Mirror 酱下载源不可用");
                     load.output =

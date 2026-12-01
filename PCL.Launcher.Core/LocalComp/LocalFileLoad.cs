@@ -10,9 +10,6 @@ public static partial class LocalComp
 
         private List<LocalCompFile> _embeddedMods = [];
         private Exception? _fileUnavailableReason;
-        private bool _isInfoWithClassAvailable;
-        private bool _isInfoWithClassLoaded;
-        private bool _isInfoWithoutClassAvailable = false;
         private volatile bool _isLoaded;
         private long? _jijExpectedLastModified;
         private long? _jijExpectedSize;
@@ -209,8 +206,6 @@ public static partial class LocalComp
             _ResetJijState();
             _isLoaded = false;
             _fileUnavailableReason = null;
-            _isInfoWithClassLoaded = false;
-            _isInfoWithClassAvailable = false;
         }
 
         private void _ResetMetadata()

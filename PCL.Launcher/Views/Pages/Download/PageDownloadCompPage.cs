@@ -51,7 +51,7 @@ internal sealed class PageDownloadCompPage : MyPageRight, IPageView, IRefreshabl
     public void PrepareNavigation(PageParameter? parameter)
     {
         var context = parameter is CompSearchContext searchContext ? searchContext : null;
-        if (_comp.IsInitialized)
+        if (_comp.IsPageInitialized)
         {
             if (context is not null && context != _appliedContext)
             {

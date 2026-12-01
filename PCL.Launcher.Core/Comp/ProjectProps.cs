@@ -476,7 +476,7 @@ public static partial class Comp
             return $"{Id} ({Slug}): {RawName}";
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             var project = obj as CompProject;
             return project is not null && (Id ?? "") == (project.Id ?? "");
@@ -490,6 +490,11 @@ public static partial class Comp
         public static bool operator !=(CompProject left, CompProject right)
         {
             return !(left == right);
+        }
+
+        public override int GetHashCode()
+        {
+            return StringComparer.Ordinal.GetHashCode(Id ?? "");
         }
     }
 }

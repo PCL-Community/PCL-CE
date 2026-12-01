@@ -1,0 +1,32 @@
+<Project>
+    <PropertyGroup>
+        <LangVersion>15.0</LangVersion>
+        <Nullable>enable</Nullable>
+        <WarningLevel>4</WarningLevel>
+        <ErrorReport>prompt</ErrorReport>
+        <EnableNETAnalyzers>true</EnableNETAnalyzers>
+        <Configurations>Debug;CI;Release;Beta</Configurations>
+        <Platforms>AnyCPU;x64;ARM64</Platforms>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+        <DefineConstants>$(DefineConstants);DEBUG;TRACE</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'CI' Or '$(Configuration)' == 'DebugCI'">
+        <DefineConstants>$(DefineConstants);CI;DEBUGCI;TRACE</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'Beta'">
+        <DefineConstants>$(DefineConstants);BETA;PUBLISH</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'Release' Or '$(Configuration)' == 'Publish'">
+        <DefineConstants>$(DefineConstants);RELEASE;PUBLISH</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' == 'CI'">
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <WarningsNotAsErrors>$(WarningsNotAsErrors);AVLN3001</WarningsNotAsErrors>
+    </PropertyGroup>
+</Project>

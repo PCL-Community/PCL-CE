@@ -282,6 +282,11 @@ public static partial class GameLaunch
         {
             return obj is not null && obj.GetHashCode() == GetHashCode();
         }
+
+        public override int GetHashCode()
+        {
+            return (int)LoginType;
+        }
     }
 
     public class McLoginServer : McLoginData
