@@ -104,7 +104,7 @@ public static partial class LocalComp
         {
             CompLoaded = json[nameof(CompLoaded)]?.ToObject<bool>() ?? false;
             if (json[nameof(Comp)] is JsonObject compJson)
-                Comp = new CompProject(compJson);
+                Comp = CacheProject(new CompProject(compJson));
             if (json.ContainsKey(nameof(ChangelogUrls)))
                 ChangelogUrls = json[nameof(ChangelogUrls)]?.ToObject<List<string>>() ?? [];
             if (json[nameof(CompFile)] is JsonObject compFileJson)

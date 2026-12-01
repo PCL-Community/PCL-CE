@@ -1,6 +1,4 @@
-using System;
 using System.IO;
-using System.Linq;
 using FluentValidation;
 using FluentValidation.Results;
 using PCL.Core.App.Localization;
@@ -56,17 +54,16 @@ public class FolderNameValidator(
             .Must(x =>
             {
                 if (ParentFolder is null) return true;
-
-                var dirInfo = new DirectoryInfo(ParentFolder);
-                if (!dirInfo.Exists) return true;
+                if (!Directory.Exists(ParentFolder)) return true;
                 if (IgnoreSameNameInParentFolder) return true;
 
-                return !dirInfo
-                    .EnumerateDirectories()
-                    .Select(f => f.Name)
-                    .Contains(
-                        x,
-                        IgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                var target = Path.Combine(ParentFolder, x);
+                if (!Directory.Exists(target)) return true;
+                if (IgnoreCase) return false;
+
+                foreach (var folder in Directory.EnumerateDirectories(ParentFolder))
+                    if (Path.GetFileName(folder) == x) return false;
+                return true;
             })
             .WithMessage(_ => Lang.Text("Common.Validate.FolderName.Duplicate"));
     }

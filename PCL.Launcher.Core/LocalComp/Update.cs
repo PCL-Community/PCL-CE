@@ -186,7 +186,7 @@ public static partial class LocalComp
         {
             if (projectJson is not JsonObject projectObject)
                 continue;
-            var project = new CompProject(projectObject);
+            var project = CacheProject(new CompProject(projectObject));
             if (project.Id is null)
                 continue;
             foreach (var entry in modrinthMapping[project.Id])
@@ -461,7 +461,7 @@ public static partial class LocalComp
             if (isAvailable is not null && !isAvailable.ToObject<bool>())
                 continue;
 
-            var project = new CompProject(projectObject);
+            var project = CacheProject(new CompProject(projectObject));
             if (project.Id is null
                 || !curseForgeMapping.TryGetValue(project.Id, out var value))
                 continue;

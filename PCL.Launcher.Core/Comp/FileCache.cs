@@ -1,15 +1,14 @@
-﻿using System.Collections.Concurrent;
 using System.Text;
 using PCL.Core.App;
+using PCL.Core.Utils.Caching;
 
 namespace PCL;
 
 public static partial class Comp
 {
-    /// <summary>
-    ///     已知文件信息的缓存。
-    /// </summary>
-    public static ConcurrentDictionary<string, List<CompFile>> compFilesCache = new();
+    /// <summary>已知文件信息的缓存。</summary>
+    public static readonly BoundedLruCache<string, List<CompFile>> compFilesCache =
+        new(64, TimeSpan.FromMinutes(15));
 
     /// <summary>
     ///     获取某个工程下的全部文件列表。
@@ -35,8 +34,8 @@ public static partial class Comp
         _LoadMissingDependencyProjects(projectId, allRawDeps, fromCurseForge);
 
         var availableDeps = allRawDeps
-            .Where(id =>
-                compProjectCache.ContainsKey(id) && (id ?? "") != (projectId ?? ""))
+            .Where(id => !string.IsNullOrEmpty(id) && id != projectId)
+            .Where(compProjectCache.ContainsKey)
             .Select(id => compProjectCache[id])
             .ToList();
 
@@ -60,14 +59,16 @@ public static partial class Comp
         {
             var json = GameDownload.DlModRequest<JsonObject>(
                 $"https://api.curseforge.com/v1/mods/{projectId}");
-            return new CompProject(
-                json["data"] as JsonObject
-                ?? throw new InvalidOperationException("CurseForge 工程数据无效。"));
+            return CacheProject(
+                new CompProject(
+                    json["data"] as JsonObject
+                    ?? throw new InvalidOperationException("CurseForge 工程数据无效。")));
         }
 
-        return new CompProject(
-            GameDownload.DlModRequest<JsonObject>(
-                $"https://api.modrinth.com/v2/project/{projectId}"));
+        return CacheProject(
+            new CompProject(
+                GameDownload.DlModRequest<JsonObject>(
+                    $"https://api.modrinth.com/v2/project/{projectId}")));
     }
 
     private static List<CompFile> _FetchCompFiles(
@@ -106,7 +107,7 @@ public static partial class Comp
         bool fromCurseForge)
     {
         var undoneDeps = allRawDeps
-            .Where(id => !compProjectCache.ContainsKey(id))
+            .Where(id => !string.IsNullOrEmpty(id) && !compProjectCache.ContainsKey(id))
             .ToList();
         if (undoneDeps.Count == 0) return;
 
@@ -130,7 +131,7 @@ public static partial class Comp
         }
 
         foreach (var project in projects.OfType<JsonObject>())
-            _ = new CompProject(project);
+            CacheProject(new CompProject(project));
     }
 
     public static string CompFileNameGet(CompProject proj, CompFile file)
