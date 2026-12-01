@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using FluentValidation;
 using FluentValidation.Results;
@@ -64,12 +65,12 @@ public class FileNameValidator(
                     return !RequireParentFolderExists;
                 }
 
-                var target = Path.Combine(ParentFolder, x);
-                if (!File.Exists(target)) return true;
-                if (IgnoreCase) return false;
-
-                foreach (var file in Directory.EnumerateFiles(ParentFolder))
-                    if (Path.GetFileName(file) == x) return false;
+                var comparison = IgnoreCase
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal;
+                foreach (var file in new DirectoryInfo(ParentFolder).EnumerateFiles())
+                    if (string.Equals(file.Name, x, comparison))
+                        return false;
                 return true;
             })
             .WithMessage(_ => _isParentFolderExists is not null

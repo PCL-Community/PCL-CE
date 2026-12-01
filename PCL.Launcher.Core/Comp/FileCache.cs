@@ -33,11 +33,14 @@ public static partial class Comp
 
         _LoadMissingDependencyProjects(projectId, allRawDeps, fromCurseForge);
 
-        var availableDeps = allRawDeps
-            .Where(id => !string.IsNullOrEmpty(id) && id != projectId)
-            .Where(compProjectCache.ContainsKey)
-            .Select(id => compProjectCache[id])
-            .ToList();
+        var availableDeps = new List<CompProject>();
+        foreach (var id in allRawDeps)
+        {
+            if (string.IsNullOrEmpty(id) || id == projectId)
+                continue;
+            if (compProjectCache.TryGetValue(id, out var dependency))
+                availableDeps.Add(dependency);
+        }
 
         foreach (var file in currentFiles)
         foreach (var dep in availableDeps)

@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using FluentValidation;
 using FluentValidation.Results;
@@ -57,12 +58,12 @@ public class FolderNameValidator(
                 if (!Directory.Exists(ParentFolder)) return true;
                 if (IgnoreSameNameInParentFolder) return true;
 
-                var target = Path.Combine(ParentFolder, x);
-                if (!Directory.Exists(target)) return true;
-                if (IgnoreCase) return false;
-
-                foreach (var folder in Directory.EnumerateDirectories(ParentFolder))
-                    if (Path.GetFileName(folder) == x) return false;
+                var comparison = IgnoreCase
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal;
+                foreach (var folder in new DirectoryInfo(ParentFolder).EnumerateDirectories())
+                    if (string.Equals(folder.Name, x, comparison))
+                        return false;
                 return true;
             })
             .WithMessage(_ => Lang.Text("Common.Validate.FolderName.Duplicate"));

@@ -25,9 +25,13 @@ public class BoundedLruCacheTest
     [TestMethod]
     public void ExpiredEntryIsRemovedOnAccess()
     {
-        var cache = new BoundedLruCache<int, string>(4, TimeSpan.FromMilliseconds(30));
+        var cache = new BoundedLruCache<int, string>(4, TimeSpan.FromMilliseconds(300));
         cache[1] = "one";
-        Thread.Sleep(200);
+
+        Assert.IsTrue(cache.TryGetValue(1, out var value));
+        Assert.AreEqual("one", value);
+
+        Thread.Sleep(600);
 
         Assert.IsFalse(cache.TryGetValue(1, out _));
         Assert.AreEqual(0, cache.Count);
