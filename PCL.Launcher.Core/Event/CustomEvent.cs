@@ -182,7 +182,11 @@ public class CustomEvent
         }
         catch (Exception ex)
         {
-            LauncherCommon.Log(ex, "自定义事件复制文本失败", LauncherLogLevel.Feedback);
+            LauncherCommon.Log(
+                ex,
+                Lang.Text("Event.Error.ExecutionFailed", EventType.CopyText, arg),
+                LauncherLogLevel.Hint,
+                userSummary: Lang.Text("Event.Error.ExecutionFailed", EventType.CopyText, arg));
         }
     }
 
@@ -292,7 +296,8 @@ public class CustomEvent
             LauncherCommon.Log(
                 ex,
                 Lang.Text("Event.Error.ExecutionFailed", EventType.DownloadFile, arg),
-                LauncherLogLevel.Msgbox);
+                LauncherLogLevel.Msgbox,
+                userSummary: Lang.Text("Event.Error.ExecutionFailed", EventType.DownloadFile, arg));
             return;
         }
 
