@@ -2489,7 +2489,6 @@
     <sys:String x:Key="Select.Instance.Empty.Message">未找到任何游戏实例，请先下载一个游戏实例。&#xA;若有已存在的实例，请在左边的列表中选择添加文件夹，选择 .minecraft 文件夹将其导入。</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Title">无可用实例</sys:String>
     <sys:String x:Key="Select.Instance.EmptySearch.Title">无匹配的游戏实例</sys:String>
-    <sys:String x:Key="Select.Instance.Error.Classify">分类实例列表失败</sys:String>
     <sys:String x:Key="Select.Instance.Error.Delete">删除实例 {0} 失败</sys:String>
     <sys:String x:Key="Select.Instance.Error.IconLoad">加载实例图标失败</sys:String>
     <sys:String x:Key="Select.Instance.Error.ListLoad">加载 .minecraft 实例列表失败</sys:String>
@@ -2527,6 +2526,28 @@
     <sys:String x:Key="Select.Instance.Card.NeoForge">NeoForge 实例</sys:String>
     <sys:String x:Key="Select.Instance.Card.Quilt">Quilt 实例</sys:String>
     <sys:String x:Key="Select.Instance.Card.Regular">常规实例</sys:String>
+
+    <!-- Select.Instance.Category -->
+
+    <sys:String x:Key="Select.Instance.Category.Created">已创建分类 {0}。可在实例设置的“概览”页中，通过“分类”选项把实例放进来。</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Delete">删除</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Delete.Confirm">确定要删除分类 {0} 吗？其中的 {1} 个实例会回到自动分类，实例文件不受影响。</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Empty">这个分类中还没有实例。可在实例设置的“概览”页中，通过“分类”选项把实例放进来。</sys:String>
+    <sys:String x:Key="Select.Instance.Category.EmptyShownOrHidden">显示 / 隐藏空分类</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Error.Operation">修改实例分类失败</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Manage">管理分类</sys:String>
+    <sys:String x:Key="Select.Instance.Category.NameHint">输入分类名称</sys:String>
+    <sys:String x:Key="Select.Instance.Category.NameTaken">已存在同名的分类</sys:String>
+    <sys:String x:Key="Select.Instance.Category.New">新建分类</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Rename">重命名</sys:String>
+
+    <!-- Select.Instance.Sort -->
+
+    <sys:String x:Key="Select.Instance.Sort.AscendingOrDescending">升序 / 降序</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.CategoryName">分类名称</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.Default">默认顺序</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.InstanceCount">实例数量</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.ToolTip">排序方式</sys:String>
 
     <!-- Select.Instance.Description -->
 

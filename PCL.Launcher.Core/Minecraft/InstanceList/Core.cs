@@ -2,14 +2,15 @@ namespace PCL;
 
 public static partial class InstanceList
 {
-    public const int McInstanceCacheVersion = 30;
+    public const int McInstanceCacheVersion = 31;
 
     private static object? _mcInstanceSelectedMcInstanceSelectedLast = 0;
 
     /// <summary>
-    ///     当前按卡片分类的所有版本列表。
+    ///     当前 Minecraft 文件夹中的全部实例，按默认显示顺序排列（错误的实例位于末尾）。
+    ///     分组与排序由 <see cref="InstanceCategories.IInstanceGrouper" /> 按需计算。
     /// </summary>
-    public static Dictionary<McInstanceCardType, List<McInstance>> mcInstanceList = new();
+    public static IReadOnlyList<McInstance> Instances { get; private set; } = [];
 
     /// <summary>
     ///     当前的 Minecraft 版本。

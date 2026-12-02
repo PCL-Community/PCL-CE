@@ -90,7 +90,7 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
         else if (CurrentInstance is null)
         {
             CurrentInstance = InstanceList.McMcInstanceSelected
-                ?? InstanceList.mcInstanceList.SelectMany(card => card.Value).FirstOrDefault();
+                ?? InstanceList.Instances.FirstOrDefault();
         }
 
         return TryBeginRefresh();

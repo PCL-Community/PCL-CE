@@ -2489,7 +2489,6 @@
     <sys:String x:Key="Select.Instance.Empty.Message">No instances found. Please download an instance in any game version first.&#xA;If there is an existing instance, click "Add an existing folder" on the list on the left, and select the ".minecraft" folder to import it.</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Title">No instances available</sys:String>
     <sys:String x:Key="Select.Instance.EmptySearch.Title">No matching instances</sys:String>
-    <sys:String x:Key="Select.Instance.Error.Classify">Failed while converting the instance list to display.</sys:String>
     <sys:String x:Key="Select.Instance.Error.Delete">Failed to delete the instance {0}.</sys:String>
     <sys:String x:Key="Select.Instance.Error.IconLoad">Failed to load instance icon.</sys:String>
     <sys:String x:Key="Select.Instance.Error.ListLoad">Failed to load .minecraft instance list.</sys:String>
@@ -2527,6 +2526,28 @@
     <sys:String x:Key="Select.Instance.Card.NeoForge">NeoForge</sys:String>
     <sys:String x:Key="Select.Instance.Card.Quilt">Quilt</sys:String>
     <sys:String x:Key="Select.Instance.Card.Regular">Regular</sys:String>
+
+    <!-- Select.Instance.Category -->
+
+    <sys:String x:Key="Select.Instance.Category.Created">Created category {0}. To add instances, open an instance's Properties → Overview and choose it under "Category".</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Delete">Delete</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Delete.Confirm">Delete the category {0}? Its {1} instance(s) will return to automatic grouping. Instance files are not affected.</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Empty">No instances in this category yet. To add one, open its Properties → Overview and pick this category under "Category".</sys:String>
+    <sys:String x:Key="Select.Instance.Category.EmptyShownOrHidden">Show / Hide empty categories</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Error.Operation">Failed to change instance categories</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Manage">Manage category</sys:String>
+    <sys:String x:Key="Select.Instance.Category.NameHint">Enter a category name</sys:String>
+    <sys:String x:Key="Select.Instance.Category.NameTaken">A category with this name already exists</sys:String>
+    <sys:String x:Key="Select.Instance.Category.New">New category</sys:String>
+    <sys:String x:Key="Select.Instance.Category.Rename">Rename</sys:String>
+
+    <!-- Select.Instance.Sort -->
+
+    <sys:String x:Key="Select.Instance.Sort.AscendingOrDescending">Ascending / Descending</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.CategoryName">Category name</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.Default">Default order</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.InstanceCount">Instance count</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.ToolTip">Sort by</sys:String>
 
     <!-- Select.Instance.Description -->
 
