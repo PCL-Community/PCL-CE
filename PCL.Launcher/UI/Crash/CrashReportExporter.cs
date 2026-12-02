@@ -295,8 +295,6 @@ internal sealed class CrashReportExporter
 
         try
         {
-            JarInJarCache.UseInstance(instance.PathInstance);
-            LocalComp.jijScanContext = new JarInJar.ScanContext();
             var modsFolderName = LocalComp.GetPathNameByCompType(Comp.CompType.Mod);
             var modsFolder = instance.Info.HasLabyMod
                 ? Path.Combine(
@@ -321,88 +319,26 @@ internal sealed class CrashReportExporter
                     scanFolders.Add(versionSubFolder);
             }
 
-            var allMods = new List<LocalComp.LocalCompFile>();
-            var preferredLoader = LocalComp.GetPreferredLoader(instance);
-            foreach (var mod in
-                     from folder in scanFolders
-                     from file in Directory.GetFiles(folder)
-                     where LocalComp.LocalCompFile.IsModFile(file)
-                     select new LocalComp.LocalCompFile(file))
+            var activeMods = new List<LocalComp.LocalCompFile>();
+            foreach (var folder in scanFolders)
+            foreach (var file in Directory.GetFiles(folder))
             {
-                mod.PreferredLoader = preferredLoader;
+                if (!LocalComp.LocalCompFile.IsModFile(file))
+                    continue;
+
+                var mod = new LocalComp.LocalCompFile(file);
                 mod.Load();
-                if (mod.State != LocalComp.LocalCompFile.LocalFileStatus.Unavailable)
-                    allMods.Add(mod);
+                if (mod.State == LocalComp.LocalCompFile.LocalFileStatus.Fine)
+                    activeMods.Add(mod);
             }
 
-            var activeMods = allMods
-                .Where(m => m.State == LocalComp.LocalCompFile.LocalFileStatus.Fine)
+            activeMods = activeMods
                 .OrderBy(m => m.Name ?? m.FileName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            var jij = new JarInJarIndex(allMods, instance.Info.VanillaName);
 
             var sb = new StringBuilder();
-
-            _AppendDependencyIssues(sb, jij, activeMods);
-
-            var modsByModId =
-                new Dictionary<string, List<LocalComp.LocalCompFile>>(
-                    StringComparer
-                        .OrdinalIgnoreCase);
-            foreach (var mod in activeMods)
-            foreach (var id in new[]
-                         {
-                             mod.ModId
-                         }
-                         .Concat(mod.ProvidedIds)
-                         .Select(id => id ?? "")
-                         .Where(id => id.Length != 0))
-            {
-                if (!modsByModId.TryGetValue(id, out var list))
-                    modsByModId[id] = list = [];
-                if (!list.Contains(mod)) list.Add(mod);
-            }
-
-            var duplicates = new List<string>();
-            foreach (var host in activeMods)
-            foreach (var embedded in jij.GetLoadableEmbedded(host))
-            foreach (var id in new[]
-                         {
-                             embedded.ModId
-                         }
-                         .Concat(embedded.ProvidedIds)
-                         .Select(id => id ?? "")
-                         .Where(id => id.Length != 0))
-            {
-                if (!modsByModId.TryGetValue(id, out var matches)) continue;
-                duplicates.AddRange(
-                    from other in matches
-                    where !ReferenceEquals(other, host)
-                    select Lang.Text(
-                        "Crash.Report.JarInJarMod.DuplicateEntry",
-                        other.Name,
-                        other.FileName,
-                        host.Name,
-                        embedded.Name ?? embedded.ModId));
-            }
-
-            sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.DuplicateSection"));
-            if (duplicates.Count == 0)
-            {
-                sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.DuplicateNone"));
-            }
-            else
-            {
-                sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.DuplicateDescription"));
-                sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.DuplicateHeuristic"));
-                foreach (var line in duplicates.Distinct())
-                    sb.AppendLine("\t|-> " + line);
-            }
-
-            sb.AppendLine().AppendLine("----------------------------").AppendLine();
-
-            sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.ModListSection"));
-            sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.ModListDirectory", modsFolder));
+            sb.AppendLine(Lang.Text("Crash.Report.ModList.Section"));
+            sb.AppendLine(Lang.Text("Crash.Report.ModList.Directory", modsFolder));
             sb.AppendLine("|-> mods");
             foreach (var mod in activeMods)
             {
@@ -415,140 +351,15 @@ internal sealed class CrashReportExporter
                 sb.AppendLine(line);
             }
 
-            sb.AppendLine().AppendLine("----------------------------").AppendLine();
-
-            sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.JarInJarSection"));
-            var hasJij = false;
-            foreach (var mod in activeMods.Where(mod => mod.EmbeddedMods.Count != 0))
-            {
-                hasJij = true;
-                sb.AppendLine(mod.Name ?? mod.FileName);
-                _AppendEmbeddedMods(sb, mod.EmbeddedMods, 1);
-                sb.AppendLine();
-            }
-
-            if (!hasJij)
-                sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.JarInJarNone"));
-
             CrashFileIo.WriteText(
                 Path.Combine(reportFolder, ModInfoFileName),
                 sb.ToString(),
                 Encoding.UTF8);
-            JarInJarCache.Flush();
-            LogWrapper.Info("Crash", "已导出模组列表及 Jar-in-Jar 信息");
+            LogWrapper.Info("Crash", "已导出模组列表");
         }
         catch (Exception ex)
         {
             LogWrapper.Warn(ex, "Crash", "导出模组信息失败");
-        }
-        finally
-        {
-            LocalComp.jijScanContext = null;
-            // 复位本线程的"当前实例"：含 mods 目录不存在的 early return 与异常路径，
-            // 否则本线程后续懒加载别实例的 Mod 会被路由进本实例缓存
-            JarInJarCache.UseInstance(null);
-        }
-    }
-
-    private static void _AppendDependencyIssues(
-        StringBuilder sb,
-        JarInJarIndex jij,
-        List<LocalComp.LocalCompFile> activeMods)
-    {
-        sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.WarningSection"));
-        var warned = false;
-        foreach (var mod in activeMods)
-        {
-            var missing = new List<string>();
-            var mismatch = new List<string>();
-            var disabled = new List<string>();
-
-            Probe(mod, mod.DetectedLoader ?? "");
-            foreach (var node in jij.GetLoadableEmbedded(mod)) Probe(node, node.JijLoader ?? "");
-            if (missing.Count == 0 && mismatch.Count == 0 && disabled.Count == 0) continue;
-            var parts = new List<string>();
-            if (missing.Count > 0)
-                parts.Add(
-                    Lang.Text(
-                        "Crash.Report.JarInJarMod.WarningMissing",
-                        string.Join(", ", missing.Distinct())));
-            if (mismatch.Count > 0)
-                parts.Add(
-                    Lang.Text(
-                        "Crash.Report.JarInJarMod.WarningMismatch",
-                        string.Join(", ", mismatch.Distinct())));
-            if (disabled.Count > 0)
-                parts.Add(
-                    Lang.Text(
-                        "Crash.Report.JarInJarMod.WarningDisabled",
-                        string.Join(", ", disabled.Distinct())));
-            sb.AppendLine("|-> " + (mod.Name ?? mod.FileName) + ": " + string.Join("; ", parts));
-            warned = true;
-            continue;
-
-            void Probe(LocalComp.LocalCompFile who, string loader)
-            {
-                foreach (var d in JarInJarIndex
-                             .BuildOwnDependencies(who, loader)
-                             .Where(d => !DependencyIds.IsPlatform(d.DepId) && !d.Optional))
-                    switch (jij.Analyze(who, d))
-                    {
-                        case JijDepStatus.Missing:
-                            missing.Add(d.DepId ?? "");
-                            break;
-
-                        case JijDepStatus.VersionMismatch:
-                            mismatch.Add(d.Raw is null ? d.DepId ?? "" : d.DepId + " " + d.Raw);
-                            break;
-
-                        case JijDepStatus.Disabled:
-                            disabled.Add(d.DepId ?? "");
-                            break;
-
-                        case JijDepStatus.Installed:
-                        case JijDepStatus.Bundled:
-                            break;
-
-                        default:
-                            throw new ArgumentOutOfRangeException();
-                    }
-            }
-        }
-
-        if (!warned) sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.WarningNone"));
-
-        sb.AppendLine().AppendLine("----------------------------").AppendLine();
-        sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.ConflictSection"));
-        var conflicts = jij.FindActiveConflicts();
-        if (conflicts.Count == 0)
-            sb.AppendLine(Lang.Text("Crash.Report.JarInJarMod.ConflictNone"));
-        else
-            foreach (var (a, b, hard) in conflicts)
-                sb.AppendLine(
-                    $"|-> [{Lang.Text(
-                        hard
-                            ? "Crash.Report.JarInJarMod.ConflictIncompatible"
-                            : "Crash.Report.JarInJarMod.ConflictDiscouraged")}] "
-                    + $"{a.Name ?? a.FileName} / {b.Name ?? b.FileName}");
-
-        sb.AppendLine().AppendLine("----------------------------").AppendLine();
-    }
-
-    private static void _AppendEmbeddedMods(
-        StringBuilder builder,
-        List<LocalComp.LocalCompFile> mods,
-        int depth)
-    {
-        var indent = new string('\t', depth);
-        foreach (var mod in mods)
-        {
-            var line = $"{indent}|-> {mod.Name ?? mod.ModId ?? "?"}";
-            var version = _CleanVersion(mod.Version);
-            if (!string.IsNullOrWhiteSpace(version))
-                line += $" ({version})";
-            builder.AppendLine(line);
-            if (mod.EmbeddedMods.Count != 0)
-                _AppendEmbeddedMods(builder, mod.EmbeddedMods, depth + 1);
         }
     }
 

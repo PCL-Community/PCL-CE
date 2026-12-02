@@ -228,17 +228,10 @@
     <sys:String x:Key="Crash.Report.Environment.ProfileSection">- Profile information -</sys:String>
     <sys:String x:Key="Crash.Report.Environment.SelectedJava">Selected Java VM: {0}</sys:String>
 
-    <!-- Crash.Report.JarInJarMod -->
+    <!-- Crash.Report.ModList -->
 
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateDescription">These mods may conflict with their bundled copies and cause crashes:</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateEntry">{0} [{1}] &lt;-&gt; bundled in {2} ({3})</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateHeuristic">(Matched by mod ID and may include false positives.)</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateNone">None</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateSection">=== Potentially duplicated mods (installed standalone and bundled via Jar-in-Jar) ===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarNone">No Jar-in-Jar information found</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarSection">=== Jar-in-Jar information (enabled mods only) ===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListDirectory">Directory: {0}</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListSection">=== Mod list ===</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Section">=== Mod list ===</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Directory">Directory: {0}</sys:String>
 
     <!-- Crash.Suggestion -->
 
@@ -3792,15 +3785,6 @@
     <sys:String x:Key="Common.Validate.FileName.ReservedWord">"{0}" is a reserved name!</sys:String>
     <sys:String x:Key="Common.Validate.FileName.SpecialFormat">Name cannot use this special format!</sys:String>
     <sys:String x:Key="Common.Validate.FileName.StartsWithSpace">Name cannot start with a space!</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictDiscouraged">Discouraged</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictIncompatible">Incompatible</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictNone">No conflicts found.</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictSection">=== Conflicts (incompatible / discouraged) ===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningDisabled">disabled prerequisite(s) [{0}]</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningMismatch">version-incompatible prerequisite(s) [{0}]</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningMissing">missing prerequisite(s) [{0}]</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningNone">No dependency issues found.</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningSection">=== Dependency warnings (missing / version mismatch) ===</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.DisableModUpdate">Disable mod update</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">Failed to handle the callback</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">Failed to parse callback parameters</sys:String>

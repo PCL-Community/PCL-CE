@@ -228,17 +228,10 @@
     <sys:String x:Key="Crash.Report.Environment.ProfileSection">- 檔案資訊 -</sys:String>
     <sys:String x:Key="Crash.Report.Environment.SelectedJava">選定的 Java 虛擬機器：{0}</sys:String>
 
-    <!-- Crash.Report.JarInJarMod -->
+    <!-- Crash.Report.ModList -->
 
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListDirectory">目錄：{0}</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateEntry">{0} [{1}] &lt;-&gt; 內嵌於 {2}（{3}）</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateHeuristic">（按模組 ID 匹配，可能包含誤報）</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateDescription">以下模組可能與內嵌副本衝突並導致崩潰：</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateNone">無</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateSection">=== 潛在重複模組===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarNone">未發現 Jar-in-Jar 資訊</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarSection">=== Jar-in-Jar 資訊（僅啟用模組）===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListSection">=== 模組清單 ===</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Section">=== 模組清單 ===</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Directory">目錄：{0}</sys:String>
 
     <!-- Crash.Suggestion -->
 
@@ -3792,15 +3785,6 @@
     <sys:String x:Key="Common.Validate.FileName.ReservedWord">文件名不可为 {0}！</sys:String>
     <sys:String x:Key="Common.Validate.FileName.SpecialFormat">文件名不能包含这一特殊格式！</sys:String>
     <sys:String x:Key="Common.Validate.FileName.StartsWithSpace">文件名不能以空格开头！</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictDiscouraged">不建议共存</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictIncompatible">不兼容</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictNone">未发现冲突。</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ConflictSection">=== 冲突关系（不兼容 / 不建议共存）===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningDisabled">前置被禁用 [{0}]</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningMismatch">前置版本不符 [{0}]</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningMissing">缺少前置 [{0}]</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningNone">未发现依赖问题。</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.WarningSection">=== 依赖警告（缺失前置 / 版本不符）===</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.DisableModUpdate">禁止更新模组</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">处理回调出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">回调参数解析出错</sys:String>

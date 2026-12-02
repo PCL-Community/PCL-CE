@@ -11,73 +11,6 @@ public static partial class LocalComp
         CompResourceListLoader =
             new("Comp Resource List Loader", CompResourceListLoad);
 
-    [ThreadStatic] internal static bool deferJijOnMiss;
-
-    [ThreadStatic] internal static JarInJar.ScanContext? jijScanContext;
-
-    internal static volatile bool compJijResolved = true;
-    private static int _jijGeneration;
-
-    internal static string? GetPreferredLoader(McInstance? instance)
-    {
-        return instance?.Info switch
-        {
-            null => null,
-            { HasNeoForge: true } => "NeoForge",
-            { HasForge: true } or { HasCleanroom: true } => "Forge",
-            { HasFabric: true } => "Fabric",
-            { HasQuilt: true } => "Quilt",
-            _ => null
-        };
-    }
-
-    private static void _ResolveJijPendingBackground(
-        List<LocalCompFile> pending,
-        List<string> allModPaths,
-        string instancePath,
-        int loaderTaskId,
-        int generation)
-    {
-        JarInJarCache.UseInstance(instancePath);
-        jijScanContext = new JarInJar.ScanContext(() =>
-            CompResourceListLoader.IsAbortedWithThread(loaderTaskId));
-        var allResolved = false;
-
-        try
-        {
-            foreach (var mod in pending)
-            {
-                if (CompResourceListLoader.IsAbortedWithThread(loaderTaskId))
-                    return;
-
-                mod.ResolveJijNow();
-            }
-
-            if (CompResourceListLoader.IsAbortedWithThread(loaderTaskId))
-                return;
-
-            allResolved = pending.All(mod => !mod.JijPending);
-            if (allResolved)
-                JarInJarCache.Prune(allModPaths);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "Jar-in-Jar 后台补解析失败", LauncherLogLevel.Developer);
-        }
-        finally
-        {
-            JarInJarCache.Flush();
-            jijScanContext = null;
-            JarInJarCache.UseInstance(null);
-
-            if (generation == Volatile.Read(ref _jijGeneration))
-            {
-                compJijResolved = allResolved;
-                LauncherCommon.RunInUi(() => CompLocalUi.Current?.OnJijResolved());
-            }
-        }
-    }
-
     private static void CompResourceListLoad(
         LoaderTask<CompLocalLoaderData, List<LocalCompFile>> loader)
     {
@@ -96,35 +29,14 @@ public static partial class LocalComp
 
             var cache = LoadLocalModInfoCache();
             var modUpdateList = new List<LocalCompFile>();
-            var jijEnabled = data.compType == CompType.Mod;
-            var jijInstancePath = jijEnabled ? data.gameVersion.PathInstance : null;
-            var preferredLoader = jijEnabled ? GetPreferredLoader(data.gameVersion) : null;
-            var jijGeneration = 0;
-            Action? startJijResolve = null;
-
-            JarInJarCache.UseInstance(jijInstancePath);
-            if (jijEnabled)
-            {
-                jijGeneration = Interlocked.Increment(ref _jijGeneration);
-                compJijResolved = false;
-                deferJijOnMiss = true;
-            }
 
             if (!LoadModInfoForResourceList(
                     loader,
                     data,
                     modList,
                     cache,
-                    modUpdateList,
-                    jijEnabled,
-                    preferredLoader))
+                    modUpdateList))
                 return;
-
-            if (jijEnabled)
-                startJijResolve = PrepareJarInJarResolution(
-                    modList,
-                    jijInstancePath,
-                    jijGeneration);
 
             loader.Progress = 0.99d;
             LauncherCommon.Log(
@@ -139,18 +51,12 @@ public static partial class LocalComp
                 data,
                 modList,
                 modUpdateList,
-                cache,
-                startJijResolve);
+                cache);
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(ex, "Mod 列表加载失败");
             throw;
-        }
-        finally
-        {
-            JarInJarCache.UseInstance(null);
-            deferJijOnMiss = false;
         }
     }
 
@@ -316,9 +222,7 @@ public static partial class LocalComp
         CompLocalLoaderData data,
         List<LocalCompFile> modList,
         JsonObject cache,
-        List<LocalCompFile> modUpdateList,
-        bool jijEnabled,
-        string? preferredLoader)
+        List<LocalCompFile> modUpdateList)
     {
         foreach (var modEntry in modList)
         {
@@ -328,9 +232,6 @@ public static partial class LocalComp
 
             if (modEntry.IsFolder)
                 continue;
-
-            if (jijEnabled)
-                modEntry.PreferredLoader = preferredLoader;
 
             if (data.compType == CompType.Schematic)
                 modEntry.LoadBasicInfo();
@@ -361,44 +262,6 @@ public static partial class LocalComp
         return true;
     }
 
-    private static Action? PrepareJarInJarResolution(
-        List<LocalCompFile> modList,
-        string? jijInstancePath,
-        int jijGeneration)
-    {
-        deferJijOnMiss = false;
-
-        var allModPaths = modList
-            .Where(mod => !mod.IsFolder)
-            .Select(mod => mod.path)
-            .ToList();
-        var pending = modList
-            .Where(mod => mod is { IsFolder: false, JijPending: true })
-            .ToList();
-
-        if (pending.Count == 0)
-        {
-            JarInJarCache.Prune(allModPaths);
-            JarInJarCache.Flush();
-
-            if (jijGeneration == Volatile.Read(ref _jijGeneration))
-                compJijResolved = true;
-
-            return null;
-        }
-
-        if (jijInstancePath is null)
-            throw new InvalidOperationException("无法确定实例路径");
-
-        var loaderTaskId = Task.CurrentId ?? -1;
-        return () => _ResolveJijPendingBackground(
-            pending,
-            allModPaths,
-            jijInstancePath,
-            loaderTaskId,
-            jijGeneration);
-    }
-
     private static int CompareLocalCompFiles(LocalCompFile left, LocalCompFile right)
     {
         var leftUnavailable = left.State == LocalCompFile.LocalFileStatus.Unavailable;
@@ -415,16 +278,12 @@ public static partial class LocalComp
         CompLocalLoaderData data,
         List<LocalCompFile> modList,
         List<LocalCompFile> modUpdateList,
-        JsonObject cache,
-        Action? startJijResolve)
+        JsonObject cache)
     {
         if (loader.IsAborted)
             return;
 
         loader.output = modList;
-
-        if (startJijResolve is not null)
-            LauncherCommon.RunInNewThread(startJijResolve, "Jar-in-Jar 后台解析");
 
         if (modUpdateList.Count == 0)
             return;

@@ -1385,7 +1385,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             var builder = new StringBuilder();
             if (isCsv)
                 builder.AppendLine(
-                    "文件名,资源名称,资源版本,此版本更新时间,Mod ID,对应平台工程 ID,文件大小（字节）,文件路径,内嵌模组");
+                    "文件名,资源名称,资源版本,此版本更新时间,Mod ID,对应平台工程 ID,文件大小（字节）,文件路径");
             foreach (var entry in Entries)
                 if (isCsv)
                 {
@@ -1398,8 +1398,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                         entry.ModId ?? string.Empty,
                         entry.Comp?.Id ?? string.Empty,
                         LocalCompFileOperations.GetSafeSize(entry).ToString(),
-                        entry.path,
-                        string.Join(";", FlattenEmbeddedNames(entry.EmbeddedMods))
+                        entry.path
                     };
                     builder.AppendLine(
                         string.Join(',', fields.Select(LocalCompFileOperations.CsvEscape)));
@@ -1407,7 +1406,6 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 else
                 {
                     builder.AppendLine(entry.FileName);
-                    AppendEmbeddedForExport(builder, entry.EmbeddedMods, 1);
                 }
 
             await File.WriteAllTextAsync(savePath, builder.ToString(), Encoding.UTF8);
@@ -1420,32 +1418,6 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 Lang.Text("Instance.Resource.Error.OperationFailed"),
                 LauncherLogLevel.Feedback,
                 userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
-        }
-    }
-
-    private static void AppendEmbeddedForExport(
-        StringBuilder builder,
-        List<LocalComp.LocalCompFile>? embedded,
-        int depth)
-    {
-        if (embedded is null)
-            return;
-        foreach (var entry in embedded)
-        {
-            builder.AppendLine(new string(' ', depth * 2) + entry.FileName);
-            AppendEmbeddedForExport(builder, entry.EmbeddedMods, depth + 1);
-        }
-    }
-
-    private static IEnumerable<string> FlattenEmbeddedNames(List<LocalComp.LocalCompFile>? embedded)
-    {
-        if (embedded is null)
-            yield break;
-        foreach (var entry in embedded)
-        {
-            yield return entry.Name ?? entry.ModId ?? entry.FileName;
-            foreach (var child in FlattenEmbeddedNames(entry.EmbeddedMods))
-                yield return child;
         }
     }
 

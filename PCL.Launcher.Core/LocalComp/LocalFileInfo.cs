@@ -1,6 +1,5 @@
 ﻿using System.Buffers;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using PCL.Core.IO;
 using PCL.Core.Utils;
 
@@ -19,18 +18,6 @@ public static partial class LocalComp
 
         private static readonly SearchValues<char> DescriptionTrailingChars =
             SearchValues.Create("qwertyuiopasdfghjklzxcvbnm0123456789");
-
-        private readonly List<EmbeddedConflict> _conflictDeclarations = [];
-
-        private readonly List<EmbeddedDependency> _dependencyDeclarations = [];
-
-        private readonly Dictionary<string, string?> _dependencyRaw =
-            new(StringComparer.OrdinalIgnoreCase);
-
-        private readonly HashSet<string> _providedIds = new(StringComparer.OrdinalIgnoreCase);
-
-        private readonly Dictionary<string, string> _providedVersions =
-            new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>资源的文件的地址。</summary>
         public readonly string path = path;
@@ -414,118 +401,9 @@ public static partial class LocalComp
             }
         }
 
-        /// <summary>
-        /// 依赖的原始版本约束（未经 Maven 括号规整），保留 Fabric/Quilt semver 谓词原貌，供
-        /// <see cref="McConstraintMatcher" /> 按加载器方言求值；key=ModId，无版本要求则为 null。
-        /// <see cref="Dependencies" /> 仍存规整值以兼容既有消费方。
-        /// </summary>
-        public Dictionary<string, string?> DependencyRaw
-        {
-            get
-            {
-                Load();
-                return _dependencyRaw;
-            }
-        }
-
-        /// <summary>全部依赖声明。同一 ModId 的不同范围、声明方或可选性不会被字典合并，供 JIJ 关系分析使用。</summary>
-        public IReadOnlyList<EmbeddedDependency> DependencyDeclarations
-        {
-            get
-            {
-                Load();
-                return _dependencyDeclarations;
-            }
-        }
-
-        /// <summary>
-        /// 本文件额外提供的 Mod id 别名：multi-mod jar 的兄弟 <c>[[mods]]</c> id 与 Fabric <c>provides</c>。
-        /// 依赖索引把它们当作与主 ModId 同源、同版本的 provider，避免依赖别名时误报缺失。
-        /// </summary>
-        public HashSet<string> ProvidedIds
-        {
-            get
-            {
-                Load();
-                return _providedIds;
-            }
-        }
-
-        /// <summary>multi-mod JAR 中兄弟 ModId 各自声明的版本；Fabric provides 未指定版本时回退主版本。</summary>
-        public IReadOnlyDictionary<string, string> ProvidedVersions
-        {
-            get
-            {
-                Load();
-                return _providedVersions;
-            }
-        }
-
-        /// <summary>全部冲突声明；同一目标的不同范围与严重级别分别保留。</summary>
-        public IReadOnlyList<EmbeddedConflict> ConflictDeclarations
-        {
-            get
-            {
-                Load();
-                return _conflictDeclarations;
-            }
-        }
-
-        private void _AddConflict(
-            string modId,
-            string? versionRange,
-            bool hard,
-            string? declarerId = null)
-        {
-            if (modId.Length < 2)
-                return;
-
-            modId = modId.ToLower();
-            if (DependencyIds.IsPlatform(modId))
-                return;
-
-            if (!string.IsNullOrWhiteSpace(versionRange) && versionRange.Contains('$'))
-                return;
-
-            var raw = string.IsNullOrWhiteSpace(versionRange)
-                ? null
-                : versionRange;
-            if (_HasConflict(modId, raw, hard, declarerId))
-                return;
-
-            _conflictDeclarations.Add(
-                new EmbeddedConflict
-                {
-                    DeclarerId = declarerId,
-                    Target = modId,
-                    Raw = raw,
-                    Hard = hard
-                });
-        }
-
-        private bool _HasConflict(
-            string modId,
-            string? raw,
-            bool hard,
-            string? declarerId)
-        {
-            return _conflictDeclarations.Any(c =>
-                string.Equals(
-                    c.Target,
-                    modId,
-                    StringComparison.OrdinalIgnoreCase)
-                && c.Raw == raw
-                && c.Hard == hard
-                && string.Equals(
-                    c.DeclarerId,
-                    declarerId,
-                    StringComparison.OrdinalIgnoreCase));
-        }
-
         private void AddDependency(
             string modId,
-            string? versionRequirement = null,
-            bool optional = false)
+            string? versionRequirement = null)
         {
             if (modId.Length < 2)
                 return;
@@ -538,57 +416,11 @@ public static partial class LocalComp
                 || LauncherText.Val(modId).ToString(CultureInfo.InvariantCulture) == modId)
                 return;
 
-            var raw =
-                string.IsNullOrWhiteSpace(versionRequirement) || versionRequirement.Contains('$')
-                    ? null
-                    : versionRequirement;
-            var hasRequired = _dependencyDeclarations.Any(d =>
-                string.Equals(d.Id, modId, StringComparison.OrdinalIgnoreCase) && !d.Optional);
-
-            _AddDependencyDeclaration(modId, raw, optional, hasRequired);
-            _UpdateRawDependency(modId, raw, optional, hasRequired);
-
             var normalizedVersion = _NormalizeVersionRange(versionRequirement);
             if (_dependencies.TryAdd(modId, normalizedVersion))
                 return;
 
             _dependencies[modId] ??= normalizedVersion;
-        }
-
-        private void _AddDependencyDeclaration(
-            string modId,
-            string? raw,
-            bool optional,
-            bool hasRequired)
-        {
-            if (!optional)
-                _dependencyDeclarations.RemoveAll(d =>
-                    string.Equals(d.Id, modId, StringComparison.OrdinalIgnoreCase) && d.Optional);
-
-            if ((!optional || !hasRequired)
-                && !_dependencyDeclarations.Any(d =>
-                    string.Equals(d.Id, modId, StringComparison.OrdinalIgnoreCase)
-                    && d.Raw == raw
-                    && d.Optional == optional))
-                _dependencyDeclarations.Add(
-                    new EmbeddedDependency
-                    {
-                        Id = modId,
-                        Raw = raw,
-                        Optional = optional
-                    });
-        }
-
-        private void _UpdateRawDependency(
-            string modId,
-            string? raw,
-            bool optional,
-            bool hasRequired)
-        {
-            if (!_dependencyRaw.TryGetValue(modId, out var oldRaw)
-                || oldRaw is null
-                || (!optional && !hasRequired))
-                _dependencyRaw[modId] = raw;
         }
 
         private static string? _NormalizeVersionRange(string? versionRequirement)
@@ -606,65 +438,5 @@ public static partial class LocalComp
 
             return versionRequirement;
         }
-
-        private static List<(string? DeclarerId, string Body)> _ExtractInlineDepArrays(string text)
-        {
-            var result = new List<(string?, string)>();
-            foreach (Match match in InlineDependencyArrayRegex().Matches(text))
-            {
-                var start = match.Index + match.Length;
-                if (!_TryFindInlineArrayEnd(text, start, out var end))
-                    continue;
-
-                result.Add((_ParseDeclarerId(match.Value), text.Substring(start, end - start)));
-            }
-
-            return result;
-        }
-
-        private static string? _ParseDeclarerId(string matchValue)
-        {
-            var header = matchValue[..matchValue.IndexOf('=')].Trim();
-            var declarerId = header["dependencies".Length..].Trim().TrimStart('.').Trim('"');
-            return declarerId.Length == 0 ? null : declarerId;
-        }
-
-        private static bool _TryFindInlineArrayEnd(string text, int start, out int end)
-        {
-            var depth = 1;
-            var inString = false;
-            for (var i = start; i < text.Length; i++)
-            {
-                var ch = text[i];
-                if (inString)
-                {
-                    if (ch == '"')
-                        inString = false;
-                    continue;
-                }
-
-                switch (ch)
-                {
-                    case '"':
-                        inString = true;
-                        break;
-                    case '[':
-                        depth++;
-                        break;
-                    case ']':
-                        depth--;
-                        if (depth != 0)
-                            break;
-                        end = i;
-                        return true;
-                }
-            }
-
-            end = -1;
-            return false;
-        }
-
-        [GeneratedRegex(@"dependencies[.\w""-]*\s*=\s*\[", RegexOptions.IgnoreCase)]
-        private static partial Regex InlineDependencyArrayRegex();
     }
 }
