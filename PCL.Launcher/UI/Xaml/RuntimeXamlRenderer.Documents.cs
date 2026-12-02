@@ -120,7 +120,7 @@ public static partial class RuntimeXamlRenderer
             IReadOnlyDictionary<string, string> styles)
         {
             var text = element.HasElements ? "" : element.Value.Trim();
-            var styleKey = MarkupKey(FindAttribute(element, "Style"));
+            var styleKey = MarkupKey(FindAttribute(element, "Style") ?? "");
             var template = styleScope.ResolveTemplate(styleKey, "TextBox");
             if (template is not null
                 && InstantiateTextBoxTemplate(template, text, styles, styleScope) is
@@ -334,7 +334,7 @@ public static partial class RuntimeXamlRenderer
         private Control CreateInlineCode(XElement element, StyleScope styleScope)
         {
             var styles = styleScope.Resolve("TextBox", element);
-            var styleKey = MarkupKey(FindAttribute(element, "Style"));
+            var styleKey = MarkupKey(FindAttribute(element, "Style") ?? "");
             var template = styleScope.ResolveTemplate(styleKey, "TextBox");
             if (template is not null
                 && InstantiateTextBoxTemplate(

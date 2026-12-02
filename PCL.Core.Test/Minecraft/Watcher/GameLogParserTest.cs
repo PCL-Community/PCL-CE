@@ -6,7 +6,7 @@ namespace PCL.Core.Test.Minecraft.Watcher;
 [TestClass]
 public sealed class GameLogParserTest
 {
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("[12:00:00] [main/DEBUG]: debug", GameLogLevel.Debug)]
     [DataRow("[12:00:00] [main/INFO]: info", GameLogLevel.Info)]
     [DataRow("[12:00:00] [Render thread/WARN]: warn", GameLogLevel.Warn)]
@@ -33,7 +33,7 @@ public sealed class GameLogParserTest
             GameLogParser.ClassifyLevel("\tat example.Foo.bar(Foo.java:1)", GameLogLevel.Info));
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("\tat example.Foo.bar(Foo.java:1)", true)]
     [DataRow("Caused by: java.lang.Exception", true)]
     [DataRow("\t... 3 more", true)]
@@ -74,7 +74,7 @@ public sealed class GameLogParserTest
         Assert.AreEqual(GameLogStage.Textures, stage);
     }
 
-    [DataTestMethod]
+    [TestMethod]
     [DataRow("Restarting Minecraft with command foo", 1)]
     [DataRow("Someone is closing me!", 1)]
     [DataRow("Crash report saved to: crash.txt", 2)]

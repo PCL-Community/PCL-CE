@@ -203,7 +203,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
                 if (!string.IsNullOrEmpty(project.Description))
                     sources.Add(new SearchService.SearchSource(project.Description, 0.4d));
                 if ((project.TranslatedName ?? "") != (project.RawName ?? ""))
-                    sources.Add(new SearchService.SearchSource(project.TranslatedName));
+                    sources.Add(new SearchService.SearchSource(project.TranslatedName ?? ""));
                 sources.Add(
                     new SearchService.SearchSource(
                         string.Join("", project.Tags ?? []),

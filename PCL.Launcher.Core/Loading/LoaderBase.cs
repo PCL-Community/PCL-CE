@@ -326,6 +326,11 @@ public static partial class Loading
             return @base is not null && Uuid == @base.Uuid;
         }
 
+        public override int GetHashCode()
+        {
+            return Uuid;
+        }
+
         /// <summary>
         ///     该状态是否代表加载器已经结束（无论成功与否）。
         /// </summary>

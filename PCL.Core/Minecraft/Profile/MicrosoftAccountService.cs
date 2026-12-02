@@ -174,7 +174,7 @@ public static class MicrosoftAccountService
             var json = await response
                 .AsJsonAsync<JsonObject>(cancellationToken: token)
                 .ConfigureAwait(false);
-            return json["name"]?.ToString() ?? name;
+            return json?["name"]?.ToString() ?? name;
         }
     }
 

@@ -335,7 +335,6 @@ public class SqliteCacheStorageTest
         try
         {
             await _storage.CompactAsync(CancellationToken.None);
-            Assert.IsTrue(true, "Compact should execute without error");
         }
         catch (Exception ex)
         {

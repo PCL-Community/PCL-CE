@@ -5,8 +5,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-using PCL.Core.App.Localization;
-using PCL.Core.UI.Hints;
 using PCL.Navigation;
 using PCL.UI.Controls;
 
@@ -30,11 +28,6 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
         BtnOpenFolderTop.Click += (_, _) => ViewModel.OpenFolder();
         BtnErrorRetry.Click += (_, _) => Reload();
         PanBack.ScrollChanged += (_, _) => RequireAppend();
-        PanLoad.PropertyChanged += (_, change) =>
-        {
-            if (change.Property == IsVisibleProperty)
-                Load.State.LoadingState = PanLoad.IsVisible ? LoadingState.Run : LoadingState.Stop;
-        };
     }
 
     public PageInstanceScreenshotViewModel ViewModel { get; } = new();
@@ -42,9 +35,7 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
     public async void Refresh()
     {
         PanBack.ScrollToHome();
-        ViewModel.IsRefreshing = true;
         await Task.Yield();
-        HintService.Show(Hints.Info(Lang.Text("Instance.Saves.Status.Refreshing"), false));
         Reload();
     }
 

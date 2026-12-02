@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security;
 using PCL.Core.Utils.OS;
 using PCL.Core.Utils.WinRT;
@@ -9,6 +10,7 @@ using PCL.Core.Utils.WinRT.Interface.Windows.UI.Notifications;
 
 namespace PCL.Core.UI;
 
+[SupportedOSPlatform("windows")]
 public static class WindowsToastNotification
 {
     /// <summary>

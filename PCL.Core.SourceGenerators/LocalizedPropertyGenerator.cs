@@ -52,7 +52,7 @@ public sealed class LocalizedPropertyGenerator : IIncrementalGenerator
                 source
                     .Append(' ', (indent + 1) * 4)
                     .Append("get => global::PCL.Core.App.Localization.Lang.Text(")
-                    .Append(key.ToLiteral())
+                    .Append(key!.ToLiteral())
                     .AppendLine(");");
                 source.Append(' ', indent * 4).AppendLine("}");
                 for (var i = indent - 1; i >= 0; i--)

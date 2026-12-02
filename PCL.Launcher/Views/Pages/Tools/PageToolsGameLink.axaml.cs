@@ -163,6 +163,13 @@ public partial class PageToolsGameLink : MyPageRight
             case nameof(PageToolsGameLinkViewModel.ShowLoader):
                 UpdateLoadState();
                 break;
+            case nameof(PageToolsGameLinkViewModel.ShowContent):
+            case nameof(PageToolsGameLinkViewModel.ShowEula):
+            case nameof(PageToolsGameLinkViewModel.ShowFinish):
+            case nameof(PageToolsGameLinkViewModel.ShowSelect):
+                if (PageState is not (PageStates.Empty or PageStates.PageExit))
+                    PageOnContentExit();
+                break;
         }
     }
 

@@ -1,8 +1,10 @@
+using System.Runtime.Versioning;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
 
 namespace PCL.Core.UI;
 
+[SupportedOSPlatform("windows")]
 public sealed class WindowsNotificationService(
     IExternalCommandRunner commandRunner)
     : NotificationServiceBase(commandRunner)

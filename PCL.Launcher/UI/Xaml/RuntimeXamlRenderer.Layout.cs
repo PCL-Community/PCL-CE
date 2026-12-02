@@ -248,7 +248,7 @@ public static partial class RuntimeXamlRenderer
                 ? ConvertSingleChild(element, styleScope)
                 : ResolveString(contentAttribute) ?? contentAttribute;
 
-            var templateKey = MarkupKey(FindAttribute(element, "Template"));
+            var templateKey = MarkupKey(FindAttribute(element, "Template") ?? "");
             var template = styleScope.ResolveTemplate(templateKey, "ContentControl");
             if (template is not null
                 && InstantiateTemplate(template, element, content, styleScope) is { } templated)

@@ -13,7 +13,7 @@ internal sealed class BindingLogSink : ILogSink
     public void Log(
         LogEventLevel level,
         string area,
-        object source,
+        object? source,
         string messageTemplate)
     {
         Log(level, area, source, messageTemplate, []);
@@ -22,9 +22,9 @@ internal sealed class BindingLogSink : ILogSink
     public void Log(
         LogEventLevel level,
         string area,
-        object source,
+        object? source,
         string messageTemplate,
-        object[] propertyValues)
+        object?[] propertyValues)
     {
         if (!IsEnabled(level, area)) return;
         var sourceName = source?.GetType().Name ?? "unknown";

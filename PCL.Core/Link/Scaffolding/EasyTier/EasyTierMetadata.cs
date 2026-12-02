@@ -55,6 +55,7 @@ public static class EasyTierMetadata
             if (!File.Exists(path))
                 continue;
 
+#pragma warning disable CA1416
             File.SetUnixFileMode(
                 path,
                 UnixFileMode.UserRead
@@ -64,6 +65,7 @@ public static class EasyTierMetadata
                 | UnixFileMode.GroupExecute
                 | UnixFileMode.OtherRead
                 | UnixFileMode.OtherExecute);
+#pragma warning restore CA1416
         }
     }
 }

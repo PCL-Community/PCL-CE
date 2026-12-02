@@ -124,14 +124,14 @@ public class McInstanceInfo
     ///     原版版本名。
     ///     如 26.1，26.1-snapshot-1，1.12.2，16w01a。
     /// </summary>
-    public string VanillaName;
+    public string VanillaName = UnknownVanillaName;
 
     /// <summary>
     ///     可比较的三段式原版版本号。
     ///     对老版本格式，例如 1.20.3，会被转换为 20.0.3。
     ///     若没有版本号，例如旧快照，则为 9999.0.0。
     /// </summary>
-    public Version vanilla;
+    public Version vanilla = new(9999, 0, 0);
 
     /// <summary>
     ///     原版版本号是否有效。
@@ -164,7 +164,7 @@ public class McInstanceInfo
             var result = char.ToUpperInvariant(OptiFine.First()) - 'A' + 1;
             // 末尾数字，如 C5 beta4 中的 5
             result *= 100;
-            result = (int)Math.Round(result + LauncherText.Val(OptiFine[1..].RegexSeek("[0-9]+")));
+            result = (int)Math.Round(result + LauncherText.Val(OptiFine[1..].RegexSeek("[0-9]+") ?? ""));
             // 测试标记（正式版为 99，Pre[x] 为 50+x，Beta[x] 为 x）
             result *= 100;
             if (OptiFine.ContainsF("pre", true))
@@ -181,7 +181,7 @@ public class McInstanceInfo
                             + LauncherText.Val(
                                 OptiFine
                                     .ToLower()
-                                    .RegexSeek("(?<=((pre)|(beta)))[0-9]+")));
+                                    .RegexSeek("(?<=((pre)|(beta)))[0-9]+") ?? ""));
             }
             else
             {
@@ -308,7 +308,7 @@ public class McInstanceInfo
             return false;
         if (version.RegexCheck(@"^1\.\d"))
             return true;
-        if (LauncherText.Val(version.RegexSeek(@"^[2-9]\d\.\d+")) > 25d)
+        if (LauncherText.Val(version.RegexSeek(@"^[2-9]\d\.\d+") ?? "") > 25d)
             return true;
         return false;
     }

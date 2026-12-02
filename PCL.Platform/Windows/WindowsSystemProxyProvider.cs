@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 using PCL.Core.Platform;
 using PCL.Core.Utils.OS;
@@ -5,6 +6,7 @@ using PCL.Core.Utils.OS;
 namespace PCL.Platform;
 
 /// <summary>Windows 系统代理：环境变量优先，其次 Internet Settings 注册表。</summary>
+[SupportedOSPlatform("windows")]
 public sealed class WindowsSystemProxyProvider : ISystemProxyProvider, IDisposable
 {
     private const string RegistryPath =
