@@ -169,6 +169,8 @@ public partial class MyIconTextButton : Border
 
     private string IconKey => ButtonAnimation.Name("MyIconTextButton Icon", Uuid);
 
+    private string SpinKey => ButtonAnimation.Name("MyIconTextButton Spin", Uuid);
+
     public event ClickEventHandler? Click;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -311,6 +313,10 @@ public partial class MyIconTextButton : Border
         if (!IsEnabled) return;
         LastClickKeyModifiers = modifiers;
         LogWrapper.Debug("[Control] 按下带图标按钮：" + Text);
+        ButtonAnimation.AnimateSpin(
+            IsUsingSvgIcon ? ShapeSvgIcon : ShapeLogo,
+            SpinKey,
+            SvgIcon);
         Click?.Invoke(this, new RouteEventArgs(true));
         CustomEventService.Raise(this);
         ExecuteCommand();

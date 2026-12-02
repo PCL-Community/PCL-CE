@@ -274,7 +274,7 @@ internal static class LoaderSpecialInstall
             ? Directory
                 .GetDirectories(versionRoot)
                 .Select(Path.GetFileName)
-                .Where(name => name is not null)
+                .OfType<string>()
                 .ToHashSet(StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 

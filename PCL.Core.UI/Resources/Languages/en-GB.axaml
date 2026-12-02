@@ -1738,6 +1738,7 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.MoonlightTrail">Moonlight Trail</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Pan">Pan</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.PurpleHeart">Purple Heart</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.SnowGolem">Snow Golem</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Translator">Translator</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.TranslatorChinese">Chinese Translator</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Vanilla">Vanilla</sys:String>

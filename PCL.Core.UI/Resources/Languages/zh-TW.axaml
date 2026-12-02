@@ -1738,6 +1738,7 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.MoonlightTrail">Moonlight Trail 披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Pan">薄煎餅披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.PurpleHeart">紫色愛心披風</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.SnowGolem">雪傀儡披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Translator">Crowdin 翻譯者披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.TranslatorChinese">Crowdin 中文翻譯者披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Vanilla">原版披風</sys:String>
@@ -3802,9 +3803,9 @@
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">回调参数解析出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">读取回调内容出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.ProfileFetchFailed">获取用户信息失败，请尝试重新登录</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Aurora">极光披风</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Hero">英雄披风</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">扭曲披风</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Aurora">極光披風</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Hero">英雄披風</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">扭曲披風</sys:String>
     <sys:String x:Key="Main.April.Hint1">放弃吧！只需要点一下右下角的小白旗……</sys:String>
     <sys:String x:Key="Main.April.Hint2">看到右下角的那面小白旗了吗？</sys:String>
     <sys:String x:Key="Main.April.Hint3">这里建议点一下右下角的小白旗投降呢.jpg</sys:String>

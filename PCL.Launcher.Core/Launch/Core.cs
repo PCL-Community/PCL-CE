@@ -36,10 +36,9 @@ public static partial class GameLaunch
         _ShowDonateHint();
 #endif
 
-#if DEBUG || DEBUGCI
-        return;
-#endif
+#if !DEBUG && !DEBUGCI
         _ShowPurchaseHint();
+#endif
     }
 
     private static void _ValidateLaunchPath()
@@ -605,6 +604,7 @@ public static partial class GameLaunch
                 ? Lang.Text("Minecraft.Launch.Error.LaunchFailed")
                 : Lang.Text("Minecraft.Launch.Error.ExportScriptFailed"));
     }
+
     private static bool _IsSilentException(Exception exception)
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)

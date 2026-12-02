@@ -1,7 +1,9 @@
+using System.Runtime.Versioning;
 using PCL.Core.Platform;
 
 namespace PCL.Platform;
 
+[SupportedOSPlatform("windows")]
 public sealed class WindowsShortcutService : IShortcutService
 {
     public string GetPreferredExtension(string target)

@@ -58,7 +58,7 @@ public static partial class RuntimeXamlRenderer
             };
             ApplyCommon(hint, element, styles);
             if (ParseBool(GetProp(element, styles, "IsWarn")) is { } isWarn)
-                hint.IsWarn = isWarn;
+                hint.SetValue(MyHint.IsWarnProperty, isWarn);
             if (string.IsNullOrWhiteSpace(hint.Text) && !element.HasElements)
                 hint.Text = element.Value.Trim();
             return hint;

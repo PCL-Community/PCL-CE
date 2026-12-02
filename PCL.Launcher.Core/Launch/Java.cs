@@ -152,8 +152,8 @@ public static partial class GameLaunch
                     break;
                 default:
                 {
-                    if (McVersionComparer.CompareVersionGe(info.Forge, "34.0.0")
-                        && McVersionComparer.CompareVersionGe("36.2.25", info.Forge))
+                    if (McVersionComparer.CompareVersionGe(info.Forge ?? "", "34.0.0")
+                        && McVersionComparer.CompareVersionGe("36.2.25", info.Forge ?? ""))
                         maxVer = _MinVersion(maxVer, new Version(1, 8, 0, 321));
                     else if (info.vanilla.Major is >= 18 and < 19 && info.HasOptiFine)
                         maxVer = _MinVersion(maxVer, new Version(1, 18, 999, 999));

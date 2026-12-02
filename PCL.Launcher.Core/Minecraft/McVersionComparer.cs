@@ -59,8 +59,8 @@ public static class McVersionComparer
             }
 
             // 确定两边的数值
-            var leftValue = lefts.Count - 1 < i ? "0" : lefts[i];
-            var rightValue = rights.Count - 1 < i ? "0" : rights[i];
+            var leftValue = lefts.Count - 1 < i ? "0" : lefts[i] ?? "0";
+            var rightValue = rights.Count - 1 < i ? "0" : rights[i] ?? "0";
             if ((leftValue ?? "") == (rightValue ?? ""))
             {
                 i += 1;
@@ -75,7 +75,7 @@ public static class McVersionComparer
                 leftValue = (-3).ToString();
             if (leftValue == "experimental")
                 leftValue = (-4).ToString();
-            var leftValValue = LauncherText.Val(leftValue);
+            var leftValValue = LauncherText.Val(leftValue!);
             if (rightValue == "rc")
                 rightValue = (-1).ToString();
             if (rightValue == "pre")
@@ -84,7 +84,7 @@ public static class McVersionComparer
                 rightValue = (-3).ToString();
             if (rightValue == "experimental")
                 rightValue = (-4).ToString();
-            var rightValValue = LauncherText.Val(rightValue);
+            var rightValValue = LauncherText.Val(rightValue!);
             if (leftValValue == 0d && rightValValue == 0d)
             {
                 // 如果没有数值则直接比较字符串
@@ -112,9 +112,9 @@ public static class McVersionComparer
     /// </summary>
     public class VersionComparer : IComparer<string>
     {
-        public int Compare(string x, string y)
+        public int Compare(string? x, string? y)
         {
-            return CompareVersion(x, y);
+            return CompareVersion(x ?? "", y ?? "");
         }
     }
 }

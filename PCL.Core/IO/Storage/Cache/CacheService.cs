@@ -57,7 +57,6 @@ public class CacheService : ICacheService, IAsyncDisposable
     /// <summary>
     /// Unit Test constructor. This constructor allows injecting custom options for testing purposes.
     /// </summary>
-    [Obsolete("This constructor is for testing purposes only.")]
     public CacheService(CacheOptions options)
     {
         _options = options;

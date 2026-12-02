@@ -131,7 +131,8 @@ public class LocalizationTest
     {
         return Path.Combine(
             GetRepositoryRoot(),
-            "PCL.Localization",
+            "PCL.Core.UI",
+            "Resources",
             "Languages",
             $"{language}.axaml");
     }

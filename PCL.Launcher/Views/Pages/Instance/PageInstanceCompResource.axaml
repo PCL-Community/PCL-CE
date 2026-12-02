@@ -75,7 +75,7 @@
                                    MinHeight="55"
                                    Opacity="0"
                                    Title=" ">
-                            <Grid RowDefinitions="Auto,Auto">
+                            <Grid RowDefinitions="Auto,Auto" VerticalAlignment="Top">
                                 <Grid Grid.Row="0">
                                     <Grid x:Name="PanFilterSelect"
                                           Margin="15,13,0,0"
@@ -189,6 +189,8 @@
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock x:Name="TxtEmptyDescription"
                                Margin="10,10,10,0"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
                                TextWrapping="Wrap" />
                     <WrapPanel Margin="10,20,10,5"
                                HorizontalAlignment="Center">

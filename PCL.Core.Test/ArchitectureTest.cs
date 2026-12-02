@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App;
@@ -49,7 +51,7 @@ public sealed class ArchitectureTest
 
         Assert.DoesNotContain("PCL.Core.UI", references);
         Assert.DoesNotContain("PCL.Platform", references);
-        Assert.DoesNotContain("Avalonia", references);
+        AssertHasNoAvaloniaReference(references);
     }
 
     [TestMethod]
@@ -62,7 +64,22 @@ public sealed class ArchitectureTest
             .ToList();
 
         Assert.DoesNotContain("PCL.Core.UI", references);
-        Assert.DoesNotContain("Avalonia", references);
+        AssertHasNoAvaloniaReference(references);
+    }
+
+    [TestMethod]
+    public void LauncherCore_DoesNotReferenceUiOrAvalonia()
+    {
+        var references = typeof(LauncherCommon)
+            .Assembly
+            .GetReferencedAssemblies()
+            .Select(assembly => assembly.Name)
+            .ToList();
+
+        Assert.DoesNotContain("PCL.Core.UI", references);
+        Assert.DoesNotContain("PCL.Platform", references);
+        Assert.DoesNotContain("PCL.Launcher", references);
+        AssertHasNoAvaloniaReference(references);
     }
 
     [TestMethod]
@@ -75,5 +92,14 @@ public sealed class ArchitectureTest
             .ToList();
 
         Assert.DoesNotContain("PCL.Platform", references);
+    }
+
+    private static void AssertHasNoAvaloniaReference(IEnumerable<string?> references)
+    {
+        var avalonia = references
+            .Where(name => name?.StartsWith("Avalonia", StringComparison.Ordinal) == true)
+            .ToArray();
+
+        Assert.IsEmpty(avalonia, $"不应引用 Avalonia：{string.Join(", ", avalonia)}");
     }
 }

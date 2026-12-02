@@ -26,7 +26,9 @@ internal static class BuildProvenance
 
     public static async Task<bool> IsTrustedAsync()
     {
+#pragma warning disable CS0162
         if (!Enabled) return true;
+#pragma warning restore CS0162
         if (Basics.Metadata.Version.BranchCode != 0) return true;
         try
         {
