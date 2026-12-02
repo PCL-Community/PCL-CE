@@ -286,15 +286,22 @@ public partial class PageSetupLauncherMisc : MyPageRight, ISetupResetPage
 
     private static async void ExportSettings()
     {
-        var savePath = await SystemDialogs.SelectSaveFileAsync(
-            Lang.Text("Setup.Misc.System.ExportSettings.SaveTitle"),
-            "PCL CE 全局配置.json",
-            Lang.Text("Setup.Misc.System.ExportSettings.Filter"),
-            Basics.ExecutableDirectory);
-        if (string.IsNullOrWhiteSpace(savePath)) return;
-        File.Copy(ConfigService.SharedConfigPath, savePath, true);
-        HintService.Show(Hints.Success(Lang.Text("Setup.Misc.System.ExportSettings.Success")));
-        Basics.OpenPath(savePath);
+        try
+        {
+            var savePath = await SystemDialogs.SelectSaveFileAsync(
+                Lang.Text("Setup.Misc.System.ExportSettings.SaveTitle"),
+                "PCL CE 全局配置.json",
+                Lang.Text("Setup.Misc.System.ExportSettings.Filter"),
+                Basics.ExecutableDirectory);
+            if (string.IsNullOrWhiteSpace(savePath)) return;
+            File.Copy(ConfigService.SharedConfigPath, savePath, true);
+            HintService.Show(Hints.Success(Lang.Text("Setup.Misc.System.ExportSettings.Success")));
+            Basics.OpenPath(savePath);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "导出设置失败");
+        }
     }
 
     private static async Task ImportSettingsAsync()

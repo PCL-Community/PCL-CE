@@ -271,13 +271,13 @@ public static class HomepageSource
         Action<HomepageContent>? onBackgroundUpdated,
         bool forceDownload)
     {
-        Task.Run(() =>
+        Task.Run(async () =>
         {
             HomepageContent updated;
             try
             {
                 var cachedVersion = States.UI.SavedHomepageVersion;
-                var version = TryFetchVersion(url);
+                var version = await TryFetchVersionAsync(url).ConfigureAwait(false);
                 if (!forceDownload
                     && !string.IsNullOrEmpty(version)
                     && !string.IsNullOrEmpty(cachedVersion)
@@ -289,13 +289,13 @@ public static class HomepageSource
                     return;
                 }
 
-                var content = Requester.FetchString(
+                var content = await Requester.FetchStringAsync(
                     url,
                     new RequestParam
                     {
                         Timeout = NetworkTimeout,
                         Retries = 1
-                    });
+                    }).ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(content))
                     throw new InvalidDataException("下载到的主页内容为空");
                 if (content.Length > MaxContentLength)
@@ -357,17 +357,17 @@ public static class HomepageSource
         return versionAddress;
     }
 
-    private static string TryFetchVersion(string url)
+    private static async Task<string> TryFetchVersionAsync(string url)
     {
         try
         {
-            var version = Requester.FetchString(
+            var version = await Requester.FetchStringAsync(
                 VersionAddress(url),
                 new RequestParam
                 {
                     Timeout = 30_000,
                     Retries = 1
-                });
+                }).ConfigureAwait(false);
             return version.Length > 1000
                 ? throw new InvalidOperationException($"获取的主页版本过长（{version.Length} 字符）")
                 : version;

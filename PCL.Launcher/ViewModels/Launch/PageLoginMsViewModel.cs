@@ -77,41 +77,33 @@ public partial class PageLoginMsViewModel : ViewModelBase
         var loginSucceeded = false;
         try
         {
-            await Task.Run(() =>
+            void OnProgress(double value, double _) =>
+                LauncherCommon.RunInUi(() => UpdateLoginProgress(value));
+
+            try
             {
+                ProfileService.Select(null);
+                GameLaunch.mcLoginMsLoader.ProgressChanged += OnProgress;
                 try
                 {
-                    ProfileService.Select(null);
-                    GameLaunch.mcLoginMsLoader.Start(
-                        LaunchLoginHelper.GetLoginData(GameLaunch.McLoginType.Ms),
-                        true);
-                    while (GameLaunch.mcLoginMsLoader.State == LoadState.Loading)
-                    {
-                        var progress = GameLaunch.mcLoginMsLoader.Progress;
-                        LauncherCommon.RunInUi(() => UpdateLoginProgress(progress));
-                        Thread.Sleep(50);
-                    }
-
-                    if (GameLaunch.mcLoginMsLoader.State == LoadState.Finished)
-                    {
-                        loginSucceeded = true;
-                        return;
-                    }
-
-                    if (GameLaunch.mcLoginMsLoader.State == LoadState.Aborted)
-                        throw new ThreadInterruptedException();
-                    if (GameLaunch.mcLoginMsLoader.Error is null)
-                        throw new InvalidOperationException(
-                            Lang.Text("Launch.Account.Microsoft.Error.Unknown"));
-                    throw GameLaunch.mcLoginMsLoader.Error;
+                    await GameLaunch.mcLoginMsLoader
+                        .WaitForExitAsync(
+                            LaunchLoginHelper.GetLoginData(GameLaunch.McLoginType.Ms),
+                            isForceRestart: true);
+                    loginSucceeded = true;
                 }
                 finally
                 {
-                    ProfileService.IsCreatingProfile = false;
+                    GameLaunch.mcLoginMsLoader.ProgressChanged -= OnProgress;
                 }
-            });
+            }
+            finally
+            {
+                ProfileService.IsCreatingProfile = false;
+            }
         }
-        catch (Exception ex) when (ex is ThreadInterruptedException or OperationCanceledException)
+        catch (Exception ex) when (ex is ThreadInterruptedException
+            || (ex is OperationCanceledException && ex is not TaskCanceledException))
         {
             if (!loginSucceeded && previousProfile is not null)
                 ProfileService.Select(previousProfile);

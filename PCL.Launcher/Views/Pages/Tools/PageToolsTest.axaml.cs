@@ -170,7 +170,7 @@ public partial class PageToolsTest : MyPageRight
                     var count = 0;
                     var cleanFolders = new List<DirectoryInfo>();
                     if (GameFolders.mcFolderList.Count == 0)
-                        GameFolders.McFolderListLoader.WaitForExit();
+                        await GameFolders.McFolderListLoader.WaitForExitAsync();
                     foreach (var mcFolder in GameFolders.mcFolderList)
                     {
                         cleanFolders.Add(new DirectoryInfo(mcFolder.Location));
@@ -341,7 +341,12 @@ public partial class PageToolsTest : MyPageRight
     }
 
     /// <summary>WPF <c>PageToolsTest.Jrrp</c> 的等价实现。</summary>
-    public static async void ShowDailyFortune()
+    public static void ShowDailyFortune()
+    {
+        _ = ShowDailyFortuneAsync();
+    }
+
+    private static async Task ShowDailyFortuneAsync()
     {
         try
         {

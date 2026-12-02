@@ -137,7 +137,7 @@ public partial class PageLoginAuthViewModel : ViewModelBase
 
         if (IsOAuthMode)
         {
-            if (!await TryStartYggdrasilConnectAsync().ConfigureAwait(true))
+            if (!await TryStartYggdrasilConnectAsync())
             {
                 HintService.Show(Hints.Error(Lang.Text("Launch.Account.Auth.LoginFailed")));
                 FinishLoginAttempt();
@@ -158,46 +158,33 @@ public partial class PageLoginAuthViewModel : ViewModelBase
         var loginSucceeded = false;
         try
         {
-            await Task.Run(() =>
+            var baseUrl = await ApiLocation.TryRequestAsync(serverAddress);
+            var loginData = new GameLaunch.McLoginServer(GameLaunch.McLoginType.Auth)
             {
-                var baseUrl = ApiLocation.TryRequestAsync(serverAddress).GetAwaiter().GetResult();
-                var loginData = new GameLaunch.McLoginServer(GameLaunch.McLoginType.Auth)
-                {
-                    BaseUrl = baseUrl,
-                    UserName = userName,
-                    Password = password,
-                    Description = "Authlib-Injector",
-                    LoginType = GameLaunch.McLoginType.Auth
-                };
-                GameLaunch.mcLoginAuthLoader.Start(loginData, true);
-                while (GameLaunch.mcLoginAuthLoader.State == LoadState.Loading)
-                {
-                    var progress = GameLaunch.mcLoginAuthLoader.Progress;
-                    LauncherCommon.RunInUi(() => UpdateLoginProgress(progress));
-                    Thread.Sleep(50);
-                }
+                BaseUrl = baseUrl,
+                UserName = userName,
+                Password = password,
+                Description = "Authlib-Injector",
+                LoginType = GameLaunch.McLoginType.Auth
+            };
 
-                switch (GameLaunch.mcLoginAuthLoader.State)
-                {
-                    case LoadState.Finished:
-                        loginSucceeded = true;
-                        return;
+            void OnProgress(double value, double _) =>
+                LauncherCommon.RunInUi(() => UpdateLoginProgress(value));
 
-                    case LoadState.Aborted:
-                        throw new ThreadInterruptedException();
-
-                    case LoadState.Waiting:
-                    case LoadState.Loading:
-                    case LoadState.Failed:
-                    default:
-                        if (GameLaunch.mcLoginAuthLoader.Error is null)
-                            throw new InvalidOperationException(
-                                Lang.Text("Launch.Account.Microsoft.Error.Unknown"));
-                        throw GameLaunch.mcLoginAuthLoader.Error;
-                }
-            });
+            GameLaunch.mcLoginAuthLoader.ProgressChanged += OnProgress;
+            try
+            {
+                await GameLaunch.mcLoginAuthLoader
+                    .WaitForExitAsync(loginData, isForceRestart: true);
+                loginSucceeded = true;
+            }
+            finally
+            {
+                GameLaunch.mcLoginAuthLoader.ProgressChanged -= OnProgress;
+            }
         }
-        catch (ThreadInterruptedException)
+        catch (Exception ex) when (ex is ThreadInterruptedException
+            || (ex is OperationCanceledException && ex is not TaskCanceledException))
         {
             HintService.Show(Hints.Info(Lang.Text("Launch.Account.Auth.Cancelled")));
         }
@@ -296,20 +283,20 @@ public partial class PageLoginAuthViewModel : ViewModelBase
     {
         try
         {
-            var server = await ApiLocation.TryRequestAsync(_authServerUrl).ConfigureAwait(true);
-            using var response = await HttpRequest.Create(server).SendAsync().ConfigureAwait(true);
+            var server = await ApiLocation.TryRequestAsync(_authServerUrl);
+            using var response = await HttpRequest.Create(server).SendAsync();
             if (!response.IsSuccess) return false;
             var metadata = (JsonObject)LauncherCommon.GetJson(
-                await response.AsStringAsync().ConfigureAwait(true));
+                await response.AsStringAsync());
             var discovery = metadata["meta"]?["feature.openid_configuration_url"]?.ToString()
                 ?? metadata["feature.openid_configuration_url"]?.ToString();
             if (string.IsNullOrWhiteSpace(discovery)) return false;
 
             using var discoveryResponse =
-                await HttpRequest.Create(discovery).SendAsync().ConfigureAwait(true);
+                await HttpRequest.Create(discovery).SendAsync();
             if (!discoveryResponse.IsSuccess) return false;
             var discoveryMetadata = (JsonObject)LauncherCommon.GetJson(
-                await discoveryResponse.AsStringAsync().ConfigureAwait(true));
+                await discoveryResponse.AsStringAsync());
             var clientId = GetClientId(server, discoveryMetadata);
             if (string.IsNullOrWhiteSpace(clientId)) return false;
 

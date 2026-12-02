@@ -48,7 +48,7 @@ public partial class PageLoginProfile : LoginPageBase
             try
             {
                 if (profile.ProfileType != ProfileType.Offline)
-                    address = await Task.Run(() => LaunchLoginHelper.GetOnlineSkinAddress(profile));
+                    address = await LaunchLoginHelper.GetOnlineSkinAddressAsync(profile);
             }
             catch (Exception ex)
             {

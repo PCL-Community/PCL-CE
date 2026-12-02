@@ -153,10 +153,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         }
 
         RefreshPageRequested?.Invoke();
-        LauncherCommon.RunInNewThread(
-            LoadInstanceAsync,
-            "Instance Check",
-            ThreadPriority.AboveNormal);
+        _ = Task.Run(LoadInstanceAsync);
     }
 
     /// <summary>在 UI 线程重新计算启动按钮与实例按钮的文案、可用性和可见性。</summary>
@@ -421,7 +418,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
     #region 实例加载
 
-    private void LoadInstanceAsync()
+    private async Task LoadInstanceAsync()
     {
         McInstance? instance = null;
         try
@@ -431,10 +428,10 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             if (packInstallPath is not null)
                 PrepareAutoModpackFolder();
 
-            var folderPath = ResolveMinecraftFolder();
+            var folderPath = await ResolveMinecraftFolderAsync().ConfigureAwait(false);
 
             if (packInstallPath is not null)
-                InstallAutoModpack(packInstallPath);
+                await InstallAutoModpackAsync(packInstallPath).ConfigureAwait(false);
 
             var selection = States.Game.SelectedInstance;
             if (!string.IsNullOrEmpty(selection))
@@ -514,20 +511,20 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         return name.Length > 40 ? name[..39] : name;
     }
 
-    private static void InstallAutoModpack(string installPath)
+    private static async Task InstallAutoModpackAsync(string installPath)
     {
         try
         {
             LauncherCommon.Log("[Launch] 需自动安装整合包：" + installPath);
             var installLoader = Modpack.ModpackInstall(installPath);
-            installLoader.WaitForExit();
+            await installLoader.WaitForExitAsync().ConfigureAwait(false);
             if (installLoader.State == LoadState.Finished && File.Exists(installPath))
             {
                 LauncherCommon.Log("[Launch] 自动安装整合包成功，清理安装包：" + installPath);
                 File.Delete(installPath);
             }
         }
-        catch (CancelledException ex)
+        catch (Exception ex) when (ex is CancelledException or OperationCanceledException)
         {
             LauncherCommon.Log(ex, "自动安装整合包被用户取消：" + installPath);
         }
@@ -541,11 +538,11 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         }
     }
 
-    private static string ResolveMinecraftFolder()
+    private static async Task<string> ResolveMinecraftFolderAsync()
     {
         if (GameFolders.McFolderListLoader.State is LoadState.Waiting or LoadState.Failed)
             GameFolders.McFolderListLoader.Start(null, true);
-        GameFolders.McFolderListLoader.WaitForExit();
+        await GameFolders.McFolderListLoader.WaitForExitAsync().ConfigureAwait(false);
 
         var selected = States.Game.SelectedFolder;
         var folderPath = string.IsNullOrEmpty(selected)
@@ -563,7 +560,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
                 : "[Launch] Minecraft 文件夹无效，该文件夹已不存在：" + folderPath,
             LauncherLogLevel.Debug);
         GameFolders.McFolderListLoader.Start(null, true);
-        GameFolders.McFolderListLoader.WaitForExit();
+        await GameFolders.McFolderListLoader.WaitForExitAsync().ConfigureAwait(false);
         if (GameFolders.mcFolderList.Count == 0)
             return "";
 

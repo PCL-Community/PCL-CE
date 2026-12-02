@@ -321,7 +321,7 @@ public partial class PageToolsTestViewModel : ViewModelBase
         HintService.Show(Hints.Info(Lang.Text("Tools.Test.Skin.Fetching")));
         try
         {
-            var (path, error) = await Task.Run(() => FetchPlayerSkin(name));
+            var (path, error) = await FetchPlayerSkinAsync(name);
             if (path is null)
             {
                 switch (error)
@@ -382,7 +382,7 @@ public partial class PageToolsTestViewModel : ViewModelBase
         try
         {
             var url = BuildAchievementUrl();
-            var local = await Task.Run(() => MyImage.DownloadImageAsync(url));
+            var local = await MyImage.DownloadImageAsync(url);
             if (string.IsNullOrEmpty(local))
                 throw new InvalidDataException("成就图片下载失败");
             AchievementImagePath = local;
@@ -415,7 +415,7 @@ public partial class PageToolsTestViewModel : ViewModelBase
         try
         {
             var url = BuildAchievementUrl();
-            var local = await Task.Run(() => MyImage.DownloadImageAsync(url));
+            var local = await MyImage.DownloadImageAsync(url);
             if (string.IsNullOrEmpty(local))
                 throw new InvalidDataException("成就图片下载失败");
 
@@ -590,20 +590,20 @@ public partial class PageToolsTestViewModel : ViewModelBase
         return target;
     }
 
-    private static (string? Path, string? Error) FetchPlayerSkin(string name)
+    private static async Task<(string? Path, string? Error)> FetchPlayerSkinAsync(string name)
     {
         try
         {
-            var uuid = JsonNode.Parse(
-                    Requester.FetchString(
-                        $"https://api.mojang.com/users/profiles/minecraft/{Uri.EscapeDataString(name)}"))
-                ?["id"]
-                ?.ToString();
+            var uuidJson = await Requester.FetchStringAsync(
+                    $"https://api.mojang.com/users/profiles/minecraft/{Uri.EscapeDataString(name)}")
+                .ConfigureAwait(false);
+            var uuid = JsonNode.Parse(uuidJson)?["id"]?.ToString();
             if (string.IsNullOrWhiteSpace(uuid)) return (null, "invalid");
 
-            var profile = JsonNode.Parse(
-                Requester.FetchString(
-                    $"https://sessionserver.mojang.com/session/minecraft/profile/{uuid}"));
+            var profileJson = await Requester.FetchStringAsync(
+                    $"https://sessionserver.mojang.com/session/minecraft/profile/{uuid}")
+                .ConfigureAwait(false);
+            var profile = JsonNode.Parse(profileJson);
             var textures = profile?["properties"]
                 ?.AsArray()
                 .FirstOrDefault(property => property?["name"]?.ToString() == "textures")?["value"]
@@ -615,7 +615,7 @@ public partial class PageToolsTestViewModel : ViewModelBase
             var skinUrl = decoded?["textures"]?["SKIN"]?["url"]?.ToString();
             if (string.IsNullOrWhiteSpace(skinUrl)) return (null, "invalid");
 
-            var local = MyImage.DownloadImageAsync(skinUrl).GetAwaiter().GetResult();
+            var local = await MyImage.DownloadImageAsync(skinUrl).ConfigureAwait(false);
             return string.IsNullOrEmpty(local) ? (null, "invalid") : (local, null);
         }
         catch (Exception ex)

@@ -25,67 +25,28 @@ public static partial class GameDownload
 
     /// <summary>
     ///     对可能涉及 Mod 镜像源的请求进行处理，返回字符串或 JSON 对象。
-    ///     调用 NetGetCodeByRequest，会进行重试。
     /// </summary>
     public static T DlModRequest<T>(string url)
     {
-        var urls = new List<KeyValuePair<string, int>>();
-        var mcimUrl = DlSourceModGet(url);
-        if (mcimUrl is not null && mcimUrl != url)
-            switch (Config.Download.Comp.CompSourceSolution)
-            {
-                case 0:
-                {
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
-                    urls.Add(new KeyValuePair<string, int>(url, 15));
-                    break;
-                }
-                case 1:
-                {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
-                    urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
-                    break;
-                }
+        return DlModRequestAsync<T>(url).GetAwaiter().GetResult();
+    }
 
-                default:
+    /// <summary>对可能涉及 Mod 镜像源的请求进行处理，返回字符串或 JSON 对象。</summary>
+    public static Task<T> DlModRequestAsync<T>(string url)
+    {
+        return RequestModAsync<T>(
+            DlModSourceUrls(url, true),
+            (source, timeout) => Requester.FetchStringAsync(
+                source,
+                new RequestParam
                 {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
-                    urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
-                    break;
-                }
-            }
-
-        var exs = "";
-        foreach (var source in urls)
-            try
-            {
-                var json = Requester.FetchString(
-                    source.Key,
-                    new RequestParam
-                    {
-                        Timeout = source.Value * 1000,
-                        UseBrowserUserAgent = true
-                    });
-                return typeof(T) == typeof(string)
-                    ? (T)(object)json
-                    : (T)(object)LauncherCommon.GetJson(json);
-            }
-            catch (Exception ex)
-            {
-                if (!ex.Message.ContainsF("mcimirror")) exs += $"{ex.Message}\r\n";
-            }
-
-        throw new Exception(exs);
+                    Timeout = timeout * 1000,
+                    UseBrowserUserAgent = true
+                }));
     }
 
     /// <summary>
     ///     非泛型版本的 DlModRequest，返回 string
-    ///     对可能涉及 Mod 镜像源的请求进行处理。
-    ///     调用 NetRequest，会进行重试。
     /// </summary>
     public static string DlModRequest(
         string url,
@@ -99,7 +60,6 @@ public static partial class GameDownload
 
     /// <summary>
     ///     对可能涉及 Mod 镜像源的请求进行处理。
-    ///     调用 NetRequest，会进行重试。
     /// </summary>
     public static T DlModRequest<T>(
         string url,
@@ -108,49 +68,41 @@ public static partial class GameDownload
         string contentType,
         bool allowMirror = false)
     {
-        var urls = new List<KeyValuePair<string, int>>();
-        var mcimUrl = DlSourceModGet(url);
-        if (mcimUrl is not null && mcimUrl != url)
-            switch (allowMirror ? Config.Download.Comp.CompSourceSolution : 2)
-            {
-                case 0:
-                {
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
-                    urls.Add(new KeyValuePair<string, int>(url, 15));
-                    break;
-                }
-                case 1:
-                {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
-                    urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
-                    break;
-                }
+        return DlModRequestAsync<T>(url, method, data, contentType, allowMirror)
+            .GetAwaiter()
+            .GetResult();
+    }
 
-                default:
+    /// <summary>对可能涉及 Mod 镜像源的请求进行处理。</summary>
+    public static Task<T> DlModRequestAsync<T>(
+        string url,
+        string method,
+        string data,
+        string contentType,
+        bool allowMirror = false)
+    {
+        return RequestModAsync<T>(
+            DlModSourceUrls(url, allowMirror),
+            (source, timeout) => Requester.FetchAsync(
+                source,
+                new FetchParam
                 {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
-                    urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
-                    break;
-                }
-            }
+                    Method = method,
+                    Content = data,
+                    ContentType = contentType,
+                    Timeout = timeout * 1000
+                }));
+    }
 
+    private static async Task<T> RequestModAsync<T>(
+        List<(string Url, int Timeout)> urls,
+        Func<string, int, Task<string>> fetch)
+    {
         var exs = "";
-        foreach (var source in urls)
+        foreach (var (source, timeout) in urls)
             try
             {
-                var json = Requester.Fetch(
-                    source.Key,
-                    new FetchParam
-                    {
-                        Method = method,
-                        Content = data,
-                        ContentType = contentType,
-                        Timeout = source.Value * 1000
-                    });
+                var json = await fetch(source, timeout).ConfigureAwait(false);
                 return typeof(T) == typeof(string)
                     ? (T)(object)json
                     : (T)(object)LauncherCommon.GetJson(json);
@@ -161,6 +113,36 @@ public static partial class GameDownload
             }
 
         throw new Exception(exs);
+    }
+
+    /// <summary>按镜像源设置生成 Mod 请求的源与超时顺序。</summary>
+    private static List<(string Url, int Timeout)> DlModSourceUrls(string url, bool allowMirror)
+    {
+        var urls = new List<(string Url, int Timeout)>();
+        var mcimUrl = DlSourceModGet(url);
+        if (mcimUrl is null || mcimUrl == url) return urls;
+
+        switch (allowMirror ? Config.Download.Comp.CompSourceSolution : 2)
+        {
+            case 0:
+                urls.Add((mcimUrl, 5));
+                urls.Add((mcimUrl, 10));
+                urls.Add((url, 15));
+                break;
+            case 1:
+                urls.Add((url, 5));
+                urls.Add((mcimUrl, 5));
+                urls.Add((url, 15));
+                urls.Add((mcimUrl, 10));
+                break;
+            default:
+                urls.Add((url, 5));
+                urls.Add((url, 15));
+                urls.Add((mcimUrl, 10));
+                break;
+        }
+
+        return urls;
     }
 
     /// <summary>

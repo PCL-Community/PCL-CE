@@ -123,7 +123,7 @@ public class CustomEvent
     }
 
     /// <summary>打开文件 / 执行命令。复用 GetAbsoluteUrls 解析路径后通过平台进程服务启动。</summary>
-    private static async void _OpenFileOrCommand(string arg, EventType type)
+    private static void _OpenFileOrCommand(string arg, EventType type)
     {
         var args = SplitArgs(arg);
         LauncherCommon.RunInNewThread(async () =>
@@ -175,8 +175,19 @@ public class CustomEvent
     /// <summary>复制文本到剪贴板。</summary>
     private static async void _CopyText(string arg, EventType _)
     {
-        if (ApplicationRuntime.GetService<IClipboardService>() is { } clipboard)
-            await clipboard.SetTextAsync(arg);
+        try
+        {
+            if (ApplicationRuntime.GetService<IClipboardService>() is { } clipboard)
+                await clipboard.SetTextAsync(arg);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(
+                ex,
+                Lang.Text("Event.Error.ExecutionFailed", EventType.CopyText, arg),
+                LauncherLogLevel.Hint,
+                userSummary: Lang.Text("Event.Error.ExecutionFailed", EventType.CopyText, arg));
+        }
     }
 
     /// <summary>刷新主页 / 刷新当前页面。要求当前 pageRight 实现 IRefreshable。</summary>
@@ -275,7 +286,22 @@ public class CustomEvent
             return;
         }
 
-        if (!await EventSafetyConfirmAsync(Lang.Text("Event.Download.Confirm", args[0])))
+        bool confirmed;
+        try
+        {
+            confirmed = await EventSafetyConfirmAsync(Lang.Text("Event.Download.Confirm", args[0]));
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(
+                ex,
+                Lang.Text("Event.Error.ExecutionFailed", EventType.DownloadFile, arg),
+                LauncherLogLevel.Msgbox,
+                userSummary: Lang.Text("Event.Error.ExecutionFailed", EventType.DownloadFile, arg));
+            return;
+        }
+
+        if (!confirmed)
             return;
 
         try

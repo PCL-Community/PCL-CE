@@ -69,7 +69,14 @@ public partial class PageSetupFeedback : MyPageRight, IRefreshable
     private async void FeedbackItem_Click(object? sender, PointerReleasedEventArgs e)
     {
         if (sender is not MyListItem { Tag: SetupFeedbackItemRow row }) return;
-        await ShowFeedbackDetailAsync(row.Feedback);
+        try
+        {
+            await ShowFeedbackDetailAsync(row.Feedback);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "显示反馈详情失败");
+        }
     }
 
     private static async Task ShowFeedbackDetailAsync(FeedbackItem item)

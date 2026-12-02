@@ -40,7 +40,7 @@ public partial class PageSetupAboutViewModel : ViewModelBase
         List<GitHubContributor> contributors;
         try
         {
-            contributors = await Task.Run(() => FetchContributorsAsync(CancellationToken.None));
+            contributors = await FetchContributorsAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {

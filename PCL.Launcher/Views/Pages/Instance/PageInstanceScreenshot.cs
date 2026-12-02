@@ -34,9 +34,16 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
 
     public async void Refresh()
     {
-        PanBack.ScrollToHome();
-        await Task.Yield();
-        Reload();
+        try
+        {
+            PanBack.ScrollToHome();
+            await Task.Yield();
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "刷新截图页失败", LauncherLogLevel.Developer);
+        }
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)

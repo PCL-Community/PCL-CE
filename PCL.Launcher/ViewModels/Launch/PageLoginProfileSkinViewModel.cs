@@ -71,20 +71,21 @@ public partial class PageLoginProfileSkinViewModel : ViewModelBase
         try
         {
             if (profile.ProfileType == ProfileType.Offline)
+            {
                 address = LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
+            }
             else
-                address = await Task.Run(() =>
+            {
+                try
                 {
-                    try
-                    {
-                        return LaunchLoginHelper.GetOnlineSkinAddress(profile);
-                    }
-                    catch (Exception ex)
-                    {
-                        LogWrapper.Warn(ex, "Launch", $"获取在线皮肤失败：{profile.UserName}");
-                        return LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
-                    }
-                });
+                    address = await LaunchLoginHelper.GetOnlineSkinAddressAsync(profile);
+                }
+                catch (Exception ex)
+                {
+                    LogWrapper.Warn(ex, "Launch", $"获取在线皮肤失败：{profile.UserName}");
+                    address = LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
+                }
+            }
         }
         catch (Exception ex)
         {
