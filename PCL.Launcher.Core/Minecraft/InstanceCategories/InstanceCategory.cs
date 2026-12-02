@@ -9,22 +9,18 @@ public sealed record InstanceCategory(string Id, string Name)
     }
 }
 
-/// <summary>
-/// 实例在列表中的归属：<see cref="Auto" />、<see cref="Hidden" />、可手动指定的
-/// <see cref="BuiltInInstanceGroup.Key" />，或某个 <see cref="InstanceCategory.Id" />。
-/// </summary>
+/// <summary>实例归属：自动、隐藏、内置分组或自定义分类的标识。</summary>
 public static class InstancePlacement
 {
-    /// <summary>未指定归属，由 <see cref="InstanceAutoClassifier" /> 按实例类型归入内置分组。</summary>
     public const string Auto = "";
 
-    /// <summary>从实例列表中隐藏，仅在隐藏实例查看模式（F11）中显示。</summary>
+    /// <summary>仅在 F11 模式中显示。</summary>
     public const string Hidden = "hidden";
 }
 
-/// <summary>内置分组：未指定归属的实例按类型自动归入；除错误分组外，也可以手动把实例放入其中。</summary>
-/// <param name="Key">分组标识，手动指定时作为实例归属保存。</param>
-/// <param name="OptionTitleKey">作为归属选项时的本地化键；为 <see langword="null" /> 表示不可手动指定。</param>
+/// <summary>内置分组，除错误分组外均可手动指定。</summary>
+/// <param name="Key">同时用作实例归属。</param>
+/// <param name="OptionTitleKey">为 null 时不可手动指定。</param>
 public sealed record BuiltInInstanceGroup(
     string Key,
     string TitleKey,
@@ -46,7 +42,7 @@ public sealed record BuiltInInstanceGroup(
     public static BuiltInInstanceGroup Error { get; } =
         new("auto:error", "Select.Instance.Card.Error", null, true);
 
-    /// <summary>按默认显示顺序排列的全部内置分组。</summary>
+    /// <summary>按显示顺序排列。</summary>
     public static IReadOnlyList<BuiltInInstanceGroup> All { get; } = [Modable, Regular, LessUsed, AprilFools, Error];
 
     public bool IsAssignable => OptionTitleKey is not null;

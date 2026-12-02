@@ -5,6 +5,7 @@ using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.Utils;
+using PCL.InstanceCategories;
 
 namespace PCL;
 
@@ -150,7 +151,8 @@ public class McInstance
                 || Info.HasForge
                 || Info.HasLiteLoader
                 || Info.HasNeoForge
-                || Info.HasCleanroom;
+                || Info.HasCleanroom
+                || StatesInstanceCategoryStore.ReadPlacement(PathInstance) == BuiltInInstanceGroup.Modable.Key;
         }
     }
 

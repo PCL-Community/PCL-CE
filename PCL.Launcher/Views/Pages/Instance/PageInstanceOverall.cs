@@ -20,7 +20,7 @@ public partial class PageInstanceOverall : MyPageRight
     private bool _isLoad;
     private bool _syncing;
 
-    /// <summary>仅供 Avalonia XAML 编译器使用（编译绑定要求根元素有无参构造函数）；页面由依赖注入通过带参构造函数创建。</summary>
+    /// <summary>仅供 XAML 编译器使用（编译绑定需要无参构造函数）。</summary>
     [Obsolete("仅供 XAML 编译器使用，请通过依赖注入创建页面。", error: true)]
     public PageInstanceOverall() => throw new NotSupportedException();
 

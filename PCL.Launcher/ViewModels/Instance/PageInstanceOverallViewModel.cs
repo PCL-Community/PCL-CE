@@ -224,7 +224,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         InstancePageHelper.OpenFolder(path);
     }
 
-    /// <summary>按当前分类数据重建归属选项、选中实例的归属，并刷新收藏按钮；不会触发归属修改。</summary>
+    /// <summary>同步归属选项与收藏状态，不触发修改。</summary>
     private void RefreshCategory()
     {
         if (Instance is null)
@@ -258,9 +258,13 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         try
         {
             if (placement == InstancePlacement.Hidden && !await Dialog.ConfirmHideInstanceAsync())
+            {
                 RefreshCategory();
-            else
-                _categories.Execute(new MoveInstanceCommand(instance.PathInstance, placement));
+                return;
+            }
+            _categories.Execute(new MoveInstanceCommand(instance.PathInstance, placement));
+            ModsFolderVisible = instance.Modable;
+            PageInstanceLeft.Current?.RefreshForInstanceChange();
         }
         catch (Exception ex)
         {

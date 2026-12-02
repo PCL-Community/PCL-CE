@@ -14,7 +14,7 @@ public static class InstanceAutoClassifier
         McInstanceState.LabyMod
     ];
 
-    /// <summary>为每个实例确定所属的内置分组；“常规”的判定只在传入的实例之间进行。</summary>
+    /// <summary>“常规”只在传入的实例之间判定。</summary>
     public static IReadOnlyDictionary<McInstance, BuiltInInstanceGroup> Classify(IReadOnlyList<McInstance> instances)
     {
         var regular = PickRegular(instances);
@@ -29,11 +29,11 @@ public static class InstanceAutoClassifier
             });
     }
 
-    /// <summary>卡片标题的本地化键；可安装模组分组只含一种加载器时显示该加载器的名称。</summary>
+    /// <summary>只含一种加载器时用该加载器名作标题。</summary>
     public static string TitleKey(BuiltInInstanceGroup group, IReadOnlyList<McInstance> members) =>
         group == BuiltInInstanceGroup.Modable ? ModableTitleKey(members) : group.TitleKey;
 
-    /// <summary>常规实例：比所有正式版都新的快照，以及每个大版本中最新的 OptiFine 实例（没有时取最新的原版实例）。</summary>
+    /// <summary>最新的快照，以及每个大版本中最新的 OptiFine 或原版实例。</summary>
     private static HashSet<McInstance> PickRegular(IReadOnlyList<McInstance> candidates)
     {
         var regular = new HashSet<McInstance>();

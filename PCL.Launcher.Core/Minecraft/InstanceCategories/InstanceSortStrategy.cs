@@ -1,20 +1,21 @@
 using System.Globalization;
+using PCL.Core.App.Localization;
 
 namespace PCL.InstanceCategories;
 
-/// <summary>分组（卡片）的一种排列方式（策略模式）；只调整卡片顺序，不改变卡片内实例的顺序。</summary>
+/// <summary>卡片的排序方式，不改变卡片内实例的顺序。</summary>
 public interface IInstanceSortStrategy
 {
-    /// <summary>持久化使用的稳定标识。</summary>
+    /// <summary>用于持久化，勿修改。</summary>
     string Id { get; }
 
     string TitleKey { get; }
 
-    /// <summary>排列分组；降序为升序结果的倒序，收藏夹始终置顶。</summary>
+    /// <summary>降序即升序结果倒序；收藏夹始终置顶。</summary>
     IReadOnlyList<InstanceGroup> Sort(IReadOnlyList<InstanceGroup> groups, bool descending);
 }
 
-/// <summary>以比较器描述的分组排列方式；比较器为空时沿用分组器给出的默认顺序。</summary>
+/// <summary>order 为空时保持默认顺序。</summary>
 public sealed class InstanceSortStrategy(
     string id,
     string titleKey,
@@ -22,9 +23,9 @@ public sealed class InstanceSortStrategy(
 {
     public const string DefaultId = "Default";
 
-    /// <summary>按当前语言的自然顺序比较标题：忽略大小写，数字按数值比较（“2” 排在 “10” 之前）。</summary>
+    /// <summary>按当前展示区域性自然排序：忽略大小写，“2” 在 “10” 前。</summary>
     private static readonly IComparer<InstanceGroup> ByTitle = Comparer<InstanceGroup>.Create((left, right) =>
-        CultureInfo.CurrentCulture.CompareInfo.Compare(
+        LocalizationService.CurrentFormatCulture.CompareInfo.Compare(
             left.Title,
             right.Title,
             CompareOptions.IgnoreCase | CompareOptions.NumericOrdering));

@@ -1,12 +1,12 @@
 namespace PCL.InstanceCategories;
 
-/// <summary>对实例分类数据的一次修改（命令模式），由 <see cref="IInstanceCategoryService" /> 统一执行并通知订阅者。</summary>
+/// <summary>实例分类的修改命令。</summary>
 public interface IInstanceCategoryCommand
 {
     void Execute(IInstanceCategoryStore store);
 }
 
-/// <summary>新建分类。<see cref="Category" /> 在执行前即已确定，便于随后的命令引用它。</summary>
+/// <summary><see cref="Category" /> 在执行前已生成，便于后续命令引用。</summary>
 public sealed record CreateCategoryCommand(string Name) : IInstanceCategoryCommand
 {
     public InstanceCategory Category { get; } = InstanceCategory.Create(Name);
@@ -31,7 +31,7 @@ public sealed record RenameCategoryCommand(string CategoryId, string Name) : IIn
     }
 }
 
-/// <summary>删除分类。原属该分类的实例引用随之失效，分组时自动归入内置分组，实例文件不受影响。</summary>
+/// <summary>原属该分类的实例回到自动分类。</summary>
 public sealed record DeleteCategoryCommand(string CategoryId) : IInstanceCategoryCommand
 {
     public void Execute(IInstanceCategoryStore store) =>

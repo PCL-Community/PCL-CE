@@ -2,10 +2,7 @@ namespace PCL.InstanceCategories;
 
 public interface IInstanceGrouper
 {
-    /// <summary>
-    /// 按默认顺序返回分组：收藏夹、全部自定义分类（包括空分类，是否显示由调用方决定）、非空的内置分组；
-    /// <paramref name="showHidden" /> 为 <see langword="true" /> 时只返回隐藏实例分组。分组内保持输入顺序。
-    /// </summary>
+    /// <summary>收藏夹、自定义分类（含空分类）、非空内置分组；showHidden 时只返回隐藏分组。</summary>
     IReadOnlyList<InstanceGroup> Group(IReadOnlyList<McInstance> instances, bool showHidden);
 }
 

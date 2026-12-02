@@ -7,8 +7,7 @@ public static partial class InstanceList
     private static object? _mcInstanceSelectedMcInstanceSelectedLast = 0;
 
     /// <summary>
-    ///     当前 Minecraft 文件夹中的全部实例，按默认显示顺序排列（错误的实例位于末尾）。
-    ///     分组与排序由 <see cref="InstanceCategories.IInstanceGrouper" /> 按需计算。
+    ///     当前文件夹的全部实例：收藏在前，错误与隐藏的在后。
     /// </summary>
     public static IReadOnlyList<McInstance> Instances { get; private set; } = [];
 

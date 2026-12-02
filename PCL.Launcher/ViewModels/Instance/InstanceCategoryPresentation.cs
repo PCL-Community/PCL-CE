@@ -25,7 +25,7 @@ public sealed class InstancePlacementOption(string placement, Func<string> title
 
     public string? ToolTip => toolTip?.Invoke();
 
-    /// <summary>保持旧版选项的名称与顺序（自动、隐藏、各内置分组），用户创建的分类追加在其后。</summary>
+    /// <summary>保持旧版选项顺序，自定义分类追加在后。</summary>
     public static IReadOnlyList<InstancePlacementOption> All(IInstanceCategoryService categories) =>
     [
         new(InstancePlacement.Auto, () => Lang.Text("Common.Option.Auto")),
@@ -44,7 +44,7 @@ public static class InstanceCategoryDialogs
 {
     private const int MaxNameLength = 32;
 
-    /// <summary>请求输入分类名称；取消、未修改或名称无效时返回 <see langword="null" />。</summary>
+    /// <summary>取消或未修改时返回 null。</summary>
     public static async Task<string?> AskCategoryNameAsync(
         this IDialogService dialog,
         string title,
@@ -80,7 +80,7 @@ public static class InstanceCategoryDialogs
         return string.IsNullOrEmpty(name) || name == currentName ? null : name;
     }
 
-    /// <summary>首次隐藏实例时说明如何找回（F11），之后不再询问。</summary>
+    /// <summary>只在首次隐藏时提示。</summary>
     public static async Task<bool> ConfirmHideInstanceAsync(this IDialogService dialog)
     {
         if (States.Hint.HideGameInstance)

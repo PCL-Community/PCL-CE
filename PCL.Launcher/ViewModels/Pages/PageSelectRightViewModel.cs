@@ -16,7 +16,7 @@ using PCL.Views.Shell;
 
 namespace PCL;
 
-/// <summary>实例选择页右栏的视图模型：实例分组与排序、搜索、隐藏，以及实例与分类的操作。</summary>
+/// <summary>实例选择页右栏的视图模型。</summary>
 public partial class PageSelectRightViewModel : ViewModelBase
 {
     private readonly IInstanceCategoryService _categories;
@@ -89,7 +89,6 @@ public partial class PageSelectRightViewModel : ViewModelBase
             _ => string.Empty
         };
 
-    /// <summary>当前显示的分组，已完成搜索过滤与排序。</summary>
     [ObservableProperty] public partial IReadOnlyList<InstanceGroup> Groups { get; set; } = [];
 
     public IReadOnlyList<InstanceSortOption> SortOptions { get; }
@@ -99,7 +98,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
         get => _selectedSort;
         set
         {
-            // 下拉框在重建项目时可能写入 null，忽略之。
+            // 下拉框重建时会写入 null。
             if (value is not null && SetProperty(ref _selectedSort, value))
                 ApplyPreferences();
         }
@@ -115,7 +114,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
         }
     }
 
-    /// <summary>是否显示没有实例的自定义分类；搜索时始终隐藏。</summary>
+    /// <summary>搜索时始终隐藏空分类。</summary>
     public bool ShowEmptyCategories
     {
         get => _showEmptyCategories;
@@ -146,7 +145,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool ShowHidden { get; set; }
 
-    /// <summary>重新分组、过滤与排序，并计算空态。</summary>
+    /// <summary>重新分组并计算空态。</summary>
     public void RefreshGroups()
     {
         IsLoading = InstanceList.mcInstanceListLoader.State == LoadState.Loading;
@@ -195,7 +194,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
             $"versions{Path.DirectorySeparatorChar}");
     }
 
-    /// <summary>卡片标题：分组名与实例数量（收藏夹不显示数量）。</summary>
+    /// <summary>收藏夹不显示数量。</summary>
     public static string FormatGroupTitle(InstanceGroup group) =>
         group.Kind == InstanceGroupKind.Favorites
             ? group.Title

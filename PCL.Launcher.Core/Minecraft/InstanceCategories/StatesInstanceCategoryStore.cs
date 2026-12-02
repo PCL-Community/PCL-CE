@@ -3,10 +3,7 @@ using PCL.Core.Utils;
 
 namespace PCL.InstanceCategories;
 
-/// <summary>
-/// 基于 <see cref="States" /> 的分类存储：分类定义保存在全局状态中，实例归属与收藏保存在各实例的独立状态中，
-/// 因此实例文件夹改名后归属仍然有效。也负责把旧版的“强制分类”迁移为对应的归属。
-/// </summary>
+/// <summary>分类定义存于全局状态，归属与收藏存于实例状态；负责迁移旧版强制分类。</summary>
 public sealed class StatesInstanceCategoryStore : IInstanceCategoryStore
 {
     private readonly Lock _lock = new();
@@ -28,7 +25,17 @@ public sealed class StatesInstanceCategoryStore : IInstanceCategoryStore
         }
     }
 
-    public string GetPlacement(string instancePath)
+    public string GetPlacement(string instancePath) => ReadPlacement(instancePath);
+
+    public void SetPlacement(string instancePath, string placement) => WritePlacement(instancePath, placement);
+
+    public bool IsFavorite(string instancePath) => ReadFavorite(instancePath);
+
+    public void SetFavorite(string instancePath, bool isFavorite) =>
+        States.Instance.Starred[instancePath] = isFavorite;
+
+    /// <summary>供无法注入依赖的代码使用。</summary>
+    public static string ReadPlacement(string instancePath)
     {
         var placement = States.Instance.Category[instancePath];
         if (!string.IsNullOrEmpty(placement)
@@ -44,20 +51,17 @@ public sealed class StatesInstanceCategoryStore : IInstanceCategoryStore
             5 => BuiltInInstanceGroup.AprilFools.Key,
             _ => InstancePlacement.Auto
         };
-        SetPlacement(instancePath, placement);
+        WritePlacement(instancePath, placement);
         return placement;
     }
 
-    public void SetPlacement(string instancePath, string placement)
+    public static bool ReadFavorite(string instancePath) => States.Instance.Starred[instancePath];
+
+    private static void WritePlacement(string instancePath, string placement)
     {
         States.Instance.Category[instancePath] = placement;
         States.Instance.LegacyDisplayTypeConfig.Reset(instancePath);
     }
-
-    public bool IsFavorite(string instancePath) => States.Instance.Starred[instancePath];
-
-    public void SetFavorite(string instancePath, bool isFavorite) =>
-        States.Instance.Starred[instancePath] = isFavorite;
 
     private static IReadOnlyList<InstanceCategory> Deserialize(string json)
     {

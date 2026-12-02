@@ -4,7 +4,7 @@ namespace PCL;
 
 public static partial class InstanceList
 {
-    /// <summary>从各实例的状态缓存恢复实例列表；任一实例的缓存不可用时返回 <see langword="null" />，以便完整重载。</summary>
+    /// <summary>任一实例缓存无效时返回 null 以完整重载。</summary>
     private static List<McInstance>? LoadMcInstancesFromCache(string path)
     {
         var instances = new List<McInstance>();

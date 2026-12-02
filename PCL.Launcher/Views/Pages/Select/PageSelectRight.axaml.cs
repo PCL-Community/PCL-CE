@@ -12,17 +12,13 @@ using PCL.Views.Shell;
 
 namespace PCL.Views.Pages.Select;
 
-/// <summary>
-/// 实例选择页右栏：按分类分组的实例卡片列表，支持搜索、排序、收藏、分类管理、删除与进入实例设置。
-/// 分组与排序由 <see cref="PageSelectRightViewModel" /> 计算，本页只负责把 <see cref="PageSelectRightViewModel.Groups" /> 渲染为卡片；
-/// 加载环状态由 <see cref="MyPageRight.PageLoaderInit" /> 统一管理。
-/// </summary>
+/// <summary>实例选择页右栏：把视图模型的分组渲染为卡片。</summary>
 public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcutTarget
 {
     private const int NormalDelay = 75;
     private const int QuickDelay = 50;
 
-    /// <summary>用户手动展开或折叠过的分组，重建列表（排序、搜索、分类变更）后保持其状态。</summary>
+    /// <summary>重建列表后保持用户的折叠状态。</summary>
     private readonly Dictionary<string, bool> _collapsedGroups = [];
 
     private bool _isLoadInitialized;
@@ -32,7 +28,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
     private bool _refreshed;
     private DispatcherTimer? _reloadTimer;
 
-    /// <summary>仅供 Avalonia XAML 编译器使用（编译绑定要求根元素有无参构造函数）；页面由依赖注入通过带参构造函数创建。</summary>
+    /// <summary>仅供 XAML 编译器使用（编译绑定需要无参构造函数）。</summary>
     [Obsolete("仅供 XAML 编译器使用，请通过依赖注入创建页面。", error: true)]
     public PageSelectRight() => throw new NotSupportedException();
 
@@ -292,7 +288,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
             SvgIcon = "lucide/settings-2"
         };
         button.SetLocalizedValue(ToolTip.TipProperty, "Select.Instance.Category.Manage");
-        // 阻止按下事件冒泡到卡片标题栏，避免误触发折叠。
+        // 避免触发卡片折叠。
         button.PointerPressed += (_, e) => e.Handled = true;
         button.Click += (_, _) => OpenMenu(
             button,

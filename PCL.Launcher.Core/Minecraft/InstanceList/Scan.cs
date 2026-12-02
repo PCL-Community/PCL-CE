@@ -1,4 +1,5 @@
 ﻿using PCL.Core.App.Localization;
+using PCL.InstanceCategories;
 
 namespace PCL;
 
@@ -7,7 +8,7 @@ public static partial class InstanceList
     private static List<McInstance> LoadMcInstancesWithoutCache(string path) =>
         [.. EnumerateInstanceFolders(path).Select(folder => new McInstance(folder).Load())];
 
-    /// <summary>枚举 versions 下的实例文件夹（以路径分隔符结尾），跳过空文件夹、非实例文件夹与要求忽略的实例。</summary>
+    /// <summary>跳过空文件夹、非实例文件夹与要求忽略的实例。</summary>
     private static IEnumerable<string> EnumerateInstanceFolders(string path)
     {
         foreach (var folder in new DirectoryInfo(Path.Combine(path, "versions")).EnumerateDirectories())
@@ -33,9 +34,7 @@ public static partial class InstanceList
         }
     }
 
-    /// <summary>
-    ///     检查 .pclignore 标记。本次启动后首次加载时清理残留的标记，而非跳过对应实例。
-    /// </summary>
+    /// <summary>首次加载时清理残留的 .pclignore，而非跳过。</summary>
     private static bool IsIgnored(string instanceFolder)
     {
         var ignoreFilePath = $"{instanceFolder}.pclignore";
@@ -65,9 +64,7 @@ public static partial class InstanceList
         return false;
     }
 
-    /// <summary>
-    ///     默认显示顺序：发布时间从新到旧，同时间时依次优先带有各加载器的实例，最后按名称；错误的实例保持原顺序置于末尾。
-    /// </summary>
+    /// <summary>按发布时间、加载器与名称排序，错误的实例在后，再按 <see cref="CardRank" /> 分段。</summary>
     private static List<McInstance> OrderForDisplay(IReadOnlyList<McInstance> instances) =>
     [
         .. instances
@@ -88,7 +85,14 @@ public static partial class InstanceList
                 : instance.Info.HasOptiFine
                     ? instance.Info.OptiFineCode
                     : 0)
-            .ThenByDescending(instance => instance.Name, StringComparer.Ordinal),
-        .. instances.Where(instance => instance.state == McInstanceState.Error)
+            .ThenByDescending(instance => instance.Name, StringComparer.Ordinal)
+            .Concat(instances.Where(instance => instance.state == McInstanceState.Error))
+            .OrderBy(CardRank)
     ];
+
+    /// <summary>收藏在前、隐藏在后，使自动选择跳过隐藏实例。</summary>
+    private static int CardRank(McInstance instance) =>
+        StatesInstanceCategoryStore.ReadPlacement(instance.PathInstance) == InstancePlacement.Hidden ? 2
+        : StatesInstanceCategoryStore.ReadFavorite(instance.PathInstance) ? 0
+        : 1;
 }

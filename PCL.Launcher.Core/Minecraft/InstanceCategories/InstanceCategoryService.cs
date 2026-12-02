@@ -4,12 +4,12 @@ public interface IInstanceCategoryService
 {
     IReadOnlyList<InstanceCategory> Categories { get; }
 
-    /// <summary>实例的有效归属；引用已删除分类或无效分组的实例视为 <see cref="InstancePlacement.Auto" />。</summary>
+    /// <summary>归属无效时返回自动。</summary>
     string GetPlacement(McInstance instance);
 
     bool IsFavorite(McInstance instance);
 
-    /// <summary>依次执行命令，全部完成后触发一次 <see cref="Changed" />。</summary>
+    /// <summary>全部执行后只触发一次 <see cref="Changed" />。</summary>
     void Execute(params ReadOnlySpan<IInstanceCategoryCommand> commands);
 
     event Action? Changed;

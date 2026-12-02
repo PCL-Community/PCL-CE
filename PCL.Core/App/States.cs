@@ -365,9 +365,9 @@ public static partial class States
     {
         [ConfigItem<int>("VersionLaunchCount", 0)] public partial ArgConfig<int> LaunchCount { get; }
         [ConfigItem<bool>("IsStar", false)] public partial ArgConfig<bool> Starred { get; }
-        /// <summary>实例所属分类的标识，空字符串表示自动分类。</summary>
+        /// <summary>实例归属，空为自动。</summary>
         [ConfigItem<string>("Category", "")] public partial ArgConfig<string> Category { get; }
-        /// <summary>旧版固定的“强制分类”，仅用于迁移到 <see cref="Category" />。</summary>
+        /// <summary>旧版强制分类，仅用于迁移。</summary>
         [ConfigItem<int>("DisplayType", 0)] public partial ArgConfig<int> LegacyDisplayType { get; }
         [ConfigItem<string>("Logo", "")] public partial ArgConfig<string> LogoPath { get; }
         [ConfigItem<bool>("LogoCustom", false)] public partial ArgConfig<bool> IsLogoCustom { get; }
