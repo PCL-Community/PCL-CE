@@ -47,7 +47,8 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
             List<TValue>? evicted = null;
             lock (_sync)
             {
-                var expiry = _timeToLive is { } ttl ? DateTime.UtcNow + ttl : DateTime.MaxValue;
+                var now = DateTime.UtcNow;
+                var expiry = _timeToLive is { } ttl ? Saturate(now, ttl) : DateTime.MaxValue;
                 if (_nodes.TryGetValue(key, out var node))
                 {
                     node.Value = (key, value, expiry);
@@ -56,9 +57,13 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
                     return;
                 }
 
-                for (var item = _order.First; item is not null; item = item.Next)
-                    if (item.Value.ExpiresAt <= DateTime.UtcNow)
+                for (var item = _order.First; item is not null;)
+                {
+                    var next = item.Next;
+                    if (item.Value.ExpiresAt <= now)
                         Evict(item, ref evicted);
+                    item = next;
+                }
 
                 _nodes[key] = _order.AddFirst((key, value, expiry));
                 while (_nodes.Count > _capacity && _order.Last is { } last)
@@ -116,6 +121,12 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
         }
 
         NotifyEvicted(evicted);
+    }
+
+    private static DateTime Saturate(DateTime now, TimeSpan ttl)
+    {
+        var remaining = DateTime.MaxValue - now;
+        return ttl >= remaining ? DateTime.MaxValue : now + ttl;
     }
 
     private void Evict(

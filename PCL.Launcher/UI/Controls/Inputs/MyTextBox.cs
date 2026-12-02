@@ -288,11 +288,11 @@ public class MyTextBox : TextBox
         if (stateChanged)
             ValidateChanged?.Invoke(this, EventArgs.Empty);
 
-        if (pendingTextChanged is null || !IsValidated)
+        if (!IsValidated)
             return;
 
         foreach (var handler in changedEventList.ToArray())
-            handler(this, pendingTextChanged);
+            handler(this, pendingTextChanged ?? new TextChangedEventArgs(TextChangedEvent));
     }
 
     /// <summary>
