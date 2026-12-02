@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Text;
 using PCL.Core.IO;
 using PCL.Core.Platform;
@@ -8,6 +9,7 @@ using PCL.Core.Utils.OS;
 
 namespace PCL.Platform;
 
+[SupportedOSPlatform("linux")]
 public sealed class LinuxRecycleBinService : IRecycleBinService
 {
     private static readonly uint UserId = OperatingSystem.IsLinux() ? _GetUserId() : 0;

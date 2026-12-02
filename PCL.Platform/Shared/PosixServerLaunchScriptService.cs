@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using System.Text;
 using PCL.Core.Platform;
 
@@ -29,6 +30,7 @@ public sealed class PosixServerLaunchScriptService(string fileExtension)
         return string.Join("\n", lines);
     }
 
+    [UnsupportedOSPlatform("windows")]
     public void MakeExecutable(string path)
     {
         File.SetUnixFileMode(

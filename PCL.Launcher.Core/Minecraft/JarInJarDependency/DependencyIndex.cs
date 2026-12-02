@@ -113,8 +113,8 @@ public partial class JarInJarIndex
 
         foreach (var node in nodes.Where(node => !string.IsNullOrEmpty(node.ModId)))
         {
-            _RegisterSource(node, node.ModId, node);
-            _AddProvider(node.ModId, mod, node, node.Version);
+            _RegisterSource(node, node.ModId!, node);
+            _AddProvider(node.ModId!, mod, node, node.Version);
         }
 
         foreach (var node in nodes)

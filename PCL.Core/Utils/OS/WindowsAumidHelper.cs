@@ -1,7 +1,9 @@
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 
 namespace PCL.Core.Utils.OS;
 
+[SupportedOSPlatform("windows")]
 public static class WindowsAumidHelper
 {
     public const string Aumid = "PCLCommunity.PCLCE";

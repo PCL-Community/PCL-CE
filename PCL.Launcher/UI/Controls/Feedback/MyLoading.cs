@@ -82,7 +82,6 @@ public class MyLoading : Grid
 
     private bool _isMouseDown;
     private ILoadingTrigger? _state;
-    private bool _suppressDefaultTracking;
 
     private Action? _unwatchTheme;
     private bool _useDefaultText = true;
@@ -686,14 +685,12 @@ public class MyLoading : Grid
 
         if (change.Property == TextProperty)
         {
-            if (!_suppressDefaultTracking)
-                _useDefaultText = false;
+            _useDefaultText = false;
             RefreshText();
         }
         else if (change.Property == TextErrorProperty)
         {
-            if (!_suppressDefaultTracking)
-                _useDefaultTextError = false;
+            _useDefaultTextError = false;
             RefreshText();
         }
         else if (change.Property == ForegroundProperty)
@@ -701,8 +698,7 @@ public class MyLoading : Grid
             if (_foregroundIsThemeOwned && ReferenceEquals(change.NewValue, _foregroundBrush))
                 return;
 
-            if (!_suppressDefaultTracking
-                && change.NewValue is SolidColorBrush brush
+            if (change.NewValue is SolidColorBrush brush
                 && !ReferenceEquals(brush, _foregroundBrush))
                 _foregroundIsThemeOwned = false;
             _ApplyThemeColors();

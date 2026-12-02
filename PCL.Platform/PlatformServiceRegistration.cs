@@ -10,6 +10,7 @@ public static class PlatformServiceRegistration
         this IServiceCollection services,
         PlatformKind kind)
     {
+#pragma warning disable CA1416
         services.AddSingleton<IExternalCommandRunner, ExternalCommandRunner>();
         services.AddSingleton<IElevationService, PlatformElevationService>();
         services.AddSingleton<IProcessLauncher, PlatformProcessLauncher>();
@@ -161,6 +162,7 @@ public static class PlatformServiceRegistration
             _ => throw _Throw(kind)
         });
         return services;
+#pragma warning restore CA1416
     }
 
     private static PlatformNotSupportedException _Throw(PlatformKind kind)

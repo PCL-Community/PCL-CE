@@ -1,10 +1,12 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Runtime.Versioning;
 using PCL.Core.App;
 
 namespace PCL.Core.Utils;
 
+[SupportedOSPlatform("windows")]
 public static class WindowsIconHelper
 {
     public static string GetIconPath()

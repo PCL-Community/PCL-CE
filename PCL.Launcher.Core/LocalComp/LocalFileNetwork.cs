@@ -123,5 +123,10 @@ public static partial class LocalComp
             var target = obj as LocalCompFile;
             return target is not null && path == target.path;
         }
+
+        public override int GetHashCode()
+        {
+            return StringComparer.Ordinal.GetHashCode(path);
+        }
     }
 }

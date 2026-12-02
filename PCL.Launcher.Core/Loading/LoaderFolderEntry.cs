@@ -7,7 +7,7 @@ public static partial class Loading
         public DateTime? lastCheckTime;
         public string folderPath;
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             return obj is LoaderFolderDictionaryEntry entry
                 && EqualityComparer<DateTime?>.Default.Equals(lastCheckTime, entry.lastCheckTime)

@@ -185,6 +185,8 @@ public partial class MyIconButton : Border
 
     private string DisposeKey => ButtonAnimation.Name("MyIconButton Dispose", Uuid);
 
+    private string SpinKey => ButtonAnimation.Name("MyIconButton Spin", Uuid);
+
     public KeyModifiers LastClickKeyModifiers { get; private set; }
 
     public event ClickEventHandler? Click;
@@ -375,11 +377,15 @@ public partial class MyIconButton : Border
         if (!IsEnabled) return;
         LastClickKeyModifiers = modifiers;
         LogWrapper.Debug($"[Control] 按下图标按钮{(string.IsNullOrEmpty(Name) ? "" : $"：{Name}")}");
+
+        ButtonAnimation.AnimateSpin(IconVisual, SpinKey, SvgIcon);
         Click?.Invoke(this, EventArgs.Empty);
         CustomEventService.Raise(this);
         RefreshAnim();
         ExecuteCommand();
     }
+
+    private Control IconVisual => IsUsingSvgIcon ? ShapeSvgIcon : Path;
 
     private void _OnPointerExited(object? sender, PointerEventArgs e)
     {

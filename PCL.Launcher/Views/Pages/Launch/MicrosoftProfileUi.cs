@@ -340,7 +340,7 @@ public static class MicrosoftProfileUi
                 return (raw, Path.GetFileName(file));
 
             using var stream = new MemoryStream();
-            bitmap.Save(stream);
+            bitmap.Save(stream, PngBitmapEncoderOptions.Default);
             return (stream.ToArray(), "skin.png");
         }
         catch (Exception ex)
