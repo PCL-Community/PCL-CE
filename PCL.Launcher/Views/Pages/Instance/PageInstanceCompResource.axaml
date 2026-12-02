@@ -75,7 +75,7 @@
                                    MinHeight="55"
                                    Opacity="0"
                                    Title=" ">
-                            <Grid RowDefinitions="Auto,Auto">
+                            <Grid RowDefinitions="Auto,Auto" VerticalAlignment="Top">
                                 <Grid Grid.Row="0">
                                     <Grid x:Name="PanFilterSelect"
                                           Margin="15,13,0,0"
