@@ -208,7 +208,11 @@ public static partial class Loading
                     catch (Exception ex)
                     {
                         if (IsAborted) return;
-                        if (!_IsAlreadyNotified(ex))
+                        if (_IsAlreadyNotified(ex))
+                            LauncherCommon.Log(
+                                $"[Loader] 加载线程 {name} ({Task.CurrentId}) 的失败已提示用户，不重复记录",
+                                LauncherLogLevel.Developer);
+                        else
                             LauncherCommon.Log(
                                 ex,
                                 $"加载线程 {name} ({Task.CurrentId}) 出错，已完成 {Math.Round(Progress * 100d)}%",
