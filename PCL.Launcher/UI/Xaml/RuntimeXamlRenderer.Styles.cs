@@ -135,7 +135,7 @@ public static partial class RuntimeXamlRenderer
                     .Elements()
                     .FirstOrDefault(child => child.Name.LocalName == "ControlTemplate");
                 if (template is not null)
-                    templates[property] = template;
+                    templates[property!] = template;
             }
 
             return templates;

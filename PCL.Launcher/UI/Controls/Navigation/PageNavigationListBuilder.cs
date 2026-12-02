@@ -102,7 +102,7 @@ public static class PageNavigationListBuilder
                     MinPaddingRight = 35,
                     Height = 36d,
                     VerticalAlignment = VerticalAlignment.Top,
-                    SvgIcon = sub.IconKey,
+                    SvgIcon = sub.IconKey ?? "",
                     LogoScale = sub.LogoScale,
                     Tag = sub.Id,
                     IsVisible = true

@@ -68,7 +68,7 @@
                                Margin="0,0,0,15"
                                VerticalAlignment="Top"
                                Title=" ">
-                        <Grid>
+                        <Grid VerticalAlignment="Top">
                             <StackPanel x:Name="PanFilter"
                                         Margin="15,13,0,0"
                                         Orientation="Horizontal"
@@ -142,6 +142,8 @@
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock Margin="10,10,10,0"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
                                TextWrapping="Wrap"
                                Text="{loc:Loc Instance.Resource.Datapack.Empty.Description}" />
                     <WrapPanel Margin="10,20,10,5"

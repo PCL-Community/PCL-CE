@@ -5,7 +5,7 @@ using PCL.Core.App;
 namespace PCL.UI.SystemIntegration;
 
 /// <summary>
-///     窗口尺寸持久化：只保存宽高，不保存位置。WPF 主窗口始终由 CenterScreen 居中，
+///     窗口尺寸持久化：只保存宽高，不保存位置。主窗口始终居中显示，
 ///     位置持久化会让二次启动偏离屏幕中心甚至落到已拔出的副屏上。
 /// </summary>
 public sealed class WindowStateStore

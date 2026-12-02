@@ -104,17 +104,5 @@
                 </StackPanel>
             </Grid>
         </ui:MyScrollViewer>
-
-        <ui:MyCard x:Name="PanLoad"
-                   Margin="40,50"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   UseAnimation="False"
-                   IsVisible="{Binding IsRefreshing}">
-            <ui:MyLoading x:Name="Load"
-                          Margin="20,20,20,17"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center" />
-        </ui:MyCard>
     </Grid>
 </ui:MyPageRight>

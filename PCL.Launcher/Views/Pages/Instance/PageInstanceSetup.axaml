@@ -462,6 +462,7 @@
                                   ToolTip.Tip="{loc:Loc Instance.Setup.Advanced.PreLaunchCommand.ToolTip}" />
 
                     <StackPanel Grid.Row="9"
+                                Grid.ColumnSpan="2"
                                 Margin="0,8,0,4"
                                 HorizontalAlignment="Left">
                         <ui:MyCheckBox x:Name="CheckAdvanceRunWait"

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Utils.Secret;
@@ -41,6 +42,7 @@ public class EncryptHelperKeyTest
 
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
+    [SupportedOSPlatform("windows")]
     public void Version1KeyIsMigratedToCng()
     {
         var rawKey = RandomKey();

@@ -176,7 +176,6 @@ public partial class PageSetupLeft : MyPageLeft
             if (page is IRefreshable refreshable)
                 refreshable.Refresh();
             PageSelected?.Invoke(subPage);
-            HintService.Show(Hints.Info(Lang.Text("Setup.Left.Refreshing"), false));
         }
         catch (Exception ex)
         {

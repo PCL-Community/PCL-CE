@@ -10,6 +10,7 @@ public static class AvaloniaUiServiceRegistration
         this IServiceCollection services,
         PlatformKind kind)
     {
+#pragma warning disable CA1416
         services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IFileDialogService>(provider => kind switch
@@ -38,5 +39,6 @@ public static class AvaloniaUiServiceRegistration
                 provider.GetRequiredService<IExternalCommandRunner>())
         });
         return services;
+#pragma warning restore CA1416
     }
 }

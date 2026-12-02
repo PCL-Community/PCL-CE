@@ -6,7 +6,7 @@ namespace PCL.Core.Test.Minecraft.Watcher;
 [TestClass]
 public sealed class GameLogViewModelTest
 {
-    [DataTestMethod]
+    [TestMethod]
     [DataRow(0, 50UL)]
     [DataRow(1, 60UL)]
     [DataRow(5, 100UL)]

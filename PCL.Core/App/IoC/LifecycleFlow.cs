@@ -240,7 +240,7 @@ partial class Lifecycle
     /// <see cref="LifecycleContext.RequestExit" />。
     /// </summary>
     /// <param name="statusCode">退出状态码 (返回值)</param>
-    /// <param name="force">指定是否强制关闭，即不执行 WPF 标准关闭流程</param>
+    /// <param name="force">指定是否强制关闭，即不执行标准关闭流程</param>
     /// <exception cref="InvalidOperationException">
     /// 尝试在 <see cref="LifecycleState.BeforeLoading" />
     /// 状态调用
@@ -259,7 +259,7 @@ partial class Lifecycle
             }.Start();
     }
 
-    /// <summary>强制关闭程序，不执行 WPF 标准关闭流程。</summary>
+    /// <summary>强制关闭程序，不执行标准关闭流程。</summary>
     /// <param name="statusCode">退出状态码 (返回值)</param>
     /// <exception cref="InvalidOperationException">
     /// 尝试在 <see cref="LifecycleState.BeforeLoading" />

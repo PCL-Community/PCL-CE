@@ -7,7 +7,7 @@ namespace PCL.Core.App.Localization;
 ///     <p>供 XAML 绑定读取本地化文本的单例数据源。</p>
 ///     <p>
 ///     该类型以索引器暴露 <see cref="Lang.Text(string)" />，并通过 <see cref="INotifyPropertyChanged" />
-///     在语言变更时通知全部绑定刷新。 它本身不持有任何界面元素引用，绑定与通知均由 WPF 以弱事件方式管理， 因此不会造成内存泄漏。
+///     在语言变更时通知全部绑定刷新。 它本身不持有任何界面元素引用，绑定与通知均由 Avalonia 以弱事件方式管理， 因此不会造成内存泄漏。
 ///     </p>
 /// </summary>
 public sealed class LocalizationSource : INotifyPropertyChanged

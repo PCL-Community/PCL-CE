@@ -701,6 +701,17 @@ public class MyCard : Grid
         ActualThemeVariantChanged += _OnActualThemeVariantChanged;
         _ApplyThemeBrushes();
         Init();
+        SeedSharedSize();
+    }
+
+    private void SeedSharedSize()
+    {
+        if (!IsSwapped || SwapControl is null)
+            return;
+        var isVisible = SwapControl.IsVisible;
+        SwapControl.IsVisible = true;
+        SwapControl.Measure(Size.Infinity);
+        SwapControl.IsVisible = isVisible;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

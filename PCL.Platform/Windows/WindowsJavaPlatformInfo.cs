@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using PCL.Core.Minecraft.Java.Parser;
 using PCL.Core.Minecraft.Java.Scanner;
 using PCL.Core.Platform;
@@ -5,6 +6,7 @@ using PCL.Core.Utils.OS;
 
 namespace PCL.Platform;
 
+[SupportedOSPlatform("windows")]
 public sealed class WindowsJavaPlatformInfo : IJavaPlatformInfo
 {
     public string JavaExecutableName => "java.exe";

@@ -199,7 +199,7 @@ public sealed class MavenComparableVersion : IComparable<MavenComparableVersion>
     {
         int Type { get; }
         bool IsNull { get; }
-        int CompareTo(IItem other);
+        int CompareTo(IItem? other);
     }
 
     private sealed class NumericItem(string value) : IItem
@@ -210,7 +210,7 @@ public sealed class MavenComparableVersion : IComparable<MavenComparableVersion>
         public int Type => 0;
         public bool IsNull => _value.IsZero;
 
-        public int CompareTo(IItem other)
+        public int CompareTo(IItem? other)
         {
             return other is null
                 ? _value.IsZero ? 0 : 1
@@ -256,7 +256,7 @@ public sealed class MavenComparableVersion : IComparable<MavenComparableVersion>
         public int Type => 1;
         public bool IsNull => _value.Length == 0;
 
-        public int CompareTo(IItem other)
+        public int CompareTo(IItem? other)
         {
             return other is null
                 ? string.CompareOrdinal(_ComparableQualifier(_value), ReleaseIndex)
@@ -312,7 +312,7 @@ public sealed class MavenComparableVersion : IComparable<MavenComparableVersion>
         public int Type => 3;
         public bool IsNull => false;
 
-        public int CompareTo(IItem other)
+        public int CompareTo(IItem? other)
         {
             if (other is not null)
                 return other.Type switch
@@ -354,7 +354,7 @@ public sealed class MavenComparableVersion : IComparable<MavenComparableVersion>
         public int Type => 2;
         public bool IsNull => Count == 0;
 
-        public int CompareTo(IItem other)
+        public int CompareTo(IItem? other)
         {
             if (other is null)
             {

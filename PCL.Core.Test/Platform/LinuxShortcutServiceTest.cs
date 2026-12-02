@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.Versioning;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Utils.OS;
 using PCL.Platform;
@@ -9,6 +10,7 @@ namespace PCL.Core.Test.Platform;
 
 [TestClass]
 [OSCondition(OperatingSystems.Linux)]
+[SupportedOSPlatform("linux")]
 [DoNotParallelize]
 public sealed class LinuxShortcutServiceTest
 {

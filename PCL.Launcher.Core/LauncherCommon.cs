@@ -28,7 +28,7 @@ public enum LauncherLogLevel
 /// </summary>
 public static class LauncherCommon
 {
-    /// <summary>UI 日志处理器；由 WPF 宿主在启动时注入。</summary>
+    /// <summary>UI 日志处理器；由界面层在启动时注入。</summary>
     public delegate void LauncherLogHandler(
         Exception? ex,
         string text,
@@ -61,12 +61,13 @@ public static class LauncherCommon
     public static string VersionBaseName => Basics.VersionName;
     public static int VersionCode => Basics.VersionCode;
 
+    public const string VersionBranchCode =
 #if DEBUG
-    public const string VersionBranchCode = "100";
-#elif DEBUGCI
-    public const string VersionBranchCode = "50";
+        "100";
+#elif CI
+        "50";
 #else
-    public const string VersionBranchCode = "0";
+        "0";
 #endif
 
     public static void Log(

@@ -129,6 +129,11 @@ public class MyScrollViewer : ScrollViewer
         if (e.Handled || e.Delta.Y == 0d || Extent.Height - Viewport.Height <= 0d)
             return;
 
+        // 下拉列表等浮层的滚轮不穿透到下方页面
+        if (e.Source is Visual source
+            && !ReferenceEquals(TopLevel.GetTopLevel(source), TopLevel.GetTopLevel(this)))
+            return;
+
         // 下拉框展开、复选框中不抢滚轮
         if (e.Source is ComboBox { IsDropDownOpen: true }
             or ComboBoxItem

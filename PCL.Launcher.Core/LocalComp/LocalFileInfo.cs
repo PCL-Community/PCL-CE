@@ -72,7 +72,7 @@ public static partial class LocalComp
 
         private int? _structureDataVersion;
 
-        private string? _structureGameVersion;
+        private string? _structureGameVersion = null;
 
         private string? _version;
 
