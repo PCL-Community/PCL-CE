@@ -13,6 +13,8 @@ public class DohConnection
     [TestMethod]
     public async Task TestDohConnection()
     {
+        IntegrationTestGate.RequireNetwork("需要访问 Cloudflare 验证 DoH 连接");
+
         using var client = new HttpClient(new SocketsHttpHandler()
             {
                 ConnectCallback = HostConnectionHandler.Instance.GetConnectionAsync

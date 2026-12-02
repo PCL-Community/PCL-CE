@@ -61,7 +61,7 @@ public class SqliteCacheStorageTest
     #region Touch Tests
 
     [TestMethod]
-    public async Task TouchAsync_ShouldUpdateLastAccessTime()
+    public async Task TouchAsync_ShouldIncrementHitCount()
     {
         // Arrange
         var entry = new CacheEntry
@@ -76,7 +76,6 @@ public class SqliteCacheStorageTest
         await _storage.UpsertAsync(entry, CancellationToken.None);
 
         var beforeTouch = await _storage.LookupAsync("touch_key", CancellationToken.None);
-        await Task.Delay(100);
 
         // Act
         await _storage.TouchAsync("touch_key", CancellationToken.None);
@@ -85,6 +84,7 @@ public class SqliteCacheStorageTest
         // Assert
         Assert.IsNotNull(beforeTouch);
         Assert.IsNotNull(afterTouch);
+        Assert.AreEqual(beforeTouch.HitCount + 1, afterTouch.HitCount);
         Assert.IsGreaterThanOrEqualTo(beforeTouch.LastAccessAt, afterTouch.LastAccessAt);
     }
 

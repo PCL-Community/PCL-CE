@@ -296,13 +296,13 @@ public class CacheServiceTest
         const string value = "This will expire";
         var policy = new CachePolicy
         {
-            AbsoluteExpiration = TimeSpan.FromMilliseconds(200)
+            AbsoluteExpiration = TimeSpan.FromSeconds(2)
         };
 
         // Act
         await _cache.SetAsync(key, value, policy, TestContext.CancellationToken);
         var resultBefore = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
-        await Task.Delay(300, TestContext.CancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.CancellationToken);
         var resultAfter = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
 
         // Assert

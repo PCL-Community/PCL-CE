@@ -327,6 +327,7 @@ public class HashCacheTest
 
         var modifiedFile = await CreateRandomFile(_tempDir, 512).ConfigureAwait(false);
         File.Copy(modifiedFile.FilePath, file.FilePath, true);
+        File.SetLastWriteTimeUtc(file.FilePath, DateTime.UtcNow.AddMinutes(1));
 
         var tasks = new Task<string>[10];
         for (var i = 0; i < tasks.Length; i++)

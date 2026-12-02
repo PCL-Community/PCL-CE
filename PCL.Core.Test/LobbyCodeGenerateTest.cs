@@ -8,12 +8,6 @@ namespace PCL.Core.Test;
 public class LobbyCodeGenerateTest
 {
     [TestMethod]
-    public void GenerateTest()
-    {
-        var code = LobbyCodeGenerator.Generate();
-    }
-
-    [TestMethod]
     public void ParseTest()
     {
         var code = LobbyCodeGenerator.Generate();

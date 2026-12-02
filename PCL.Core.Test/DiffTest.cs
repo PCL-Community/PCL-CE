@@ -38,16 +38,4 @@ public class DiffTest
         for (int i = 0; i < res.Length; i++)
             Assert.IsTrue(res[i] == trueData[i]);
     }
-
-    [TestMethod]
-    public async Task TestBsDiff2()
-    {
-        const string from = @"";
-        const string diffFile = @"";
-        const string outFile = @"";
-        if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(outFile) || string.IsNullOrEmpty(diffFile))
-            return;
-        var diff = new BsDiff();
-        File.WriteAllBytes(outFile, await diff.ApplyAsync(File.ReadAllBytes(from), File.ReadAllBytes(diffFile)));
-    }
 }
