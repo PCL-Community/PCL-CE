@@ -7,6 +7,8 @@ public static partial class Loading
     /// </summary>
     public class LoaderCombo : LoaderBase
     {
+        private double _lastReportedProgress = -1d;
+
         public object? input;
         public List<LoaderBase> loaders = [];
 
@@ -19,6 +21,7 @@ public static partial class Loading
 
                 this.loaders.Add(loader);
                 loader.OnStateChangedThread += SubTaskStateChanged;
+                loader.ProgressChanged += SubTaskProgressChanged;
                 loader.hasOnStateChangedThread = true;
             }
 
@@ -75,6 +78,7 @@ public static partial class Loading
                 State = LoadState.Loading;
             }
 
+            _lastReportedProgress = -1d;
             this.input = input;
 
             if (isForceRestart)
@@ -100,6 +104,17 @@ public static partial class Loading
                 if (State is LoadState.Loading or LoadState.Waiting)
                     State = LoadState.Aborted;
             }
+        }
+
+        /// <summary>子加载器进度变化时按权重折算为组合进度，供外部通过事件同步进度。</summary>
+        private void SubTaskProgressChanged(double value, double oldValue)
+        {
+            if (State != LoadState.Loading) return;
+            var current = GetWeightedProgress();
+            if (current.Equals(_lastReportedProgress)) return;
+            var previous = _lastReportedProgress;
+            _lastReportedProgress = current;
+            RaiseProgressChanged(current, previous);
         }
 
         /// <summary>

@@ -215,6 +215,11 @@ public static partial class Loading
         public event ILoadingTrigger.LoadingStateChangedEventHandler? LoadingStateChanged;
         public event ILoadingTrigger.ProgressChangedEventHandler? ProgressChanged;
 
+        protected void RaiseProgressChanged(double newProgress, double oldProgress)
+        {
+            ProgressChanged?.Invoke(newProgress, oldProgress);
+        }
+
         public virtual void InitParent(LoaderBase parent)
         {
             this.parent = parent;

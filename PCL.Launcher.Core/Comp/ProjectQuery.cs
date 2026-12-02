@@ -538,6 +538,7 @@ public static partial class Comp
         CompProjectStorage storage,
         Loading.LoaderTask<CompProjectRequest, int> task)
     {
+        var loaderTaskId = Task.CurrentId ?? -1;
         var realResults = new List<CompProject>();
 
         while (true)
@@ -580,7 +581,7 @@ public static partial class Comp
             var errors = await Task.WhenAll(tasks).ConfigureAwait(false);
             lastError = errors.FirstOrDefault(error => error is not null);
             task.Progress += 0.4;
-            if (task.IsAborted) return null;
+            if (task.IsAbortedWithThread(loaderTaskId)) return null;
 
             if (isOldForgeRequest)
                 rawResults =

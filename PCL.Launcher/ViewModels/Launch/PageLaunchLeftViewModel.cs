@@ -153,10 +153,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         }
 
         RefreshPageRequested?.Invoke();
-        LauncherCommon.RunInNewThread(
-            () => _ = LoadInstanceAsync(),
-            "Instance Check",
-            ThreadPriority.AboveNormal);
+        _ = Task.Run(LoadInstanceAsync);
     }
 
     /// <summary>在 UI 线程重新计算启动按钮与实例按钮的文案、可用性和可见性。</summary>
