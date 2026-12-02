@@ -7,11 +7,13 @@ RID="${1:?usage: publish.sh <rid> [configuration] [output-root]}"
 CONFIG="${2:-Beta}"
 OUT_ROOT="${3:-dist}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DOTNET="${DOTNET:-$(command -v dotnet || true)}"
-if [ -z "$DOTNET" ] || [ ! -x "$DOTNET" ]; then
+DOTNET="${DOTNET:-dotnet}"
+DOTNET_BIN="$(command -v "$DOTNET" || true)"
+if [ -z "$DOTNET_BIN" ]; then
   echo "dotnet SDK not found; set DOTNET or add dotnet to PATH" >&2
   exit 2
 fi
+DOTNET="$DOTNET_BIN"
 
 SDK_VERSION="$("$DOTNET" --version)"
 SDK_MAJOR="${SDK_VERSION%%.*}"
