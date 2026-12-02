@@ -25,8 +25,10 @@ public static partial class Libraries
 
             var parts = name.Split(':');
             var classifier = parts.Length > 3 ? $"-{parts[3]}" : "";
-            var localPath = McLibGet($"{parts[0]}:{parts[1]}:{parts[2]}", customMcFolder: customMcFolder)
-                .Replace(".jar", $"{classifier}.jar");
+            var localPath = McLibGet(
+                $"{parts[0]}:{parts[1]}:{parts[2]}",
+                customMcFolder: customMcFolder);
+            localPath = localPath[..^4] + classifier + ".jar";
 
             var originalName = token.OriginalName;
             token.OriginalName = name;

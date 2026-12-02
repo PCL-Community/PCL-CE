@@ -13,7 +13,6 @@ namespace PCL.Core.Test.Minecraft;
 [DoNotParallelize]
 public class NativeOverridesTest
 {
-    /// <summary>同一系统的全部 classifier 都要替换，且元数据必须来自修复产物本身。</summary>
     [TestMethod]
     [DataRow("3.4.3", "3.4.3-mojang-2.15.0", false)]
     [DataRow("3.4.1", "3.4.1-mojang-2.15.0.3", true)]
@@ -51,7 +50,6 @@ public class NativeOverridesTest
         }
     }
 
-    /// <summary>旧版 natives + classifiers 声明必须换成同 classifier 的修复产物。</summary>
     [TestMethod]
     public void LegacyNativesShouldUseSameClassifier()
     {
@@ -78,7 +76,6 @@ public class NativeOverridesTest
             "3.4.3-mojang-2.15.0/lwjgl-freetype-3.4.3-mojang-2.15.0-natives-windows.jar");
     }
 
-    /// <summary>修复产物已存在时旧条目要移除，不能两个都留在 classpath 里。</summary>
     [TestMethod]
     public void VulnerableEntryShouldBeRemovedWhenPatchedEntryExists()
     {
