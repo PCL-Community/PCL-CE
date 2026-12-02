@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Utils.Validate;
 
@@ -29,5 +31,23 @@ public class FolderNameValidatorTest
             }
         }
         Assert.AreEqual(expected, result.IsValid);
+    }
+
+    [TestMethod]
+    public void TestFolderNameValidateIgnoreCaseFalse()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "PCLValidate" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(folder, "exists"));
+        try
+        {
+            var validator = new FolderNameValidator(folder, ignoreCase: false);
+            Assert.IsFalse(validator.Validate("exists").IsValid);
+            Assert.IsTrue(validator.Validate("EXISTS").IsValid);
+            Assert.IsTrue(validator.Validate("other").IsValid);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 }

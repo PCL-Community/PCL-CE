@@ -17,7 +17,12 @@ public static partial class CompDependency
             if (!Comp.compProjectCache.TryGetValue(
                     install.ProjectId,
                     out var depProject))
-                continue;
+            {
+                depProject = Comp.CompRequest.GetCompProjectsByIds([install.ProjectId])
+                    .FirstOrDefault(project => project.Id == install.ProjectId);
+                if (depProject is null)
+                    continue;
+            }
 
             var fromCurseForge = string.Equals(
                 install.Source,
