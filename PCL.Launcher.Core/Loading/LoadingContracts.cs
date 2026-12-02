@@ -20,7 +20,29 @@ public enum LoadingState
 }
 
 /// <summary>指示用户手动取消了操作，或用户已知晓操作被取消的原因。</summary>
-public class CancelledException : Exception;
+public class CancelledException : Exception
+{
+    public CancelledException() : base(string.Empty)
+    {
+    }
+
+    public CancelledException(Exception? innerException) : base(string.Empty, innerException)
+    {
+    }
+}
+
+/// <summary>指示失败原因已经通过弹窗或提示告知用户，调用方不应再次提示或记录该异常。</summary>
+public class UserAlreadyNotifiedException : Exception
+{
+    public UserAlreadyNotifiedException() : base(string.Empty)
+    {
+    }
+
+    public UserAlreadyNotifiedException(Exception? innerException)
+        : base(string.Empty, innerException)
+    {
+    }
+}
 
 /// <summary>加载动画触发源。</summary>
 public interface ILoadingTrigger

@@ -12,7 +12,7 @@ namespace PCL.UI.Controls;
 /// 页面状态机（Empty/LoaderWait/LoaderEnter/.../PageExit）决定何时播放入场、退场与加载环等待； 所有转场挂在“PageRight
 /// PageChange”动画键下，快速切换时旧回调随动画组一起丢弃。
 /// </summary>
-public class MyPageRight : Decorator, IPageView, IPageRightContainer
+public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposable
 {
     // 当前状态
     public enum PageStates
@@ -92,6 +92,8 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer
     #region 加载器
 
     private Loading.LoaderBase? _pageLoader;
+    private Loading.LoaderBase.PreviewFinishEventHandler? _loaderPreviewFinish;
+    private Loading.LoaderBase.OnStateChangedUiEventHandler? _loaderStateChanged;
     private Func<object>? _pageLoaderInputInvoke;
     private MyLoading? _pageLoaderUi;
     private Control? _panLoader;
@@ -127,15 +129,20 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer
         _pageLoaderAutoRun = autoRun;
         // 添加结束 Invoke
         if (finishedInvoke is not null)
-            realLoader.PreviewFinish += _ =>
+        {
+            _loaderPreviewFinish = _ =>
             {
                 while (PageState is PageStates.PageExit or PageStates.ContentExit)
                     Thread.Sleep(10); // 不在退出动画时执行 UI 线程操作，避免退出动画被重置
                 LauncherCommon.RunInUiWait(() => finishedInvoke(realLoader));
                 Thread.Sleep(20); // 由于大量初始化控件会导致掉帧，延迟触发 State 改变事件
             };
-        realLoader.OnStateChangedUi += (loader, newState, oldState) =>
+            realLoader.PreviewFinish += _loaderPreviewFinish;
+        }
+
+        _loaderStateChanged = (loader, newState, oldState) =>
             LauncherCommon.RunInUi(() => PageLoaderState(loader, newState, oldState));
+        realLoader.OnStateChangedUi += _loaderStateChanged;
         // 隐藏 UI
         panLoader.IsVisible = false;
         _panContent.IsVisible = false;
@@ -158,6 +165,27 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer
             if (realLoader.State == LoadState.Failed) PageLoaderRestart();
         }; // 点击重试事件
     }
+
+    /// <summary>解除对加载器事件的订阅，加载器通常是静态单例。</summary>
+    public void ReleaseLoader()
+    {
+        if (_pageLoader is { } loader)
+        {
+            loader.PreviewFinish -= _loaderPreviewFinish;
+            loader.OnStateChangedUi -= _loaderStateChanged;
+        }
+
+        _loaderPreviewFinish = null;
+        _loaderStateChanged = null;
+        _pageLoader = null;
+        _pageLoaderUi = null;
+        _pageLoaderInputInvoke = null;
+        _panLoader = null;
+        _panContent = null;
+        _panAlways = null;
+    }
+
+    public void Dispose() => ReleaseLoader();
 
     // 重试
     public void PageLoaderRestart(object? input = null, bool isForceRestart = true) // 由外部调用的重试
