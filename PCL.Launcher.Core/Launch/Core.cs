@@ -588,10 +588,7 @@ public static partial class GameLaunch
     private static void _LogLaunchFailure(Exception ex)
     {
         if (_IsSilentException(ex))
-        {
-            McLaunchLog("启动已取消，或失败原因已提示用户");
             return;
-        }
 
         McLaunchLog($"错误：{ex}");
         LauncherCommon.Log(
