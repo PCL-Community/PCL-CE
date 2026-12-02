@@ -201,7 +201,9 @@ public static partial class Libraries
             }
         }
 
-        return _DeduplicateMcLibTokens(basicArray, keepSameNameDifferentVersionResult);
+        var result = _DeduplicateMcLibTokens(basicArray, keepSameNameDifferentVersionResult);
+        _ApplyNativeLibraryOverrides(result, customMcFolder);
+        return result;
     }
 
     private static void _RemoveNullLibraryValues(JsonObject library)
