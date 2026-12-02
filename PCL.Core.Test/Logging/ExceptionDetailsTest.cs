@@ -48,6 +48,17 @@ public sealed class ExceptionDetailsTest
         Assert.Contains("…", details);
     }
 
+    [TestMethod]
+    public void GetUserReasonKeepsLiteralDollarMessage()
+    {
+        var exception = new InvalidOperationException("$$");
+
+        Assert.AreEqual(
+            "$$",
+            ExceptionDetails.GetUserReason(exception),
+            "真实异常消息不应因为以 $ 开头而被丢弃");
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowRecursive(int depth)
     {

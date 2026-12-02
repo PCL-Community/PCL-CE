@@ -270,25 +270,14 @@ public partial class PageLoginAuthViewModel : ViewModelBase
 
     private static void ReportLoginError(Exception ex)
     {
-        if (ex.Message == "$$")
-        {
-        }
-        else if (ex.Message.StartsWith('$'))
-        {
-            HintService.Show(
-                Hints.Error(
-                    Lang.Text(
-                        "Launch.Account.Auth.LoginFailed.WithDetail",
-                        ex.Message.TrimStart('$'))));
-        }
-        else
-        {
-            LauncherCommon.Log(
-                ex,
-                Lang.Text("Launch.Account.Auth.LoginFailed"),
-                LauncherLogLevel.Msgbox,
-                userSummary: Lang.Text("Launch.Account.Auth.LoginFailed"));
-        }
+        if (ex is CancelledException or UserAlreadyNotifiedException)
+            return;
+
+        LauncherCommon.Log(
+            ex,
+            Lang.Text("Launch.Account.Auth.LoginFailed"),
+            LauncherLogLevel.Msgbox,
+            userSummary: Lang.Text("Launch.Account.Auth.LoginFailed"));
     }
 
     #region Yggdrasil Connect

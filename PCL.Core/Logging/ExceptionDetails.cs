@@ -31,8 +31,7 @@ public static partial class ExceptionDetails
              depth++, current = current.InnerException)
         {
             var message = current.Message?.Trim();
-            if (string.IsNullOrWhiteSpace(message)
-                || string.Equals(message, "$$", StringComparison.Ordinal))
+            if (string.IsNullOrWhiteSpace(message))
                 continue;
 
             message = _TruncateForUser(_RedactSensitiveText(message));

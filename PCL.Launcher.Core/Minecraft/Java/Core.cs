@@ -27,7 +27,6 @@ public static partial class JavaRuntime
     ///     必须在工作线程调用，且必须包括 SyncLock JavaLock。
     /// </summary>
     public static JavaEntry? JavaSelect(
-        string cancelException,
         Version? minVersion = null,
         Version? maxVersion = null,
         McInstance? relatedInstance = null,
