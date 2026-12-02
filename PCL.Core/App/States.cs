@@ -180,6 +180,11 @@ public static partial class States
         /// 收藏的社区资源
         /// </summary>
         [ConfigItem<string>("CompFavorites", "[]")] public partial string CompFavorites { get; set; }
+
+        /// <summary>
+        /// 用户创建的实例分类（JSON）。
+        /// </summary>
+        [ConfigItem<string>("InstanceCategories", "[]")] public partial string InstanceCategories { get; set; }
     }
 
     /// <summary>
@@ -218,6 +223,12 @@ public static partial class States
 
         [ConfigItem<bool>("WindowMaximized", false, ConfigSource.Local)]
         public partial bool WindowMaximized { get; set; }
+
+        [ConfigItem<string>("InstanceSortStrategy", "Default")] public partial string InstanceSortStrategy { get; set; }
+
+        [ConfigItem<bool>("InstanceSortDescending", false)] public partial bool InstanceSortDescending { get; set; }
+
+        [ConfigItem<bool>("InstanceShowEmptyCategories", true)] public partial bool InstanceShowEmptyCategories { get; set; }
     }
 
     /// <summary>
@@ -354,7 +365,10 @@ public static partial class States
     {
         [ConfigItem<int>("VersionLaunchCount", 0)] public partial ArgConfig<int> LaunchCount { get; }
         [ConfigItem<bool>("IsStar", false)] public partial ArgConfig<bool> Starred { get; }
-        [ConfigItem<int>("DisplayType", 0)] public partial ArgConfig<int> CardType { get; }
+        /// <summary>实例归属，空为自动。</summary>
+        [ConfigItem<string>("Category", "")] public partial ArgConfig<string> Category { get; }
+        /// <summary>旧版强制分类，仅用于迁移。</summary>
+        [ConfigItem<int>("DisplayType", 0)] public partial ArgConfig<int> LegacyDisplayType { get; }
         [ConfigItem<string>("Logo", "")] public partial ArgConfig<string> LogoPath { get; }
         [ConfigItem<bool>("LogoCustom", false)] public partial ArgConfig<bool> IsLogoCustom { get; }
         [ConfigItem<string>("CustomInfo", "")] public partial ArgConfig<string> CustomInfo { get; }

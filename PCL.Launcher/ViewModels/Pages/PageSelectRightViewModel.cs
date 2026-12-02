@@ -10,16 +10,44 @@ using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Core.Utils.Validate;
 using PCL.Core.ViewModel;
+using PCL.InstanceCategories;
 using PCL.Navigation;
 using PCL.Views.Shell;
 
 namespace PCL;
 
-/// <summary>实例选择页右栏的视图模型：实例分组、搜索、隐藏、选择与实例操作。</summary>
+/// <summary>实例选择页右栏的视图模型。</summary>
 public partial class PageSelectRightViewModel : ViewModelBase
 {
+    private readonly IInstanceCategoryService _categories;
+    private readonly IInstanceGrouper _grouper;
+    private readonly IInstanceListPreferenceStore _preferences;
+
     private string _emptySearchText = string.Empty;
     private EmptyStateKind _emptyState;
+    private bool _isSortDescending;
+    private InstanceSortOption _selectedSort;
+    private bool _showEmptyCategories;
+
+    public PageSelectRightViewModel(
+        IInstanceCategoryService categories,
+        IInstanceGrouper grouper,
+        IEnumerable<IInstanceSortStrategy> sortStrategies,
+        IInstanceListPreferenceStore preferences)
+    {
+        _categories = categories;
+        _grouper = grouper;
+        _preferences = preferences;
+        SortOptions = [.. sortStrategies.Select(strategy => new InstanceSortOption(strategy))];
+
+        var preference = preferences.Load();
+        _selectedSort = SortOptions.FirstOrDefault(option => option.Strategy.Id == preference.SortStrategyId)
+            ?? SortOptions[0];
+        _isSortDescending = preference.SortDescending;
+        _showEmptyCategories = preference.ShowEmptyCategories;
+
+        categories.Changed += RefreshGroups;
+    }
 
     public string EmptyContent =>
         _emptyState switch
@@ -61,7 +89,43 @@ public partial class PageSelectRightViewModel : ViewModelBase
             _ => string.Empty
         };
 
-    [ObservableProperty] public partial IReadOnlyList<InstanceCardGroup> Groups { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<InstanceGroup> Groups { get; set; } = [];
+
+    public IReadOnlyList<InstanceSortOption> SortOptions { get; }
+
+    public InstanceSortOption SelectedSort
+    {
+        get => _selectedSort;
+        set
+        {
+            // 下拉框重建时会写入 null。
+            if (value is not null && SetProperty(ref _selectedSort, value))
+                ApplyPreferences();
+        }
+    }
+
+    public bool IsSortDescending
+    {
+        get => _isSortDescending;
+        private set
+        {
+            if (SetProperty(ref _isSortDescending, value))
+                ApplyPreferences();
+        }
+    }
+
+    /// <summary>搜索时始终隐藏空分类。</summary>
+    public bool ShowEmptyCategories
+    {
+        get => _showEmptyCategories;
+        private set
+        {
+            if (SetProperty(ref _showEmptyCategories, value))
+                ApplyPreferences();
+        }
+    }
+
+    public IReadOnlyList<InstanceCategory> Categories => _categories.Categories;
 
     [ObservableProperty] public partial bool IsBackVisible { get; set; } = true;
 
@@ -81,39 +145,28 @@ public partial class PageSelectRightViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool ShowHidden { get; set; }
 
-    /// <summary>按实例分类重新分组并计算搜索/隐藏空态。</summary>
+    /// <summary>重新分组并计算空态。</summary>
     public void RefreshGroups()
     {
         IsLoading = InstanceList.mcInstanceListLoader.State == LoadState.Loading;
         SelectedInstance = InstanceList.McMcInstanceSelected;
         var searchText = SearchText.Trim().ToLowerInvariant();
-        var cards = InstanceList.mcInstanceList.ToArray();
-        var originalHasInstances = cards.Any(card => card.Value.Count > 0);
-        var groups = new List<InstanceCardGroup>();
-        var hasAnyResults = false;
+        var isSearching = searchText.Length > 0;
+        var groups = _grouper
+            .Group(InstanceList.Instances, ShowHidden)
+            .Select(group => isSearching
+                ? group with { Instances = [.. group.Instances.Where(i => MatchesSearch(i, searchText))] }
+                : group)
+            .Where(group => group.Instances.Count > 0
+                || (ShowEmptyCategories && !isSearching && group.Kind == InstanceGroupKind.Custom))
+            .ToList();
+        var hasResults = groups.Any(group => group.Instances.Count > 0);
 
-        foreach (var card in cards)
-        {
-            if (card.Key == McInstanceCardType.Hidden != ShowHidden)
-                continue;
-            var filtered = card
-                .Value
-                .Where(instance => MatchesSearch(instance, searchText))
-                .ToList();
-            if (filtered.Count == 0)
-                continue;
-
-            hasAnyResults = true;
-            groups.Add(
-                new InstanceCardGroup(
-                    card.Key,
-                    GetCardNameKey(card.Key, card.Value),
-                    filtered));
-        }
-
-        Groups = groups;
-        RefreshEmptyState(cards, originalHasInstances, hasAnyResults, searchText);
+        Groups = hasResults ? SelectedSort.Strategy.Sort(groups, IsSortDescending) : [];
+        RefreshEmptyState(hasResults, searchText);
     }
+
+    partial void OnShowHiddenChanged(bool value) => RefreshGroups();
 
     public static void RefreshInstances(bool force)
     {
@@ -141,13 +194,11 @@ public partial class PageSelectRightViewModel : ViewModelBase
             $"versions{Path.DirectorySeparatorChar}");
     }
 
-    public static string GetCardTitle(InstanceCardGroup group)
-    {
-        return $"{Lang.Text(group.NameKey)}"
-            + (group.Type == McInstanceCardType.Star
-                ? ""
-                : $" ({Lang.Number(group.Instances.Count, "N0")})");
-    }
+    /// <summary>收藏夹不显示数量。</summary>
+    public static string FormatGroupTitle(InstanceGroup group) =>
+        group.Kind == InstanceGroupKind.Favorites
+            ? group.Title
+            : $"{group.Title} ({Lang.Number(group.Instances.Count, "N0")})";
 
     public static bool MatchesSearch(McInstance instance, string searchText)
     {
@@ -187,13 +238,75 @@ public partial class PageSelectRightViewModel : ViewModelBase
         OpenVersionFolder(instance);
     }
 
+    #region 分类
+
+    public bool IsFavorite(McInstance instance) => _categories.IsFavorite(instance);
+
     [RelayCommand]
-    public static void ToggleFavorite(McInstance instance)
+    private void ToggleSortDirection() => IsSortDescending = !IsSortDescending;
+
+    [RelayCommand]
+    private void ToggleShowEmptyCategories() => ShowEmptyCategories = !ShowEmptyCategories;
+
+    [RelayCommand]
+    private async Task CreateCategoryAsync()
     {
-        States.Instance.Starred[instance.PathInstance] = !instance.IsStar;
-        InstanceList.mcInstanceListForceRefresh = true;
-        RefreshInstances(true);
+        var name = await Dialog.AskCategoryNameAsync(
+            Lang.Text("Select.Instance.Category.New"),
+            Categories);
+        if (name is not null && Execute(new CreateCategoryCommand(name)) && !ShowEmptyCategories)
+            HintService.Show(Hints.Success(Lang.Text("Select.Instance.Category.Created", name)));
     }
+
+    public async Task RenameCategoryAsync(InstanceCategory category)
+    {
+        var name = await Dialog.AskCategoryNameAsync(
+            Lang.Text("Select.Instance.Category.Rename"),
+            Categories,
+            category.Name);
+        if (name is not null)
+            Execute(new RenameCategoryCommand(category.Id, name));
+    }
+
+    public async Task DeleteCategoryAsync(InstanceCategory category)
+    {
+        if (await Dialog.ConfirmDeleteCategoryAsync(category, CountInstances(category)))
+            Execute(new DeleteCategoryCommand(category.Id));
+    }
+
+    private string GetPlacement(McInstance instance) => _categories.GetPlacement(instance);
+
+    private int CountInstances(InstanceCategory category) =>
+        InstanceList.Instances.Count(instance => GetPlacement(instance) == category.Id);
+
+    public void ToggleFavorite(McInstance instance) =>
+        Execute(new SetFavoriteCommand(instance.PathInstance, !IsFavorite(instance)));
+
+    private bool Execute(params ReadOnlySpan<IInstanceCategoryCommand> commands)
+    {
+        try
+        {
+            _categories.Execute(commands);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(
+                ex,
+                Lang.Text("Select.Instance.Category.Error.Operation"),
+                LauncherLogLevel.Feedback,
+                userSummary: Lang.Text("Select.Instance.Category.Error.Operation"));
+            return false;
+        }
+    }
+
+    private void ApplyPreferences()
+    {
+        _preferences.Save(new InstanceListPreference(SelectedSort.Strategy.Id, IsSortDescending, ShowEmptyCategories));
+        RefreshGroups();
+    }
+
+    #endregion
 
     public static void OpenVersionFolder(McInstance version)
     {
@@ -331,79 +444,29 @@ public partial class PageSelectRightViewModel : ViewModelBase
         }
     }
 
-    private void RefreshEmptyState(
-        IReadOnlyList<KeyValuePair<McInstanceCardType, List<McInstance>>> cards,
-        bool originalHasInstances,
-        bool hasAnyResults,
-        string searchText)
+    private void RefreshEmptyState(bool hasResults, string searchText)
     {
-        if (hasAnyResults)
+        var hasInstances = InstanceList.Instances.Count > 0;
+        var hasHidden = !hasResults
+            && InstanceList.Instances.Any(instance => GetPlacement(instance) == InstancePlacement.Hidden);
+        var state = (hasResults, hasInstances, ShowHidden) switch
         {
-            IsBackVisible = true;
-            IsSearchBoxVisible = true;
-            IsEmptyVisible = false;
-            IsEmptySearchVisible = false;
-            SetEmptyState(EmptyStateKind.None, searchText);
-            return;
-        }
+            (true, _, _) => EmptyStateKind.None,
+            (_, false, _) => EmptyStateKind.NoInstances,
+            (_, _, true) => hasHidden ? EmptyStateKind.HiddenSearch : EmptyStateKind.NoInstances,
+            _ when searchText.Length == 0 && hasHidden => EmptyStateKind.AllHidden,
+            _ => EmptyStateKind.Search
+        };
 
-        if (!originalHasInstances)
-        {
-            IsBackVisible = false;
-            IsSearchBoxVisible = false;
-            IsEmptySearchVisible = false;
-            IsEmptyVisible = true;
-            IsDownloadVisible = !ShowHidden
-                && (HiddenFeatureState.ForceShow || !Config.Preference.Hide.PageDownload);
-            SetEmptyState(EmptyStateKind.NoInstances, searchText);
-            return;
-        }
-
-        switch (ShowHidden)
-        {
-            case false when string.IsNullOrWhiteSpace(searchText)
-                && cards.Any(card => card.Key == McInstanceCardType.Hidden && card.Value.Count > 0):
-            {
-                IsBackVisible = false;
-                IsSearchBoxVisible = false;
-                IsEmptyVisible = true;
-                IsEmptySearchVisible = false;
-                IsDownloadVisible = false;
-                SetEmptyState(EmptyStateKind.AllHidden, searchText);
-                return;
-            }
-
-            case true:
-            {
-                var hasHiddenInstances = cards.Any(card =>
-                    card.Key == McInstanceCardType.Hidden && card.Value.Count > 0);
-                if (hasHiddenInstances)
-                {
-                    IsBackVisible = true;
-                    IsSearchBoxVisible = true;
-                    IsEmptyVisible = false;
-                    IsEmptySearchVisible = true;
-                    SetEmptyState(EmptyStateKind.HiddenSearch, searchText);
-                }
-                else
-                {
-                    IsBackVisible = false;
-                    IsSearchBoxVisible = false;
-                    IsEmptyVisible = true;
-                    IsEmptySearchVisible = false;
-                    IsDownloadVisible = false;
-                    SetEmptyState(EmptyStateKind.NoInstances, searchText);
-                }
-
-                return;
-            }
-        }
-
-        IsBackVisible = true;
-        IsSearchBoxVisible = true;
-        IsEmptyVisible = false;
-        IsEmptySearchVisible = true;
-        SetEmptyState(EmptyStateKind.Search, searchText);
+        var showsList = state is EmptyStateKind.None or EmptyStateKind.Search or EmptyStateKind.HiddenSearch;
+        IsBackVisible = showsList;
+        IsSearchBoxVisible = showsList;
+        IsEmptyVisible = !showsList;
+        IsEmptySearchVisible = state is EmptyStateKind.Search or EmptyStateKind.HiddenSearch;
+        IsDownloadVisible = state == EmptyStateKind.NoInstances
+            && !ShowHidden
+            && (HiddenFeatureState.ForceShow || !Config.Preference.Hide.PageDownload);
+        SetEmptyState(state, searchText);
     }
 
     private void SetEmptyState(EmptyStateKind state, string searchText)
@@ -414,51 +477,6 @@ public partial class PageSelectRightViewModel : ViewModelBase
         OnPropertyChanged(nameof(EmptySearchContent));
         OnPropertyChanged(nameof(EmptySearchTitle));
         OnPropertyChanged(nameof(EmptyTitle));
-    }
-
-    private static string GetCardNameKey(McInstanceCardType type, List<McInstance> instances)
-    {
-        return type switch
-        {
-            McInstanceCardType.OriginalLike => "Select.Instance.Card.Regular",
-            McInstanceCardType.API => GetApiCardNameKey(instances),
-            McInstanceCardType.Error => "Select.Instance.Card.Error",
-            McInstanceCardType.Hidden => "Select.Instance.Card.Hidden",
-            McInstanceCardType.Rubbish => "Select.Instance.Card.LessUsed",
-            McInstanceCardType.Star => "Select.Instance.Card.Favorites",
-            McInstanceCardType.Fool => "Select.Instance.Card.AprilFools",
-            McInstanceCardType.Auto or _ => throw new ArgumentException($"未知的卡片种类（{(int)type}）")
-        };
-    }
-
-    private static string GetApiCardNameKey(List<McInstance> instances)
-    {
-        var flags = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var instance in instances)
-        {
-            // 列表中的实例要么已在扫描线程完整 Load，要么从缓存恢复了 Info。
-            // 这里位于 UI 线程，不能再调用 Load() 去读 Json 和写配置。
-            if (instance.Info.HasFabric) flags.Add("Fabric");
-            if (instance.Info.HasQuilt) flags.Add("Quilt");
-            if (instance.Info.HasLiteLoader) flags.Add("LiteLoader");
-            if (instance.Info.HasForge) flags.Add("Forge");
-            if (instance.Info.HasNeoForge) flags.Add("NeoForge");
-            if (instance.Info.HasCleanroom) flags.Add("Cleanroom");
-            if (instance.Info.HasLabyMod) flags.Add("LabyMod");
-        }
-
-        return flags.Count switch
-        {
-            > 1 => "Select.Instance.Card.Modable",
-            _ when flags.Contains("Forge") => "Select.Instance.Card.Forge",
-            _ when flags.Contains("NeoForge") => "Select.Instance.Card.NeoForge",
-            _ when flags.Contains("Cleanroom") => "Select.Instance.Card.Cleanroom",
-            _ when flags.Contains("LabyMod") => "Select.Instance.Card.LabyMod",
-            _ when flags.Contains("LiteLoader") => "Select.Instance.Card.LiteLoader",
-            _ when flags.Contains("Quilt") => "Select.Instance.Card.Quilt",
-            _ => "Select.Instance.Card.Fabric"
-        };
     }
 
     private static bool TryRecycleInstance(McInstance instance)
@@ -497,13 +515,4 @@ public partial class PageSelectRightViewModel : ViewModelBase
         HiddenSearch,
         Search
     }
-}
-
-/// <summary>实例选择页中的一个卡片分组。</summary>
-public sealed record InstanceCardGroup(
-    McInstanceCardType Type,
-    string NameKey,
-    IReadOnlyList<McInstance> Instances)
-{
-    public string Title => PageSelectRightViewModel.GetCardTitle(this);
 }

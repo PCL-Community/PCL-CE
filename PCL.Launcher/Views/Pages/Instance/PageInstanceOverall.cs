@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
+using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App;
 using PCL.Navigation;
 using PCL.UI.Controls;
@@ -19,8 +20,14 @@ public partial class PageInstanceOverall : MyPageRight
     private bool _isLoad;
     private bool _syncing;
 
-    public PageInstanceOverall()
+    /// <summary>仅供 XAML 编译器使用（编译绑定需要无参构造函数）。</summary>
+    [Obsolete("仅供 XAML 编译器使用，请通过依赖注入创建页面。", error: true)]
+    public PageInstanceOverall() => throw new NotSupportedException();
+
+    [ActivatorUtilitiesConstructor]
+    public PageInstanceOverall(PageInstanceOverallViewModel viewModel)
     {
+        ViewModel = viewModel;
         InitializeComponent();
         DataContext = ViewModel;
         PanScroll = PanBack;
@@ -36,12 +43,11 @@ public partial class PageInstanceOverall : MyPageRight
         BtnManagePatch.Click += (_, _) => _ = ViewModel.PatchCoreAsync();
 
         ComboDisplayLogo.SelectionChanged += (_, _) => OnLogoChanged();
-        ComboDisplayType.SelectionChanged += (_, _) => _ = OnCardTypeChangedAsync();
 
         ViewModel.InstanceChanged += Reload;
     }
 
-    public PageInstanceOverallViewModel ViewModel { get; } = new();
+    public PageInstanceOverallViewModel ViewModel { get; }
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
@@ -74,7 +80,6 @@ public partial class PageInstanceOverall : MyPageRight
             var item = InstanceVersionItem.Create(instance);
             item.IsHitTestVisible = false;
             PanDisplayItem.Children.Add(item);
-            ComboDisplayType.SelectedIndex = ViewModel.CardTypeIndex;
             RefreshIconSelection();
         }
         catch (Exception ex)
@@ -189,26 +194,6 @@ public partial class PageInstanceOverall : MyPageRight
         finally
         {
             _syncing = false;
-        }
-    }
-
-    private async Task OnCardTypeChangedAsync()
-    {
-        if (_syncing)
-            return;
-        var index = ComboDisplayType.SelectedIndex;
-        if (index < 0)
-            return;
-
-        if (!await ViewModel.ApplyCardTypeAsync(index))
-        {
-            _syncing = true;
-            ComboDisplayType.SelectedIndex = ViewModel.CardTypeIndex;
-            _syncing = false;
-        }
-        else
-        {
-            Reload();
         }
     }
 

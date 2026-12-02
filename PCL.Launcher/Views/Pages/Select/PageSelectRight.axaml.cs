@@ -3,22 +3,23 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App.Localization;
+using PCL.InstanceCategories;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.Views.Shell;
 
 namespace PCL.Views.Pages.Select;
 
-/// <summary>
-/// 实例选择页右栏：按实例分类分组的实例卡片列表，支持搜索、收藏、删除与进入实例设置。 数据来自
-/// <see cref="InstanceList.mcInstanceListLoader" />；加载环状态由
-/// <see cref="MyPageRight.PageLoaderInit" /> 统一管理。
-/// </summary>
+/// <summary>实例选择页右栏：把视图模型的分组渲染为卡片。</summary>
 public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcutTarget
 {
     private const int NormalDelay = 75;
     private const int QuickDelay = 50;
+
+    /// <summary>重建列表后保持用户的折叠状态。</summary>
+    private readonly Dictionary<string, bool> _collapsedGroups = [];
 
     private bool _isLoadInitialized;
 
@@ -27,12 +28,27 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
     private bool _refreshed;
     private DispatcherTimer? _reloadTimer;
 
-    public PageSelectRight()
+    /// <summary>仅供 XAML 编译器使用（编译绑定需要无参构造函数）。</summary>
+    [Obsolete("仅供 XAML 编译器使用，请通过依赖注入创建页面。", error: true)]
+    public PageSelectRight() => throw new NotSupportedException();
+
+    [ActivatorUtilitiesConstructor]
+    public PageSelectRight(PageSelectRightViewModel viewModel)
     {
+        ViewModel = viewModel;
         InitializeComponent();
         Current = this;
         PanScroll = PanBack;
         DataContext = ViewModel;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PageSelectRightViewModel.Groups))
+                RenderGroups();
+            else if (e.PropertyName is nameof(PageSelectRightViewModel.IsSortDescending)
+                     or nameof(PageSelectRightViewModel.ShowEmptyCategories))
+                UpdateToggleButtons();
+        };
+        UpdateToggleButtons();
         PanVerSearchBox.SetLocalizedValue(
             MySearchBox.HintTextProperty,
             "Select.Instance.Search.Hint");
@@ -45,7 +61,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
 
     public static PageSelectRight? Current { get; private set; }
 
-    public PageSelectRightViewModel ViewModel { get; } = new();
+    public PageSelectRightViewModel ViewModel { get; }
 
     public bool ShowHidden
     {
@@ -61,7 +77,6 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
     public bool ToggleHiddenInstances()
     {
         ViewModel.ShowHidden = !ViewModel.ShowHidden;
-        McInstanceListUi(InstanceList.mcInstanceListLoader);
         return true;
     }
 
@@ -81,7 +96,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
             PanAllBack,
             null,
             InstanceList.mcInstanceListLoader,
-            _ => McInstanceListUi(InstanceList.mcInstanceListLoader),
+            _ => ViewModel.RefreshGroups(),
             () => GameFolders.mcFolderSelected ?? "",
             false);
     }
@@ -156,7 +171,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
             _isRefreshing = true;
             Dispatcher.UIThread.Post(() =>
             {
-                McInstanceListUi(InstanceList.mcInstanceListLoader);
+                ViewModel.RefreshGroups();
                 _isRefreshing = false;
             });
             timer.Stop();
@@ -180,53 +195,26 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
 
     #region 列表构建
 
-    private void McInstanceListUi(Loading.LoaderTask<string, int> loader)
+    private void UpdateToggleButtons()
+    {
+        BtnSortDirection.SvgIcon = ViewModel.IsSortDescending
+            ? "lucide/arrow-down-wide-narrow"
+            : "lucide/arrow-up-narrow-wide";
+        BtnSortDirection.SetLocalizedValue(
+            ToolTip.TipProperty, "Select.Instance.Sort.AscendingOrDescending");
+
+        BtnShowEmptyCategories.SvgIcon = ViewModel.ShowEmptyCategories ? "lucide/eye" : "lucide/eye-off";
+        BtnShowEmptyCategories.SetLocalizedValue(
+            ToolTip.TipProperty, "Select.Instance.Category.EmptyShownOrHidden");
+    }
+
+    private void RenderGroups()
     {
         try
         {
-            ViewModel.RefreshGroups();
             PanMain.Children.Clear();
-
             foreach (var group in ViewModel.Groups)
-            {
-                var cardType = group.Type;
-                var newCard = new MyCard
-                {
-                    Margin = new Thickness(0d, 0d, 0d, 15d),
-                    Tag = (Key: group.NameKey, Type: cardType)
-                };
-                LocalizedText.TryBind(newCard, "Title", () => group.Title);
-
-                var stack = new StackPanel
-                {
-                    Margin = new Thickness(20d, MyCard.SwapedHeight, 18d, 0d),
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Tag = group.Instances.ToList()
-                };
-                newCard.Children.Add(stack);
-                newCard.SwapControl = stack;
-
-                if (cardType is McInstanceCardType.Rubbish
-                    or McInstanceCardType.Error
-                    or McInstanceCardType.Fool)
-                {
-                    newCard.IsSwapped = true;
-                    newCard.InstallMethod = PutMethod;
-                }
-                else
-                {
-                    MyCard.StackInstall(ref stack, PutMethod);
-                }
-
-                PanMain.Children.Add(newCard);
-                continue;
-
-                void PutMethod(StackPanel panel)
-                {
-                    foreach (var instance in (List<McInstance>)panel.Tag!)
-                        panel.Children.Add(CreateInstanceItem(instance));
-                }
-            }
+                PanMain.Children.Add(CreateGroupCard(group));
 
             if (PanMain.Children is [MyCard { IsSwapped: true } onlyCard])
                 onlyCard.IsSwapped = false;
@@ -239,6 +227,91 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
                 LauncherLogLevel.Feedback,
                 userSummary: Lang.Text("Select.Instance.Error.UiUpdate"));
         }
+    }
+
+    private MyCard CreateGroupCard(InstanceGroup group)
+    {
+        var card = new MyCard
+        {
+            Margin = new Thickness(0d, 0d, 0d, 15d)
+        };
+        LocalizedText.TryBind(card, "Title", () => PageSelectRightViewModel.FormatGroupTitle(group));
+
+        var stack = new StackPanel
+        {
+            Margin = new Thickness(20d, MyCard.SwapedHeight, 18d, 0d),
+            VerticalAlignment = VerticalAlignment.Top,
+            Tag = group.Instances
+        };
+        card.Children.Add(stack);
+        card.SwapControl = stack;
+        card.InstallMethod = panel =>
+        {
+            if (group.Instances.Count == 0)
+                panel.Children.Add(CreateEmptyCategoryHint());
+            foreach (var instance in group.Instances)
+                panel.Children.Add(CreateInstanceItem(instance));
+        };
+
+        if (_collapsedGroups.GetValueOrDefault(group.Key, group.IsCollapsedByDefault))
+            card.IsSwapped = true;
+        else
+            MyCard.StackInstall(ref stack, card.InstallMethod);
+        card.Swap += (_, _) => _collapsedGroups[group.Key] = card.IsSwapped;
+
+        if (group.Category is { } category)
+            card.Children.Add(CreateCategoryMenuButton(category));
+        return card;
+    }
+
+    private static TextBlock CreateEmptyCategoryHint()
+    {
+        var hint = new TextBlock
+        {
+            Margin = new Thickness(2d, 2d, 2d, 0d),
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+        };
+        hint.SetLocalizedValue(TextBlock.TextProperty, "Select.Instance.Category.Empty");
+        ContainerTheme.BindDynamic(hint, TextBlock.ForegroundProperty, "ColorBrushGray3");
+        return hint;
+    }
+
+    private MyIconButton CreateCategoryMenuButton(InstanceCategory category)
+    {
+        var button = new MyIconButton
+        {
+            Width = 26d,
+            Height = 26d,
+            Margin = new Thickness(0d, 7d, 36d, 0d),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            SvgIcon = "lucide/settings-2"
+        };
+        button.SetLocalizedValue(ToolTip.TipProperty, "Select.Instance.Category.Manage");
+        // 避免触发卡片折叠。
+        button.PointerPressed += (_, e) => e.Handled = true;
+        button.Click += (_, _) => OpenMenu(
+            button,
+            CreateMenuItem("Select.Instance.Category.Rename", "lucide/pencil",
+                () => _ = ViewModel.RenameCategoryAsync(category)),
+            CreateMenuItem("Select.Instance.Category.Delete", "lucide/trash-2",
+                () => _ = ViewModel.DeleteCategoryAsync(category)));
+        return button;
+    }
+
+    private static void OpenMenu(Control anchor, params Control[] items) =>
+        new ContextMenu { ItemsSource = items }.Open(anchor);
+
+    private static MyMenuItem CreateMenuItem(string headerKey, string icon, Action action)
+    {
+        var item = new MyMenuItem
+        {
+            Header = Lang.Text(headerKey),
+            SvgIcon = icon,
+            MaxWidth = 240d
+        };
+        item.Click += (_, _) => action();
+        return item;
     }
 
     private MyListItem CreateInstanceItem(McInstance instance)
@@ -291,31 +364,29 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
             newItem.Logo = LauncherPaths.ImageRoot + "Blocks/RedstoneBlock.png";
         }
 
-        InstanceItemContent(newItem, EventArgs.Empty);
+        AttachInstanceActions(newItem, instance);
         return newItem;
     }
 
-    private void InstanceItemContent(MyListItem sender, EventArgs e)
+    private void AttachInstanceActions(MyListItem item, McInstance version)
     {
-        if (sender.Tag is not McInstance version)
-            return;
-
-        sender.Click += (_, _) => ViewModel.SelectInstance(version);
-        sender.PointerPressed += (_, args) =>
+        item.Click += (_, _) => ViewModel.SelectInstance(version);
+        item.PointerPressed += (_, args) =>
         {
-            if (args.GetCurrentPoint(sender).Properties.IsRightButtonPressed)
+            if (args.GetCurrentPoint(item).Properties.IsRightButtonPressed)
                 PageSelectRightViewModel.OpenInstanceSettings(version);
         };
 
+        var isFavorite = ViewModel.IsFavorite(version);
         var btnStar = new MyIconButton
         {
             LogoScale = 1.1d,
-            SvgIcon = version.IsStar ? "lucide/heart-filled" : "lucide/heart"
+            SvgIcon = isFavorite ? "lucide/heart-filled" : "lucide/heart"
         };
         btnStar.SetLocalizedValue(
             ToolTip.TipProperty,
-            version.IsStar ? "Select.Instance.Unfavorite" : "Select.Instance.Favorite");
-        btnStar.Click += (_, _) => PageSelectRightViewModel.ToggleFavorite(version);
+            isFavorite ? "Select.Instance.Unfavorite" : "Select.Instance.Favorite");
+        btnStar.Click += (_, _) => ViewModel.ToggleFavorite(version);
 
         var btnOpenFolder = new MyIconButton
         {
@@ -352,7 +423,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         else
             btnSettings.Click += (_, _) => PageSelectRightViewModel.OpenInstanceSettings(version);
 
-        sender.Buttons = [btnStar, btnOpenFolder, btnDelete, btnSettings];
+        item.Buttons = [btnStar, btnOpenFolder, btnDelete, btnSettings];
     }
 
     public static void OpenVersionFolder(McInstance version)

@@ -33,7 +33,7 @@ public static partial class InstanceList
                 if (loader.IsAborted)
                     return;
 
-                mcInstanceList = new Dictionary<McInstanceCardType, List<McInstance>>();
+                Instances = [];
                 _ClearInstanceSelection(path);
                 return;
             }
@@ -46,22 +46,12 @@ public static partial class InstanceList
                         "InstanceCache"))
                 == folderListCheck;
 
-            Dictionary<McInstanceCardType, List<McInstance>>? result = null;
-            if (useCache)
-            {
-                result = InitMcInstanceListWithCache(path);
-                if (result is null || result.Count == 0)
-                {
-                    result = null;
-                    useCache = false;
-                }
-            }
-
-            if (!useCache)
+            var result = useCache ? LoadMcInstancesFromCache(path) : null;
+            if (result is null)
             {
                 mcInstanceListForceRefresh = false;
                 LauncherCommon.Log("[Minecraft] 文件夹列表变更或缓存无效，重载所有实例");
-                result = InitMcInstanceListWithoutCache(path);
+                result = LoadMcInstancesWithoutCache(path);
                 Ini.Write(
                     Path.Combine(path, "PCL.ini"),
                     "InstanceCache",
@@ -71,7 +61,7 @@ public static partial class InstanceList
             if (loader.IsAborted)
                 return;
 
-            mcInstanceList = result ?? new Dictionary<McInstanceCardType, List<McInstance>>();
+            Instances = OrderForDisplay(result);
             _isFirstMcInstanceListLoad = false;
 
             _SelectInstanceAfterLoad(path);
@@ -140,9 +130,7 @@ public static partial class InstanceList
         if (!string.IsNullOrEmpty(savedSelection) && _TrySelectSavedInstance(savedSelection))
             return;
 
-        var firstInstance = mcInstanceList
-            .SelectMany(kv => kv.Value)
-            .FirstOrDefault(i => i.state != McInstanceState.Error);
+        var firstInstance = Instances.FirstOrDefault(i => i.state != McInstanceState.Error);
 
         if (firstInstance is not null)
         {
@@ -159,12 +147,8 @@ public static partial class InstanceList
 
     private static bool _TrySelectSavedInstance(string savedSelection)
     {
-        foreach (
-            var instance in
-            from card in mcInstanceList
-            from instance in card.Value
-            where (instance.Name ?? "") == savedSelection && instance.state != McInstanceState.Error
-            select instance)
+        foreach (var instance in Instances.Where(instance =>
+                     instance.Name == savedSelection && instance.state != McInstanceState.Error))
         {
             McMcInstanceSelected = instance;
             States.Game.SelectedInstance = McMcInstanceSelected.Name;

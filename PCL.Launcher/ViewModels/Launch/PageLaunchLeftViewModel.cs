@@ -585,14 +585,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
     private static McInstance? PickFirstUsableInstance()
     {
-        McInstance? first = null;
-        foreach (var list in InstanceList.mcInstanceList.Values)
-        foreach (var instance in list)
-        {
-            first ??= instance;
-            break;
-        }
-
+        var first = InstanceList.Instances.FirstOrDefault();
         return first is null || first.Logo.Contains("RedstoneBlock") ? null : first;
     }
 
