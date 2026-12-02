@@ -106,7 +106,6 @@ public static partial class Loading
             }
         }
 
-        /// <summary>子加载器进度变化时按权重折算为组合进度，供外部通过事件同步进度。</summary>
         private void SubTaskProgressChanged(double value, double oldValue)
         {
             if (State != LoadState.Loading) return;

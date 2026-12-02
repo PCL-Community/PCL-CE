@@ -178,17 +178,13 @@ public partial class PageLoginAuthViewModel : ViewModelBase
                     .WaitForExitAsync(loginData, isForceRestart: true);
                 loginSucceeded = true;
             }
-            catch (OperationCanceledException)
-                when (GameLaunch.mcLoginAuthLoader.State == LoadState.Aborted)
-            {
-                throw new ThreadInterruptedException();
-            }
             finally
             {
                 GameLaunch.mcLoginAuthLoader.ProgressChanged -= OnProgress;
             }
         }
-        catch (ThreadInterruptedException)
+        catch (Exception ex) when (ex is ThreadInterruptedException
+            || (ex is OperationCanceledException && ex is not TaskCanceledException))
         {
             HintService.Show(Hints.Info(Lang.Text("Launch.Account.Auth.Cancelled")));
         }

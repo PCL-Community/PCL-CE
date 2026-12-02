@@ -92,11 +92,6 @@ public partial class PageLoginMsViewModel : ViewModelBase
                             isForceRestart: true);
                     loginSucceeded = true;
                 }
-                catch (OperationCanceledException)
-                    when (GameLaunch.mcLoginMsLoader.State == LoadState.Aborted)
-                {
-                    throw new ThreadInterruptedException();
-                }
                 finally
                 {
                     GameLaunch.mcLoginMsLoader.ProgressChanged -= OnProgress;
@@ -107,7 +102,8 @@ public partial class PageLoginMsViewModel : ViewModelBase
                 ProfileService.IsCreatingProfile = false;
             }
         }
-        catch (ThreadInterruptedException)
+        catch (Exception ex) when (ex is ThreadInterruptedException
+            || (ex is OperationCanceledException && ex is not TaskCanceledException))
         {
             if (!loginSucceeded && previousProfile is not null)
                 ProfileService.Select(previousProfile);
