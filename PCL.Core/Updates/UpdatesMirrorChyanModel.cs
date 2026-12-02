@@ -30,7 +30,7 @@ public class UpdatesMirrorChyanModel : IUpdateSource
         if (request.Target.Os != UpdateOs.Windows)
             throw new NotSupportedException("MirrorChyan 仅支持 Windows");
 
-        return Task.Run(
+        return Task.Run<UpdateRelease?>(
             () => _GetLatestRelease(request.Channel, request.Target.Arch),
             cancellationToken);
     }

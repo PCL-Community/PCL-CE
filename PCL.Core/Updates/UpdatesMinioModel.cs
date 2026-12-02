@@ -32,7 +32,7 @@ public class UpdatesMinioModel(string baseUrl, string name = "Minio") : IUpdateS
         CancellationToken cancellationToken = default)
     {
         _EnsureTarget(request.Target);
-        return Task.Run(
+        return Task.Run<UpdateRelease?>(
             () => _GetLatestRelease(request.Channel, request.Target.Arch),
             cancellationToken);
     }

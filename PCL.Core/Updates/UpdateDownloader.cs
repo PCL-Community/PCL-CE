@@ -353,6 +353,7 @@ public static class UpdateDownloader
         if (target.Os == UpdateOs.Windows) return;
         try
         {
+#pragma warning disable CA1416 // 已按 UpdateTarget 选择非 Windows 路径。
             File.SetUnixFileMode(
                 path,
                 UnixFileMode.UserRead
@@ -362,6 +363,7 @@ public static class UpdateDownloader
                 | UnixFileMode.GroupExecute
                 | UnixFileMode.OtherRead
                 | UnixFileMode.OtherExecute);
+#pragma warning restore CA1416
         }
         catch (Exception ex) when (
             ex is PlatformNotSupportedException

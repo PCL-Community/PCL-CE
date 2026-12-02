@@ -146,7 +146,9 @@ public static class UpdateHelper
     {
         try
         {
+#pragma warning disable CA1416 // 运行时通过 PlatformNotSupportedException 回退。
             File.SetUnixFileMode(target, File.GetUnixFileMode(source));
+#pragma warning restore CA1416
         }
         catch (Exception ex) when (
             ex is PlatformNotSupportedException
