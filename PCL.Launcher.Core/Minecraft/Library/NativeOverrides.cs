@@ -9,6 +9,7 @@ public static partial class Libraries
     private static readonly Lazy<Dictionary<string, JsonObject>> NativeOverrides =
         new(_LoadNativeOverrides);
 
+    /// <summary>Minecraft2Shell（FreeType &lt; 2.15.0 字体远程代码执行）缓解。Mojang 修复时保持版本号不变。</summary>
     private static void _ApplyNativeLibraryOverrides(List<McLibToken> tokens, string customMcFolder)
     {
         var librariesRoot = Path.Combine(customMcFolder, "libraries");
