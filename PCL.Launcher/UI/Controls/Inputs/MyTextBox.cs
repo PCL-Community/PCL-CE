@@ -163,7 +163,7 @@ public class MyTextBox : TextBox
     /// <summary>
     ///     是否通过了输入验证。
     /// </summary>
-    public bool IsValidated => _isValidated;
+    public bool IsValidated => _isValidated && !_validateTimer.IsEnabled;
 
     /// <summary>
     ///     输入验证的规则。
@@ -265,8 +265,10 @@ public class MyTextBox : TextBox
         var pendingTextChanged = _pendingTextChanged;
         _pendingTextChanged = null;
 
+        // 先刷新原始结果，再计算显示状态，避免 IsValidated 的防抖判断干扰
         var stringResult = GetValidateResult();
         ValidateResult = stringResult;
+        _isValidated = string.IsNullOrEmpty(stringResult);
 
         var newState = IsValidated
             ? ValidateState.Success

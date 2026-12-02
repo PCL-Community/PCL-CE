@@ -38,8 +38,10 @@ public static partial class Comp
         {
             if (string.IsNullOrEmpty(id) || id == projectId)
                 continue;
-            if (compProjectCache.TryGetValue(id, out var dependency))
-                availableDeps.Add(dependency);
+            var dependency = compProjectCache.TryGetValue(id, out var cached)
+                ? cached
+                : _FetchCompProject(id, fromCurseForge);
+            availableDeps.Add(dependency);
         }
 
         foreach (var file in currentFiles)

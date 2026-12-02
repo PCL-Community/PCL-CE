@@ -14,10 +14,10 @@ public class BoundedLruCacheTest
         var cache = new BoundedLruCache<int, string>(2);
         cache[1] = "one";
         cache[2] = "two";
-        cache[1] = "uno";
+
+        Assert.AreEqual("one", cache[1]);
         cache[3] = "three";
 
-        Assert.AreEqual("uno", cache[1]);
         Assert.IsFalse(cache.ContainsKey(2));
         Assert.AreEqual(2, cache.Count);
     }

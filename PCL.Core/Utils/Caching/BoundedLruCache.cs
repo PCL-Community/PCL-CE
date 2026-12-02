@@ -56,14 +56,13 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
                     return;
                 }
 
+                for (var item = _order.First; item is not null; item = item.Next)
+                    if (item.Value.ExpiresAt <= DateTime.UtcNow)
+                        Evict(item, ref evicted);
+
                 _nodes[key] = _order.AddFirst((key, value, expiry));
                 while (_nodes.Count > _capacity && _order.Last is { } last)
-                {
-                    if (_onEvicted is not null)
-                        (evicted ??= []).Add(last.Value.Value);
-                    _order.RemoveLast();
-                    _nodes.Remove(last.Value.Key);
-                }
+                    Evict(last, ref evicted);
             }
 
             NotifyEvicted(evicted);
@@ -117,6 +116,16 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
         }
 
         NotifyEvicted(evicted);
+    }
+
+    private void Evict(
+        LinkedListNode<(TKey Key, TValue Value, DateTime ExpiresAt)> node,
+        ref List<TValue>? evicted)
+    {
+        if (_onEvicted is not null)
+            (evicted ??= []).Add(node.Value.Value);
+        _order.Remove(node);
+        _nodes.Remove(node.Value.Key);
     }
 
     private void NotifyEvicted(List<TValue>? evicted)
