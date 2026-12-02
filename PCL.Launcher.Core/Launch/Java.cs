@@ -328,7 +328,7 @@ public static partial class GameLaunch
 
         var javaCode = _GetJavaDownloadCode(minVer, maxVer, compatibleJavaMajorsSet);
         if (!JavaRuntime.JavaDownloadConfirm($"Java {javaCode}"))
-            throw new Exception("$$");
+            throw new CancelledException();
 
         _DownloadJava(task, recommendedComponent ?? javaCode);
 
@@ -341,10 +341,13 @@ public static partial class GameLaunch
             return;
         }
 
-        LauncherUi.Interaction?.ShowHint(
-            Lang.Text("Minecraft.Launch.Error.NoJava"),
-            NotificationType.Error);
-        throw new Exception("$$");
+        if (LauncherUi.Interaction is { } interaction)
+        {
+            interaction.ShowHint(Lang.Text("Minecraft.Launch.Error.NoJava"), NotificationType.Error);
+            throw new UserAlreadyNotifiedException();
+        }
+
+        throw new Exception(Lang.Text("Minecraft.Launch.Error.NoJava"));
     }
 
     private static void _LogJavaRequirement(
@@ -365,7 +368,6 @@ public static partial class GameLaunch
         IReadOnlySet<int>? compatibleJavaMajorsSet)
     {
         return JavaRuntime.JavaSelect(
-            "$$",
             minVer,
             maxVer,
             InstanceList.McMcInstanceSelected,
@@ -412,7 +414,7 @@ public static partial class GameLaunch
                     ? Lang.Text("Minecraft.Launch.Java.NeedLegacyJavaFixerOrJava7")
                     : Lang.Text("Minecraft.Launch.Java.NeedJava7"),
                 Lang.Text("Minecraft.Launch.Java.NotFound.Title"));
-            throw new Exception("$$");
+            throw new UserAlreadyNotifiedException();
         }
 
         if (minVer > new Version(1, 8, 0, 140)
@@ -421,7 +423,7 @@ public static partial class GameLaunch
             LaunchUi.ShowMessageBox(
                 Lang.Text("Minecraft.Launch.Java.NeedJava8U141ToU320"),
                 Lang.Text("Minecraft.Launch.Java.NotFound.Title"));
-            throw new Exception("$$");
+            throw new UserAlreadyNotifiedException();
         }
 
         if (minVer > new Version(1, 8, 0, 140))
@@ -429,7 +431,7 @@ public static partial class GameLaunch
             LaunchUi.ShowMessageBox(
                 Lang.Text("Minecraft.Launch.Java.NeedJava8U141OrLater"),
                 Lang.Text("Minecraft.Launch.Java.NotFound.Title"));
-            throw new Exception("$$");
+            throw new UserAlreadyNotifiedException();
         }
 
         return 8.ToString();

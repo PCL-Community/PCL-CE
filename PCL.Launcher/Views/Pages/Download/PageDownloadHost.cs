@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using PCL.Core.Utils.Caching;
 using PCL.Navigation;
 using PCL.UI.Controls;
 
@@ -6,10 +7,15 @@ namespace PCL.Views.Pages.Download;
 
 public sealed class PageDownloadHost : IPageHost
 {
+    private const int MaxCachedPages = 6;
+
     private readonly PageDescriptor _descriptor;
     private readonly PageDownloadLeft _left;
     private readonly PageViewFactory _pageViews;
-    private readonly Dictionary<SubPageId, Control> _rightPages = new();
+
+    private readonly BoundedLruCache<SubPageId, Control> _rightPages = new(
+        MaxCachedPages,
+        onEvicted: static page => (page as IDisposable)?.Dispose());
 
     public PageDownloadHost(
         PageDescriptor descriptor,

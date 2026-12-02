@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using FluentValidation;
 using FluentValidation.Results;
 using PCL.Core.App.Localization;
@@ -60,17 +59,19 @@ public class FileNameValidator(
                 _isParentFolderExists = null;
                 if (ParentFolder is null) return true;
 
-                var dirInfo = new DirectoryInfo(ParentFolder);
-                if (dirInfo.Exists)
-                    return !dirInfo
-                        .EnumerateFiles()
-                        .Select(f => f.Name)
-                        .Contains(
-                            x,
-                            IgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                if (!Directory.Exists(ParentFolder))
+                {
+                    _isParentFolderExists = false;
+                    return !RequireParentFolderExists;
+                }
 
-                _isParentFolderExists = false;
-                return !RequireParentFolderExists;
+                var comparison = IgnoreCase
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal;
+                foreach (var file in new DirectoryInfo(ParentFolder).EnumerateFiles())
+                    if (string.Equals(file.Name, x, comparison))
+                        return false;
+                return true;
             })
             .WithMessage(_ => _isParentFolderExists is not null
                 ? Lang.Text("Common.Validate.FileName.ParentFolderMissing", ParentFolder)

@@ -1,9 +1,9 @@
-using System.Collections.Concurrent;
 using System.Net;
 using Dapper;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Utils;
+using PCL.Core.Utils.Caching;
 
 namespace PCL;
 
@@ -11,10 +11,17 @@ public static partial class Comp
 {
     private const int CompPageSize = 40;
 
-    /// <summary>
-    ///     已知工程信息的缓存。
-    /// </summary>
-    public static ConcurrentDictionary<string, CompProject> compProjectCache = new();
+    /// <summary>已知工程信息的缓存。</summary>
+    public static readonly BoundedLruCache<string, CompProject> compProjectCache =
+        new(1024, TimeSpan.FromMinutes(30));
+
+    internal static CompProject CacheProject(CompProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (!string.IsNullOrEmpty(project.Id))
+            compProjectCache[project.Id] = project;
+        return project;
+    }
 
     /// <summary>
     ///     CurseForge 分类 URL 段 → classId 映射。提为 static 避免每次解析重新分配。
@@ -636,7 +643,7 @@ public static partial class Comp
             var json = GameDownload.DlModRequest<JsonObject>(curseForgeUrl);
             var projects = (json["data"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
-                .Select(j => new CompProject(j))
+                .Select(j => CacheProject(new CompProject(j)))
                 .Where(p =>
                     !(request.type == CompType.ResourcePack
                         && p.Tags.Contains("Download.Comp.Type.DataPack")))
@@ -670,7 +677,7 @@ public static partial class Comp
             var json = GameDownload.DlModRequest<JsonObject>(modrinthUrl);
             var projects = (json["hits"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
-                .Select(j => new CompProject(j))
+                .Select(j => CacheProject(new CompProject(j)))
                 .ToList();
             lock (resultsLock)
             {

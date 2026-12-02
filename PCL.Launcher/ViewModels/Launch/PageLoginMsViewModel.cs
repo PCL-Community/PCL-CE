@@ -121,18 +121,9 @@ public partial class PageLoginMsViewModel : ViewModelBase
         {
             if (!loginSucceeded && previousProfile is not null)
                 ProfileService.Select(previousProfile);
-            if (ex.Message == "$$")
-            {
-            }
-            else if (ex.Message.StartsWith('$'))
-            {
-                HintService.Show(
-                    Hints.Error(
-                        Lang.Text(
-                            "Launch.Account.Microsoft.LoginFailed.WithDetail",
-                            ex.Message.TrimStart('$'))));
-            }
-            else if (ex is AuthenticationException && ex.Message.Contains("SSL/TLS"))
+            if (ex is CancelledException or UserAlreadyNotifiedException)
+                return;
+            if (ex is AuthenticationException && ex.Message.Contains("SSL/TLS"))
             {
                 LauncherCommon.Log(
                     ex,

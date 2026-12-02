@@ -1516,7 +1516,6 @@
     <sys:String x:Key="Launch.Account.Auth.InvalidServer">輸入的驗證伺服器位址無效</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Login">登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.LoginFailed">第三方登入嘗試失敗</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.LoginFailed.WithDetail">第三方登入嘗試失敗。&#xA;&#xA;原始錯誤資訊：&#xA;{0}</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Logout">退出登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Password">密碼</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Preset.LittleSkin">預設 - LittleSkin</sys:String>
@@ -1555,7 +1554,6 @@
     <sys:String x:Key="Launch.Account.Microsoft.Error.Unknown">未知錯誤！</sys:String>
     <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Message">微軟登入驗證失敗，請考慮在 [設定 → 其他] 中關閉 [在微軟登入時驗證 SSL 證書]，然後再試。&#xA;&#xA;原始錯誤資訊：</sys:String>
     <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Title">微軟登入嘗試失敗</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.WithDetail">微軟登入驗證失敗。&#xA;&#xA;原始錯誤資訊：&#xA;{0}</sys:String>
     <sys:String x:Key="Launch.Account.Microsoft.Purchase">»   購買游戲</sys:String>
     <sys:String x:Key="Launch.Account.Microsoft.Start">開始微軟驗證</sys:String>
     <sys:String x:Key="Launch.Account.Microsoft.Website">»   前往官網</sys:String>
@@ -2217,7 +2215,6 @@
     <sys:String x:Key="Minecraft.Launch.Error.PrioritySet">設定程式優先順序失敗</sys:String>
     <sys:String x:Key="Minecraft.Launch.Error.Proxy">新增 Proxy 資訊到遊戲失敗，放棄加入</sys:String>
     <sys:String x:Key="Minecraft.Launch.Error.RefreshInfo">重新整理啟動資訊失敗</sys:String>
-    <sys:String x:Key="Minecraft.Launch.Error.SpecialMessage.WithDetail">啟動失敗。&#xA;&#xA;錯誤資訊：&#xA;{0}</sys:String>
     <sys:String x:Key="Minecraft.Launch.Error.UpdateOptionsFailed">更新 options.txt 失敗。請檢視錯誤詳情。</sys:String>
     <sys:String x:Key="Minecraft.Launch.Error.UpdateProfilesFailed">更新 launcher_profiles.json 失敗。請檢視錯誤詳情。</sys:String>
     <sys:String x:Key="Minecraft.Launch.Error.WatcherOperationFailed">Minecraft 執行監控失敗。請檢視錯誤詳情。</sys:String>

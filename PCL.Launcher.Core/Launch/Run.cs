@@ -597,7 +597,7 @@ public static partial class GameLaunch
         while (session.State == GameSessionState.Loading)
             Thread.Sleep(100);
         if (session.State == GameSessionState.Crashed)
-            throw new Exception("$$");
+            throw new UserAlreadyNotifiedException();
     }
 
     private static void _StartCrashAnalysis(McInstance instance, GameSessionCrashedEventArgs e)

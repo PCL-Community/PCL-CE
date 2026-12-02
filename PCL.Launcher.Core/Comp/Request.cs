@@ -31,7 +31,7 @@ public static partial class Comp
                         $"https://api.modrinth.com/v2/projects?ids=[\"{ids.Join("\",\"")}\"]");
                     res.AddRange(
                         from rawData in rawProjectsData.OfType<JsonObject>()
-                        select new CompProject(rawData));
+                        select CacheProject(new CompProject(rawData)));
                 });
             }
             catch (Exception ex)
@@ -67,7 +67,7 @@ public static partial class Comp
                     if (response["data"] is not JsonArray rawProjectsData) return;
                     var projectList = rawProjectsData
                         .Cast<JsonObject>()
-                        .Select(data => new CompProject(data))
+                        .Select(data => CacheProject(new CompProject(data)))
                         .ToList();
 
                     res.AddRange(projectList);
