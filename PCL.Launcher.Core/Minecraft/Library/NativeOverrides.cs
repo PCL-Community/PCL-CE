@@ -9,7 +9,6 @@ public static partial class Libraries
     private static readonly Lazy<Dictionary<string, JsonObject>> NativeOverrides =
         new(_LoadNativeOverrides);
 
-    /// <summary>Minecraft2Shell（FreeType &lt; 2.15.0 字体远程代码执行）缓解。Mojang 修复时保持版本号不变。</summary>
     private static void _ApplyNativeLibraryOverrides(List<McLibToken> tokens, string customMcFolder)
     {
         var librariesRoot = Path.Combine(customMcFolder, "libraries");
@@ -51,8 +50,6 @@ public static partial class Libraries
         if (!NativeOverrides.Value.TryGetValue(token.OriginalName, out entry!))
             return false;
 
-        // 旧版 JSON 用 natives + classifiers 声明原生库，OriginalName 只有基础坐标，
-        // classifier 仅存在于文件名里，必须按它取对应条目，否则会指向不含原生库的普通 jar。
         if (token.IsNatives && entry["name"]!.GetValue<string>().Split(':').Length < 4)
         {
             var parts = token.OriginalName.Split(':');
