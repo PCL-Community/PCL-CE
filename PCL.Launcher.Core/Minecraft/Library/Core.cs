@@ -202,7 +202,7 @@ public static partial class Libraries
         }
 
         var result = _DeduplicateMcLibTokens(basicArray, keepSameNameDifferentVersionResult);
-        _ApplyNativeLibraryOverrides(result, customMcFolder, targetMcInstance);
+        _ApplyNativeLibraryOverrides(result, customMcFolder);
         return result;
     }
 

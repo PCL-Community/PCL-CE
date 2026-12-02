@@ -9,61 +9,62 @@ public static partial class Libraries
     private static readonly Lazy<Dictionary<string, JsonObject>> NativeOverrides =
         new(_LoadNativeOverrides);
 
-    private static void _ApplyNativeLibraryOverrides(
-        List<McLibToken> tokens,
-        string customMcFolder,
-        McInstance? instance)
-    {
-        var requireExistingFile = instance is not null
-                                  && (ShouldIgnoreFileCheck(instance) || RestrictedFeatures.IsRestricted);
-
-        ApplyNativeLibraryOverrides(tokens, customMcFolder, requireExistingFile, NativeOverrides.Value);
-    }
-
-    internal static void ApplyNativeLibraryOverrides(
-        List<McLibToken> tokens,
-        string customMcFolder,
-        bool requireExistingFile,
-        IReadOnlyDictionary<string, JsonObject> overrides)
+    private static void _ApplyNativeLibraryOverrides(List<McLibToken> tokens, string customMcFolder)
     {
         var librariesRoot = Path.Combine(customMcFolder, "libraries");
+        var vulnerable = new List<McLibToken>();
         foreach (var token in tokens)
         {
-            if (token.IsLocal || !overrides.TryGetValue(token.OriginalName, out var entry))
+            if (token.IsLocal || !_TryGetOverride(token, out var entry, out var name))
                 continue;
-
-            try
+            if (tokens.Any(other => !ReferenceEquals(other, token) && other.OriginalName == name))
             {
-                var name = entry["name"]!.GetValue<string>();
-                if (tokens.Any(other => other.OriginalName == name))
-                    continue;
-
-                var parts = name.Split(':');
-                var classifier = parts.Length > 3 ? parts[3] : null;
-                var localPath = McLibGet($"{parts[0]}:{parts[1]}:{parts[2]}", customMcFolder: customMcFolder);
-                if (classifier is not null)
-                    localPath = localPath.Replace(".jar", $"-{classifier}.jar");
-                if (requireExistingFile && !File.Exists(localPath))
-                    continue;
-
-                var originalName = token.OriginalName;
-                token.OriginalName = name;
-                token.LocalPath = localPath;
-                token.Url = "https://libraries.minecraft.net/"
-                            + Path.GetRelativePath(librariesRoot, localPath)
-                                .Replace(Path.DirectorySeparatorChar, '/');
-                token.Sha1 = entry["sha1"]?.GetValue<string>();
-                token.size = entry["size"]?.GetValue<long>() ?? 0L;
-                LauncherCommon.Log($"[Minecraft] 已将原生库 {originalName} 替换为 {name}");
+                vulnerable.Add(token);
+                continue;
             }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, $"[Minecraft] 替换原生库 {token.OriginalName} 失败");
-            }
+
+            var parts = name.Split(':');
+            var classifier = parts.Length > 3 ? $"-{parts[3]}" : "";
+            var localPath = McLibGet($"{parts[0]}:{parts[1]}:{parts[2]}", customMcFolder: customMcFolder)
+                .Replace(".jar", $"{classifier}.jar");
+
+            var originalName = token.OriginalName;
+            token.OriginalName = name;
+            token.LocalPath = localPath;
+            token.Url = "https://libraries.minecraft.net/"
+                        + Path.GetRelativePath(librariesRoot, localPath)
+                            .Replace(Path.DirectorySeparatorChar, '/');
+            token.Sha1 = entry["sha1"]?.GetValue<string>();
+            token.size = entry["size"]?.GetValue<long>() ?? 0L;
+            LauncherCommon.Log($"[Minecraft] 已将原生库 {originalName} 替换为 {name}");
         }
+
+        tokens.RemoveAll(vulnerable.Contains);
     }
 
-    /// <summary>读取覆盖表。格式：<c>{"replacements": {"旧坐标": {"name": "修复坐标", "sha1": "...", "size": 1}}}</c>。</summary>
+    private static bool _TryGetOverride(McLibToken token, out JsonObject entry, out string name)
+    {
+        name = "";
+        if (!NativeOverrides.Value.TryGetValue(token.OriginalName, out entry!))
+            return false;
+
+        // 旧版 JSON 用 natives + classifiers 声明原生库，OriginalName 只有基础坐标，
+        // classifier 仅存在于文件名里，必须按它取对应条目，否则会指向不含原生库的普通 jar。
+        if (token.IsNatives && entry["name"]!.GetValue<string>().Split(':').Length < 4)
+        {
+            var parts = token.OriginalName.Split(':');
+            var prefix = $"{parts[1]}-{parts[2]}-";
+            var file = Path.GetFileNameWithoutExtension(token.LocalPath);
+            if (!file.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                || !NativeOverrides.Value.TryGetValue(
+                    $"{token.OriginalName}:{file[prefix.Length..]}", out entry!))
+                return false;
+        }
+
+        name = entry["name"]!.GetValue<string>();
+        return true;
+    }
+
     private static Dictionary<string, JsonObject> _LoadNativeOverrides()
     {
         var result = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
