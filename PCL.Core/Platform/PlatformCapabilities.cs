@@ -7,7 +7,6 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
 {
     public static PlatformCapabilities Windows { get; } = new()
     {
-        SupportsBundledLauncher = true,
         SupportsShortcutIcon = false,
         NativeLibraryExtensions = [".dll"],
         SupportsWindowsStoreDependencies = true,
@@ -19,7 +18,6 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
 
     public static PlatformCapabilities Linux { get; } = new()
     {
-        SupportsBundledLauncher = false,
         SupportsShortcutIcon = true,
         NativeLibraryExtensions = [".dll", ".so", ".dylib"],
         SupportsWindowsStoreDependencies = false,
@@ -31,7 +29,6 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
 
     public static PlatformCapabilities MacOs { get; } = new()
     {
-        SupportsBundledLauncher = false,
         SupportsShortcutIcon = false,
         NativeLibraryExtensions = [".dll", ".so", ".dylib"],
         SupportsWindowsStoreDependencies = false,
@@ -41,7 +38,6 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SupportsCustomThemes = true
     };
 
-    public required bool SupportsBundledLauncher { get; init; }
     public required bool SupportsShortcutIcon { get; init; }
     public required IReadOnlyList<string> NativeLibraryExtensions { get; init; }
     public required bool SupportsWindowsStoreDependencies { get; init; }
