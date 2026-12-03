@@ -318,8 +318,8 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
     {
         if (_drag is { } drag)
         {
-            drag.Pointer = e.GetPosition(PanScroll);
-            MoveGhost(drag.Pointer - drag.GrabOffset);
+            drag.Position = e.GetPosition(PanScroll);
+            MoveGhost(drag.Position - drag.GrabOffset);
             UpdateDropTarget(drag);
             e.Handled = true;
             return;
@@ -342,7 +342,6 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
             return;
         e.Handled = true;
         EndDrag(true);
-        e.Pointer.Capture(null);
     }
 
     private void BeginDrag(MyListItem item, GameFolders.McFolder folder, PointerEventArgs e)
@@ -360,17 +359,18 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
         DragGhostImage.Width = size.Width;
         DragGhostImage.Height = size.Height;
 
-        var pointer = e.GetPosition(PanScroll);
+        var position = e.GetPosition(PanScroll);
         _drag = new DragSession(
             item,
             folder,
+            e.Pointer,
             snapshot,
-            pointer - (item.TranslatePoint(default, PanScroll) ?? default))
+            position - (item.TranslatePoint(default, PanScroll) ?? default))
         {
-            Pointer = pointer
+            Position = position
         };
         item.Opacity = DraggedRowOpacity;
-        MoveGhost(pointer - _drag.GrabOffset);
+        MoveGhost(position - _drag.GrabOffset);
         DragGhost.IsOpen = true;
         e.Pointer.Capture(PanScroll);
         UpdateDropTarget(_drag);
@@ -398,8 +398,8 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
 
     private DropTarget? HitTestDropTarget(DragSession drag)
     {
-        if (!new Rect(PanScroll.Bounds.Size).Contains(drag.Pointer)
-            || PanScroll.TranslatePoint(drag.Pointer, PanList) is not { } point)
+        if (!new Rect(PanScroll.Bounds.Size).Contains(drag.Position)
+            || PanScroll.TranslatePoint(drag.Position, PanList) is not { } point)
             return null;
         foreach (var (folder, item) in _rows)
         {
@@ -420,6 +420,8 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
             return;
         _drag = null;
         DropIndicator.IsVisible = false;
+        if (drag.Pointer.Captured == PanScroll)
+            drag.Pointer.Capture(null);
 
         if (commit && drag.Target is { } target)
             try
@@ -437,7 +439,7 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
             }
 
         PanList.UpdateLayout();
-        var from = drag.Pointer - drag.GrabOffset;
+        var from = drag.Position - drag.GrabOffset;
         var to = drag.Item.TranslatePoint(default, PanScroll) ?? from;
         var progress = 0d;
         _returningFolder = drag.Folder;
@@ -491,10 +493,11 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
     private sealed record DragSession(
         MyListItem Item,
         GameFolders.McFolder Folder,
+        IPointer Pointer,
         RenderTargetBitmap Snapshot,
         Vector GrabOffset)
     {
-        public Point Pointer { get; set; }
+        public Point Position { get; set; }
         public DropTarget? Target { get; set; }
     }
 
