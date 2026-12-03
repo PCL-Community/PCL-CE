@@ -210,18 +210,6 @@
     <sys:String x:Key="Crash.Report.Environment.ProfileSection">- Informations sur le profil -</sys:String>
     <sys:String x:Key="Crash.Report.Environment.SelectedJava">VM Java sélectionnée: {0}</sys:String>
 
-    <!-- Crash.Report.JarInJarMod -->
-
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateDescription">Ces mods peuvent entrer en conflit avec leurs copies intégrées et provoquer des crashs:</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateEntry">{0} [{1}] &lt;-&gt; intégré dans {2} ({3})</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateHeuristic">(Correspondance par ID de mod, peut contenir des faux positifs.)</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateNone">Aucun</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateSection">=== Mods potentiellement dupliqués (installés séparément et intégrés via Jar-in-Jar) ===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarNone">Aucune information Jar-in-Jar trouvée</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarSection">=== Informations Jar-in-Jar (mods activés uniquement) ===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListDirectory">Répertoire: {0}</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListSection">=== Liste des mods ===</sys:String>
-
     <!-- Crash.Suggestion -->
 
     <sys:String x:Key="Crash.Suggestion.DisableTheseMods">Essayez de désactiver ces mods un par un, puis vérifiez si le jeu plante encore.</sys:String>

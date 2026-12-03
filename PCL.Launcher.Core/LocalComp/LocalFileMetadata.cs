@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
-using System.Text.RegularExpressions;
 using PCL.Core.IO;
 using PCL.Core.Utils;
 
@@ -22,6 +21,21 @@ public static partial class LocalComp
             }
 
             _NormalizeVersionFromManifest(jar);
+        }
+
+        private static string? _DetectLoader(ZipArchive jar)
+        {
+            var hasFabric = jar.GetEntry("fabric.mod.json") is not null;
+            var hasQuilt = jar.GetEntry("quilt.mod.json") is not null;
+            var hasNeoForge = jar.GetEntry("META-INF/neoforge.mods.toml") is not null;
+            var hasForge = jar.GetEntry("META-INF/mods.toml") is not null
+                || jar.GetEntry("mcmod.info") is not null;
+
+            return hasFabric ? "Fabric"
+                : hasQuilt ? "Quilt"
+                : hasNeoForge ? "NeoForge"
+                : hasForge ? "Forge"
+                : null;
         }
 
         private void _TryParseMcmodInfo(ZipArchive jar)
@@ -123,20 +137,12 @@ public static partial class LocalComp
             }
         }
 
-        private void _AddFabricDependencies(JsonObject? dependencies, bool optional)
+        private void _AddFabricDependencies(JsonObject? dependencies)
         {
             if (dependencies is null)
                 return;
             foreach (var dep in dependencies)
-                AddDependency(dep.Key, _ParseFabricDependencyVersion(dep.Value), optional);
-        }
-
-        private void _AddFabricConflicts(JsonObject? dependencies, bool hard)
-        {
-            if (dependencies is null)
-                return;
-            foreach (var dep in dependencies)
-                _AddConflict(dep.Key, _ParseFabricDependencyVersion(dep.Value), hard);
+                AddDependency(dep.Key, _ParseFabricDependencyVersion(dep.Value));
         }
 
         private static string? _ParseFabricDependencyVersion(JsonNode? value)
@@ -216,25 +222,7 @@ public static partial class LocalComp
             }
 
             if (fabricObject["depends"] is JsonObject depends)
-                _AddFabricDependencies(depends, false);
-            if (fabricObject["recommends"] is JsonObject recommends)
-                _AddFabricDependencies(recommends, true);
-            if (fabricObject["suggests"] is JsonObject suggests)
-                _AddFabricDependencies(suggests, true);
-            if (fabricObject["breaks"] is JsonObject breaks)
-                _AddFabricConflicts(breaks, true);
-            if (fabricObject["conflicts"] is JsonObject conflicts)
-                _AddFabricConflicts(conflicts, false);
-
-            if (fabricObject["provides"] is not JsonArray provides)
-                return;
-
-            foreach (var pv in provides)
-            {
-                var id = pv?.ToString();
-                if (!string.IsNullOrEmpty(id))
-                    _providedIds.Add(id.ToLower());
-            }
+                _AddFabricDependencies(depends);
         }
 
         private bool _TryParseQuiltModJson(ZipArchive jar, string? loaderType)
@@ -320,7 +308,7 @@ public static partial class LocalComp
                 if (_modId is null)
                     return false;
 
-                _ApplyModsTomlMetadata(modSection, tomlData, lines);
+                _ApplyModsTomlMetadata(modSection, tomlData);
                 return true;
             }
             catch (Exception ex)
@@ -465,18 +453,58 @@ public static partial class LocalComp
 
         private void _ApplyModsTomlMetadata(
             TomlSection modSection,
-            List<TomlSection> tomlData,
-            List<string> lines)
+            List<TomlSection> tomlData)
         {
             _ApplyTomlDisplayMetadata(modSection.Values, tomlData);
 
-            var ownModIdL = ModId?.ToLower() ?? "";
-            var jarMods = _CollectJarMods(tomlData);
-            var jarModIds = jarMods.Keys.ToHashSet();
+            var ownModId = _modId?.ToLowerInvariant();
+            if (string.IsNullOrEmpty(ownModId))
+                return;
 
-            _RegisterSiblingMods(jarModIds, ownModIdL, jarMods);
-            _AddSectionDependencies(tomlData, jarModIds, ownModIdL);
-            _AddInlineDependencies(string.Join("\n", lines), jarModIds, ownModIdL);
+            foreach (var (name, depEntry) in tomlData)
+            {
+                var headerL = name.ToLowerInvariant();
+                string declarerId;
+                if (headerL == "dependencies")
+                    declarerId = ownModId;
+                else if (headerL.StartsWithF("dependencies."))
+                    declarerId = headerL["dependencies.".Length..].Trim('"');
+                else
+                    continue;
+
+                if (!string.Equals(declarerId, ownModId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!depEntry.TryGetValue("modId", out var value))
+                    continue;
+
+                var depModId = value?.ToString();
+                if (string.IsNullOrWhiteSpace(depModId))
+                    continue;
+
+                var type = depEntry.TryGetValue("type", out var typeValue)
+                    ? typeValue?.ToString()?.ToLowerInvariant()
+                    : null;
+                if (type is "incompatible" or "discouraged")
+                    continue;
+                if (depEntry.TryGetValue("side", out var side)
+                    && string.Equals(
+                        side?.ToString(),
+                        "server",
+                        StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (type == "optional"
+                    || (depEntry.TryGetValue("mandatory", out var mandatoryValue)
+                        && string.Equals(
+                            mandatoryValue?.ToString(),
+                            "false",
+                            StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                var range = depEntry.TryGetValue("versionRange", out var rangeValue)
+                    ? rangeValue?.ToString()
+                    : null;
+                AddDependency(depModId, range);
+            }
         }
 
         private void _ApplyTomlDisplayMetadata(
@@ -495,158 +523,6 @@ public static partial class LocalComp
             if (tomlData[0].Values.TryGetValue("authors", out var value1))
                 Authors = value1?.ToString();
         }
-
-        private static Dictionary<string, string?> _CollectJarMods(List<TomlSection> tomlData)
-        {
-            return tomlData
-                .Where(section => section.Name == "mods"
-                    && section.Values.ContainsKey("modId"))
-                .Select(section => (
-                    Id: section.Values["modId"]?.ToString()?.ToLower() ?? "",
-                    Version: section.Values.TryGetValue("version", out var version)
-                        ? version?.ToString()
-                        : null))
-                .GroupBy(
-                    mod => mod.Id,
-                    StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(
-                    group => group.Key,
-                    group => group.First().Version,
-                    StringComparer.OrdinalIgnoreCase);
-        }
-
-        private void _RegisterSiblingMods(
-            HashSet<string> jarModIds,
-            string ownModIdL,
-            Dictionary<string, string?> jarMods)
-        {
-            foreach (var siblingId in jarModIds
-                         .Where(siblingId => siblingId != ownModIdL))
-            {
-                _providedIds.Add(siblingId);
-                var siblingVersion = jarMods[siblingId];
-                if (!string.IsNullOrWhiteSpace(siblingVersion))
-                    _providedVersions[siblingId] = siblingVersion;
-            }
-        }
-
-        private void _AddSectionDependencies(
-            List<TomlSection> tomlData,
-            HashSet<string> jarModIds,
-            string ownModIdL)
-        {
-            foreach (var (name, depEntry) in tomlData)
-            {
-                var headerL = name.ToLower();
-                if (headerL != "dependencies"
-                    && !headerL.StartsWithF("dependencies."))
-                    continue;
-
-                if (!depEntry.TryGetValue("modId", out var value))
-                    continue;
-
-                var depModId = value?.ToString();
-                if (depModId is null)
-                    continue;
-
-                var declarerId = headerL.StartsWithF("dependencies.")
-                    ? headerL["dependencies.".Length..].Trim('"')
-                    : ownModIdL;
-                if (!jarModIds.Contains(declarerId))
-                    continue;
-
-                var type = depEntry.TryGetValue("type", out var typeValue)
-                    ? typeValue?.ToString()?.ToLower()
-                    : null;
-                var serverOnly =
-                    depEntry.ContainsKey("side")
-                    && depEntry["side"]?.ToString()?.ToLower() == "server";
-                var range = depEntry.TryGetValue("versionRange", out var rangeValue)
-                    ? rangeValue?.ToString()
-                    : null;
-                var sameJarTarget = jarModIds.Contains(depModId.ToLower());
-                if (sameJarTarget && type is not ("incompatible" or "discouraged"))
-                    continue;
-
-                if (type is "incompatible" or "discouraged")
-                {
-                    if (!serverOnly)
-                        _AddConflict(depModId, range, type == "incompatible", declarerId);
-                }
-                else if (!serverOnly)
-                {
-                    var optional =
-                        type == "optional"
-                        || (depEntry.TryGetValue("mandatory", out var mandatoryValue)
-                            && mandatoryValue?.ToString()?.ToLower() == "false");
-                    AddDependency(depModId, range, optional);
-                }
-            }
-        }
-
-        private void _AddInlineDependencies(
-            string tomlText,
-            HashSet<string> jarModIds,
-            string ownModIdL)
-        {
-            foreach (var inline in _ExtractInlineDepArrays(tomlText))
-            {
-                var declarerId = inline.DeclarerId ?? ownModIdL;
-                if (!jarModIds.Contains(declarerId))
-                    continue;
-
-                foreach (Match obj in InlineDependencyRegex().Matches(inline.Body))
-                    _ApplyInlineDependency(obj.Groups[1].Value, declarerId, jarModIds);
-            }
-        }
-
-        private void _ApplyInlineDependency(
-            string body,
-            string declarerId,
-            HashSet<string> jarModIds)
-        {
-            var idMatch = InlineDependencyIdRegex().Match(body);
-            if (!idMatch.Success)
-                return;
-            if (InlineDependencyServerSideRegex().IsMatch(body))
-                return;
-
-            var typeMatch = InlineDependencyTypeRegex().Match(body);
-            var type = typeMatch.Success ? typeMatch.Groups[1].Value.ToLower() : null;
-            var optional = InlineDependencyMandatoryRegex().IsMatch(body) || type == "optional";
-            var versionRangeMatch = InlineDependencyVersionRangeRegex().Match(body);
-            var range = versionRangeMatch.Success ? versionRangeMatch.Groups[1].Value : null;
-            var depId = idMatch.Groups[1].Value;
-            var sameJarTarget = jarModIds.Contains(depId.ToLower());
-
-            if (sameJarTarget && type is not ("incompatible" or "discouraged"))
-                return;
-            if (type is "incompatible" or "discouraged")
-                _AddConflict(depId, range, type == "incompatible", declarerId);
-            else
-                AddDependency(depId, range, optional);
-        }
-
-        [GeneratedRegex(@"\{([^}]*)\}")]
-        private static partial Regex InlineDependencyRegex();
-
-        [GeneratedRegex("modId\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase)]
-        private static partial Regex InlineDependencyIdRegex();
-
-        [GeneratedRegex("side\\s*=\\s*\"server\"", RegexOptions.IgnoreCase)]
-        private static partial Regex InlineDependencyServerSideRegex();
-
-        [GeneratedRegex(
-            "type\\s*=\\s*\"(incompatible|discouraged|optional|required)\"",
-            RegexOptions.IgnoreCase
-        )]
-        private static partial Regex InlineDependencyTypeRegex();
-
-        [GeneratedRegex(@"mandatory\s*=\s*""?false", RegexOptions.IgnoreCase)]
-        private static partial Regex InlineDependencyMandatoryRegex();
-
-        [GeneratedRegex("versionRange\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase)]
-        private static partial Regex InlineDependencyVersionRangeRegex();
 
         private void _TryParseFmlCacheAnnotation(ZipArchive jar)
         {

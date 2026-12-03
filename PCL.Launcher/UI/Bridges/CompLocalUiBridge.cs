@@ -5,15 +5,6 @@ namespace PCL.UI.Bridges;
 /// <summary>本地资源（Comp）加载与页面状态的桥接。</summary>
 public sealed class CompLocalUiBridge : ICompLocalUi
 {
-    public void OnJijResolved()
-    {
-        LauncherCommon.RunInUi(() =>
-        {
-            if (PageRouter.CurrentPage is ICompLocalPage page) page.RefreshModList();
-            else UiInteraction.WarnMissing(nameof(OnJijResolved), "COMPLOCAL");
-        });
-    }
-
     public bool IsUpdating(string compPath)
     {
         return CompLocalUpdateRegistry.IsUpdating(compPath);
