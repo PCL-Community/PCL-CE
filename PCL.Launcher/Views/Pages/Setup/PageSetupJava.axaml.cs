@@ -21,6 +21,11 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
     private bool _loaded;
     private bool _scanning;
 
+    public PageSetupJava()
+        : this(new PageSetupJavaViewModel())
+    {
+    }
+
     public PageSetupJava(PageSetupJavaViewModel viewModel)
     {
         ViewModel = viewModel;

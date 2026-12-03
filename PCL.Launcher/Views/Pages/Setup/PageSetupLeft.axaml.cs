@@ -18,6 +18,11 @@ public partial class PageSetupLeft : MyPageLeft
     private bool _isSynchronizing;
     private Func<SubPageId, Control?>? _pageProvider;
 
+    public PageSetupLeft()
+        : this(new PageSetupLeftViewModel())
+    {
+    }
+
     public PageSetupLeft(PageSetupLeftViewModel viewModel)
     {
         _viewModel = viewModel;
