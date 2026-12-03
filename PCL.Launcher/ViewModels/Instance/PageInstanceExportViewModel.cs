@@ -9,7 +9,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
-using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Core.UI.Hints;
 using PCL.Core.Utils;
@@ -50,10 +49,6 @@ public class ExportOption
     public bool PropagateCheckToChildren { get; init; }
 
     public bool IsOtherFolders { get; init; }
-
-    public bool IsLauncher { get; init; }
-
-    public bool IsLauncherCustom { get; init; }
 
     public bool IsEnabled { get; set; } = true;
 
@@ -98,10 +93,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool Modrinth { get; set; }
 
-    [ObservableProperty] public partial bool IncludePcl { get; set; }
-
-    [ObservableProperty] public partial bool IncludePclCustom { get; set; } = true;
-
     [ObservableProperty] public partial bool HasOverrides { get; set; }
 
     [ObservableProperty] public partial bool HasOptiFine { get; set; }
@@ -133,9 +124,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
     public bool ModrinthEnabled => !BundleFiles;
 
-    public bool PclEnabled =>
-        !Modrinth && ApplicationRuntime.Current.Platform.Capabilities.SupportsBundledLauncher;
-
     public bool OptionsVisible => !HasOverrides;
 
     public ObservableCollection<ExportOption> Options { get; } = [];
@@ -164,8 +152,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         PackVersion = string.Empty;
         PackNameHint = Instance.Name ?? string.Empty;
         PackVersionHint = "1.0.0";
-        IncludePcl = false;
-        IncludePclCustom = true;
         HasOptiFine = Instance.Info.HasOptiFine;
         ResetConfigOverrides();
         BuildOptions();
@@ -184,10 +170,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     public void SetOptionChecked(ExportOption option, bool value)
     {
         option.IsChecked = value;
-        if (option.IsLauncher)
-            IncludePcl = value;
-        if (option.IsLauncherCustom)
-            IncludePclCustom = value;
         if (!option.PropagateCheckToChildren)
             return;
         foreach (var child in option.Children)
@@ -217,29 +199,15 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     partial void OnModrinthChanged(bool value)
     {
         if (value)
-        {
             BundleFiles = false;
-            IncludePcl = false;
-        }
 
         OnPropertyChanged(nameof(BundleEnabled));
         OnPropertyChanged(nameof(ModrinthEnabled));
-        OnPropertyChanged(nameof(PclEnabled));
     }
 
     partial void OnHasOverridesChanged(bool value)
     {
         OnPropertyChanged(nameof(OptionsVisible));
-    }
-
-    partial void OnIncludePclChanged(bool value)
-    {
-        SyncLauncherOptions();
-    }
-
-    partial void OnIncludePclCustomChanged(bool value)
-    {
-        SyncLauncherOptions();
     }
 
     public async Task<bool> ExportConfig()
@@ -260,12 +228,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             [
                 $"Name:{PackName}",
                 $"Version:{PackVersion}",
-                string.Empty,
-                $"# {Lang.Text("Instance.Export.Config.Comment.IncludeLauncher")}",
-                $"IncludeLauncher:{IncludePcl}",
-                string.Empty,
-                $"# {Lang.Text("Instance.Export.Config.Comment.IncludeLauncherCustom")}",
-                $"IncludeLauncherCustom:{IncludePclCustom}",
                 string.Empty,
                 $"# {Lang.Text("Instance.Export.Config.Comment.BundleFiles")}",
                 $"# {Lang.Text("Instance.Export.Config.Comment.BundleFiles2")}",
@@ -343,8 +305,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
             PackName = ini.GetValueOrDefault("Name", string.Empty);
             PackVersion = ini.GetValueOrDefault("Version", string.Empty);
-            IncludePcl = ReadBool(ini, "IncludeLauncher", false);
-            IncludePclCustom = ReadBool(ini, "IncludeLauncherCustom", true);
             Modrinth = ReadBool(ini, "ModrinthUploadMode", false);
             BundleFiles = ReadBool(ini, "DontCheckHostedAssets", false);
             _configPackPath = ini.GetValueOrDefault("PackPath", string.Empty);
@@ -414,8 +374,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 var extensions = new List<string>();
                 if (!Modrinth)
                     extensions.Add(Lang.Text("Instance.Export.ZipFilter"));
-                if (!IncludePcl)
-                    extensions.Add(Lang.Text("Instance.Export.MrpackFilter"));
+                extensions.Add(Lang.Text("Instance.Export.MrpackFilter"));
                 packPath = await SystemDialogs.SelectSaveFileAsync(
                     Lang.Text("Instance.Export.SelectSaveLocation"),
                     packName
@@ -428,8 +387,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             if (string.IsNullOrEmpty(packPath))
                 return false;
 
-            var includePcl = IncludePcl;
-            var includePclCustom = includePcl && IncludePclCustom;
             var bundleFiles = BundleFiles;
             var modrinthMode = Modrinth;
             var rules = (
@@ -450,8 +407,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                         cacheFolder,
                         rules,
                         extraFiles,
-                        includePcl,
-                        includePclCustom,
                         loader))
                 {
                     ProgressWeight = 5d
@@ -464,8 +419,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                         targetPath,
                         packName,
                         packVersion,
-                        rules,
-                        includePcl,
                         bundleFiles,
                         modrinthMode,
                         loader))
@@ -708,24 +661,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             });
         LoadOtherFolders(otherFolders);
         HasOtherFolders = otherFolders.Children.Count > 0;
-
-        var launcher = AddOption(
-            Options,
-            new ExportOption
-            {
-                TitleKey = "Instance.Export.Option.Launcher",
-                DescriptionKey = "Instance.Export.Option.Launcher.Desc",
-                IsLauncher = true
-            });
-        AddOption(
-            launcher.Children,
-            new ExportOption
-            {
-                TitleKey = "Instance.Export.Option.LauncherCustom",
-                DescriptionKey = "Instance.Export.Option.LauncherCustom.Desc",
-                DefaultChecked = true,
-                IsLauncherCustom = true
-            });
     }
 
     private void LoadSubOptions(
@@ -992,24 +927,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             if (option.IsEnabled)
                 option.IsChecked = option.DefaultChecked && pass;
         }
-
-        SyncLauncherOptions();
-    }
-
-    private void SyncLauncherOptions()
-    {
-        var launcher = EnumerateOptions(Options).FirstOrDefault(option => option.IsLauncher);
-        if (launcher is null)
-            return;
-
-        var canIncludeLauncher =
-            !Modrinth && ApplicationRuntime.Current.Platform.Capabilities.SupportsBundledLauncher;
-        launcher.IsEnabled = canIncludeLauncher;
-        if (!canIncludeLauncher && IncludePcl)
-            IncludePcl = false;
-        launcher.IsChecked = IncludePcl;
-        var custom = launcher.Children.FirstOrDefault(option => option.IsLauncherCustom);
-        custom?.IsChecked = IncludePclCustom;
     }
 
     private bool IsOptionVisible(
@@ -1222,8 +1139,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         string cacheFolder,
         List<(Regex Regex, bool Include)> rules,
         List<string> extraFiles,
-        bool includePcl,
-        bool includePclCustom,
         Loading.LoaderTask<int, int> loader)
     {
         var overridesFolder = Path.Combine(cacheFolder, "modpack", "overrides");
@@ -1232,7 +1147,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
         SearchFolder(new DirectoryInfo(pathIndie), true);
 
-        var baseFolder = includePcl ? cacheFolder : Path.Combine(cacheFolder, "modpack");
+        var baseFolder = Path.Combine(cacheFolder, "modpack");
         foreach (var line in extraFiles)
         {
             var normalized = line
@@ -1269,50 +1184,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         var pclFolder = Path.Combine(instance.PathInstance, "PCL");
         if (Directory.Exists(pclFolder))
             CopyDirectory(pclFolder, Path.Combine(overridesFolder, "PCL"));
-
-        if (includePcl && ApplicationRuntime.Current.Platform.Capabilities.SupportsBundledLauncher)
-            try
-            {
-                var launcherPath = Path.Combine(cacheFolder, "Plain Craft Launcher.exe");
-                if (File.Exists(Basics.ExecutablePath))
-                    File.Copy(Basics.ExecutablePath, launcherPath, true);
-                if (includePclCustom)
-                {
-                    var exeFolder = Basics.ExecutableDirectory;
-                    var pclSource = Path.Combine(exeFolder, "PCL");
-                    var pclTarget = Path.Combine(cacheFolder, "PCL");
-                    foreach (var name in new[]
-                             {
-                                 "Pictures",
-                                 "Musics"
-                             })
-                    {
-                        var source = Path.Combine(pclSource, name);
-                        if (Directory.Exists(source))
-                            CopyDirectory(source, Path.Combine(pclTarget, name));
-                    }
-
-                    foreach (var name in new[]
-                             {
-                                 "Custom.xaml",
-                                 "Setup.ini",
-                                 "hints.txt",
-                                 "Logo.png"
-                             })
-                    {
-                        var source = Path.Combine(pclSource, name);
-                        if (File.Exists(source))
-                        {
-                            Directory.CreateDirectory(pclTarget);
-                            File.Copy(source, Path.Combine(pclTarget, name), true);
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, "复制启动器文件到整合包失败", LauncherLogLevel.Developer);
-            }
 
         loader.Progress = 0.97d;
         return;
@@ -1361,8 +1232,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         string packPath,
         string packName,
         string packVersion,
-        List<(Regex Regex, bool Include)> rules,
-        bool includePcl,
         bool bundleFiles,
         bool modrinthMode,
         Loading.LoaderTask<int, int> loader)
@@ -1434,20 +1303,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         if (File.Exists(packPath))
             File.Delete(packPath);
 
-        if (includePcl)
-        {
-            var mrpackPath = Path.Combine(cacheFolder, "modpack.mrpack");
-            if (File.Exists(mrpackPath))
-                File.Delete(mrpackPath);
-            ZipFile.CreateFromDirectory(modpackFolder, mrpackPath);
-            loader.Progress = 0.6d;
-            Directory.Delete(modpackFolder, true);
-            ZipFile.CreateFromDirectory(cacheFolder, packPath);
-        }
-        else
-        {
-            ZipFile.CreateFromDirectory(modpackFolder, packPath);
-        }
+        ZipFile.CreateFromDirectory(modpackFolder, packPath);
 
         loader.Progress = 0.9d;
         try

@@ -864,7 +864,6 @@
     <sys:String x:Key="Instance.Export.StartExport">开始导出</sys:String>
     <sys:String x:Key="Instance.Export.Task.CopyContent">复制导出内容</sys:String>
     <sys:String x:Key="Instance.Export.Task.CreateArchive">生成压缩包</sys:String>
-    <sys:String x:Key="Instance.Export.Task.DownloadPclRelease">下载 PCL CE 正式版</sys:String>
     <sys:String x:Key="Instance.Export.Task.FetchFileInfo">联网获取文件信息</sys:String>
     <sys:String x:Key="Instance.Export.ZipFilter">压缩文件(*.zip)|*.zip</sys:String>
 
@@ -877,7 +876,7 @@
     <sys:String x:Key="Instance.Export.Advanced.ExportConfig">保存配置</sys:String>
     <sys:String x:Key="Instance.Export.Advanced.ImportConfig">读取配置</sys:String>
     <sys:String x:Key="Instance.Export.Advanced.Modrinth">Modrinth 上传模式</sys:String>
-    <sys:String x:Key="Instance.Export.Advanced.Modrinth.ToolTip">如果你想要打包上传到 Modrinth，勾选此项会生成完全符合 Modrinth 要求的整合包文件。&#xA;由于 Modrinth 要求，只能从 CurseForge 下载的资源将无法联网下载，会被直接放入整合包中。&#xA;此外，勾选后也不能在整合包中包含 PCL CE 启动器文件。</sys:String>
+    <sys:String x:Key="Instance.Export.Advanced.Modrinth.ToolTip">如果你想要打包上传到 Modrinth，勾选此项会生成完全符合 Modrinth 要求的整合包文件。&#xA;由于 Modrinth 要求，只能从 CurseForge 下载的资源将无法联网下载，会被直接放入整合包中。</sys:String>
     <sys:String x:Key="Instance.Export.Advanced.Title">高级选项</sys:String>
 
     <!-- Instance.Export.Config -->
@@ -896,15 +895,13 @@
     <sys:String x:Key="Instance.Export.Config.Comment.ExcludedFiles">排除的文件</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.ExtraFiles">如果想将额外的文件自动放到压缩包根目录中，可以将它们的路径写在下方。</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.ExtraFiles2">必须是完整路径。每行中，若以 \ 结尾则代表是文件夹，不以 \ 结尾则代表是文件。</sys:String>
-    <sys:String x:Key="Instance.Export.Config.Comment.IncludeLauncher">是否打包正式版 PCL CE，以便没有启动器的玩家安装整合包。</sys:String>
-    <sys:String x:Key="Instance.Export.Config.Comment.IncludeLauncherCustom">是否打包 PCL CE 个性化内容，例如功能隐藏设置、主页、背景音乐和图片等。</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.ModifyRules">修改下方的规则以控制需要导出的内容。</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.Modrinth">如果你想要打包上传到 Modrinth，启用此项会生成完全符合 Modrinth 要求的整合包文件。</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.Modrinth2">由于 Modrinth 要求，只能从 CurseForge 下载的资源将无法联网下载，会被直接放入整合包中。</sys:String>
-    <sys:String x:Key="Instance.Export.Config.Comment.Modrinth3">此选项与 IncludeLauncher、IncludeLauncherCustom、DontCheckHostedAssets 冲突。</sys:String>
+    <sys:String x:Key="Instance.Export.Config.Comment.Modrinth3">此选项与 DontCheckHostedAssets 冲突。</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.PackPath">导出的文件的存放位置。</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.PackPath2">若设置了此项，在导出时会直接将文件放到此路径，不会弹窗要求选择。</sys:String>
-    <sys:String x:Key="Instance.Export.Config.Comment.PackPath3">若 IncludeLauncher 为 True，应以 .zip 结尾；若为 False，应以 .mrpack 结尾。</sys:String>
+    <sys:String x:Key="Instance.Export.Config.Comment.PackPath3">应以 .zip 或 .mrpack 结尾。</sys:String>
     <sys:String x:Key="Instance.Export.Config.Comment.ReverseMatch">以 ! 开头以反选。可以使用 *、?、[] 通配符。靠后的行覆盖靠前的。</sys:String>
 
     <!-- Instance.Export.Option -->
@@ -921,10 +918,6 @@
     <sys:String x:Key="Instance.Export.Option.ImportantData.Desc">脚本文件、内置资源包、数据包等</sys:String>
     <sys:String x:Key="Instance.Export.Option.Jei">JEI 个人信息</sys:String>
     <sys:String x:Key="Instance.Export.Option.Jei.Desc">物品收藏夹等</sys:String>
-    <sys:String x:Key="Instance.Export.Option.Launcher">PCL CE 启动器程序</sys:String>
-    <sys:String x:Key="Instance.Export.Option.Launcher.Desc">打包 PCL CE，以便没有启动器的玩家安装整合包</sys:String>
-    <sys:String x:Key="Instance.Export.Option.LauncherCustom">PCL CE 个性化内容</sys:String>
-    <sys:String x:Key="Instance.Export.Option.LauncherCustom.Desc">功能隐藏设置、主页、背景音乐和图片等</sys:String>
     <sys:String x:Key="Instance.Export.Option.Maps">已绘制的地图</sys:String>
     <sys:String x:Key="Instance.Export.Option.Maps.Desc">地图类模组为现有的存档、服务器记录的地图、路标点等</sys:String>
     <sys:String x:Key="Instance.Export.Option.Mod">模组</sys:String>
@@ -2042,10 +2035,6 @@
 
     <!-- Minecraft.Download.Modpack -->
 
-    <sys:String x:Key="Minecraft.Download.Modpack.BundledLauncher.DoNotUse">不换用</sys:String>
-    <sys:String x:Key="Minecraft.Download.Modpack.BundledLauncher.Message">整合包里似乎自带了启动器，是否换用它继续安装？&#xD;&#xA;即将打开：{0}</sys:String>
-    <sys:String x:Key="Minecraft.Download.Modpack.BundledLauncher.Title">换用整合包启动器？</sys:String>
-    <sys:String x:Key="Minecraft.Download.Modpack.BundledLauncher.UseBundled">换用</sys:String>
     <sys:String x:Key="Minecraft.Download.Modpack.EncryptedArchiveUnsupported">PCL CE 无法处理加密的压缩包，请在解压后重新压缩为不加密的 zip 格式再试</sys:String>
     <sys:String x:Key="Minecraft.Download.Modpack.Error.OperationFailed">整合包操作失败。请查看错误详情。</sys:String>
     <sys:String x:Key="Minecraft.Download.Modpack.FileDialog.Filter">整合包文件(*.rar;*.zip;*.mrpack)|*.rar;*.zip;*.mrpack</sys:String>

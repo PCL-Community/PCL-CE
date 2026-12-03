@@ -52,11 +52,25 @@ public static partial class Modpack
         RestrictedFeatures.ThrowIfRestricted("modpack-install");
         LauncherCommon.Log($"[ModPack] 整合包安装请求：{file}");
         ZipArchive? archive = null;
+        string? nestedTemp = null;
+        LoaderCombo<string>? loader = null;
         try
         {
             _ValidateModpackTargetPath(instanceName);
             archive = _ReadModpackArchive(file, out var packType, out var archiveBaseFolder);
-            return _InstallDetectedModpack(
+            if (packType == -1)
+            {
+                var nestedFile = _ExtractNestedModpack(archive, out nestedTemp);
+                if (nestedFile is not null)
+                {
+                    archive.Dispose();
+                    archive = null;
+                    file = nestedFile;
+                    archive = _ReadModpackArchive(file, out packType, out archiveBaseFolder);
+                }
+            }
+
+            loader = _InstallDetectedModpack(
                 packType,
                 file,
                 archive,
@@ -65,10 +79,18 @@ public static partial class Modpack
                 logo,
                 resourceId,
                 isOnlineInstall);
+            return loader;
         }
         finally
         {
             archive?.Dispose();
+            if (nestedTemp is not null)
+            {
+                if (loader is null)
+                    _ = _DeleteNestedModpackTempAsync(nestedTemp);
+                else
+                    _CleanupNestedModpackAfterInstall(loader, nestedTemp);
+            }
         }
     }
 
@@ -123,9 +145,7 @@ public static partial class Modpack
             ?? archive.GetEntry("mmc-pack.json")
             ?? archive.GetEntry("modrinth.index.json")
             ?? archive.GetEntry("manifest.json")
-            ?? archive.GetEntry("modpack.json")
-            ?? archive.GetEntry("modpack.zip")
-            ?? archive.GetEntry("modpack.mrpack");
+            ?? archive.GetEntry("modpack.json");
 
         if (rootEntry is not null)
             return DetectEntryType(rootEntry);
@@ -159,7 +179,6 @@ public static partial class Modpack
                 "modrinth.index.json" => 4,
                 "manifest.json" => DetectManifestType(entry),
                 "modpack.json" => 1,
-                "modpack.zip" or "modpack.mrpack" => 9,
                 _ => -1
             };
         }
@@ -218,10 +237,6 @@ public static partial class Modpack
                     logo,
                     resourceId,
                     isOnlineInstall);
-
-            case 9:
-                LauncherCommon.Log("[ModPack] 整合包种类：带启动器的压缩包");
-                return InstallPackLauncherPack(file, archive, archiveBaseFolder);
 
             default:
                 LauncherCommon.Log("[ModPack] 整合包种类：未能识别，假定为压缩包");
