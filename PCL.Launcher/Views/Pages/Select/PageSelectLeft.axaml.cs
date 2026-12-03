@@ -342,6 +342,7 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
             return;
         e.Handled = true;
         EndDrag(true);
+        e.Pointer.Capture(null);
     }
 
     private void BeginDrag(MyListItem item, GameFolders.McFolder folder, PointerEventArgs e)
