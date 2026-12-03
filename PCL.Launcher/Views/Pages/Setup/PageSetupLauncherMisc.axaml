@@ -182,6 +182,7 @@
                                      MaxValue="30" />
                     </Grid>
                     <Grid x:Name="PanDebugLinuxProtocol"
+                          IsVisible="{x:Static vm:PlatformStartup.IsLinux}"
                           Height="28"
                           Margin="0,0,0,10"
                           ColumnDefinitions="Auto,*">

@@ -604,6 +604,7 @@
                                        PreviewCheck="RadioLogoType3_PreviewCheck" />
                     </Grid>
                     <Grid x:Name="PanMacTitleBarStyle"
+                          IsVisible="{x:Static vm:PlatformStartup.IsMacOS}"
                           Margin="-1,8,0,0"
                           ColumnDefinitions="*,*,*,*,0.2*">
                         <TextBlock x:Name="LabMacTitleBarStyle"

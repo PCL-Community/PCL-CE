@@ -14,6 +14,9 @@ internal static class PlatformStartup
         _current ?? throw new InvalidOperationException("平台启动尚未初始化");
 
     public static IPlatformShellIntegration Shell => Current.Shell;
+    public static bool IsMacOS => OperatingSystem.IsMacOS();
+    public static bool IsWindows => OperatingSystem.IsWindows();
+    public static bool IsLinux => OperatingSystem.IsLinux();
 
     public static void Initialize(PlatformKind kind, string[] args)
     {
