@@ -12,6 +12,8 @@ public class McPingTest
     [TestMethod]
     public async Task PingTest()
     {
+        IntegrationTestGate.RequireNetwork("需要连接真实的 Minecraft 服务器");
+
         using var so = new Socket(SocketType.Stream, ProtocolType.Tcp);
         using var ping2 = McPingServiceFactory.CreateService("mc.hypixel.net", 25565);
         var res = await ping2.PingAsync(TestContext.CancellationToken).ConfigureAwait(false);

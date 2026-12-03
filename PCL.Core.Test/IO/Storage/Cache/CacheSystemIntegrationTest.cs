@@ -182,11 +182,11 @@ public class CacheSystemIntegrationTest
         };
         var mediumLived = new CachePolicy
         {
-            AbsoluteExpiration = TimeSpan.FromSeconds(4)
+            AbsoluteExpiration = TimeSpan.FromSeconds(6)
         };
         var longLived = new CachePolicy
         {
-            AbsoluteExpiration = TimeSpan.FromSeconds(6)
+            AbsoluteExpiration = TimeSpan.FromSeconds(10)
         };
 
         await _cache.SetAsync("short", "expires first", shortLived, TestContext.CancellationToken);
@@ -197,22 +197,21 @@ public class CacheSystemIntegrationTest
             TestContext.CancellationToken);
         await _cache.SetAsync("long", "expires last", longLived, TestContext.CancellationToken);
 
-        // Act & Assert
-        await Task.Delay(TimeSpan.FromSeconds(2.2), TestContext.CancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(2.6), TestContext.CancellationToken);
         Assert.IsFalse(
             (await _cache.GetAsync<string>("short", TestContext.CancellationToken)).Found);
         Assert.IsTrue(
             (await _cache.GetAsync<string>("medium", TestContext.CancellationToken)).Found);
         Assert.IsTrue((await _cache.GetAsync<string>("long", TestContext.CancellationToken)).Found);
 
-        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.CancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(4), TestContext.CancellationToken);
         Assert.IsFalse(
             (await _cache.GetAsync<string>("short", TestContext.CancellationToken)).Found);
         Assert.IsFalse(
             (await _cache.GetAsync<string>("medium", TestContext.CancellationToken)).Found);
         Assert.IsTrue((await _cache.GetAsync<string>("long", TestContext.CancellationToken)).Found);
 
-        await Task.Delay(TimeSpan.FromSeconds(2.2), TestContext.CancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(4), TestContext.CancellationToken);
         Assert.IsFalse(
             (await _cache.GetAsync<string>("long", TestContext.CancellationToken)).Found);
     }

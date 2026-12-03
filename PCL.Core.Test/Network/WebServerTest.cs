@@ -43,42 +43,30 @@ public class WebServerTest
     }
 
     /// <summary>
-    /// Please run the following command:
-    /// <code>
-    /// curl http://localhost:8080/test
-    /// curl http://localhost:8080/json
-    /// curl -I http://localhost:8080/any/path
-    /// curl -I http://localhost:8080
-    /// </code>
+    /// 在随机端口启动本地 HTTP 服务器并验证基础路由。
     /// </summary>
     [TestMethod]
     public async Task Test()
     {
-        Console.WriteLine("Starting web server with default listen (127.0.0.1:8080)...");
-        var server = new TestHttpServer([IPAddress.Parse("127.0.0.1")], 8080);
-        
+        using var server = new TestHttpServer([IPAddress.Parse("127.0.0.1")]);
         server.Start();
+        var baseAddress = $"http://127.0.0.1:{server.Port}";
         Console.WriteLine($"Server started on {string.Join(", ", server.Host)}:{server.Port}");
         Console.WriteLine("Test(/test): 200 OK (path)");
         Console.WriteLine("Test(/json): 200 OK (JSON response)");
         Console.WriteLine("Test(/any/path): 404 Not Found");
         Console.WriteLine("Test(/): 204 No Content");
-        Console.WriteLine("Server is running. Press any key to stop...");
 
-        using var client = new HttpClient();
-        using var res = await client.GetAsync("http://127.0.0.1:8080/");
+        using var client = new HttpClient { BaseAddress = new Uri(baseAddress) };
+        using var res = await client.GetAsync("/");
         Assert.AreEqual(HttpStatusCode.NoContent, res.StatusCode);
-        using var res2 = await client.GetAsync("http://127.0.0.1:8080/test");
+        using var res2 = await client.GetAsync("/test");
         Assert.AreEqual(HttpStatusCode.OK, res2.StatusCode);
         Console.WriteLine($"Request /test: {await res2.Content.ReadAsStringAsync()}");
-        using var res3 = await client.GetAsync("http://127.0.0.1:8080/json");
+        using var res3 = await client.GetAsync("/json");
         Assert.AreEqual(HttpStatusCode.OK, res3.StatusCode);
         Console.WriteLine($"Request /json: {await res3.Content.ReadAsStringAsync()}");
-        
-        // 等待一段时间让服务器运行
-        await Task.Delay(1000);
-        
-        server.Dispose();
+
         Console.WriteLine("Test complete.");
     }
 
