@@ -63,7 +63,9 @@ public static class NetFacade
                     Retries = 3
                 })
             .ConfigureAwait(false);
-        return isJson ? LauncherCommon.GetJson(result) : result;
+        if (isJson)
+            return LauncherCommon.GetJson(result);
+        return result;
     }
 
     public static string NetGetCodeByLoader(
