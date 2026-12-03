@@ -110,28 +110,27 @@ public partial class PageSelectLeftViewModel : ViewModelBase
         return true;
     }
 
-    public static bool ReorderFolders(
+    public static bool InsertFolder(
         GameFolders.McFolder sourceFolder,
-        GameFolders.McFolder targetFolder)
+        GameFolders.McFolder targetFolder,
+        bool placeAfter)
     {
-        if (ReferenceEquals(sourceFolder, targetFolder))
+        var list = GameFolders.mcFolderList;
+        var sourceIndex = list.IndexOf(sourceFolder);
+        var targetIndex = list.IndexOf(targetFolder);
+        if (sourceIndex < 0 || targetIndex < 0)
             return false;
-        if (!GameFolders.mcFolderList.Contains(sourceFolder)
-            || !GameFolders.mcFolderList.Contains(targetFolder))
+        var insertIndex = targetIndex + (placeAfter ? 1 : 0);
+        if (insertIndex > sourceIndex)
+            insertIndex--;
+        if (insertIndex == sourceIndex)
             return false;
 
-        var sourceIndex = GameFolders.mcFolderList.IndexOf(sourceFolder);
-        var targetIndex = GameFolders.mcFolderList.IndexOf(targetFolder);
-        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex)
-            return false;
-
-        GameFolders.mcFolderList.RemoveAt(sourceIndex);
-        targetIndex = Math.Clamp(targetIndex, 0, GameFolders.mcFolderList.Count);
-        GameFolders.mcFolderList.Insert(targetIndex, sourceFolder);
+        list.RemoveAt(sourceIndex);
+        list.Insert(insertIndex, sourceFolder);
         UpdateFolderOrder();
         LauncherCommon.Log(
-            $"[Control] 文件夹拖拽排序：{sourceFolder.DisplayName} -> 位置 {targetIndex}"
-            + $"（目标 {targetFolder.DisplayName}）",
+            $"[Control] 文件夹拖拽排序：{sourceFolder.DisplayName} {sourceIndex} -> {insertIndex}",
             LauncherLogLevel.Debug);
         return true;
     }
