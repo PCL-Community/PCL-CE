@@ -40,11 +40,7 @@ public static class DownloadSources
             p => path.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase));
         if (prefix is not null) path = path[prefix.Length..];
 
-        var query = string.Join('&', uri.Query.TrimStart('?')
-            .Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Where(pair => !pair.StartsWith("nth=", StringComparison.OrdinalIgnoreCase))
-            .Append($"nth={nth.ToString(CultureInfo.InvariantCulture)}"));
-        return $"https://{MirrorZHost}/bmclapi{path}?{query}";
+        return $"https://{MirrorZHost}/bmclapi{path}?nth={nth.ToString(CultureInfo.InvariantCulture)}";
     }
 
     public static IEnumerable<string> Order(

@@ -172,8 +172,12 @@ public static class FileDownloader
                     LauncherCommon.Log($"[Download] MirrorZ 已遍历所有镜像：{originUrl}");
                     break;
                 }
-                catch (OperationCanceledException)
-                    when (budget.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    CleanupTempFiles(localPath);
+                    throw;
+                }
+                catch (OperationCanceledException) when (budget.IsCancellationRequested)
                 {
                     LauncherCommon.Log($"[Download] MirrorZ 镜像尝试超时：{originUrl}");
                     break;
@@ -188,7 +192,7 @@ public static class FileDownloader
                 }
             }
 
-            CleanupTempFiles(localPath);
+            TryDeleteFile(localPath + NetFacade.NetDownloadEnd);
             return false;
         }
     }
