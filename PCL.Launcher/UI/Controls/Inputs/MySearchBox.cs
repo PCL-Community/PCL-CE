@@ -43,7 +43,7 @@ public class MySearchBox : MyCard
         {
             HasBackground = false,
             BorderThickness = new Thickness(0d),
-            Padding = new Thickness(28.5d, 0d, 40d, 0d),
+            Padding = new Thickness(0d),
             MaxLength = 50,
             FontSize = 13.5d,
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -102,7 +102,9 @@ public class MySearchBox : MyCard
         _rightPanel.Children.Add(BtnClear);
         _rightPanel.Children.Add(BtnSearch);
 
-        var layout = new Grid();
+        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        SetColumn(TextBox, 1);
+        SetColumn(_rightPanel, 2);
         layout.Children.Add(TextBox);
         layout.Children.Add(_iconSearch);
         layout.Children.Add(_rightPanel);
