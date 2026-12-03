@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using PCL.Core.App;
 using PCL.Core.IO.Net;
 using PCL.Core.Utils;
@@ -10,6 +11,7 @@ public static class FileDownloader
 {
     private const int RequestTimeoutMilliseconds = 30_000;
     private const int MaxDownloadRetries = 3;
+    private const int MirrorZBudgetMilliseconds = 60_000;
 
     public static async Task DownloadAsync(
         string url,
@@ -94,10 +96,12 @@ public static class FileDownloader
             Path.GetDirectoryName(localPath)
             ?? throw new ArgumentException("下载路径无效", nameof(localPath)));
 
+        var mirrorZTried = new HashSet<string>(StringComparer.Ordinal);
         Exception? lastException = null;
         for (var retry = 0; retry <= MaxDownloadRetries; retry++)
         {
             foreach (var url in urlList)
+            {
                 try
                 {
                     await DownloadSingleAsync(
@@ -123,6 +127,11 @@ public static class FileDownloader
                     LauncherCommon.Log(ex, $"[Download] 下载源失败：{url}");
                 }
 
+                if (retry == 0 && DownloadSources.IsBmclapi(url)
+                    && await TryMirrorZAsync(url).ConfigureAwait(false))
+                    return;
+            }
+
             if (retry >= MaxDownloadRetries)
                 break;
 
@@ -135,6 +144,57 @@ public static class FileDownloader
         }
 
         throw new IOException($"下载失败：{localPath}", lastException);
+
+        async Task<bool> TryMirrorZAsync(string originUrl)
+        {
+            var key = DownloadSources.MirrorZUrlGet(originUrl, 0);
+            if (key is null || !mirrorZTried.Add(key))
+                return false;
+
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            budget.CancelAfter(MirrorZBudgetMilliseconds);
+            for (var nth = 0; nth < DownloadSources.MirrorZMaxAttempts; nth++)
+            {
+                var mirrorZUrl = DownloadSources.MirrorZUrlGet(originUrl, nth);
+                if (mirrorZUrl is null)
+                    break;
+
+                try
+                {
+                    await DownloadSingleAsync(mirrorZUrl, localPath, useBrowserUserAgent,
+                            customUserAgent, budget.Token, enableParallelChunks, trackedFile)
+                        .ConfigureAwait(false);
+                    LauncherCommon.Log($"[Download] MirrorZ 镜像下载成功：{mirrorZUrl}");
+                    return true;
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.UnprocessableEntity)
+                {
+                    LauncherCommon.Log($"[Download] MirrorZ 已遍历所有镜像：{originUrl}");
+                    break;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    CleanupTempFiles(localPath);
+                    throw;
+                }
+                catch (OperationCanceledException) when (budget.IsCancellationRequested)
+                {
+                    LauncherCommon.Log($"[Download] MirrorZ 镜像尝试超时：{originUrl}");
+                    break;
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode is { } status)
+                {
+                    LauncherCommon.Log($"[Download] MirrorZ 镜像失败：{mirrorZUrl}（{(int)status}）");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    LauncherCommon.Log(ex, $"[Download] MirrorZ 镜像失败：{mirrorZUrl}");
+                }
+            }
+
+            TryDeleteFile(localPath + NetFacade.NetDownloadEnd);
+            return false;
+        }
     }
 
     private static async Task DownloadSingleAsync(
@@ -213,7 +273,9 @@ public static class FileDownloader
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException(
-                $"下载请求失败：{(int)response.StatusCode} {response.ReasonPhrase}");
+                $"下载请求失败：{(int)response.StatusCode} {response.ReasonPhrase}",
+                null,
+                response.StatusCode);
 
         var responseContentLength = response.Content.Headers.ContentLength ?? -1;
         var checker = trackedFile?.Check;
@@ -366,6 +428,8 @@ public static class FileDownloader
     {
         var request = new HttpRequestMessage(HttpMethod.Get, url);
         RequestSigning.SecretHeadersSign(url, ref request, useBrowserUserAgent, customUserAgent);
+        if (DownloadSources.IsMirrorZ(url))
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         ApplyHttpVersion(request, requestKind);
         return request;
     }

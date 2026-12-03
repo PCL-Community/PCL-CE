@@ -1,3 +1,4 @@
+using System.Globalization;
 using PCL.Core.IO;
 
 namespace PCL;
@@ -5,8 +6,42 @@ namespace PCL;
 /// <summary>下载源排序与镜像地址生成，供业务模块共享。</summary>
 public static class DownloadSources
 {
+    internal const int MirrorZMaxAttempts = 10;
+
+    private const string MirrorZHost = "mirrors.cernet.edu.cn";
+
+    private static readonly string[] BmclapiHosts = ["bmclapi2.bangbang93.com", "bmclapi.bangbang93.com"];
+
+    private static readonly string[] MirrorZStrippedPrefixes = ["/maven", "/libraries"];
+
     /// <summary>下载文件时是否优先使用官方源。</summary>
     public static bool PreferMojang { get; set; }
+
+    internal static bool IsBmclapi(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+               && BmclapiHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsMirrorZ(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+               && uri.Host.Equals(MirrorZHost, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string? MirrorZUrlGet(string url, int nth)
+    {
+        if (nth < 0 || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || !BmclapiHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase))
+            return null;
+
+        var path = uri.AbsolutePath;
+        var prefix = MirrorZStrippedPrefixes.FirstOrDefault(
+            p => path.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase));
+        if (prefix is not null) path = path[prefix.Length..];
+
+        return $"https://{MirrorZHost}/bmclapi{path}?nth={nth.ToString(CultureInfo.InvariantCulture)}";
+    }
 
     public static IEnumerable<string> Order(
         IEnumerable<string> officialUrls,
