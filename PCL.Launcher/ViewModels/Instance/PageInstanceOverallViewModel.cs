@@ -14,6 +14,7 @@ using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Core.Utils.Validate;
 using PCL.Core.ViewModel;
+using PCL.InstanceCategories;
 using PCL.Navigation;
 using PCL.Views.Pages.Instance;
 
@@ -22,9 +23,19 @@ namespace PCL;
 /// <summary>实例总览页的视图模型。</summary>
 public partial class PageInstanceOverallViewModel : ViewModelBase
 {
+    private readonly IInstanceCategoryService _categories;
     private int _infoRevision;
+    private bool _isSyncingPlacement;
 
-    [ObservableProperty] public partial int CardTypeIndex { get; set; }
+    public PageInstanceOverallViewModel(IInstanceCategoryService categories)
+    {
+        _categories = categories;
+        categories.Changed += RefreshCategory;
+    }
+
+    [ObservableProperty] public partial IReadOnlyList<InstancePlacementOption> PlacementOptions { get; set; } = [];
+
+    [ObservableProperty] public partial InstancePlacementOption? SelectedPlacement { get; set; }
 
     [ObservableProperty] public partial bool IsCustomLogo { get; set; }
 
@@ -44,11 +55,11 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
 
     /// <summary>收藏按钮文本，随实例收藏状态与语言变化。</summary>
     public string StarText =>
-        Instance?.IsStar == true
+        Instance is not null && _categories.IsFavorite(Instance)
             ? Lang.Text("Instance.Overall.Unfavorite")
             : Lang.Text("Instance.Overall.Favorite");
 
-    [ObservableProperty] public partial bool CardTypeComboEnabled { get; set; } = true;
+    [ObservableProperty] public partial bool PlacementComboEnabled { get; set; } = true;
 
     [ObservableProperty] public partial bool DescriptionButtonEnabled { get; set; } = true;
 
@@ -76,8 +87,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         if (Instance is null)
             return;
         var path = Instance.PathInstance;
-        CardTypeIndex = Math.Clamp(States.Instance.CardType[path], 0, 5);
-        OnPropertyChanged(nameof(StarText));
+        RefreshCategory();
         ModsFolderVisible = Instance.Modable;
         LogoTag = States.Instance.LogoPath[path] ?? string.Empty;
         IsCustomLogo = States.Instance.IsLogoCustom[path];
@@ -214,58 +224,56 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         InstancePageHelper.OpenFolder(path);
     }
 
-    public async Task<bool> ApplyCardTypeAsync(int index)
+    /// <summary>同步归属选项与收藏状态，不触发修改。</summary>
+    private void RefreshCategory()
     {
-        if (Instance is null || index < 0)
-            return false;
-        var path = Instance.PathInstance;
-        var previous = Math.Clamp(States.Instance.CardType[path], 0, 5);
-        CardTypeComboEnabled = false;
+        if (Instance is null)
+            return;
+        _isSyncingPlacement = true;
         try
         {
-            if (index != (int)McInstanceCardType.Hidden)
+            PlacementOptions = InstancePlacementOption.All(_categories);
+            var current = _categories.GetPlacement(Instance);
+            SelectedPlacement = PlacementOptions.FirstOrDefault(option => option.Placement == current);
+        }
+        finally
+        {
+            _isSyncingPlacement = false;
+        }
+
+        OnPropertyChanged(nameof(StarText));
+    }
+
+    partial void OnSelectedPlacementChanged(InstancePlacementOption? value)
+    {
+        if (!_isSyncingPlacement && Instance is not null && value is not null)
+            _ = ApplyPlacementAsync(Instance, value.Placement);
+    }
+
+    private async Task ApplyPlacementAsync(McInstance instance, string placement)
+    {
+        if (placement == _categories.GetPlacement(instance))
+            return;
+        PlacementComboEnabled = false;
+        try
+        {
+            if (placement == InstancePlacement.Hidden && !await Dialog.ConfirmHideInstanceAsync())
             {
-                States.Instance.CardType[path] = index;
-                Instance.displayType = (McInstanceCardType)index;
-                InstanceList.mcInstanceListForceRefresh = true;
-                PageInstanceLeft.Current?.RefreshForInstanceChange();
-                RefreshInstanceList();
-                return true;
+                RefreshCategory();
+                return;
             }
-
-            if (!States.Hint.HideGameInstance)
-            {
-                var dialog = await DialogService.Instance.ShowAsync(
-                    new TextDialogRequest
-                    {
-                        Title = Lang.Text("Instance.Overall.Hide.ConfirmTitle"),
-                        Content = Lang.Text("Instance.Overall.Hide.ConfirmMessage"),
-                        Buttons = DialogButtons.OkCancel,
-                        IsWarn = true
-                    });
-                if (!dialog.IsConfirmed)
-                {
-                    CardTypeIndex = previous;
-                    return false;
-                }
-
-                States.Hint.HideGameInstance = true;
-            }
-
-            States.Instance.CardType[path] = (int)McInstanceCardType.Hidden;
-            InstanceList.mcInstanceListForceRefresh = true;
+            _categories.Execute(new MoveInstanceCommand(instance.PathInstance, placement));
+            ModsFolderVisible = instance.Modable;
             PageInstanceLeft.Current?.RefreshForInstanceChange();
-            RefreshInstanceList();
-            return true;
         }
         catch (Exception ex)
         {
             ReportError(ex);
-            return false;
+            RefreshCategory();
         }
         finally
         {
-            CardTypeComboEnabled = true;
+            PlacementComboEnabled = true;
         }
     }
 
@@ -427,12 +435,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
             return;
         try
         {
-            var instance = Instance;
-            States.Instance.Starred[instance.PathInstance] = !instance.IsStar;
-            ReloadInstance(instance.Name);
-            InstanceList.mcInstanceListForceRefresh = true;
-            RefreshInstanceList();
-            InstanceChanged?.Invoke();
+            _categories.Execute(new SetFavoriteCommand(Instance.PathInstance, !_categories.IsFavorite(Instance)));
         }
         catch (Exception ex)
         {

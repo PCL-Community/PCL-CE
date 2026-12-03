@@ -91,19 +91,20 @@
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"
                                        Text="{loc:Loc Instance.Overall.Category.Title}" />
-                            <ui:MyComboBox x:Name="ComboDisplayType"
-                                           Grid.Row="2"
+                            <ui:MyComboBox Grid.Row="2"
                                            Grid.Column="1"
                                            HorizontalAlignment="Stretch"
-                                           IsEnabled="{Binding CardTypeComboEnabled}">
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Option.Auto}"
-                                                   IsSelected="True" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Instance.Overall.Category.Hidden}"
-                                                   ToolTip.Tip="{loc:Loc Instance.Overall.Category.Hidden.ToolTip}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Instance.Overall.Category.Modable}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Instance.Overall.Category.Regular}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Instance.Overall.Category.LessUsed}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Instance.Overall.Category.AprilFools}" />
+                                           ItemsSource="{Binding PlacementOptions}"
+                                           DisplayMemberBinding="{Binding Title}"
+                                           SelectedItem="{Binding SelectedPlacement, Mode=TwoWay}"
+                                           IsEnabled="{Binding PlacementComboEnabled}">
+                                <ui:MyComboBox.Styles>
+                                    <Style Selector="ui|MyComboBoxItem"
+                                           x:DataType="vm:InstancePlacementOption">
+                                        <Setter Property="ToolTip.Tip"
+                                                Value="{Binding ToolTip}" />
+                                    </Style>
+                                </ui:MyComboBox.Styles>
                             </ui:MyComboBox>
                         </Grid>
                         <Grid Margin="0,15,0,7"

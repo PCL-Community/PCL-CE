@@ -1,166 +1,116 @@
 using PCL.Core.App;
-using PCL.Core.IO;
 
 namespace PCL;
 
 public static partial class InstanceList
 {
-    private static Dictionary<McInstanceCardType, List<McInstance>>? InitMcInstanceListWithCache(
-        string path)
+    /// <summary>任一实例缓存无效时返回 null 以完整重载。</summary>
+    private static List<McInstance>? LoadMcInstancesFromCache(string path)
     {
-        var results = new Dictionary<McInstanceCardType, List<McInstance>>();
-        try
+        var instances = new List<McInstance>();
+        foreach (var instanceFolder in EnumerateInstanceFolders(path))
         {
-            var cardCount = int.Parse(
-                Ini.Read(
-                    $"{path}PCL.ini",
-                    "CardCount",
-                    (-1).ToString()));
-            if (cardCount <= 0)
-                return null;
-
-            for (int i = 0, loopTo = cardCount - 1; i <= loopTo; i++)
+            McInstance? instance;
+            try
             {
-                var cardType =
-                    (McInstanceCardType)int.Parse(
-                        Ini.Read(
-                            $"{path}PCL.ini",
-                            $"CardKey{i + 1}",
-                            "0"));
-                var instanceList = new List<McInstance>();
-
-                foreach (var folder in Ini
-                             .Read(
-                                 $"{path}PCL.ini",
-                                 $"CardValue{i + 1}",
-                                 ":")
-                             .Split(":"))
-                {
-                    if (string.IsNullOrEmpty(folder))
-                        continue;
-
-                    var versionFolder =
-                        Path.Combine(path, "versions", folder) + Path.DirectorySeparatorChar;
-                    if (File.Exists($"{versionFolder}.pclignore"))
-                    {
-                        if (_isFirstMcInstanceListLoad)
-                        {
-                            LauncherCommon.Log($"[Minecraft] 清理残留的忽略项目：{versionFolder}");
-                            File.Delete($"{versionFolder}.pclignore");
-                        }
-                        else
-                        {
-                            LauncherCommon.Log($"[Minecraft] 跳过要求忽略的项目：{versionFolder}");
-                            continue;
-                        }
-                    }
-
-                    try
-                    {
-                        var instance = new McInstance(versionFolder);
-                        instanceList.Add(instance);
-                        var instanceCfg = States.Instance;
-                        instance.CustomDesc = instanceCfg.CustomInfo[instance.PathInstance];
-                        var hasCachedInfo = false;
-
-                        if (!instanceCfg.LogoPathConfig.IsDefault(instance.PathInstance))
-                            instance.Logo = instanceCfg.LogoPath[instance.PathInstance];
-
-                        if (!instanceCfg.ReleaseTimeConfig.IsDefault(instance.PathInstance))
-                            instance.releaseTime = DateTime.Parse(
-                                instanceCfg.ReleaseTime[instance.PathInstance]);
-
-                        if (!instanceCfg.StateConfig.IsDefault(instance.PathInstance))
-                            instance.state = (McInstanceState)instanceCfg
-                                .State[instance.PathInstance];
-
-                        instance.IsStar = instanceCfg
-                            .Starred[instance.PathInstance];
-                        instance.displayType = (McInstanceCardType)instanceCfg
-                            .CardType[instance.PathInstance];
-
-                        if (instance.state != McInstanceState.Error
-                            && !instanceCfg.VanillaVersionNameConfig
-                                .IsDefault(instance.PathInstance)
-                            && !instanceCfg.VanillaVersionConfig
-                                .IsDefault(instance.PathInstance))
-                        {
-                            var instanceInfo = new McInstanceInfo
-                            {
-                                Fabric = instanceCfg.FabricVersion[instance.PathInstance],
-                                LegacyFabric = instanceCfg
-                                    .LegacyFabricVersion[instance.PathInstance],
-                                Quilt = instanceCfg.QuiltVersion[instance.PathInstance],
-                                Forge = instanceCfg.ForgeVersion[instance.PathInstance],
-                                LabyMod = instanceCfg.LabyModVersion[instance.PathInstance],
-                                NeoForge = instanceCfg.NeoForgeVersion[instance.PathInstance],
-                                Cleanroom = instanceCfg.CleanroomVersion[instance.PathInstance],
-                                OptiFine = instanceCfg.OptiFineVersion[instance.PathInstance],
-                                HasLiteLoader = instanceCfg.HasLiteLoader[instance.PathInstance],
-                                VanillaName = instanceCfg.VanillaVersionName[instance.PathInstance],
-                                vanilla = new Version(
-                                    instanceCfg.VanillaVersion[instance.PathInstance])
-                            };
-                            instanceInfo.HasFabric = !string.IsNullOrEmpty(instanceInfo.Fabric);
-                            instanceInfo.HasLegacyFabric =
-                                !string.IsNullOrEmpty(instanceInfo.LegacyFabric);
-                            instanceInfo.HasQuilt = !string.IsNullOrEmpty(instanceInfo.Quilt);
-                            instanceInfo.HasForge = !string.IsNullOrEmpty(instanceInfo.Forge);
-                            instanceInfo.HasNeoForge = !string.IsNullOrEmpty(instanceInfo.NeoForge);
-                            instanceInfo.HasCleanroom =
-                                !string.IsNullOrEmpty(instanceInfo.Cleanroom);
-                            instanceInfo.HasOptiFine = !string.IsNullOrEmpty(instanceInfo.OptiFine);
-                            instance.Info = instanceInfo;
-                            hasCachedInfo = true;
-                        }
-
-                        if (instance.state == McInstanceState.Error)
-                        {
-                            // 重新获取实例错误信息。
-                            instance.state = McInstanceState.Original;
-                            instance.Check();
-                            if (instance.state == McInstanceState.Original)
-                            {
-                                LauncherCommon.Log(
-                                    $"[Minecraft] 实例 {instance.Name} 的错误状态已解除，重新加载缓存");
-                                return null;
-                            }
-                        }
-                        else
-                        {
-                            if (!hasCachedInfo)
-                            {
-                                LauncherCommon.Log($"[Minecraft] 实例 {instance.Name} 缺少缓存信息，重新加载");
-                                return null;
-                            }
-
-                            instance.MarkDescriptionLoaded();
-                        }
-
-                        if (string.IsNullOrEmpty(instance.Logo))
-                        {
-                            LauncherCommon.Log($"[Minecraft] 实例 {instance.Name} 未被加载");
-                            return null;
-                        }
-                    }
-
-                    catch (Exception ex)
-                    {
-                        LauncherCommon.Log(ex, $"读取实例加载缓存失败（{folder}）");
-                        return null;
-                    }
-                }
-
-                if (instanceList.Count != 0)
-                    results.Add(cardType, instanceList);
+                instance = RestoreFromCache(instanceFolder);
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(ex, $"读取实例加载缓存失败（{instanceFolder}）");
+                return null;
             }
 
-            return results;
+            if (instance is null)
+                return null;
+            instances.Add(instance);
         }
-        catch (Exception ex)
+
+        return instances.Count == 0 ? null : instances;
+    }
+
+    private static McInstance? RestoreFromCache(string instanceFolder)
+    {
+        var instance = new McInstance(instanceFolder);
+        var instanceCfg = States.Instance;
+        instance.CustomDesc = instanceCfg.CustomInfo[instance.PathInstance];
+        var hasCachedInfo = false;
+
+        if (!instanceCfg.LogoPathConfig.IsDefault(instance.PathInstance))
+            instance.Logo = instanceCfg.LogoPath[instance.PathInstance];
+
+        if (!instanceCfg.ReleaseTimeConfig.IsDefault(instance.PathInstance))
+            instance.releaseTime = DateTime.Parse(
+                instanceCfg.ReleaseTime[instance.PathInstance]);
+
+        if (!instanceCfg.StateConfig.IsDefault(instance.PathInstance))
+            instance.state = (McInstanceState)instanceCfg
+                .State[instance.PathInstance];
+
+        if (instance.state != McInstanceState.Error
+            && !instanceCfg.VanillaVersionNameConfig
+                .IsDefault(instance.PathInstance)
+            && !instanceCfg.VanillaVersionConfig
+                .IsDefault(instance.PathInstance))
         {
-            LauncherCommon.Log(ex, "读取实例缓存失败");
+            var instanceInfo = new McInstanceInfo
+            {
+                Fabric = instanceCfg.FabricVersion[instance.PathInstance],
+                LegacyFabric = instanceCfg
+                    .LegacyFabricVersion[instance.PathInstance],
+                Quilt = instanceCfg.QuiltVersion[instance.PathInstance],
+                Forge = instanceCfg.ForgeVersion[instance.PathInstance],
+                LabyMod = instanceCfg.LabyModVersion[instance.PathInstance],
+                NeoForge = instanceCfg.NeoForgeVersion[instance.PathInstance],
+                Cleanroom = instanceCfg.CleanroomVersion[instance.PathInstance],
+                OptiFine = instanceCfg.OptiFineVersion[instance.PathInstance],
+                HasLiteLoader = instanceCfg.HasLiteLoader[instance.PathInstance],
+                VanillaName = instanceCfg.VanillaVersionName[instance.PathInstance],
+                vanilla = new Version(
+                    instanceCfg.VanillaVersion[instance.PathInstance])
+            };
+            instanceInfo.HasFabric = !string.IsNullOrEmpty(instanceInfo.Fabric);
+            instanceInfo.HasLegacyFabric =
+                !string.IsNullOrEmpty(instanceInfo.LegacyFabric);
+            instanceInfo.HasQuilt = !string.IsNullOrEmpty(instanceInfo.Quilt);
+            instanceInfo.HasForge = !string.IsNullOrEmpty(instanceInfo.Forge);
+            instanceInfo.HasNeoForge = !string.IsNullOrEmpty(instanceInfo.NeoForge);
+            instanceInfo.HasCleanroom =
+                !string.IsNullOrEmpty(instanceInfo.Cleanroom);
+            instanceInfo.HasOptiFine = !string.IsNullOrEmpty(instanceInfo.OptiFine);
+            instance.Info = instanceInfo;
+            hasCachedInfo = true;
+        }
+
+        if (instance.state == McInstanceState.Error)
+        {
+            // 重新获取实例错误信息。
+            instance.state = McInstanceState.Original;
+            instance.Check();
+            if (instance.state == McInstanceState.Original)
+            {
+                LauncherCommon.Log(
+                    $"[Minecraft] 实例 {instance.Name} 的错误状态已解除，重新加载缓存");
+                return null;
+            }
+        }
+        else
+        {
+            if (!hasCachedInfo)
+            {
+                LauncherCommon.Log($"[Minecraft] 实例 {instance.Name} 缺少缓存信息，重新加载");
+                return null;
+            }
+
+            instance.MarkDescriptionLoaded();
+        }
+
+        if (string.IsNullOrEmpty(instance.Logo))
+        {
+            LauncherCommon.Log($"[Minecraft] 实例 {instance.Name} 未被加载");
             return null;
         }
+
+        return instance;
     }
 }

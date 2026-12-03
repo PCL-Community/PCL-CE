@@ -9,11 +9,46 @@
     <Grid>
         <Grid x:Name="PanAllBack"
               RowDefinitions="Auto,*">
-            <ui:MySearchBox x:Name="PanVerSearchBox"
-                            Grid.Row="0"
-                            Margin="25,15,25,12"
-                            IsVisible="{Binding IsSearchBoxVisible}"
-                            VerticalAlignment="Top" />
+            <Grid Grid.Row="0"
+                  Margin="25,15,25,12"
+                  ColumnDefinitions="*,Auto"
+                  IsVisible="{Binding IsSearchBoxVisible}">
+                <ui:MySearchBox x:Name="PanVerSearchBox"
+                                Grid.Column="0"
+                                VerticalAlignment="Top" />
+                <ui:MyCard Grid.Column="1"
+                           Margin="15,0,0,0"
+                           Height="40"
+                           CanSwap="False">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:MyComboBox Height="27"
+                                       MinWidth="100"
+                                       MaxWidth="160"
+                                       Margin="8,0,-1,0"
+                                       VerticalAlignment="Center"
+                                       ItemsSource="{Binding SortOptions}"
+                                       DisplayMemberBinding="{Binding Title}"
+                                       SelectedItem="{Binding SelectedSort, Mode=TwoWay}"
+                                       ToolTip.Tip="{loc:Loc Select.Instance.Sort.ToolTip}" />
+                        <ui:MyIconButton x:Name="BtnSortDirection"
+                                         Margin="4,8,0,8"
+                                         VerticalAlignment="Center"
+                                         LogoScale="1.1"
+                                         Command="{Binding ToggleSortDirectionCommand}" />
+                        <ui:MyIconButton x:Name="BtnShowEmptyCategories"
+                                         Margin="0,8,0,8"
+                                         VerticalAlignment="Center"
+                                         LogoScale="1.1"
+                                         Command="{Binding ToggleShowEmptyCategoriesCommand}" />
+                        <ui:MyIconButton Margin="0,8,5,8"
+                                         VerticalAlignment="Center"
+                                         LogoScale="1.1"
+                                         SvgIcon="lucide/folder-plus"
+                                         Command="{Binding CreateCategoryCommand}"
+                                         ToolTip.Tip="{loc:Loc Select.Instance.Category.New}" />
+                    </StackPanel>
+                </ui:MyCard>
+            </Grid>
             <ui:MyScrollViewer x:Name="PanBack"
                                Grid.Row="1"
                                IsVisible="{Binding IsBackVisible}"

@@ -149,8 +149,7 @@ public static partial class Comp
         }
 
         var compatible = InstanceList
-            .mcInstanceList.Values
-            .SelectMany(l => l)
+            .Instances
             .Where(v =>
                 v is not null
                 && files.Any(f => IsInstanceSuitableForFile(

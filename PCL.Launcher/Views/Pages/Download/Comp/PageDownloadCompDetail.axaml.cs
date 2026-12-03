@@ -696,8 +696,7 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
 
         return InstanceList
-            .mcInstanceList.Values
-            .SelectMany(instances => instances)
+            .Instances
             .FirstOrDefault(instance => IsFileSuitableForInstance(instance, file, allowedLoaders));
     }
 
@@ -738,8 +737,7 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
 
         var suitableFolders = InstanceList
-            .mcInstanceList.Values
-            .SelectMany(instances => instances)
+            .Instances
             .Where(instance => IsFileSuitableForInstance(instance, file, allowedLoaders))
             .Select(instance => new DirectoryInfo(Path.Combine(instance.PathIndie, subFolder)))
             .ToList();
@@ -804,11 +802,7 @@ public partial class PageDownloadCompDetail : MyPageRight
             var instances = new List<McInstance>();
             if (InstanceList.McMcInstanceSelected is { } current)
                 instances.Add(current);
-            instances.AddRange(
-                InstanceList
-                    .mcInstanceList.Values
-                    .SelectMany(list => list)
-                    .Where(instance => instance is not null));
+            instances.AddRange(InstanceList.Instances);
             var normalizedTarget = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir));
             foreach (var instance in instances.Distinct())
             {

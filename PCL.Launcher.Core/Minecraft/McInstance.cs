@@ -5,6 +5,7 @@ using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.Utils;
+using PCL.InstanceCategories;
 
 namespace PCL;
 
@@ -14,9 +15,6 @@ public class McInstance
     public string? CustomDesc;
 
     public bool IsLoaded;
-
-    /// <summary>是否为收藏的实例。</summary>
-    public bool IsStar;
 
     /// <summary>显示的实例图标。</summary>
     public string Logo = "";
@@ -29,9 +27,6 @@ public class McInstance
 
     /// <summary>运行时描述文本的生成逻辑。每次访问时按当前语言求值。</summary>
     private Func<string>? _runtimeDescFactory;
-
-    /// <summary>强制实例分类，0 为未启用，1 为隐藏，2 及以上为其他普通分类。</summary>
-    public McInstanceCardType displayType = McInstanceCardType.Auto;
 
     /// <summary>实例的发布时间。</summary>
     public DateTime releaseTime = new(1970, 1, 1, 15, 0, 0);
@@ -157,7 +152,7 @@ public class McInstance
                 || Info.HasLiteLoader
                 || Info.HasNeoForge
                 || Info.HasCleanroom
-                || displayType == McInstanceCardType.API; // #223
+                || StatesInstanceCategoryStore.ReadPlacement(PathInstance) == BuiltInInstanceGroup.Modable.Key;
         }
     }
 
@@ -985,10 +980,6 @@ public class McInstance
                 ClearRuntimeDesc();
             }
 
-            // 确定实例收藏状态
-            IsStar = States.Instance.Starred[PathInstance];
-            // 确定实例显示种类
-            displayType = (McInstanceCardType)States.Instance.CardType[PathInstance];
             // 写入缓存
             if (Directory.Exists(PathInstance))
             {
