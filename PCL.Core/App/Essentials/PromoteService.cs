@@ -22,7 +22,12 @@ public delegate string? PromoteOperationFunction(string? arg);
 /// <param name="name">提权操作名</param>
 [DependencyCollector<PromoteOperationFunction>("promote", AttributeTargets.Method)]
 [AttributeUsage(AttributeTargets.Method)]
-public sealed class PromoteOperationAttribute(string name) : Attribute;
+public sealed class PromoteOperationAttribute : Attribute
+{
+    public PromoteOperationAttribute(string name)
+    {
+    }
+}
 
 [LifecycleService(LifecycleState.BeforeLoading, Priority = -10)]
 [LifecycleScope("promote", "提权服务", false)]

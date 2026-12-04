@@ -79,14 +79,14 @@ public abstract class CommandArgument<TValue> : CommandArgument
             value = v;
             return true;
         }
-        value = default!;
         if (typeof(T) == typeof(string))
         {
-            Unsafe.As<T, string>(ref value) = ValueText;
-#pragma warning disable CS8762 // The analyzer sucks.
+            T result = default!;
+            Unsafe.As<T, string>(ref result) = ValueText;
+            value = result!;
             return true;
-#pragma warning restore CS8762
         }
+        value = default!;
         return false;
     }
 }

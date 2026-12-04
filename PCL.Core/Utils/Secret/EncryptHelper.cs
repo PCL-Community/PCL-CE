@@ -86,13 +86,10 @@ public static class EncryptHelper
         else
             try
             {
-#pragma warning disable CS0612,CS0618
-                // Type or member is obsolete
-                var decryptedData = AesCbcProvider.Instance.Decrypt(
+                // 旧版数据使用已废弃的 AES-CBC 格式，这里通过内部兼容实现解密
+                var decryptedData = LegacyAesCbc.Decrypt(
                     rawData,
-                    Encoding.UTF8.GetBytes(IdentifyOld.EncryptKey));
-#pragma warning restore CS0612,CS0618
-                // Type or member is obsolete
+                    Encoding.UTF8.GetBytes(LegacyIdentify.EncryptKey));
                 return Encoding.UTF8.GetString(decryptedData);
             }
             catch (Exception ex)

@@ -29,7 +29,12 @@ public class RpcException(string reason) : Exception
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Method)]
 [DependencyCollector<RpcFunction>("rpc-function", AttributeTargets.Method)]
 [DependencyCollector<string>("rpc-property", AttributeTargets.Property)]
-public sealed class RegisterRpc(string name) : Attribute;
+public sealed class RegisterRpc : Attribute
+{
+    public RegisterRpc(string name)
+    {
+    }
+}
 
 /// <summary>RPC 服务项</summary>
 [LifecycleService(LifecycleState.Loaded)]

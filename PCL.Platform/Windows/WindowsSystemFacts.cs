@@ -1,13 +1,13 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 using PCL.Core.Platform;
 using PCL.Core.Utils.OS;
 
 namespace PCL.Platform;
 
-[SuppressMessage("Interoperability", "CA1416:Validate platform compatibility")]
+[SupportedOSPlatform("windows")]
 public sealed class WindowsSystemFacts : ISystemFacts
 {
     private static readonly Lazy<WindowsDetails> LazyDetails = new(ReadDetails);

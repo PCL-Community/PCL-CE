@@ -1,6 +1,6 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Runtime.Versioning;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Platform;
@@ -11,7 +11,7 @@ namespace PCL.Core.Test.IO;
 [TestClass]
 [OSCondition(OperatingSystems.Linux)]
 [DoNotParallelize]
-[SuppressMessage("Interoperability", "CA1416:Validate platform compatibility")]
+[SupportedOSPlatform("linux")]
 public class RecycleBinTest
 {
     private readonly IRecycleBinService _bin = new ServiceCollection()

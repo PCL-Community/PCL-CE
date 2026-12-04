@@ -1,5 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Management;
+using System.Runtime.Versioning;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
 using PCL.Core.Utils.OS;
@@ -7,7 +7,7 @@ using PCL.Core.Utils.OS;
 namespace PCL.Platform;
 
 /// <summary>Windows 硬件信息采集实现。</summary>
-[SuppressMessage("Interoperability", "CA1416:Validate platform compatibility")]
+[SupportedOSPlatform("windows")]
 public sealed class WindowsHardwareInfo : IHardwareInfo
 {
     private readonly Lock _cpuLock = new();
