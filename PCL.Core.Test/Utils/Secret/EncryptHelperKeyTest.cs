@@ -140,24 +140,28 @@ public class EncryptHelperKeyTest
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public void MachineIdPreference_IsPersistedOnce()
+    public void MachineIdSource_IsPersistedOnce()
     {
         if (OperatingSystem.IsWindows()) return;
         var directory = Path.Combine(
             Path.GetTempPath(),
             $"PCLCE_MachineId_{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, "machine-id.preferred");
+        var path = Path.Combine(directory, "machine-id.source");
         try
         {
-            Assert.IsFalse(UnixKeyProtector.TryReadMachineId(path, out _));
-            Assert.IsTrue(UnixKeyProtector.TryPersistMachineId(path, "first"));
-            Assert.IsTrue(UnixKeyProtector.TryReadMachineId(path, out var read));
-            Assert.AreEqual("first", read);
+            Assert.IsFalse(UnixKeyProtector.TryReadMachineIdSource(path, out _));
+            Assert.AreEqual(
+                "Uuid",
+                UnixKeyProtector.ReadOrPersistMachineIdSource(path, "Uuid"));
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out var read));
+            Assert.AreEqual("Uuid", read);
 
-            Assert.IsFalse(UnixKeyProtector.TryPersistMachineId(path, "second"));
-            Assert.IsTrue(UnixKeyProtector.TryReadMachineId(path, out read));
-            Assert.AreEqual("first", read, "并发创建不应覆盖已有标识");
+            Assert.AreEqual(
+                "Uuid",
+                UnixKeyProtector.ReadOrPersistMachineIdSource(path, "Fallback"));
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out read));
+            Assert.AreEqual("Uuid", read, "并发创建不应覆盖已有来源");
         }
         finally
         {

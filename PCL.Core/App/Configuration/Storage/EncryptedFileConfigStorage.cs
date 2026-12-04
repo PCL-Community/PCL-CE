@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -61,8 +62,14 @@ public class EncryptedFileConfigStorage : ConfigStorage
                     strValue = EncryptHelper.SecretEncrypt(strValue);
                     return Source.Access(StorageAction.Set, ref key, ref strValue, argument);
                 }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    LogWrapper.Warn(ex, "Config", $"加密配置暂时无法写入，将稍后重试：{key}");
+                    return false;
+                }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
+                    LogWrapper.Error(ex, "Config", $"加密配置写入失败：{key}");
                     return false;
                 }
             }
@@ -77,6 +84,11 @@ public class EncryptedFileConfigStorage : ConfigStorage
                 try
                 {
                     decrypted = EncryptHelper.SecretDecrypt(raw);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    LogWrapper.Warn(ex, "Config", $"加密配置暂时无法读取，将稍后重试：{key}");
+                    return false;
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -112,7 +124,8 @@ public class EncryptedFileConfigStorage : ConfigStorage
 
         var keysToReset = new HashSet<string>(_encryptedKeys, StringComparer.Ordinal);
         if (key is string keyName) keysToReset.Add(keyName);
-        _TryRecover(ex, keysToReset, "配置无法解密，已备份并重置加密配置");
+        if (!_TryRecover(ex, keysToReset, "配置无法解密，已备份并重置加密配置"))
+            Volatile.Write(ref _keyRecoveryAttempted, 0);
     }
 
     private void _RecoverCurrentValueFailure<TKey>(Exception ex, TKey key)
@@ -125,13 +138,14 @@ public class EncryptedFileConfigStorage : ConfigStorage
 
         if (!_valueRecoveryAttempted.TryAdd(keyName, 0)) return;
 
-        _TryRecover(
-            ex,
-            [keyName],
-            $"配置解密后格式无效，已备份并重置当前配置项：{keyName}");
+        if (!_TryRecover(
+                ex,
+                [keyName],
+                $"配置解密后格式无效，已备份并重置当前配置项：{keyName}"))
+            _valueRecoveryAttempted.TryRemove(keyName, out _);
     }
 
-    private void _TryRecover(
+    private bool _TryRecover(
         Exception ex,
         IReadOnlyCollection<string> keys,
         string successMessage)
@@ -140,15 +154,20 @@ public class EncryptedFileConfigStorage : ConfigStorage
         {
             if (Source is FileConfigStorage storage
                 && storage.TryResetEncryptedConfig(keys, out var backupPath))
+            {
                 LogWrapper.Warn(
                     "Config",
                     $"{successMessage}（备份：{backupPath ?? storage.File.FilePath}）");
-            else
-                LogWrapper.Error(ex, "Config", "加密配置无法恢复，且无法重置对应配置项");
+                return true;
+            }
+
+            LogWrapper.Error(ex, "Config", "加密配置无法恢复，且无法重置对应配置项");
+            return false;
         }
         catch (Exception recoveryEx) when (recoveryEx is not OutOfMemoryException)
         {
             LogWrapper.Error(recoveryEx, "Config", "加密配置无法恢复，且重置对应配置项失败");
+            return false;
         }
     }
 }

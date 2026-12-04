@@ -22,6 +22,7 @@ public class FileConfigStorage : ConfigStorage
     private readonly ConcurrentDictionary<string, Action> _pendingWrites = new();
     private readonly TimeSpan _stopTimeout;
     private readonly Lock _writeGate = new();
+    private readonly Lock _ioGate = new();
     private readonly CancellationTokenSource _writeCts = new();
     private readonly Channel<byte> _writeSignal;
     private readonly Task _writerTask;
@@ -84,12 +85,15 @@ public class FileConfigStorage : ConfigStorage
     private void _Flush()
     {
         List<Exception>? failures = null;
-        lock (_writeGate)
+        lock (_ioGate)
         {
             var actions = new List<Action>();
-            foreach (var key in _pendingWrites.Keys)
-                if (_pendingWrites.TryRemove(key, out var action))
-                    actions.Add(action);
+            lock (_writeGate)
+            {
+                foreach (var key in _pendingWrites.Keys)
+                    if (_pendingWrites.TryRemove(key, out var action))
+                        actions.Add(action);
+            }
             if (actions.Count == 0) return;
 
             foreach (var action in actions)
@@ -142,8 +146,11 @@ public class FileConfigStorage : ConfigStorage
 
     private void _QueueWrite(string key, Action action)
     {
-        _pendingWrites[key] = action;
-        _writeSignal.Writer.TryWrite(0);
+        lock (_writeGate)
+        {
+            _pendingWrites[key] = action;
+            _writeSignal.Writer.TryWrite(0);
+        }
     }
 
     /// <summary>Backs up the file and removes selected keys after an unrecoverable value.</summary>
@@ -154,7 +161,7 @@ public class FileConfigStorage : ConfigStorage
         backupPath = null;
         if (keys.Count == 0) return false;
 
-        lock (_writeGate)
+        lock (_ioGate)
         {
             if (System.IO.File.Exists(File.FilePath))
             {
@@ -163,11 +170,13 @@ public class FileConfigStorage : ConfigStorage
                 System.IO.File.Copy(File.FilePath, backupPath);
             }
 
-            foreach (var key in keys)
+            lock (_writeGate)
             {
-                _pendingWrites.TryRemove(key, out _);
-                if (File.Exists(key)) File.Remove(key);
+                foreach (var key in keys) _pendingWrites.TryRemove(key, out _);
             }
+
+            foreach (var key in keys)
+                if (File.Exists(key)) File.Remove(key);
 
             File.Sync();
             return true;

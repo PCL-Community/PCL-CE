@@ -79,7 +79,8 @@ public static class EncryptHelper
                 var decryptedData = provider.Decrypt(encryptionData.Data, EncryptionKey);
                 return Encoding.UTF8.GetString(decryptedData);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (
+                ex is not IOException and not UnauthorizedAccessException)
             {
                 decryptError = ex;
             }
@@ -95,7 +96,8 @@ public static class EncryptHelper
                 // Type or member is obsolete
                 return Encoding.UTF8.GetString(decryptedData);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (
+                ex is not IOException and not UnauthorizedAccessException)
             {
                 decryptError = ex;
             }

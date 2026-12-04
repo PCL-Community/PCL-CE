@@ -122,6 +122,51 @@ public class FileConfigStorageTest
         }
     }
 
+    [TestMethod]
+    [DoNotParallelize] // 复用进程级静态的 EncryptHelper 密钥缓存
+    public void EncryptedStorage_TransientKeyAccess_DoesNotReset()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_ConfigTransient_{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "config.v1.json");
+        Directory.CreateDirectory(directory);
+        FileConfigStorage? source = null;
+        FileStream? keyLock = null;
+        EncryptHelper.OverrideKeyFile(Path.Combine(directory, "UserKey.bin"));
+        EncryptHelper.ResetKeyCache();
+        try
+        {
+            var initial = new JsonFileProvider(path);
+            initial.Set("SecretA", EncryptHelper.SecretEncrypt("secret-a"));
+            initial.Sync();
+
+            source = new FileConfigStorage(new JsonFileProvider(path));
+            var encrypted = new EncryptedFileConfigStorage(source, ["SecretA"]);
+
+            keyLock = new FileStream(
+                EncryptHelper.KeyFilePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.None);
+            EncryptHelper.ResetKeyCache(); // 强制重新读取被占用的密钥文件
+
+            Assert.IsFalse(encrypted.GetValue<string>("SecretA", out _));
+            Assert.IsTrue(source.File.Exists("SecretA"), "临时占用不应删除加密配置");
+            Assert.HasCount(
+                0,
+                Directory.GetFiles(directory, "config.v1.json.decrypt-failed-*"));
+        }
+        finally
+        {
+            keyLock?.Dispose();
+            source?.Stop();
+            EncryptHelper.ResetKeyCache();
+            EncryptHelper.OverrideKeyFile(null);
+            Directory.Delete(directory, true);
+        }
+    }
+
     private sealed class TestPayload
     {
         public int Value { get; set; }

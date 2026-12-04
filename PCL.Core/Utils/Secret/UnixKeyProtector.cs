@@ -14,14 +14,21 @@ namespace PCL.Core.Utils.Secret;
 /// <summary>
 /// 非 Windows 平台的密钥保护：以「机器标识 + 当前用户 + 应用常量」经 HKDF 派生 AES-GCM 密钥。
 /// macOS 优先使用 IOPlatformUUID；其他系统读取 machine-id；最后使用应用数据目录下持久化的随机标识。
-/// 首次确定的首选标识会持久化，避免来源可用性变化导致标识漂移。
+/// 首次确定的标识来源会持久化，避免来源可用性变化导致选择漂移。
 /// </summary>
 [UnsupportedOSPlatform("windows")]
 public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
 {
     private const int KeySize = 32;
     private const string FallbackMachineIdFileName = "machine-id";
-    private const string PreferredMachineIdFileName = "machine-id.preferred";
+    private const string MachineIdSourceFileName = "machine-id.source";
+
+    private enum MachineIdSource
+    {
+        Uuid,
+        MachineIdFile,
+        Fallback
+    }
 
     private static readonly byte[] _HkdfInfo = [.. "PCL CE UserKey v3"u8];
 
@@ -41,7 +48,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
 
     private readonly string? _legacyMachineIdOverride;
 
-    private readonly string? _preferredMachineIdFileOverride;
+    private readonly string? _machineIdSourceFileOverride;
 
     private int _requiresMigration;
 
@@ -62,12 +69,12 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         byte[] entropy,
         string? preferredMachineId,
         string? legacyMachineId,
-        string? preferredMachineIdFile)
+        string? machineIdSourceFile)
     {
         _entropy = entropy;
         _preferredMachineIdOverride = preferredMachineId;
         _legacyMachineIdOverride = legacyMachineId;
-        _preferredMachineIdFileOverride = preferredMachineIdFile;
+        _machineIdSourceFileOverride = machineIdSourceFile;
         _preferredMachineId = new Lazy<string>(_ResolvePreferredMachineId);
         _derivedKey = new Lazy<byte[]>(_DeriveKey);
     }
@@ -154,32 +161,84 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         if (!string.IsNullOrWhiteSpace(_preferredMachineIdOverride))
             return _preferredMachineIdOverride;
 
-        var path = _GetPreferredMachineIdFilePath();
-        if (path is not null && TryReadMachineId(path, out var persisted))
-            return persisted;
+        var path = _GetMachineIdSourceFilePath();
+        var source = default(MachineIdSource);
+        var hasSource = path is not null
+                        && TryReadMachineIdSource(path, out var sourceText)
+                        && _TryParseSource(sourceText, out source);
+        if (hasSource && TryResolveMachineIdSource(source, out var machineId))
+            return machineId;
 
-        var resolved = _ResolveLiveMachineId();
-        if (path is not null) TryPersistMachineId(path, resolved);
+        var (resolved, resolvedSource) = _ResolveLiveMachineId();
+        // 标记存在但对应来源暂时不可用时保留原标记，避免来源漂移被覆盖。
+        if (path is not null && !hasSource)
+            ReadOrPersistMachineIdSource(path, resolvedSource.ToString());
         return resolved;
     }
 
-    private string _ResolveLiveMachineId()
+    private (string MachineId, MachineIdSource Source) _ResolveLiveMachineId()
     {
         if (_ioPlatformUuid.Value is { Length: > 0 } uuid)
-            return uuid;
+            return (uuid, MachineIdSource.Uuid);
 
         foreach (var file in _MachineIdFiles)
             try
             {
                 var machineId = File.ReadAllText(file).Trim();
-                if (machineId.Length > 0) return machineId;
+                if (machineId.Length > 0) return (machineId, MachineIdSource.MachineIdFile);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Continue to the next identifier source.
             }
 
-        return _GetOrCreateFallbackMachineId();
+        return (_GetOrCreateFallbackMachineId(), MachineIdSource.Fallback);
+    }
+
+    private bool TryResolveMachineIdSource(MachineIdSource source, out string machineId)
+    {
+        machineId = string.Empty;
+        switch (source)
+        {
+            case MachineIdSource.Uuid:
+                if (_ioPlatformUuid.Value is not { Length: > 0 } uuid) return false;
+                machineId = uuid;
+                return true;
+            case MachineIdSource.MachineIdFile:
+                foreach (var file in _MachineIdFiles)
+                    try
+                    {
+                        var candidate = File.ReadAllText(file).Trim();
+                        if (candidate.Length == 0) continue;
+                        machineId = candidate;
+                        return true;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Continue to the next identifier source.
+                    }
+                return false;
+            case MachineIdSource.Fallback:
+                var path = _GetFallbackMachineIdFilePath();
+                if (path is not null && TryReadMachineId(path, out machineId)) return true;
+                try
+                {
+                    machineId = _GetOrCreateFallbackMachineId();
+                    return true;
+                }
+                catch (Exception ex) when (
+                    ex is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    return false;
+                }
+            default:
+                return false;
+        }
+    }
+
+    private static bool _TryParseSource(string text, out MachineIdSource source)
+    {
+        return Enum.TryParse(text, ignoreCase: true, out source) && Enum.IsDefined(source);
     }
 
     /// <summary>按优先级惰性枚举所有可用于解密的机器标识，已去重。</summary>
@@ -219,13 +278,13 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             yield return fallback;
     }
 
-    private string? _GetPreferredMachineIdFilePath()
+    private string? _GetMachineIdSourceFilePath()
     {
-        if (!string.IsNullOrEmpty(_preferredMachineIdFileOverride))
-            return _preferredMachineIdFileOverride;
+        if (!string.IsNullOrEmpty(_machineIdSourceFileOverride))
+            return _machineIdSourceFileOverride;
         return string.IsNullOrEmpty(Paths.SharedData)
             ? null
-            : Path.Combine(Paths.SharedData, PreferredMachineIdFileName);
+            : Path.Combine(Paths.SharedData, MachineIdSourceFileName);
     }
 
     private static string? _GetFallbackMachineIdFilePath()
@@ -235,7 +294,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             : Path.Combine(Paths.SharedData, FallbackMachineIdFileName);
     }
 
-    internal static bool TryReadMachineId(string path, out string machineId)
+    private static bool TryReadMachineId(string path, out string machineId)
     {
         machineId = string.Empty;
         try
@@ -253,7 +312,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
     }
 
     /// <summary>仅在文件不存在时写入；并发创建时保留已有内容。</summary>
-    internal static bool TryPersistMachineId(string path, string machineId)
+    private static bool TryPersistMachineId(string path, string machineId)
     {
         try
         {
@@ -280,6 +339,23 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             LogWrapper.Warn(ex, "Encryption", $"无法持久化机器标识：{path}");
             return false;
         }
+    }
+
+    internal static bool TryReadMachineIdSource(string path, out string source)
+    {
+        source = string.Empty;
+        if (!TryReadMachineId(path, out var text)) return false;
+        if (!_TryParseSource(text, out var parsed)) return false;
+        source = parsed.ToString();
+        return true;
+    }
+
+    /// <summary>读取已有来源标记；不存在时写入候选值。并发创建时返回已存在的值。</summary>
+    internal static string ReadOrPersistMachineIdSource(string path, string candidate)
+    {
+        if (TryReadMachineIdSource(path, out var existing)) return existing;
+        if (TryPersistMachineId(path, candidate)) return candidate;
+        return TryReadMachineIdSource(path, out existing) ? existing : candidate;
     }
 
     private static string _GetOrCreateFallbackMachineId()
