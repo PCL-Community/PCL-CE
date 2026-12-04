@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Navigation;
@@ -16,19 +18,9 @@ namespace PCL.Views.Pages.Select;
 /// </summary>
 public partial class PageSelectLeft : MyPageLeft, IRefreshable
 {
-    private const double DragThreshold = 8d;
-
-    private static readonly DataFormat<GameFolders.McFolder> FolderFormat =
-        DataFormat.CreateInProcessFormat<GameFolders.McFolder>("pcl/select/mcfolder");
-
     private readonly List<(GameFolders.McFolder Folder, MyListItem Item)> _rows = [];
-    private GameFolders.McFolder? _dragFolder;
-    private Point _dragOrigin;
-
-    private PointerPressedEventArgs? _dragTrigger;
 
     private bool _isBuilding;
-    private bool _isDragging;
     private bool _refreshed;
 
     public PageSelectLeft()
@@ -38,7 +30,12 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
         DataContext = ViewModel;
         GameFolders.McFolderListLoader.PreviewFinish += _ => Dispatcher.UIThread.Post(RefreshList);
         AttachedToVisualTree += (_, _) => RefreshOnNavigate();
-        DetachedFromVisualTree += (_, _) => _refreshed = false;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _refreshed = false;
+            EndDrag(false);
+        };
+        InitializeDrag();
     }
 
     public PageSelectLeftViewModel ViewModel { get; } = new();
@@ -87,6 +84,7 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
                 return;
 
             rebuilt = true;
+            EndDrag(false);
             _isBuilding = true;
             PanList.Children.Clear();
             _rows.Clear();
@@ -148,6 +146,7 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
             Title = folder.DisplayName,
             Info = folder.Location,
             Height = 40,
+            Opacity = folder.Equals(_returningFolder) ? DraggedRowOpacity : 1d,
             Tag = folder
         };
         LocalizedText.TryBind(item, "Title", () => folder.DisplayName);
@@ -277,110 +276,229 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
 
     #region 拖拽排序
 
+    private const double DragThreshold = 6d;
+    private const double DraggedRowOpacity = 0.35d;
+    private const int ReturnDuration = 220;
+
+    private MyListItem? _pressItem;
+    private GameFolders.McFolder? _pressFolder;
+    private Point _pressOrigin;
+    private DragSession? _drag;
+    private GameFolders.McFolder? _returningFolder;
+
+    private void InitializeDrag()
+    {
+        DragGhost.PlacementTarget = PanScroll;
+        AddHandler(PointerMovedEvent, OnDragPointerMoved, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, OnDragPointerReleased, handledEventsToo: true);
+        PanScroll.PointerCaptureLost += (_, _) => EndDrag(false);
+        PanScroll.ScrollChanged += (_, _) =>
+        {
+            if (_drag is { } drag)
+                UpdateDropTarget(drag);
+        };
+    }
+
     private void AttachDragHandlers(MyListItem item, GameFolders.McFolder folder)
     {
-        item.PointerPressed += (_, e) => OnItemPointerPressed(item, folder, e);
-        item.PointerMoved += (_, e) => OnItemPointerMoved(item, e);
-        item.PointerReleased += (_, _) => ResetDrag();
-        DragDrop.SetAllowDrop(item, true);
-        DragDrop.AddDragEnterHandler(item, (sender, _) => ((Control)sender!).Opacity = 0.7d);
-        DragDrop.AddDragLeaveHandler(item, (sender, _) => ((Control)sender!).Opacity = 1d);
-        DragDrop.AddDragOverHandler(
-            item,
-            (_, e) =>
-            {
-                e.DragEffects = e.DataTransfer.Contains(FolderFormat)
-                    ? DragDropEffects.Move
-                    : DragDropEffects.None;
-                e.Handled = true;
-            });
-        DragDrop.AddDropHandler(item, OnItemDrop);
-    }
-
-    private void OnItemPointerPressed(
-        MyListItem item,
-        GameFolders.McFolder folder,
-        PointerPressedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(item).Properties.IsLeftButtonPressed)
-            return;
-        _dragTrigger = e;
-        _dragFolder = folder;
-        _dragOrigin = e.GetPosition(item);
-    }
-
-    private async void OnItemPointerMoved(MyListItem item, PointerEventArgs e)
-    {
-        if (_isDragging || _dragTrigger is null || _dragFolder is null)
-            return;
-        if (!e.GetCurrentPoint(item).Properties.IsLeftButtonPressed)
+        item.PointerPressed += (_, e) =>
         {
-            ResetDrag();
-            return;
-        }
-
-        var delta = e.GetPosition(item) - _dragOrigin;
-        if (Math.Abs(delta.X) < DragThreshold && Math.Abs(delta.Y) < DragThreshold)
-            return;
-
-        var trigger = _dragTrigger;
-        var folder = _dragFolder;
-        _isDragging = true;
-        try
-        {
-            using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.Create(FolderFormat, folder));
-            await DragDrop.DoDragDropAsync(trigger, transfer, DragDropEffects.Move);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(
-                ex,
-                Lang.Text("Select.Folder.Error.DragDrop"),
-                LauncherLogLevel.Feedback,
-                userSummary: Lang.Text("Select.Folder.Error.DragDrop"));
-        }
-        finally
-        {
-            _isDragging = false;
-            ResetDrag();
-            item.Opacity = 1d;
-        }
-    }
-
-    private void ResetDrag()
-    {
-        _dragTrigger = null;
-        _dragFolder = null;
-        _isDragging = false;
-    }
-
-    private void OnItemDrop(object? sender, DragEventArgs e)
-    {
-        try
-        {
-            var target = (MyListItem)sender!;
-            target.Opacity = 1d;
-
-            var sourceFolder = e.DataTransfer.TryGetValue(FolderFormat);
-            if (sourceFolder is null)
+            var point = e.GetCurrentPoint(item);
+            if (_drag is not null
+                || _returningFolder is not null
+                || e.Pointer.Type == PointerType.Touch
+                || !point.Properties.IsLeftButtonPressed
+                || (e.Source as Visual)?.FindAncestorOfType<MyIconButton>(true) is not null)
                 return;
-            if (target.Tag is not GameFolders.McFolder targetFolder)
-                return;
-            PageSelectLeftViewModel.ReorderFolders(sourceFolder, targetFolder);
-        }
-        catch (Exception ex)
+            (_pressItem, _pressFolder, _pressOrigin) = (item, folder, point.Position);
+        };
+    }
+
+    private void OnDragPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_drag is { } drag)
         {
-            LauncherCommon.Log(
-                ex,
-                Lang.Text("Select.Folder.Error.DragDrop"),
-                LauncherLogLevel.Feedback,
-                userSummary: Lang.Text("Select.Folder.Error.DragDrop"));
-        }
-        finally
-        {
+            drag.Position = e.GetPosition(PanScroll);
+            MoveGhost(drag.Position - drag.GrabOffset);
+            UpdateDropTarget(drag);
             e.Handled = true;
+            return;
         }
+
+        if (_pressItem is not { } item || _pressFolder is not { } folder)
+            return;
+        var point = e.GetCurrentPoint(item);
+        if (!point.Properties.IsLeftButtonPressed)
+            ClearPress();
+        else if (Math.Abs(point.Position.X - _pressOrigin.X) >= DragThreshold
+                 || Math.Abs(point.Position.Y - _pressOrigin.Y) >= DragThreshold)
+            BeginDrag(item, folder, e);
+    }
+
+    private void OnDragPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        ClearPress();
+        if (_drag is null)
+            return;
+        e.Handled = true;
+        EndDrag(true);
+    }
+
+    private void BeginDrag(MyListItem item, GameFolders.McFolder folder, PointerEventArgs e)
+    {
+        ClearPress();
+        var size = item.Bounds.Size;
+        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1d;
+        var snapshot = new RenderTargetBitmap(
+            new PixelSize(
+                Math.Max(1, (int)Math.Ceiling(size.Width * scaling)),
+                Math.Max(1, (int)Math.Ceiling(size.Height * scaling))),
+            new Vector(96d * scaling, 96d * scaling));
+        snapshot.Render(item);
+        DragGhostImage.Source = snapshot;
+        DragGhostImage.Width = size.Width;
+        DragGhostImage.Height = size.Height;
+
+        var position = e.GetPosition(PanScroll);
+        _drag = new DragSession(
+            item,
+            folder,
+            e.Pointer,
+            snapshot,
+            position - (item.TranslatePoint(default, PanScroll) ?? default))
+        {
+            Position = position
+        };
+        item.Opacity = DraggedRowOpacity;
+        MoveGhost(position - _drag.GrabOffset);
+        DragGhost.IsOpen = true;
+        e.Pointer.Capture(PanScroll);
+        UpdateDropTarget(_drag);
+    }
+
+    private void MoveGhost(Point rowOrigin)
+    {
+        DragGhost.HorizontalOffset = rowOrigin.X;
+        DragGhost.VerticalOffset = rowOrigin.Y;
+    }
+
+    private void UpdateDropTarget(DragSession drag)
+    {
+        drag.Target = HitTestDropTarget(drag);
+        DropIndicator.IsVisible = drag.Target is not null;
+        if (drag.Target is not { } target)
+            return;
+        var row = target.Item.Bounds;
+        DropIndicator.Width = row.Width;
+        Canvas.SetLeft(DropIndicator, row.X);
+        Canvas.SetTop(
+            DropIndicator,
+            (target.After ? row.Bottom : row.Top) - DropIndicator.Height / 2d);
+    }
+
+    private DropTarget? HitTestDropTarget(DragSession drag)
+    {
+        if (!new Rect(PanScroll.Bounds.Size).Contains(drag.Position)
+            || PanScroll.TranslatePoint(drag.Position, PanList) is not { } point)
+            return null;
+        foreach (var (folder, item) in _rows)
+        {
+            var bounds = item.Bounds;
+            if (point.Y >= bounds.Top && point.Y < bounds.Bottom)
+                return item == drag.Item
+                    ? null
+                    : new DropTarget(folder, item, point.Y >= bounds.Center.Y);
+        }
+
+        return null;
+    }
+
+    private void EndDrag(bool commit)
+    {
+        ClearPress();
+        if (_drag is not { } drag)
+            return;
+        _drag = null;
+        DropIndicator.IsVisible = false;
+        if (drag.Pointer.Captured == PanScroll)
+            drag.Pointer.Capture(null);
+
+        if (commit && drag.Target is { } target)
+            try
+            {
+                if (PageSelectLeftViewModel.InsertFolder(drag.Folder, target.Folder, target.After))
+                    MoveRow(drag.Item, target.Item, target.After);
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(
+                    ex,
+                    Lang.Text("Select.Folder.Error.DragDrop"),
+                    LauncherLogLevel.Feedback,
+                    userSummary: Lang.Text("Select.Folder.Error.DragDrop"));
+            }
+
+        PanList.UpdateLayout();
+        var from = drag.Position - drag.GrabOffset;
+        var to = drag.Item.TranslatePoint(default, PanScroll) ?? from;
+        var progress = 0d;
+        _returningFolder = drag.Folder;
+        AnimationService.Run(
+            new List<IAnimation>
+            {
+                new DoubleAnimation(
+                    delta => MoveGhost(from + (to - from) * (progress += delta)),
+                    1d,
+                    ReturnDuration,
+                    ease: new FluentEaseOut()),
+                new ActionAnimation(
+                    () =>
+                    {
+                        DragGhost.IsOpen = false;
+                        DragGhostImage.Source = null;
+                        drag.Snapshot.Dispose();
+                        _returningFolder = null;
+                        drag.Item.Opacity = 1d;
+                        foreach (var (_, item) in _rows)
+                            item.Opacity = 1d;
+                    },
+                    true)
+            },
+            "PageSelectLeft DragReturn");
+    }
+
+    private void ClearPress()
+    {
+        _pressItem = null;
+        _pressFolder = null;
+    }
+
+    private void MoveRow(MyListItem source, MyListItem target, bool after)
+    {
+        var index = _rows.FindIndex(row => row.Item == source);
+        if (index < 0 || !PanList.Children.Contains(target))
+            return;
+        var row = _rows[index];
+        _rows.RemoveAt(index);
+        _rows.Insert(_rows.FindIndex(r => r.Item == target) + (after ? 1 : 0), row);
+        PanList.Children.Remove(source);
+        PanList.Children.Insert(PanList.Children.IndexOf(target) + (after ? 1 : 0), source);
+    }
+
+    private readonly record struct DropTarget(
+        GameFolders.McFolder Folder,
+        MyListItem Item,
+        bool After);
+
+    private sealed record DragSession(
+        MyListItem Item,
+        GameFolders.McFolder Folder,
+        IPointer Pointer,
+        RenderTargetBitmap Snapshot,
+        Vector GrabOffset)
+    {
+        public Point Position { get; set; }
+        public DropTarget? Target { get; set; }
     }
 
     #endregion

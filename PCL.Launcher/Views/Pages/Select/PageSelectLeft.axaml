@@ -12,7 +12,48 @@
                            HorizontalAlignment="Left"
                            VerticalScrollBarVisibility="Auto"
                            HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="PanList" />
+            <Panel>
+                <StackPanel x:Name="PanList" />
+                <Canvas IsHitTestVisible="False">
+                    <Grid x:Name="DropIndicator"
+                          Height="10"
+                          ColumnDefinitions="Auto,*"
+                          IsVisible="False">
+                        <Path Width="6"
+                              Height="10"
+                              Data="M 1,1 L 5,5 L 1,9"
+                              Stroke="{DynamicResource ColorBrush3}"
+                              StrokeThickness="2"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round" />
+                        <Border Grid.Column="1"
+                                Height="2"
+                                Margin="0,0,2,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource ColorBrush3}"
+                                CornerRadius="1" />
+                    </Grid>
+                </Canvas>
+            </Panel>
         </ui:MyScrollViewer>
+        <Popup x:Name="DragGhost"
+               Placement="AnchorAndGravity"
+               PlacementAnchor="TopLeft"
+               PlacementGravity="BottomRight"
+               PlacementConstraintAdjustment="None"
+               WindowManagerAddShadowHint="False"
+               IsHitTestVisible="False">
+            <Border Margin="16"
+                    CornerRadius="6"
+                    Opacity="0.92"
+                    Background="{DynamicResource ColorBrushWhite}"
+                    BoxShadow="0 4 16 0 #40000000">
+                <Border CornerRadius="6"
+                        ClipToBounds="True">
+                    <Image x:Name="DragGhostImage"
+                           Stretch="Fill" />
+                </Border>
+            </Border>
+        </Popup>
     </Grid>
 </ui:MyPageLeft>
