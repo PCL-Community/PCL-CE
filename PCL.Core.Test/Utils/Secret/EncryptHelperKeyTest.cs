@@ -142,6 +142,7 @@ public class EncryptHelperKeyTest
     [OSCondition(OperatingSystems.Linux)]
     public void UnixKeyProtector_PinnedSourceUnavailable_ThrowsRetryable()
     {
+        if (OperatingSystem.IsWindows()) return;
         var directory = Path.Combine(
             Path.GetTempPath(),
             $"PCLCE_Pinned_{Guid.NewGuid():N}");
