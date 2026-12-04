@@ -124,6 +124,51 @@ public class FileConfigStorageTest
 
     [TestMethod]
     [DoNotParallelize] // 复用进程级静态的 EncryptHelper 密钥缓存
+    public void EncryptedStorage_MalformedCiphertext_OnlyResetsCurrentKey()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_ConfigCipher_{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "config.v1.json");
+        Directory.CreateDirectory(directory);
+        FileConfigStorage? source = null;
+        EncryptHelper.OverrideKeyFile(Path.Combine(directory, "UserKey.bin"));
+        EncryptHelper.ResetKeyCache();
+        try
+        {
+            // 带合法 magic 但长度不足的截断信封
+            var truncated = Convert.ToBase64String(
+                [0x45, 0x4E, 0x43, 0x21, 0, 0, 0, 0, 0, 0, 0, 100]);
+            var initial = new JsonFileProvider(path);
+            initial.Set("SecretA", "not-base64!!!");
+            initial.Set("SecretB", truncated);
+            initial.Set("SecretC", EncryptHelper.SecretEncrypt("ok-c"));
+            initial.Sync();
+
+            source = new FileConfigStorage(new JsonFileProvider(path));
+            var encrypted = new EncryptedFileConfigStorage(
+                source,
+                ["SecretA", "SecretB", "SecretC"]);
+
+            Assert.IsFalse(encrypted.GetValue<string>("SecretA", out _));
+            Assert.IsFalse(encrypted.GetValue<string>("SecretB", out _));
+            Assert.IsTrue(encrypted.GetValue<string>("SecretC", out var secretC));
+            Assert.AreEqual("ok-c", secretC);
+            Assert.IsFalse(source.File.Exists("SecretA"));
+            Assert.IsFalse(source.File.Exists("SecretB"));
+            Assert.IsTrue(source.File.Exists("SecretC"));
+        }
+        finally
+        {
+            source?.Stop();
+            EncryptHelper.ResetKeyCache();
+            EncryptHelper.OverrideKeyFile(null);
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [DoNotParallelize] // 复用进程级静态的 EncryptHelper 密钥缓存
     public void EncryptedStorage_TransientKeyAccess_DoesNotReset()
     {
         var directory = Path.Combine(

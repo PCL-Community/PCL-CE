@@ -35,12 +35,15 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
     private static readonly string[] _MachineIdFiles =
         ["/etc/machine-id", "/var/lib/dbus/machine-id"];
 
-    private readonly Lazy<byte[]> _derivedKey;
+    private readonly Lock _cacheGate = new();
 
-    private readonly Lazy<string> _preferredMachineId;
+    private string? _cachedPreferredMachineId;
 
-    private readonly Lazy<string?> _ioPlatformUuid = new(
-        () => MacOsMachineId.TryGetIoPlatformUuid(out var uuid) ? uuid : null);
+    private byte[]? _cachedDerivedKey;
+
+    private string? _cachedIoPlatformUuid;
+
+    private bool _pinnedSourceUnavailable;
 
     private readonly byte[] _entropy;
 
@@ -75,8 +78,6 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         _preferredMachineIdOverride = preferredMachineId;
         _legacyMachineIdOverride = legacyMachineId;
         _machineIdSourceFileOverride = machineIdSourceFile;
-        _preferredMachineId = new Lazy<string>(_ResolvePreferredMachineId);
-        _derivedKey = new Lazy<byte[]>(_DeriveKey);
     }
 
     public uint Version => 3;
@@ -89,7 +90,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
     {
         try
         {
-            var key = _derivedKey.Value;
+            var key = _GetDerivedKey();
             var blob = AesGcmProvider.Instance.Encrypt(rawKey, key);
             var roundTrip = AesGcmProvider.Instance.Decrypt(blob, key);
             storeData = EncryptHelper.EncryptionData.ToBytes(
@@ -102,7 +103,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             if (success) Volatile.Write(ref _requiresMigration, 0);
             return success;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not IOException)
         {
             LogWrapper.Warn(ex, "Encryption", "AES-GCM 自检失败，本机可能无法保存用户密钥");
             storeData = [];
@@ -120,34 +121,80 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
                 _ => throw new NotSupportedException($"Unsupported key version: {version}")
             };
 
-        var preferred = _preferredMachineId.Value;
         CryptographicException? preferredError = null;
-        foreach (var machineId in _EnumerateMachineIds())
+        var preferred = string.Empty;
+        if (_TryGetPreferred(out preferred, out var preferredKey))
         {
-            var isPreferred = string.Equals(machineId, preferred, StringComparison.Ordinal);
-            var key = isPreferred ? _derivedKey.Value : _DeriveKey(machineId);
             try
             {
-                var rawKey = AesGcmProvider.Instance.Decrypt(data, key);
-                if (!isPreferred) Volatile.Write(ref _requiresMigration, 1);
-                return rawKey;
+                return AesGcmProvider.Instance.Decrypt(data, preferredKey);
             }
             catch (CryptographicException ex)
             {
-                if (isPreferred) preferredError = ex;
-            }
-            finally
-            {
-                if (!isPreferred) CryptographicOperations.ZeroMemory(key);
+                preferredError = ex;
             }
         }
 
+        foreach (var machineId in _EnumerateMachineIds(preferred))
+        {
+            var key = _DeriveKey(machineId);
+            try
+            {
+                var rawKey = AesGcmProvider.Instance.Decrypt(data, key);
+                Volatile.Write(ref _requiresMigration, 1);
+                return rawKey;
+            }
+            catch (CryptographicException)
+            {
+                // Try the next identifier.
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(key);
+            }
+        }
+
+        if (_pinnedSourceUnavailable)
+            throw new IOException("已固定的机器标识来源暂时不可用，无法解密用户密钥");
         throw preferredError ?? new CryptographicException("无法使用任何已知机器标识解密用户密钥");
     }
 
-    private byte[] _DeriveKey()
+    private bool _TryGetPreferred(out string machineId, out byte[] key)
     {
-        return _DeriveKey(_preferredMachineId.Value);
+        lock (_cacheGate)
+        {
+            try
+            {
+                machineId = _cachedPreferredMachineId ??= _ResolvePreferredMachineId();
+                key = _cachedDerivedKey ??= _DeriveKey(machineId);
+                return true;
+            }
+            catch (IOException)
+            {
+                machineId = string.Empty;
+                key = [];
+                return false;
+            }
+        }
+    }
+
+    private byte[] _GetDerivedKey()
+    {
+        lock (_cacheGate)
+        {
+            if (_cachedDerivedKey is not null) return _cachedDerivedKey;
+            var machineId = _cachedPreferredMachineId ??= _ResolvePreferredMachineId();
+            return _cachedDerivedKey = _DeriveKey(machineId);
+        }
+    }
+
+    private string? _GetIoPlatformUuid()
+    {
+        if (_cachedIoPlatformUuid is not null) return _cachedIoPlatformUuid;
+        if (!MacOsMachineId.TryGetIoPlatformUuid(out var uuid)
+            || string.IsNullOrEmpty(uuid))
+            return null;
+        return _cachedIoPlatformUuid = uuid;
     }
 
     private byte[] _DeriveKey(string machineId)
@@ -166,19 +213,28 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         var hasSource = path is not null
                         && TryReadMachineIdSource(path, out var sourceText)
                         && _TryParseSource(sourceText, out source);
-        if (hasSource && TryResolveMachineIdSource(source, out var machineId))
-            return machineId;
+        if (hasSource)
+        {
+            if (TryResolveMachineIdSource(source, out var machineId))
+            {
+                _pinnedSourceUnavailable = false;
+                return machineId;
+            }
+
+            // 已固定的来源暂时不可用时保留标记并抛可重试异常，绝不静默改用其它标识。
+            _pinnedSourceUnavailable = true;
+            throw new IOException($"已固定的机器标识来源暂时不可用：{source}");
+        }
 
         var (resolved, resolvedSource) = _ResolveLiveMachineId();
-        // 标记存在但对应来源暂时不可用时保留原标记，避免来源漂移被覆盖。
-        if (path is not null && !hasSource)
+        if (path is not null)
             ReadOrPersistMachineIdSource(path, resolvedSource.ToString());
         return resolved;
     }
 
     private (string MachineId, MachineIdSource Source) _ResolveLiveMachineId()
     {
-        if (_ioPlatformUuid.Value is { Length: > 0 } uuid)
+        if (_GetIoPlatformUuid() is { Length: > 0 } uuid)
             return (uuid, MachineIdSource.Uuid);
 
         foreach (var file in _MachineIdFiles)
@@ -201,7 +257,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         switch (source)
         {
             case MachineIdSource.Uuid:
-                if (_ioPlatformUuid.Value is not { Length: > 0 } uuid) return false;
+                if (_GetIoPlatformUuid() is not { Length: > 0 } uuid) return false;
                 machineId = uuid;
                 return true;
             case MachineIdSource.MachineIdFile:
@@ -242,17 +298,16 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
     }
 
     /// <summary>按优先级惰性枚举所有可用于解密的机器标识，已去重。</summary>
-    private IEnumerable<string> _EnumerateMachineIds()
+    private IEnumerable<string> _EnumerateMachineIds(string? preferred)
     {
-        var preferred = _preferredMachineId.Value;
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        if (seen.Add(preferred)) yield return preferred;
+        if (!string.IsNullOrEmpty(preferred) && seen.Add(preferred)) yield return preferred;
 
         if (!string.IsNullOrWhiteSpace(_legacyMachineIdOverride)
             && seen.Add(_legacyMachineIdOverride))
             yield return _legacyMachineIdOverride;
 
-        if (_ioPlatformUuid.Value is { Length: > 0 } uuid && seen.Add(uuid))
+        if (_GetIoPlatformUuid() is { Length: > 0 } uuid && seen.Add(uuid))
             yield return uuid;
 
         foreach (var file in _MachineIdFiles)

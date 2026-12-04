@@ -90,6 +90,11 @@ public class EncryptedFileConfigStorage : ConfigStorage
                     LogWrapper.Warn(ex, "Config", $"加密配置暂时无法读取，将稍后重试：{key}");
                     return false;
                 }
+                catch (SecretDecryptException ex) when (!ex.IsKeyRelated)
+                {
+                    _RecoverCurrentValueFailure(ex, key);
+                    return false;
+                }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     _RecoverKeyFailure(ex, key);

@@ -139,6 +139,33 @@ public class EncryptHelperKeyTest
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public void UnixKeyProtector_PinnedSourceUnavailable_ThrowsRetryable()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_Pinned_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var sourceFile = Path.Combine(directory, "machine-id.source");
+        File.WriteAllText(sourceFile, "Uuid"); // Linux 上不存在 IOPlatformUUID
+        try
+        {
+            var protector = new UnixKeyProtector(
+                Entropy,
+                null,
+                null,
+                sourceFile);
+            Assert.ThrowsExactly<IOException>(
+                () => protector.Unprotect(3, new byte[32]));
+            Assert.AreEqual("Uuid", File.ReadAllText(sourceFile), "固定来源不应被覆盖");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public void MachineIdSource_IsPersistedOnce()
     {
