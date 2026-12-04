@@ -27,6 +27,5 @@
 
     <PropertyGroup Condition="'$(Configuration)' == 'CI'">
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-        <WarningsNotAsErrors>$(WarningsNotAsErrors);AVLN3001</WarningsNotAsErrors>
     </PropertyGroup>
 </Project>
