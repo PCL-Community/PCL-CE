@@ -38,7 +38,7 @@ public static class EncryptHelper
     private static (IEncryptionProvider Provider, uint Version) _SelectBestEncryption()
     {
         var aesHardwareSupport = Aes.IsSupported
-                                 || System.Runtime.Intrinsics.Arm.Aes.IsSupported;
+            || System.Runtime.Intrinsics.Arm.Aes.IsSupported;
         if (aesHardwareSupport && AesGcmProvider.Instance.IsSupported)
             return (AesGcmProvider.Instance, 2);
         if (ChaCha20Poly1305Provider.Instance.IsSupported)
@@ -161,7 +161,7 @@ public static class EncryptHelper
             try
             {
                 return data.Length >= 12
-                       && BinaryPrimitives.ReadUInt32BigEndian(data[..4]) == MagicNumber;
+                    && BinaryPrimitives.ReadUInt32BigEndian(data[..4]) == MagicNumber;
             }
             catch
             {

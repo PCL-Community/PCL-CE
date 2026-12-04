@@ -77,8 +77,8 @@ public sealed partial class ConfigService
         var result = TryGetConfigItem<TValue>(key, out var item);
         if (!result) throw new KeyNotFoundException($"Config key not found: '{key}'");
         return item
-               ?? throw new InvalidCastException(
-                   $"Type of '{key}' is incompatible with {typeof(TValue).FullName}");
+            ?? throw new InvalidCastException(
+                $"Type of '{key}' is incompatible with {typeof(TValue).FullName}");
     }
 
     /// <summary>按键设置配置值，自动处理类型匹配。若键不存在则静默失败。</summary>

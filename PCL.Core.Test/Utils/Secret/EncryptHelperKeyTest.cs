@@ -114,7 +114,53 @@ public class EncryptHelperKeyTest
     public void MacOsPlatformUuid_IsAvailable()
     {
         Assert.IsTrue(MacOsMachineId.TryGetIoPlatformUuid(out var uuid));
-        Assert.IsTrue(Guid.TryParse(uuid, out _));
+        Assert.IsFalse(string.IsNullOrWhiteSpace(uuid));
+        Assert.IsTrue(MacOsMachineId.TryGetIoPlatformUuid(out var again));
+        Assert.AreEqual(uuid, again);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public void UnixKeyProtector_TriesAllMachineIds()
+    {
+        var rawKey = RandomKey();
+        var original = new UnixKeyProtector(Entropy, "platform-uuid", null);
+        Assert.IsTrue(original.TryProtect(rawKey, out var protectedKey));
+        var data = EncryptHelper.EncryptionData.FromBytes(protectedKey);
+
+        var current = new UnixKeyProtector(
+            Entropy,
+            "legacy-machine-id",
+            "platform-uuid");
+        Assert.AreSequenceEqual(rawKey, current.Unprotect(data.Version, data.Data));
+        Assert.IsTrue(current.RequiresMigration);
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void MachineIdPreference_IsPersistedOnce()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_MachineId_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "machine-id.preferred");
+        try
+        {
+            Assert.IsFalse(UnixKeyProtector.TryReadMachineId(path, out _));
+            Assert.IsTrue(UnixKeyProtector.TryPersistMachineId(path, "first"));
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineId(path, out var read));
+            Assert.AreEqual("first", read);
+
+            Assert.IsFalse(UnixKeyProtector.TryPersistMachineId(path, "second"));
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineId(path, out read));
+            Assert.AreEqual("first", read, "并发创建不应覆盖已有标识");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [TestMethod]

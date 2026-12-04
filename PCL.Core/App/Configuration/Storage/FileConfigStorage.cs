@@ -83,6 +83,7 @@ public class FileConfigStorage : ConfigStorage
 
     private void _Flush()
     {
+        List<Exception>? failures = null;
         lock (_writeGate)
         {
             var actions = new List<Action>();
@@ -98,7 +99,7 @@ public class FileConfigStorage : ConfigStorage
                 }
                 catch (Exception ex)
                 {
-                    _ReportSaveFailure(ex);
+                    (failures ??= []).Add(ex);
                 }
 
             try
@@ -107,9 +108,12 @@ public class FileConfigStorage : ConfigStorage
             }
             catch (Exception ex)
             {
-                _ReportSaveFailure(ex);
+                (failures ??= []).Add(ex);
             }
         }
+
+        if (failures is null) return;
+        foreach (var ex in failures) _ReportSaveFailure(ex);
     }
 
     private void _ReportSaveFailure(Exception ex)
@@ -138,11 +142,8 @@ public class FileConfigStorage : ConfigStorage
 
     private void _QueueWrite(string key, Action action)
     {
-        lock (_writeGate)
-        {
-            _pendingWrites[key] = action;
-            _writeSignal.Writer.TryWrite(0);
-        }
+        _pendingWrites[key] = action;
+        _writeSignal.Writer.TryWrite(0);
     }
 
     /// <summary>Backs up the file and removes selected keys after an unrecoverable value.</summary>

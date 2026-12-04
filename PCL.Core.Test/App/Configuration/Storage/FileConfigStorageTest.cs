@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Configuration.Storage;
+using PCL.Core.Utils.Secret;
 
 namespace PCL.Core.Test.App.Configuration.Storage;
 
@@ -29,6 +30,7 @@ public class FileConfigStorageTest
             $"PCLCE_ConfigRecovery_{Guid.NewGuid():N}");
         var path = Path.Combine(directory, "config.v1.json");
         Directory.CreateDirectory(directory);
+        FileConfigStorage? source = null;
         try
         {
             var initial = new FileConfigStorage(new JsonFileProvider(path));
@@ -37,7 +39,7 @@ public class FileConfigStorageTest
             initial.SetValue("SecretB", "not-encrypted-b");
             initial.Stop();
 
-            var source = new FileConfigStorage(new JsonFileProvider(path));
+            source = new FileConfigStorage(new JsonFileProvider(path));
             source.SetValue("PendingPublicSetting", "pending");
             var encrypted = new EncryptedFileConfigStorage(
                 source,
@@ -66,8 +68,63 @@ public class FileConfigStorageTest
         }
         finally
         {
+            source?.Stop();
             Directory.Delete(directory, true);
         }
+    }
+
+    [TestMethod]
+    [DoNotParallelize] // 复用进程级静态的 EncryptHelper 密钥缓存
+    public void EncryptedStorage_InvalidFormat_OnlyResetsCurrentKey()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_ConfigFormat_{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "config.v1.json");
+        Directory.CreateDirectory(directory);
+        FileConfigStorage? source = null;
+        EncryptHelper.OverrideKeyFile(Path.Combine(directory, "UserKey.bin"));
+        EncryptHelper.ResetKeyCache();
+        try
+        {
+            var initial = new JsonFileProvider(path);
+            initial.Set("PublicSetting", "keep");
+            initial.Set("SecretA", EncryptHelper.SecretEncrypt("not-json"));
+            initial.Set("SecretB", EncryptHelper.SecretEncrypt("ok-b"));
+            initial.Sync();
+
+            source = new FileConfigStorage(new JsonFileProvider(path));
+            var encrypted = new EncryptedFileConfigStorage(
+                source,
+                ["SecretA", "SecretB"]);
+
+            Assert.IsFalse(encrypted.GetValue<TestPayload>("SecretA", out _));
+            Assert.IsTrue(encrypted.GetValue<string>("SecretB", out var secretB));
+            Assert.AreEqual("ok-b", secretB);
+            Assert.IsFalse(source.File.Exists("SecretA"));
+            Assert.IsTrue(source.File.Exists("SecretB"));
+            Assert.HasCount(
+                1,
+                Directory.GetFiles(directory, "config.v1.json.decrypt-failed-*"));
+
+            // 同一个键再次失败不应重复备份
+            Assert.IsFalse(encrypted.GetValue<TestPayload>("SecretA", out _));
+            Assert.HasCount(
+                1,
+                Directory.GetFiles(directory, "config.v1.json.decrypt-failed-*"));
+        }
+        finally
+        {
+            source?.Stop();
+            EncryptHelper.ResetKeyCache();
+            EncryptHelper.OverrideKeyFile(null);
+            Directory.Delete(directory, true);
+        }
+    }
+
+    private sealed class TestPayload
+    {
+        public int Value { get; set; }
     }
 
     private sealed class TestFileProvider : IKeyValueFileProvider

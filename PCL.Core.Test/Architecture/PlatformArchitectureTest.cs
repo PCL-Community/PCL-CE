@@ -67,11 +67,11 @@ public sealed class PlatformArchitectureTest
             let relative = Path.GetRelativePath(projectRoot, file).Replace('\\', '/')
             where !allowed.Contains(relative)
             where File.ReadAllText(file).Contains("OperatingSystem.Is", StringComparison.Ordinal)
-                  || File
-                      .ReadAllText(file)
-                      .Contains(
-                          "RuntimeInformation.IsOSPlatform",
-                          StringComparison.Ordinal)
+                || File
+                    .ReadAllText(file)
+                    .Contains(
+                        "RuntimeInformation.IsOSPlatform",
+                        StringComparison.Ordinal)
             select relative).ToList();
 
         Assert.IsEmpty(
@@ -92,8 +92,8 @@ public sealed class PlatformArchitectureTest
             where !IsBuildOutput(file)
             let text = File.ReadAllText(file)
             where text.Contains("Process.Start(", StringComparison.Ordinal)
-                  || text.Contains("ProcessStartInfo", StringComparison.Ordinal)
-                  || text.Contains("new Process(", StringComparison.Ordinal)
+                || text.Contains("ProcessStartInfo", StringComparison.Ordinal)
+                || text.Contains("new Process(", StringComparison.Ordinal)
             select ToRepositoryPath(root, file)).ToList();
 
         Assert.IsEmpty(
@@ -129,7 +129,7 @@ public sealed class PlatformArchitectureTest
             where !IsBuildOutput(file)
             let text = File.ReadAllText(file)
             where text.Contains("PlatformRuntime", StringComparison.Ordinal)
-                  || text.Contains("PlatformServices.", StringComparison.Ordinal)
+                || text.Contains("PlatformServices.", StringComparison.Ordinal)
             select ToRepositoryPath(root, file)).ToList();
 
         Assert.IsEmpty(
@@ -202,7 +202,7 @@ public sealed class PlatformArchitectureTest
     private static bool IsBuildOutput(string file)
     {
         return file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
-               || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}");
+            || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}");
     }
 
     private static string GetRepositoryRoot()
