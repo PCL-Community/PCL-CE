@@ -89,6 +89,7 @@ public class EncryptHelperKeyTest
     [OSCondition(OperatingSystems.OSX)]
     public void UnixKeyProtector_MigratesLegacyMachineId()
     {
+        if (OperatingSystem.IsWindows()) return;
         var rawKey = RandomKey();
         var legacy = new UnixKeyProtector(Entropy, "legacy-machine-id", null);
         Assert.IsTrue(legacy.TryProtect(rawKey, out var protectedKey));
@@ -123,6 +124,7 @@ public class EncryptHelperKeyTest
     [OSCondition(OperatingSystems.OSX)]
     public void UnixKeyProtector_TriesAllMachineIds()
     {
+        if (OperatingSystem.IsWindows()) return;
         var rawKey = RandomKey();
         var original = new UnixKeyProtector(Entropy, "platform-uuid", null);
         Assert.IsTrue(original.TryProtect(rawKey, out var protectedKey));
