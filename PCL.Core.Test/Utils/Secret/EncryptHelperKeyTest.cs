@@ -86,6 +86,38 @@ public class EncryptHelperKeyTest
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public void UnixKeyProtector_MigratesLegacyMachineId()
+    {
+        var rawKey = RandomKey();
+        var legacy = new UnixKeyProtector(Entropy, "legacy-machine-id", null);
+        Assert.IsTrue(legacy.TryProtect(rawKey, out var protectedKey));
+        var data = EncryptHelper.EncryptionData.FromBytes(protectedKey);
+
+        var current = new UnixKeyProtector(
+            Entropy,
+            "platform-uuid",
+            "legacy-machine-id");
+        Assert.AreSequenceEqual(rawKey, current.Unprotect(data.Version, data.Data));
+        Assert.IsTrue(current.RequiresMigration);
+
+        Assert.IsTrue(current.TryProtect(rawKey, out var migrated));
+        Assert.IsFalse(current.RequiresMigration);
+        var migratedData = EncryptHelper.EncryptionData.FromBytes(migrated);
+        Assert.AreSequenceEqual(
+            rawKey,
+            current.Unprotect(migratedData.Version, migratedData.Data));
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public void MacOsPlatformUuid_IsAvailable()
+    {
+        Assert.IsTrue(MacOsMachineId.TryGetIoPlatformUuid(out var uuid));
+        Assert.IsTrue(Guid.TryParse(uuid, out _));
+    }
+
+    [TestMethod]
     public void LockedKeyFileIsNotRotated()
     {
         Write(1, new byte[64]);

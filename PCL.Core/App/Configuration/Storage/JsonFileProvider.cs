@@ -76,9 +76,11 @@ public class JsonFileProvider : CommonFileProvider, IEnumerableKeyProvider
                 if (type == typeof(bool)) fallback = (T)(object)(jsonStr.ToLowerInvariant() is "true" or "1");
                 else fallback = JsonSerializer.Deserialize<T>(jsonStr, _SerializerOptions) ?? throw GetNullException();
             }
+
             Set(key, fallback);
             return fallback;
         }
+
         Exception GetNullException() => new InvalidDataException($"Deserialized value is null: '{key}'");
     }
 
