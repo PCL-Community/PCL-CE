@@ -358,7 +358,7 @@ public class MyTextBox : TextBox
 
     private void UpdateErrorLayer(bool animate)
     {
-        var shouldShow = ShowValidateResult && !IsValidated && _isTextChangedFromUser;
+        var shouldShow = ShowValidateResult && !_isValidated && _isTextChangedFromUser;
         Classes.Set("invalid", shouldShow);
 
         if (_errorText is null)
