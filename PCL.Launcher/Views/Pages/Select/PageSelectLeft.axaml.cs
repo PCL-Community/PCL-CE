@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PCL.Core.App;
@@ -377,6 +378,35 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
         DragGhost.VerticalOffset = rowOrigin.Y;
     }
 
+    private Action<double> PrepareGhostReturn(Point from, Point to)
+    {
+        var delta = to - from;
+        var card = new Rect(from, new Size(DragGhostItem.Width, DragGhostItem.Height));
+        var path = card.Union(card.Translate(delta));
+        var surface = path.Inflate(DragGhostCard.Margin);
+        var screenBounds = new PixelRect(
+            PanScroll.PointToScreen(surface.TopLeft),
+            PanScroll.PointToScreen(surface.BottomRight));
+
+        // Use a stationary popup only if the entire return fits on one display at the same scale.
+        if (TopLevel.GetTopLevel(PanScroll) is not { } owner
+            || TopLevel.GetTopLevel(DragGhostCard)?.RenderScaling != owner.RenderScaling
+            || owner.Screens?.ScreenFromPoint(screenBounds.TopLeft)?.Bounds.Contains(screenBounds) != true)
+            return progress => MoveGhost(from + delta * progress);
+
+        DragGhost.Width = surface.Width;
+        DragGhost.Height = surface.Height;
+        var start = from - path.TopLeft;
+        var transform = new TranslateTransform(start.X, start.Y);
+        DragGhostCard.RenderTransform = transform;
+        MoveGhost(path.TopLeft);
+        return progress =>
+        {
+            transform.X = start.X + delta.X * progress;
+            transform.Y = start.Y + delta.Y * progress;
+        };
+    }
+
     private void UpdateDropTarget(DragSession drag)
     {
         drag.Target = HitTestDropTarget(drag);
@@ -435,29 +465,39 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
 
         PanList.UpdateLayout();
         var from = drag.Position - drag.GrabOffset;
-        var to = drag.Item.TranslatePoint(default, PanScroll) ?? from;
+        if (!DragGhost.IsOpen || AnimationService.IsInstant
+            || drag.Item.TranslatePoint(default, PanScroll) is not { } to || to == from)
+        {
+            FinishReturn();
+            return;
+        }
+
+        var move = PrepareGhostReturn(from, to);
         var progress = 0d;
         _returningFolder = drag.Folder;
         AnimationService.Run(
             new List<IAnimation>
             {
                 new DoubleAnimation(
-                    delta => MoveGhost(from + (to - from) * (progress += delta)),
+                    delta => move(progress += delta),
                     1d,
                     ReturnDuration,
                     ease: new FluentEaseOut()),
-                new ActionAnimation(
-                    () =>
-                    {
-                        DragGhost.IsOpen = false;
-                        _returningFolder = null;
-                        drag.Item.Opacity = 1d;
-                        foreach (var (_, item) in _rows)
-                            item.Opacity = 1d;
-                    },
-                    true)
+                new ActionAnimation(FinishReturn, true)
             },
             "PageSelectLeft DragReturn");
+
+        void FinishReturn()
+        {
+            DragGhost.IsOpen = false;
+            DragGhost.ClearValue(WidthProperty);
+            DragGhost.ClearValue(HeightProperty);
+            DragGhostCard.RenderTransform = null;
+            _returningFolder = null;
+            drag.Item.Opacity = 1d;
+            foreach (var (_, item) in _rows)
+                item.Opacity = 1d;
+        }
     }
 
     private void ClearPress()
