@@ -34,11 +34,9 @@ public partial class PageLoginMs : StackPanel, ILoginPage, ILoginPage_Bindable
 
     public event Action? BackRequested;
 
-    public event Action<GameLaunch.McLoginType>? LoginTypeRequested
-    {
-        add { }
-        remove { }
-    }
+#pragma warning disable CS0067
+    public event Action<GameLaunch.McLoginType>? LoginTypeRequested;
+#pragma warning restore CS0067
 
     public event Action? RefreshRequested;
 

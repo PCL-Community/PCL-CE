@@ -37,7 +37,9 @@ public partial class NewsViewModel : ObservableObject
     }
 
     [RelayCommand]
+#pragma warning disable IDE1006 // 命名样式
     private async Task _LoadDataAsync()
+#pragma warning restore IDE1006 // 命名样式
     {
         if (IsLoading) return;
 
@@ -74,7 +76,9 @@ public partial class NewsViewModel : ObservableObject
     }
 
     [RelayCommand]
+#pragma warning disable IDE1006 // 命名样式
     private void _OpenRead(string? url)
+#pragma warning restore IDE1006 // 命名样式
     {
         if (!IsSafeNewsLink(url))
         {
