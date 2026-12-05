@@ -20,7 +20,6 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <OutputPath>bin\$(Configuration)-$(Platform)\</OutputPath>
         <PlatformTarget>$(Platform)</PlatformTarget>
-        <NoWarn>$(NoWarn);CS9113</NoWarn>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)' == 'Debug' Or '$(Configuration)' == 'CI' Or '$(Configuration)' == 'DebugCI'">
         <DebugSymbols>true</DebugSymbols>
@@ -73,6 +72,19 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="**\*.cs" Exclude="bin\**;obj\**;publish\**;**\*.g.cs;SourceGenerators\**" />
+    </ItemGroup>
+    <!-- 源生成器读取的编译期环境变量，由 CI 注入并写入产物 -->
+    <ItemGroup>
+        <CompilerVisibleProperty Include="PCL_WRITE_SECRET" />
+        <CompilerVisibleProperty Include="PCL_MS_CLIENT_ID" />
+        <CompilerVisibleProperty Include="PCL_CURSEFORGE_API_KEY" />
+        <CompilerVisibleProperty Include="PCL_SENTRY_DSN" />
+        <CompilerVisibleProperty Include="PCL_TELEMETRY_KEY" />
+        <CompilerVisibleProperty Include="PCL_NAID_CLIENT_ID" />
+        <CompilerVisibleProperty Include="PCL_NAID_CLIENT_SECRET" />
+        <CompilerVisibleProperty Include="PCL_LINK_SERVER_ROOT" />
+        <CompilerVisibleProperty Include="PCL_LOBBY_DEFAULT_SECRET" />
+        <CompilerVisibleProperty Include="PCL_GITHUB_SHA" />
     </ItemGroup>
     <!-- 项目自定义源生成器 -->
     <ItemGroup>

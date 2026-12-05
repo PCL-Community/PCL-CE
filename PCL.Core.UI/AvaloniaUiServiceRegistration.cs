@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.Platform;
 
@@ -10,7 +11,6 @@ public static class AvaloniaUiServiceRegistration
         this IServiceCollection services,
         PlatformKind kind)
     {
-#pragma warning disable CA1416
         services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IFileDialogService>(provider => kind switch
@@ -29,16 +29,16 @@ public static class AvaloniaUiServiceRegistration
             _ => new LinuxSystemThemeProvider(
                 provider.GetRequiredService<IExternalCommandRunner>())
         });
-        services.AddSingleton<ISystemNotificationService>(provider => kind switch
+        services.AddSingleton<ISystemNotificationService>(provider =>
         {
-            PlatformKind.Windows => new WindowsNotificationService(
-                provider.GetRequiredService<IExternalCommandRunner>()),
-            PlatformKind.Linux => new LinuxNotificationService(
-                provider.GetRequiredService<IExternalCommandRunner>()),
-            _ => new MacOsNotificationService(
-                provider.GetRequiredService<IExternalCommandRunner>())
+            var runner = provider.GetRequiredService<IExternalCommandRunner>();
+            if (_IsWindows(kind)) return new WindowsNotificationService(runner);
+            if (kind == PlatformKind.Linux) return new LinuxNotificationService(runner);
+            return new MacOsNotificationService(runner);
         });
         return services;
-#pragma warning restore CA1416
     }
+
+    [SupportedOSPlatformGuard("windows")]
+    private static bool _IsWindows(PlatformKind kind) => kind == PlatformKind.Windows;
 }

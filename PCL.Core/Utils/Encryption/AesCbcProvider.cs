@@ -9,10 +9,26 @@ namespace PCL.Core.Utils.Encryption
     {
         public static AesCbcProvider Instance { get; } = new();
 
+        public byte[] Decrypt(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key)
+        {
+            return LegacyAesCbc.Decrypt(data, key);
+        }
+
+        public byte[] Encrypt(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key)
+        {
+            throw new NotSupportedException("You should no longer use AES-CBC as your encryption method");
+        }
+
+        public bool IsSupported { get => false; }
+    }
+
+    /// <summary>旧版 AES-CBC 数据的兼容解密实现，供内部处理历史数据使用。</summary>
+    internal static class LegacyAesCbc
+    {
         private const int SaltSize = 32;
         private const int IvSize = 16;
 
-        public byte[] Decrypt(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key)
+        internal static byte[] Decrypt(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key)
         {
             using var aes = Aes.Create();
             aes.KeySize = 256;
@@ -30,12 +46,12 @@ namespace PCL.Core.Utils.Encryption
                 throw new ArgumentException("AES-CBC: Can not decrypt data, the encrypted data is broken");
             }
 
-#pragma warning disable SYSLIB0041
-            using (var deriveBytes = new Rfc2898DeriveBytes(key.ToArray(), salt.ToArray(), 1000))
-            {
-                aes.Key = deriveBytes.GetBytes(aes.KeySize / 8);
-            }
-#pragma warning restore SYSLIB0041
+            aes.Key = Rfc2898DeriveBytes.Pbkdf2(
+                key,
+                salt,
+                1000,
+                HashAlgorithmName.SHA1,
+                aes.KeySize / 8);
 
             using var ret = new MemoryStream();
             using var ms = new MemoryStream(data[(SaltSize + IvSize)..].ToArray());
@@ -43,12 +59,5 @@ namespace PCL.Core.Utils.Encryption
             cs.CopyTo(ret);
             return ret.ToArray();
         }
-
-        public byte[] Encrypt(ReadOnlySpan<byte> data, ReadOnlySpan<byte> key)
-        {
-            throw new NotSupportedException("You should no longer use AES-CBC as your encryption method");
-        }
-
-        public bool IsSupported { get => false; }
     }
 }

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using PCL.Core.App;
 
 namespace PCL.Core.Link.Scaffolding.EasyTier;
@@ -42,7 +43,7 @@ public static class EasyTierMetadata
 
     internal static void EnsureExecutable(EasyTierPackage package, string installRoot)
     {
-        if (package.IsWindows)
+        if (!_IsUnixPackage(package))
             return;
 
         foreach (var fileName in new[]
@@ -55,7 +56,6 @@ public static class EasyTierMetadata
             if (!File.Exists(path))
                 continue;
 
-#pragma warning disable CA1416
             File.SetUnixFileMode(
                 path,
                 UnixFileMode.UserRead
@@ -65,7 +65,9 @@ public static class EasyTierMetadata
                 | UnixFileMode.GroupExecute
                 | UnixFileMode.OtherRead
                 | UnixFileMode.OtherExecute);
-#pragma warning restore CA1416
         }
     }
+
+    [UnsupportedOSPlatformGuard("windows")]
+    private static bool _IsUnixPackage(EasyTierPackage package) => !package.IsWindows;
 }

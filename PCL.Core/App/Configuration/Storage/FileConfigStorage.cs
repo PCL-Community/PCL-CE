@@ -165,14 +165,13 @@ public class FileConfigStorage : ConfigStorage
     {
         if (key is not string strKey)
             throw new NotSupportedException($"Key '{key}' is not supported");
-#pragma warning disable CS8762
         switch (action)
         {
             case StorageAction.Get:
                 if (!File.Exists(strKey)) return false;
                 try
                 {
-                    value = File.Get<TValue>(strKey);
+                    value = File.Get<TValue>(strKey)!;
                 }
                 catch (Exception ex) when (
                     ex is JsonException
@@ -191,7 +190,12 @@ public class FileConfigStorage : ConfigStorage
                 return true;
             case StorageAction.Exists:
                 if (typeof(TValue) == typeof(bool))
-                    Unsafe.As<TValue, bool>(ref value) = File.Exists(strKey);
+                {
+                    var exists = File.Exists(strKey);
+                    TValue result = default!;
+                    Unsafe.As<TValue, bool>(ref result) = exists;
+                    value = result!;
+                }
                 else
                     throw new InvalidOperationException(
                         $"Storage action '{StorageAction.Exists}' must have a boolean value");
@@ -205,7 +209,6 @@ public class FileConfigStorage : ConfigStorage
                 return false;
             default: throw new InvalidOperationException($"Invalid storage action: {action}");
         }
-#pragma warning restore CS8762
     }
 
     public override string ToString()
