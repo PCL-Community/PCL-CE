@@ -22,7 +22,9 @@ public delegate string? PromoteOperationFunction(string? arg);
 /// <param name="name">提权操作名</param>
 [DependencyCollector<PromoteOperationFunction>("promote", AttributeTargets.Method)]
 [AttributeUsage(AttributeTargets.Method)]
+#pragma warning disable CS9113 // Parameter is unread.
 public sealed class PromoteOperationAttribute(string name) : Attribute;
+#pragma warning restore CS9113
 
 [LifecycleService(LifecycleState.BeforeLoading, Priority = -10)]
 [LifecycleScope("promote", "提权服务", false)]

@@ -29,7 +29,9 @@ public class RpcException(string reason) : Exception
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Method)]
 [DependencyCollector<RpcFunction>("rpc-function", AttributeTargets.Method)]
 [DependencyCollector<string>("rpc-property", AttributeTargets.Property)]
+#pragma warning disable CS9113 // Parameter is unread.
 public sealed class RegisterRpc(string name) : Attribute;
+#pragma warning restore CS9113
 
 /// <summary>RPC 服务项</summary>
 [LifecycleService(LifecycleState.Loaded)]

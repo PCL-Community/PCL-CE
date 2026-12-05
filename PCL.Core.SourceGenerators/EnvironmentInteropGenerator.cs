@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 namespace PCL.Core.SourceGenerators;
@@ -10,27 +10,39 @@ namespace PCL.Core.SourceGenerators;
 [Generator(LanguageNames.CSharp)]
 public class EnvironmentInteropGenerator : IIncrementalGenerator
 {
+    private static readonly string[] SecretVariables =
+    [
+        "PCL_MS_CLIENT_ID",
+        "PCL_CURSEFORGE_API_KEY",
+        "PCL_SENTRY_DSN",
+        "PCL_TELEMETRY_KEY",
+        "PCL_NAID_CLIENT_ID",
+        "PCL_NAID_CLIENT_SECRET",
+        "PCL_LINK_SERVER_ROOT",
+        "PCL_LOBBY_DEFAULT_SECRET",
+        "PCL_GITHUB_SHA"
+    ];
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var secretProvider = context.CompilationProvider.Select(static (_, _) =>
+        var secretProvider = context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
         {
+            var secretPairs = new List<(string, string)>();
             // 只有发布构建显式传入 PCL_WRITE_SECRET=1 时才允许把环境变量写入产物。
             // 空的 PCL_WRITE_SECRET（例如 CI 中条件注入产生空字符串）不能触发。
-#pragma warning disable RS1035
-            var writeSecret = Environment.GetEnvironmentVariable("PCL_WRITE_SECRET");
-            var envs = Environment.GetEnvironmentVariables();
-#pragma warning restore RS1035
-            var secretPairs = Enumerable.Empty<(string, string)>();
-            if (writeSecret == "1")
+            if (!provider.GlobalOptions.TryGetValue(
+                    "build_property.PCL_WRITE_SECRET",
+                    out var writeSecret)
+                || writeSecret != "1")
+                return secretPairs;
+
+            foreach (var variable in SecretVariables)
             {
-                secretPairs =
-                    from key in envs.Keys.Cast<string>()
-                    where !string.IsNullOrWhiteSpace(key)
-                        && key.StartsWith("PCL_")
-                        && key != "PCL_WRITE_SECRET"
-                    let value = envs[key]?.ToString()
-                    where !string.IsNullOrWhiteSpace(value)
-                    select (key.Substring(4), value);
+#pragma warning disable RS1035 // Build secrets must not be written to MSBuild's generated editorconfig.
+                var value = Environment.GetEnvironmentVariable(variable);
+#pragma warning restore RS1035
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                secretPairs.Add((variable.Substring(4), value));
             }
 
             return secretPairs;

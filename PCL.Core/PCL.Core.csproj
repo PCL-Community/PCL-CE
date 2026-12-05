@@ -20,7 +20,6 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <OutputPath>bin\$(Configuration)-$(Platform)\</OutputPath>
         <PlatformTarget>$(Platform)</PlatformTarget>
-        <NoWarn>$(NoWarn);CS9113</NoWarn>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)' == 'Debug' Or '$(Configuration)' == 'CI' Or '$(Configuration)' == 'DebugCI'">
         <DebugSymbols>true</DebugSymbols>
@@ -73,6 +72,9 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="**\*.cs" Exclude="bin\**;obj\**;publish\**;**\*.g.cs;SourceGenerators\**" />
+    </ItemGroup>
+    <ItemGroup>
+        <CompilerVisibleProperty Include="PCL_WRITE_SECRET" />
     </ItemGroup>
     <!-- 项目自定义源生成器 -->
     <ItemGroup>

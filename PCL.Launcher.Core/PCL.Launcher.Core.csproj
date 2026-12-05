@@ -13,7 +13,6 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Configurations>Debug;CI;Release;Beta</Configurations>
         <Platforms>AnyCPU;x64;ARM64</Platforms>
-        <NoWarn>$(NoWarn);CS9113</NoWarn>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Dapper" Version="2.1.89" />
