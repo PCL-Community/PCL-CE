@@ -43,15 +43,20 @@
                PlacementConstraintAdjustment="None"
                WindowManagerAddShadowHint="False"
                IsHitTestVisible="False">
-            <Border Margin="16"
+            <Border x:Name="DragGhostCard"
+                    Margin="16"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
                     CornerRadius="6"
-                    Opacity="0.92"
                     Background="{DynamicResource ColorBrushWhite}"
                     BoxShadow="0 4 16 0 #40000000">
                 <Border CornerRadius="6"
                         ClipToBounds="True">
-                    <Image x:Name="DragGhostImage"
-                           Stretch="Fill" />
+                    <ui:MyListItem x:Name="DragGhostItem"
+                                   Type="RadioBox"
+                                   IsHitTestVisible="False"
+                                   IsScaleAnimationEnabled="False"
+                                   AutomationProperties.AccessibilityView="Raw" />
                 </Border>
             </Border>
         </Popup>
