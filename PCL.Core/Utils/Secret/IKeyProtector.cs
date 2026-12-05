@@ -17,3 +17,9 @@ public interface IKeyProtector
     /// <summary>解密密钥文件内容；当前平台不支持该版本或内容损坏时抛出异常。</summary>
     byte[] Unprotect(uint version, byte[] data);
 }
+
+/// <summary>Internal migration signal for key protectors that can decrypt legacy material.</summary>
+internal interface IKeyProtectorMigration
+{
+    bool RequiresMigration { get; }
+}

@@ -168,7 +168,11 @@ public sealed partial class ConfigService
             },
             SharedConfigPath);
         _sharedConfigProvider = shared;
-        _sharedEncryptedConfigProvider = new EncryptedFileConfigStorage(shared);
+        _sharedEncryptedConfigProvider = new EncryptedFileConfigStorage(
+            shared,
+            _Items.Values
+                .Where(item => item.Source == ConfigSource.SharedEncrypt)
+                .Select(item => item.Key));
         _localConfigProvider = _CreateProvider(
             () =>
             {

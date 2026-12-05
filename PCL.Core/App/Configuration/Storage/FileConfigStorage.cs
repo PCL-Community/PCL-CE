@@ -21,6 +21,8 @@ public class FileConfigStorage : ConfigStorage
 
     private readonly ConcurrentDictionary<string, Action> _pendingWrites = new();
     private readonly TimeSpan _stopTimeout;
+    private readonly Lock _writeGate = new();
+    private readonly Lock _ioGate = new();
     private readonly CancellationTokenSource _writeCts = new();
     private readonly Channel<byte> _writeSignal;
     private readonly Task _writerTask;
@@ -82,30 +84,40 @@ public class FileConfigStorage : ConfigStorage
 
     private void _Flush()
     {
-        var actions = new List<Action>();
-        foreach (var key in _pendingWrites.Keys)
-            if (_pendingWrites.TryRemove(key, out var action))
-                actions.Add(action);
-        if (actions.Count == 0) return;
+        List<Exception>? failures = null;
+        lock (_ioGate)
+        {
+            var actions = new List<Action>();
+            lock (_writeGate)
+            {
+                foreach (var key in _pendingWrites.Keys)
+                    if (_pendingWrites.TryRemove(key, out var action))
+                        actions.Add(action);
+            }
+            if (actions.Count == 0) return;
 
-        foreach (var action in actions)
+            foreach (var action in actions)
+                try
+                {
+                    action();
+                }
+                catch (Exception ex)
+                {
+                    (failures ??= []).Add(ex);
+                }
+
             try
             {
-                action();
+                File.Sync();
             }
             catch (Exception ex)
             {
-                _ReportSaveFailure(ex);
+                (failures ??= []).Add(ex);
             }
+        }
 
-        try
-        {
-            File.Sync();
-        }
-        catch (Exception ex)
-        {
-            _ReportSaveFailure(ex);
-        }
+        if (failures is null) return;
+        foreach (var ex in failures) _ReportSaveFailure(ex);
     }
 
     private void _ReportSaveFailure(Exception ex)
@@ -134,8 +146,41 @@ public class FileConfigStorage : ConfigStorage
 
     private void _QueueWrite(string key, Action action)
     {
-        _pendingWrites[key] = action;
-        _writeSignal.Writer.TryWrite(0);
+        lock (_writeGate)
+        {
+            _pendingWrites[key] = action;
+            _writeSignal.Writer.TryWrite(0);
+        }
+    }
+
+    /// <summary>Backs up the file and removes selected keys after an unrecoverable value.</summary>
+    internal bool TryResetEncryptedConfig(
+        IReadOnlyCollection<string> keys,
+        out string? backupPath)
+    {
+        backupPath = null;
+        if (keys.Count == 0) return false;
+
+        lock (_ioGate)
+        {
+            if (System.IO.File.Exists(File.FilePath))
+            {
+                backupPath =
+                    $"{File.FilePath}.decrypt-failed-{DateTime.UtcNow.Ticks}";
+                System.IO.File.Copy(File.FilePath, backupPath);
+            }
+
+            lock (_writeGate)
+            {
+                foreach (var key in keys) _pendingWrites.TryRemove(key, out _);
+            }
+
+            foreach (var key in keys)
+                if (File.Exists(key)) File.Remove(key);
+
+            File.Sync();
+            return true;
+        }
     }
 
     protected override void OnStop()
