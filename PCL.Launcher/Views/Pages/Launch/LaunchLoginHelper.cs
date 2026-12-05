@@ -280,6 +280,42 @@ public static class LaunchLoginHelper
         return $"{LauncherPaths.ImageRoot}Skins/{variant}.png";
     }
 
+    /// <summary>皮肤头像缓存：按皮肤地址散列，和下载/生成头像时使用的路径保持一致。</summary>
+    public static string GetSkinHeadCachePath(string skinAddress)
+    {
+        return Path.Combine(
+            LauncherPaths.Temp,
+            "Cache",
+            "Skin",
+            "Head",
+            LauncherCommon.GetHash(skinAddress) + ".png");
+    }
+
+    /// <summary>查找档案已经生成过的头像缓存，找不到时返回 <see langword="null" />。</summary>
+    public static string? GetCachedSkinHeadPath(McProfile profile)
+    {
+        // 兼容旧档案保存的皮肤 ID。
+        if (!string.IsNullOrEmpty(profile.SkinHeadId))
+        {
+            var legacyPath = Path.Combine(
+                LauncherPaths.Temp,
+                "Cache",
+                "Skin",
+                "Head",
+                profile.SkinHeadId + ".png");
+            if (IsUsableFile(legacyPath)) return legacyPath;
+        }
+
+        var offlinePath = GetSkinHeadCachePath(GetOfflineSkinAddress(profile.Uuid));
+        return IsUsableFile(offlinePath) ? offlinePath : null;
+
+        static bool IsUsableFile(string path)
+        {
+            var file = new FileInfo(path);
+            return file is { Exists: true, Length: > 0L };
+        }
+    }
+
     public static async Task<string> GetOnlineSkinAddressAsync(McProfile profile)
     {
         var baseUrl = profile.ProfileType switch

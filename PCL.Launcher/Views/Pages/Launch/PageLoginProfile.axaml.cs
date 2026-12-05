@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using PCL.Core.Minecraft.Profile.Models;
 using PCL.UI.Controls;
 
@@ -42,21 +43,39 @@ public partial class PageLoginProfile : LoginPageBase
 
     private async Task LoadAvatarAsync(MyListItem listItem, McProfile profile)
     {
+        var fallbackAddress = LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
         try
         {
-            var address = LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
-            try
-            {
-                if (profile.ProfileType != ProfileType.Offline)
-                    address = await LaunchLoginHelper.GetOnlineSkinAddressAsync(profile);
-            }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, $"[Profile] 获取在线皮肤失败：{profile.UserName}");
-            }
-            var folder = Path.Combine(LauncherPaths.Temp, "Cache", "Skin", "Head");
-            Directory.CreateDirectory(folder);
-            var path = Path.Combine(folder, LauncherCommon.GetHash(address) + ".png");
+            // 先显示离线头像，避免在线皮肤请求较慢时列表一直停在默认图标。
+            await ApplyAvatarAsync(listItem, fallbackAddress);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, $"[Profile] 加载头像失败：{profile.UserName}");
+            return;
+        }
+
+        if (profile.ProfileType == ProfileType.Offline)
+            return;
+
+        try
+        {
+            var address = await LaunchLoginHelper.GetOnlineSkinAddressAsync(profile);
+            if (!string.Equals(address, fallbackAddress, StringComparison.Ordinal))
+                await ApplyAvatarAsync(listItem, address);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, $"[Profile] 获取在线皮肤失败：{profile.UserName}");
+        }
+    }
+
+    private static async Task ApplyAvatarAsync(MyListItem listItem, string address)
+    {
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var path = LaunchLoginHelper.GetSkinHeadCachePath(address);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var isAsset = address.StartsWith("avares://");
             if (!File.Exists(path) || (!isAsset && File.GetLastWriteTimeUtc(path) < File.GetLastWriteTimeUtc(address)))
             {
@@ -65,13 +84,10 @@ public partial class PageLoginProfile : LoginPageBase
                 using var head = PageToolsTestViewModel.CreateHeadBitmap(skin, 64);
                 head.Save(path, PngBitmapEncoderOptions.Default);
             }
-            listItem.Logo = path;
+
             listItem.SvgIcon = string.Empty;
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, $"[Profile] 加载头像失败：{profile.UserName}");
-        }
+            listItem.Logo = path;
+        });
     }
 
     private Control CreateProfileItem(ProfileItem item)
@@ -108,7 +124,7 @@ public partial class PageLoginProfile : LoginPageBase
 
         listItem.Buttons = buttons;
         listItem.Click += (_, _) => ViewModel.SelectCommand.Execute(item);
-        if (string.IsNullOrEmpty(item.Logo))
+        if (string.IsNullOrEmpty(item.Logo) || profile.ProfileType != ProfileType.Offline)
             _ = LoadAvatarAsync(listItem, profile);
         return listItem;
 
