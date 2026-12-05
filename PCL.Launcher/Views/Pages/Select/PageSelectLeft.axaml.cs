@@ -388,7 +388,6 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
             PanScroll.PointToScreen(surface.TopLeft),
             PanScroll.PointToScreen(surface.BottomRight));
 
-        // Use a stationary popup only if the entire return fits on one display at the same scale.
         if (TopLevel.GetTopLevel(PanScroll) is not { } owner
             || TopLevel.GetTopLevel(DragGhostCard)?.RenderScaling != owner.RenderScaling
             || owner.Screens?.ScreenFromPoint(screenBounds.TopLeft)?.Bounds.Contains(screenBounds) != true)
