@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PCL.Core.App;
@@ -348,23 +347,19 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
     {
         ClearPress();
         var size = item.Bounds.Size;
-        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1d;
-        var snapshot = new RenderTargetBitmap(
-            new PixelSize(
-                Math.Max(1, (int)Math.Ceiling(size.Width * scaling)),
-                Math.Max(1, (int)Math.Ceiling(size.Height * scaling))),
-            new Vector(96d * scaling, 96d * scaling));
-        snapshot.Render(item);
-        DragGhostImage.Source = snapshot;
-        DragGhostImage.Width = size.Width;
-        DragGhostImage.Height = size.Height;
+        DragGhostItem.Width = size.Width;
+        DragGhostItem.Height = size.Height;
+        DragGhostItem.Title = item.Title;
+        DragGhostItem.Info = item.Info;
+        DragGhostItem.FontSize = item.FontSize;
+        DragGhostItem.MinPaddingRight = item.MinPaddingRight;
+        DragGhostItem.SetChecked(item.Checked, false, false);
 
         var position = e.GetPosition(PanScroll);
         _drag = new DragSession(
             item,
             folder,
             e.Pointer,
-            snapshot,
             position - (item.TranslatePoint(default, PanScroll) ?? default))
         {
             Position = position
@@ -455,8 +450,6 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
                     () =>
                     {
                         DragGhost.IsOpen = false;
-                        DragGhostImage.Source = null;
-                        drag.Snapshot.Dispose();
                         _returningFolder = null;
                         drag.Item.Opacity = 1d;
                         foreach (var (_, item) in _rows)
@@ -494,7 +487,6 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
         MyListItem Item,
         GameFolders.McFolder Folder,
         IPointer Pointer,
-        RenderTargetBitmap Snapshot,
         Vector GrabOffset)
     {
         public Point Position { get; set; }
