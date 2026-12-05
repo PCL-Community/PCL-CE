@@ -37,11 +37,11 @@
             </Panel>
         </ui:MyScrollViewer>
         <Popup x:Name="DragGhost"
-               ShouldUseOverlayLayer="True"
                Placement="AnchorAndGravity"
                PlacementAnchor="TopLeft"
                PlacementGravity="BottomRight"
                PlacementConstraintAdjustment="None"
+               WindowManagerAddShadowHint="False"
                IsHitTestVisible="False">
             <Border Margin="16"
                     CornerRadius="6"
