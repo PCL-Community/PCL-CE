@@ -58,6 +58,7 @@
     <sys:String x:Key="Common.Status.Cancelled">已取消！</sys:String>
     <sys:String x:Key="Common.Status.Failure">失败：</sys:String>
     <sys:String x:Key="Common.Status.Success">成功！</sys:String>
+    <sys:String x:Key="Common.Status.TaskSuccess">{0}成功！</sys:String>
 
     <!-- Main.Menu -->
 
@@ -87,6 +88,7 @@
     <sys:String x:Key="Common.Action.GotIt">我知道了</sys:String>
     <sys:String x:Key="Common.Action.Initialize">初始化</sys:String>
     <sys:String x:Key="Common.Action.Install">安装</sys:String>
+    <sys:String x:Key="Common.Action.Modify">修改</sys:String>
     <sys:String x:Key="Common.Action.Open">打开</sys:String>
     <sys:String x:Key="Common.Action.OpenFolder">打开文件夹</sys:String>
     <sys:String x:Key="Common.Action.Overwrite">覆盖</sys:String>

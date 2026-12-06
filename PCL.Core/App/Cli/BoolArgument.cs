@@ -29,9 +29,9 @@ public class BoolArgument : CommandArgument<bool>
             type != typeof(nuint)) return false;
         // magic code
         var v = Value;
-        T result = default!;
-        Unsafe.As<T, byte>(ref result) = Unsafe.As<bool, byte>(ref v);
-        value = result!;
+        Unsafe.As<T, byte>(ref value) = Unsafe.As<bool, byte>(ref v);
+#pragma warning disable CS8762 // The analyzer sucks.
         return true;
+#pragma warning restore CS8762
     }
 }
