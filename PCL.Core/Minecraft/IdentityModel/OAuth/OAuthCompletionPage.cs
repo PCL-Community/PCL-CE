@@ -45,8 +45,7 @@ public static class OAuthCompletionPage
                 Success = Lang.Text("Launch.Account.Auth.OAuth.Page.Success"),
                 ErrorTitle = Lang.Text("Launch.Account.Auth.OAuth.Page.ErrorTitle"),
                 Failed = Lang.Text("Launch.Account.Auth.OAuth.Page.Failed"),
-                StatusFetchFailed = Lang.Text("Launch.Account.Auth.OAuth.Page.StatusFetchFailed"),
-                CloseBlocked = Lang.Text("Launch.Account.Auth.OAuth.Page.CloseBlocked")
+                StatusFetchFailed = Lang.Text("Launch.Account.Auth.OAuth.Page.StatusFetchFailed")
             }
         });
         return _Template.Value
