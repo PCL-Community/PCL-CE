@@ -58,6 +58,7 @@
     <sys:String x:Key="Common.Status.Cancelled">Canceled!</sys:String>
     <sys:String x:Key="Common.Status.Failure">Failure:</sys:String>
     <sys:String x:Key="Common.Status.Success">Success!</sys:String>
+    <sys:String x:Key="Common.Status.TaskSuccess">{0} completed successfully!</sys:String>
 
     <!-- Main.Menu -->
 
@@ -87,6 +88,7 @@
     <sys:String x:Key="Common.Action.GotIt">Got it</sys:String>
     <sys:String x:Key="Common.Action.Initialize">Initialize</sys:String>
     <sys:String x:Key="Common.Action.Install">Install</sys:String>
+    <sys:String x:Key="Common.Action.Modify">Modify</sys:String>
     <sys:String x:Key="Common.Action.Open">Open</sys:String>
     <sys:String x:Key="Common.Action.OpenFolder">Open folder</sys:String>
     <sys:String x:Key="Common.Action.Overwrite">Override</sys:String>

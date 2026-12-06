@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.Platform;
 
@@ -11,18 +10,19 @@ public static class PlatformServiceRegistration
         this IServiceCollection services,
         PlatformKind kind)
     {
+#pragma warning disable CA1416
         services.AddSingleton<IExternalCommandRunner, ExternalCommandRunner>();
         services.AddSingleton<IElevationService, PlatformElevationService>();
         services.AddSingleton<IProcessLauncher, PlatformProcessLauncher>();
         services.AddSingleton<IProcessRelauncher>(_ => new PlatformProcessRelauncher(kind));
         services.AddSingleton<IMacOsExternalUpdater, NoOpMacOsExternalUpdater>();
 
-        services.AddSingleton<ISystemProxyProvider>(_ =>
+        services.AddSingleton<ISystemProxyProvider>(_ => kind switch
         {
-            if (_IsWindows(kind)) return new WindowsSystemProxyProvider();
-            if (kind == PlatformKind.Linux) return new LinuxSystemProxyProvider();
-            if (kind == PlatformKind.MacOs) return new MacOsSystemProxyProvider();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsSystemProxyProvider(),
+            PlatformKind.Linux => new LinuxSystemProxyProvider(),
+            PlatformKind.MacOs => new MacOsSystemProxyProvider(),
+            _ => throw _Throw(kind)
         });
         services.AddSingleton<IWindowInterop>(_ => kind switch
         {
@@ -31,19 +31,19 @@ public static class PlatformServiceRegistration
             PlatformKind.MacOs => new MacOsWindowInterop(),
             _ => throw _Throw(kind)
         });
-        services.AddSingleton<IShortcutService>(_ =>
+        services.AddSingleton<IShortcutService>(_ => kind switch
         {
-            if (_IsWindows(kind)) return new WindowsShortcutService();
-            if (_IsLinux(kind)) return new LinuxShortcutService();
-            if (_IsMacOs(kind)) return new MacOsShortcutService();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsShortcutService(),
+            PlatformKind.Linux => new LinuxShortcutService(),
+            PlatformKind.MacOs => new MacOsShortcutService(),
+            _ => throw _Throw(kind)
         });
-        services.AddSingleton<IJavaPlatformInfo>(_ =>
+        services.AddSingleton<IJavaPlatformInfo>(_ => kind switch
         {
-            if (_IsWindows(kind)) return new WindowsJavaPlatformInfo();
-            if (kind == PlatformKind.Linux) return new LinuxJavaPlatformInfo();
-            if (kind == PlatformKind.MacOs) return new MacOsJavaPlatformInfo();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsJavaPlatformInfo(),
+            PlatformKind.Linux => new LinuxJavaPlatformInfo(),
+            PlatformKind.MacOs => new MacOsJavaPlatformInfo(),
+            _ => throw _Throw(kind)
         });
         services.AddSingleton<IProcessCleanupService>(_ => kind switch
         {
@@ -51,12 +51,11 @@ public static class PlatformServiceRegistration
             PlatformKind.Linux or PlatformKind.MacOs => new PosixProcessCleanupService(),
             _ => throw _Throw(kind)
         });
-        services.AddSingleton<IGpuPreferenceService>(_ =>
+        services.AddSingleton<IGpuPreferenceService>(_ => kind switch
         {
-            if (_IsWindows(kind)) return new WindowsGpuPreferenceService();
-            if (kind is PlatformKind.Linux or PlatformKind.MacOs)
-                return new UnsupportedGpuPreferenceService();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsGpuPreferenceService(),
+            PlatformKind.Linux or PlatformKind.MacOs => new UnsupportedGpuPreferenceService(),
+            _ => throw _Throw(kind)
         });
         services.AddSingleton<IScrollGestureService>(_ => kind switch
         {
@@ -70,12 +69,12 @@ public static class PlatformServiceRegistration
             PlatformKind.Windows or PlatformKind.MacOs => new UnsupportedLaunchEnvironmentService(),
             _ => throw _Throw(kind)
         });
-        services.AddSingleton<ISystemFacts>(_ =>
+        services.AddSingleton<ISystemFacts>(_ => kind switch
         {
-            if (_IsWindows(kind)) return new WindowsSystemFacts();
-            if (kind == PlatformKind.Linux) return new LinuxSystemFacts();
-            if (kind == PlatformKind.MacOs) return new MacOsSystemFacts();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsSystemFacts(),
+            PlatformKind.Linux => new LinuxSystemFacts(),
+            PlatformKind.MacOs => new MacOsSystemFacts(),
+            _ => throw _Throw(kind)
         });
         services.AddSingleton<IRuntimeEnvironmentService>(_ => kind switch
         {
@@ -84,12 +83,12 @@ public static class PlatformServiceRegistration
             PlatformKind.MacOs => new MacOsRuntimeEnvironmentService(),
             _ => throw _Throw(kind)
         });
-        services.AddSingleton<IHardwareInfo>(_ =>
+        services.AddSingleton<IHardwareInfo>(_ => kind switch
         {
-            if (_IsWindows(kind)) return new WindowsHardwareInfo();
-            if (kind == PlatformKind.Linux) return new LinuxHardwareInfo();
-            if (kind == PlatformKind.MacOs) return new MacOsHardwareInfo();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsHardwareInfo(),
+            PlatformKind.Linux => new LinuxHardwareInfo(),
+            PlatformKind.MacOs => new MacOsHardwareInfo(),
+            _ => throw _Throw(kind)
         });
         services.AddSingleton<IShellLauncher>(_ => kind switch
         {
@@ -104,12 +103,12 @@ public static class PlatformServiceRegistration
             PlatformKind.Linux or PlatformKind.MacOs => new PosixRegionSignalProvider(),
             _ => throw _Throw(kind)
         });
-        services.AddSingleton<IRecycleBinService>(_ =>
+        services.AddSingleton<IRecycleBinService>(_ => kind switch
         {
-            if (kind == PlatformKind.Windows) return new WindowsRecycleBinService();
-            if (_IsLinux(kind)) return new LinuxRecycleBinService();
-            if (kind == PlatformKind.MacOs) return new MacOsRecycleBinService();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsRecycleBinService(),
+            PlatformKind.Linux => new LinuxRecycleBinService(),
+            PlatformKind.MacOs => new MacOsRecycleBinService(),
+            _ => throw _Throw(kind)
         });
         services.AddSingleton<IFatalDialogService>(_ => kind switch
         {
@@ -118,12 +117,11 @@ public static class PlatformServiceRegistration
             PlatformKind.MacOs => new MacOsFatalDialogService(),
             _ => throw _Throw(kind)
         });
-        services.AddSingleton<IKeyProtectorFactory>(_ =>
+        services.AddSingleton<IKeyProtectorFactory>(_ => kind switch
         {
-            if (_IsWindows(kind)) return new WindowsKeyProtectorFactory();
-            if (kind is PlatformKind.Linux or PlatformKind.MacOs)
-                return new UnixKeyProtectorFactory();
-            throw _Throw(kind);
+            PlatformKind.Windows => new WindowsKeyProtectorFactory(),
+            PlatformKind.Linux or PlatformKind.MacOs => new UnixKeyProtectorFactory(),
+            _ => throw _Throw(kind)
         });
         services.AddSingleton<IPlatformPathService>(_ => kind switch
         {
@@ -166,24 +164,7 @@ public static class PlatformServiceRegistration
             _ => throw _Throw(kind)
         });
         return services;
-    }
-
-    [SupportedOSPlatformGuard("windows")]
-    private static bool _IsWindows(PlatformKind kind)
-    {
-        return kind == PlatformKind.Windows;
-    }
-
-    [SupportedOSPlatformGuard("linux")]
-    private static bool _IsLinux(PlatformKind kind)
-    {
-        return kind == PlatformKind.Linux;
-    }
-
-    [SupportedOSPlatformGuard("macos")]
-    private static bool _IsMacOs(PlatformKind kind)
-    {
-        return kind == PlatformKind.MacOs;
+#pragma warning restore CA1416
     }
 
     private static PlatformNotSupportedException _Throw(PlatformKind kind)

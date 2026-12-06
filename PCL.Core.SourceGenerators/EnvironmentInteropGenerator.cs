@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -40,11 +41,14 @@ public class EnvironmentInteropGenerator : IIncrementalGenerator
                 || writeSecret != "1")
                 return secretPairs;
 
-            secretPairs.AddRange(
-                from variable in SecretVariables
-                let value = _ReadOption(provider, variable)
-                where !string.IsNullOrWhiteSpace(value)
-                select (variable.Substring(4), value!));
+            foreach (var variable in SecretVariables)
+            {
+#pragma warning disable RS1035 // Build secrets must not be written to MSBuild's generated editorconfig.
+                var value = Environment.GetEnvironmentVariable(variable);
+#pragma warning restore RS1035
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                secretPairs.Add((variable.Substring(4), value));
+            }
 
             return secretPairs;
         });
@@ -53,13 +57,6 @@ public class EnvironmentInteropGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(
             secretProvider,
             static (spc, secretPairs) => _Execute(spc, secretPairs));
-    }
-
-    private static string? _ReadOption(AnalyzerConfigOptionsProvider provider, string name)
-    {
-        return provider.GlobalOptions.TryGetValue($"build_property.{name}", out var value)
-            ? value
-            : null;
     }
 
     private static void _Execute(

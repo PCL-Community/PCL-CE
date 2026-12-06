@@ -488,7 +488,7 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
             var installCombo = McInstallFlow.TryStart(
                 request,
                 overwrite,
-                $"{name} {Lang.Text("Download.Install.Title")}",
+                () => $"{name} {Lang.Text("Common.Action.Install")}",
                 instanceFolder,
                 "开始安装失败",
                 (loader, newState) => OnInstallFinished(loader, newState, name, instanceFolder));
@@ -514,7 +514,7 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
         {
             McInstallFlow.ApplyFinished(instanceName);
             HintService.Show(
-                Hints.Success($"{instanceName} {Lang.Text("Download.Install.Finished")}"));
+                Hints.Success(Lang.Text("Common.Status.TaskSuccess", $"{instanceName} {Lang.Text("Common.Action.Install")}")));
             VersionList.RefreshInstalledMarks();
             return;
         }
