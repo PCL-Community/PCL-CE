@@ -11,6 +11,8 @@ public class Modrinth
     [TestMethod]
     public async Task GetProjectTest()
     {
+        IntegrationTestGate.RequireNetwork("需要访问 Modrinth API");
+
         using var c = new HttpClient();
         using var req = new HttpRequestMessage();
         req.RequestUri = new Uri("https://api.modrinth.com/v2/project/sodium");

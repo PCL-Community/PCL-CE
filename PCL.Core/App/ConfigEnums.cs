@@ -37,7 +37,8 @@ public enum ColorTheme
     SkyBlue = 0,
     CatBlue = 1,
     DeathBlue = 2,
-    HmclBlue = 3
+    HmclBlue = 3,
+    Custom = 4
 }
 
 /// <summary>
@@ -123,4 +124,13 @@ public enum LauncherTitleType
     Default = 1,
     Text = 2,
     Image = 3
+}
+
+/// <summary>
+/// 正版（Microsoft）登录方式
+/// </summary>
+public enum MicrosoftLoginMethod
+{
+    AuthorizationCode = 0,
+    DeviceCode = 1
 }
