@@ -915,7 +915,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (newState == LoadState.Finished)
         {
             HintService.Show(
-                Hints.Success($"{finishedName} {Lang.Text("Download.Install.Finished")}"));
+                Hints.Success(Lang.Text("Common.Status.TaskSuccess", loader.DisplayName)));
             InstanceList.mcInstanceListForceRefresh = true;
             McInstallFlow.ApplyFinished(finishedName);
             RefreshInstanceAfterInstall();

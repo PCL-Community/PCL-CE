@@ -108,6 +108,29 @@ public class LocalizationTest
             LocalizationService.ResolveLanguage("zh-HK").Code);
     }
 
+    [TestMethod]
+    [DataRow("en-US", "My Pack {0} Install completed successfully!")]
+    [DataRow("en-GB", "My Pack {0} Install completed successfully!")]
+    [DataRow("zh-CN", "My Pack {0} 安装成功！")]
+    [DataRow("zh-TW", "My Pack {0} 安裝成功！")]
+    [DataRow("fr-FR", "L’opération « My Pack {0} Installer » s’est terminée avec succès !")]
+    public void TaskSuccessShouldFormatLocalizedInstallAction(string language, string expected)
+    {
+        var document = XDocument.Load(GetLanguageFilePath(language));
+        var keyAttributeName = XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml");
+        var strings = document
+            .Descendants()
+            .Where(element => element.Attribute(keyAttributeName) is not null)
+            .ToDictionary(element => element.Attribute(keyAttributeName)!.Value, element => element.Value);
+        var displayName = $"My Pack {{0}} {strings["Common.Action.Install"]}";
+        var message = string.Format(
+            CultureInfo.GetCultureInfo(language),
+            strings["Common.Status.TaskSuccess"],
+            displayName);
+
+        Assert.AreEqual(expected, message);
+    }
+
     private static HashSet<string> LoadKeys(string language)
     {
         return [.. LoadKeyList(language)];

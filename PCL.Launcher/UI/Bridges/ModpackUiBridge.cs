@@ -21,7 +21,7 @@ public sealed class ModpackUiBridge : IModpackUi
             case LoadState.Finished:
                 HandleInstallFinished(loader, combo);
                 UiInteraction.Hint(
-                    $"{loader.DisplayName}{Lang.Text("Common.Status.Success")}",
+                    Lang.Text("Common.Status.TaskSuccess", loader.DisplayName),
                     NotificationType.Success);
                 break;
 
