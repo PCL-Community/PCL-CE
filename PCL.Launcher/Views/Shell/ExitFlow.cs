@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 using PCL.Core.App;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
@@ -11,27 +13,29 @@ using PCL.Network;
 
 namespace PCL.Views.Shell;
 
-public sealed class ExitFlow
+internal sealed class ExitFlow
 {
     private const string ExitAnimationKey = "MainWindow Exit";
 
     private const int NativeCloseAnimationMilliseconds = 400;
 
     private readonly Window _window;
+    private readonly Action _finishStartupAnimation;
 
     private bool _running;
+    private bool _allowClose;
+    private bool _shutdownStarted;
 
-    public ExitFlow(Window window)
+    public ExitFlow(Window window, Action finishStartupAnimation)
     {
         _window = window;
+        _finishStartupAnimation = finishStartupAnimation;
         window.Closing += OnClosing;
     }
 
-    public bool IsExiting { get; private set; }
-
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (IsExiting) return;
+        if (_allowClose || e.CloseReason == WindowCloseReason.OSShutdown) return;
 
         e.Cancel = true;
         if (_running) return;
@@ -45,25 +49,23 @@ public sealed class ExitFlow
                 return;
             }
 
-            IsExiting = true;
-
-            if (UpdateManager.isUpdateWaitingRestart)
-                try
-                {
-                    UpdateManager.UpdateRestart(false, false);
-                }
-                catch (Exception ex)
-                {
-                    LogWrapper.Error(ex, "UI", "退出时启动更新程序失败");
-                }
-
+            _finishStartupAnimation();
             LogWrapper.Info("UI", "收到关闭指令");
-            PlayExitAnimation();
+            if (OperatingSystem.IsWindows())
+            {
+                _window.IsHitTestVisible = false;
+                await PlayCompositedExitAsync();
+                FinishCustomExit();
+            }
+            else
+            {
+                PlayExitAnimation();
+            }
         }
         catch (Exception ex)
         {
             LogWrapper.Error(ex, "UI", "退出流程出错，直接关闭程序");
-            ShutdownApplication();
+            FinishCustomExit();
         }
     }
 
@@ -90,6 +92,50 @@ public sealed class ExitFlow
         return true;
     }
 
+    private async Task PlayCompositedExitAsync()
+    {
+        var duration = AnimationService.ScaleDuration(TimeSpan.FromMilliseconds(180));
+        if (duration == TimeSpan.Zero || !_window.IsVisible || _window.WindowState == WindowState.Minimized
+            || _window.Content is not Control { IsLoaded: true } root
+            || ElementComposition.GetElementVisual(root) is not { } visual)
+            return;
+
+        // 复用已绘制的实时缓存，退场由合成线程驱动，不依赖 UI 帧或隐藏后的回调。
+        var compositor = visual.Compositor;
+
+        visual.CenterPoint = new Vector3D(root.Bounds.Width / 2d, root.Bounds.Height / 2d, 0d);
+        var scale = compositor.CreateVector3DKeyFrameAnimation();
+        scale.InsertKeyFrame(0f, new Vector3D(1d, 1d, 1d));
+        scale.InsertKeyFrame(1f, new Vector3D(0.88d, 0.88d, 1d));
+        Start(nameof(CompositionVisual.Scale), scale);
+
+        var slide = compositor.CreateVector3DKeyFrameAnimation();
+        slide.InsertKeyFrame(0f, default);
+        slide.InsertKeyFrame(1f, new Vector3D(0d, 18d, 0d), new Avalonia.Animation.Easings.QuadraticEaseOut());
+        Start(nameof(CompositionVisual.Translation), slide);
+
+        var tilt = compositor.CreateScalarKeyFrameAnimation();
+        tilt.InsertKeyFrame(0f, 0f);
+        tilt.InsertKeyFrame(1f, (float)(0.6d * Math.PI / 180d), new Avalonia.Animation.Easings.SineEaseInOut());
+        Start(nameof(CompositionVisual.RotationAngle), tilt);
+
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(40f / 180f, (float)root.Opacity);
+        fade.InsertKeyFrame(1f, 0f, new Avalonia.Animation.Easings.QuadraticEaseOut());
+        Start(nameof(CompositionVisual.Opacity), fade);
+
+        await compositor.RequestCompositionBatchCommitAsync().Rendered.WaitAsync(TimeSpan.FromMilliseconds(200));
+        await Task.Delay(duration);
+        return;
+
+        void Start(string property, KeyFrameAnimation animation)
+        {
+            animation.Duration = duration;
+            animation.StopBehavior = AnimationStopBehavior.SetToFinalValue;
+            visual.StartAnimation(property, animation);
+        }
+    }
+
     private void PlayExitAnimation()
     {
         if (PlatformStartup.Shell.UsesNativeWindowAnimation)
@@ -101,12 +147,13 @@ public sealed class ExitFlow
                 await Task.Delay(NativeCloseAnimationMilliseconds);
                 ShutdownApplication();
             };
+            _allowClose = true;
             _window.Close();
             return;
         }
 
         _window.IsHitTestVisible = false;
-        if (_window.Content is not Control root || !AnimationService.IsEnabled || !root.IsLoaded)
+        if (_window.Content is not Control root || AnimationService.IsInstant || !root.IsLoaded)
         {
             ShutdownApplication();
             return;
@@ -151,20 +198,40 @@ public sealed class ExitFlow
                     180,
                     0,
                     new FluentEaseInOut(EasePower.Weak)),
-                new ActionAnimation(
-                    () =>
-                    {
-                        _window.ShowInTaskbar = false;
-                        _window.Hide();
-                    },
-                    210),
-                new ActionAnimation(ShutdownApplication, 230)
+                new ActionAnimation(FinishCustomExit, after: true)
             },
             ExitAnimationKey);
     }
 
+    private void FinishCustomExit()
+    {
+        try
+        {
+            if (_window.IsVisible) _window.Hide();
+        }
+        finally
+        {
+            ShutdownApplication();
+        }
+    }
+
     private void ShutdownApplication()
     {
+        if (_shutdownStarted) return;
+        _shutdownStarted = true;
+        _allowClose = true;
+        if (UpdateManager.isUpdateWaitingRestart)
+        {
+            try
+            {
+                UpdateManager.UpdateRestart(false, false);
+            }
+            catch (Exception ex)
+            {
+                LogWrapper.Error(ex, "UI", "退出时启动更新程序失败");
+            }
+        }
+
         try
         {
             if (Lifecycle.CurrentState >= LifecycleState.Running)

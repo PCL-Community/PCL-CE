@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 
 namespace PCL.UI.Controls;
 
@@ -52,7 +54,31 @@ internal sealed class RadioButtonSelectionIndicator
         _indicator.Width = bounds.Width;
         _indicator.IsVisible = true;
 
-        SlideTo(_indicator, _transform, bounds, _animationKey, animate);
+        if (OperatingSystem.IsWindows()
+            && ElementComposition.GetElementVisual(_indicator) is { } visual)
+        {
+            // 首访页面同步构建/套模板期间，选中块仍由合成线程连续采样。
+            var destination = new Vector3D(bounds.X, bounds.Y, 0d);
+            var duration = AnimationService.ScaleDuration(TimeSpan.FromMilliseconds(240));
+            if (animate && duration > TimeSpan.Zero)
+            {
+                var slide = visual.Compositor.CreateVector3DKeyFrameAnimation();
+                slide.InsertExpressionKeyFrame(0f, "this.StartingValue");
+                slide.InsertKeyFrame(1f, destination, new Avalonia.Animation.Easings.QuadraticEaseOut());
+                slide.Duration = duration;
+                slide.StopBehavior = AnimationStopBehavior.SetToFinalValue;
+                visual.StartAnimation(nameof(CompositionVisual.Translation), slide);
+            }
+            else
+            {
+                visual.StopAnimation(nameof(CompositionVisual.Translation));
+                visual.Translation = destination;
+            }
+        }
+        else
+        {
+            SlideTo(_indicator, _transform, bounds, _animationKey, animate);
+        }
     }
 
     internal static void SlideTo(

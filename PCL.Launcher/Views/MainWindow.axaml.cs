@@ -49,12 +49,12 @@ public partial class MainWindow : Window
         _extraButtons = PanExtraButtons;
         _background = new BackgroundLayer(PanForm, ImgBackImage);
         BackgroundHost.Attach(_background);
+        var effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
         _ = new FileDragHandler(this);
         _ = new KeyboardHandler(this, PageLeftHost);
-        _ = new ExitFlow(this);
+        _ = new ExitFlow(this, effects.FinishWindowAnimation);
 
-        PageRouter.Attach(PageLeftHost, PageRightHost, PageWarmUpHost);
-        PreloadLaunchPage();
+        PageRouter.Attach(PageLeftHost, PageRightHost);
         PageRouter.Navigated += OnNavigated;
         PageRouter.PageHostSwapped += OnPageHostSwapped;
         PageRouter.PageChanged += OnPageChanged;
@@ -83,6 +83,7 @@ public partial class MainWindow : Window
         Opened += (_, _) => UpdateLauncherDpi();
         ScalingChanged += (_, _) => UpdateLauncherDpi();
 
+        _titleBar.TabSelecting += effects.FinishWindowAnimation;
         _titleBar.TabSelected += PageRouter.Navigate;
         _titleBar.BackRequested += () => PageRouter.Back();
         _titleBar.HelpRequested += OpenHelp;
@@ -92,15 +93,7 @@ public partial class MainWindow : Window
 
         Closed += (_, _) => OnClosed();
 
-        Lifecycle.When(
-            LifecycleState.Running,
-            () => Dispatcher.UIThread.Post(() => PageRouter.Navigate(MainTab.Launch)));
-
-        var effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
         Lifecycle.When(LifecycleState.WindowCreated, effects.Run);
-
-        DispatcherTimer.RunOnce(
-            PageRouter.WarmUpMainTabs, TimeSpan.FromMilliseconds(1200), DispatcherPriority.Background);
 
         try
         {
@@ -123,22 +116,6 @@ public partial class MainWindow : Window
             context.HintPresenter.Attach(this, hintLayer);
         if (this.FindControl<Panel>("PanDialogLayer") is { } dialogLayer)
             context.DialogPresenter.Attach(this, dialogLayer);
-    }
-
-    /// <summary>在窗口显示前预创建启动页，避免首屏导航时再同步实例化页面。</summary>
-    private void PreloadLaunchPage()
-    {
-        try
-        {
-            if (PageRegistry.GetHost(PageIds.Launch) is not { } host) return;
-            var stack = new PageRoute(PageIds.Launch);
-            _ = host.GetLeft(stack);
-            _ = host.GetRight(stack);
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Debug("UI", $"启动页预加载失败：{ex.Message}");
-        }
     }
 
     private void OnNavigated(PageNavigationState state)

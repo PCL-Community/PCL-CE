@@ -25,6 +25,10 @@
         <DefineConstants>$(DefineConstants);RELEASE;PUBLISH</DefineConstants>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(Configuration)' == 'Beta' Or '$(Configuration)' == 'Release' Or '$(Configuration)' == 'Publish'">
+        <Optimize>true</Optimize>
+    </PropertyGroup>
+
     <PropertyGroup Condition="'$(Configuration)' == 'CI'">
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     </PropertyGroup>
