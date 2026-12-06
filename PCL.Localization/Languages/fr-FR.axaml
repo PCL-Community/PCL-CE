@@ -58,6 +58,7 @@
     <sys:String x:Key="Common.Status.Cancelled">Annulé !</sys:String>
     <sys:String x:Key="Common.Status.Failure">Échec :</sys:String>
     <sys:String x:Key="Common.Status.Success">Succès !</sys:String>
+    <sys:String x:Key="Common.Status.TaskSuccess">L’opération « {0} » s’est terminée avec succès !</sys:String>
 
     <!-- Common.Action -->
 
@@ -74,6 +75,7 @@
     <sys:String x:Key="Common.Action.GotIt">J'ai compris</sys:String>
     <sys:String x:Key="Common.Action.Initialize">Initialiser</sys:String>
     <sys:String x:Key="Common.Action.Install">Installer</sys:String>
+    <sys:String x:Key="Common.Action.Modify">Modifier</sys:String>
     <sys:String x:Key="Common.Action.Open">Ouvrir</sys:String>
     <sys:String x:Key="Common.Action.OpenFolder">Ouvrir le dossier</sys:String>
     <sys:String x:Key="Common.Action.Overwrite">Remplacer</sys:String>
