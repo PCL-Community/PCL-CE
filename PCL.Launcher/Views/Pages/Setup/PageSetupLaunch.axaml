@@ -340,7 +340,10 @@
                        Title="{loc:Loc Setup.Launch.Advanced.Title}"
                        CanSwap="True"
                        IsSwapped="True">
+                <ui:MyCard.SwapContentTemplate>
+                <DataTemplate x:DataType="vm:PageSetupLaunchViewModel">
                 <Grid Margin="25,40,25,15"
+                      Loaded="Advanced_OnLoaded"
                       ColumnDefinitions="Auto,*"
                       RowDefinitions="28,9,Auto,9,28,9,28,Auto,Auto,Auto">
                     <TextBlock Grid.Row="0"
@@ -367,6 +370,7 @@
                         <TextBlock VerticalAlignment="Center"
                                    Text="{loc:Loc Setup.Launch.Advanced.JvmHead}" />
                         <ui:MyIconButton x:Name="BtnAdvanceJvmReset"
+                                         Click="ResetJvmArgs"
                                          Height="23"
                                          Margin="0,1,0,0"
                                          VerticalAlignment="Center"
@@ -472,8 +476,10 @@
                                Theme="Blue"
                                CanClose="True"
                                RelativeSetup="HintMoreAdvancedSetup"
-                               Text="{loc:Loc Setup.Launch.Advanced.MoreInInstanceSetup}" />
+                                Text="{loc:Loc Setup.Launch.Advanced.MoreInInstanceSetup}" />
                 </Grid>
+                </DataTemplate>
+                </ui:MyCard.SwapContentTemplate>
             </ui:MyCard>
 
             <ui:MyExtraTextButton x:Name="BtnSwitch"

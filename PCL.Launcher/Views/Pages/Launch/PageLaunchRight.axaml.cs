@@ -46,7 +46,7 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
     private readonly TextBlock _labHint1;
     private readonly TextBlock _labHint2;
     private readonly TextBlock _labLog;
-    private readonly PageHomepageNewsView _newsView;
+    private PageHomepageNewsView? _newsView;
     private readonly MyScrollViewer _panBack;
     private readonly StackPanel _panCustom;
     private readonly MyCard _panHint;
@@ -74,8 +74,6 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
         _labHint2 = this.FindControl<TextBlock>("LabHint2")!;
         _labLog = this.FindControl<TextBlock>("LabLog")!;
         PanScroll = _panBack;
-
-        _newsView = new PageHomepageNewsView();
 
         FileDragHandler.CustomHomepageDropped += _ => ForceRefresh();
 
@@ -329,6 +327,7 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
                 break;
 
             case HomepageSourceKind.NewsFeed:
+                _newsView ??= new PageHomepageNewsView();
                 _panCustom.Children.Clear();
                 _panCustom.Children.Add(_newsView);
                 _newsView.Reload();

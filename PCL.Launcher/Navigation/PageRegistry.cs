@@ -43,8 +43,10 @@ public static class PageRegistry
     {
         lock (Lock)
         {
-            EnsureInitializedCore();
-            return Hosts.GetValueOrDefault(page);
+            if (Hosts.TryGetValue(page, out var host))
+                return host;
+            var descriptor = PageCatalog.GetPage(page);
+            return descriptor is null ? null : CreateHostCore(descriptor);
         }
     }
 
@@ -68,27 +70,29 @@ public static class PageRegistry
         if (_initialized) return;
         _initialized = true;
 
-        var factory = _factory
-            ?? throw new InvalidOperationException("页面宿主工厂尚未初始化");
         foreach (var descriptor in PageCatalog.Pages)
-            try
-            {
-                var host = factory.Create(descriptor);
-                if (host is null)
-                {
-                    LogWrapper.Warn("UI", $"页面描述未提供宿主：{descriptor.Id}");
-                    continue;
-                }
-
-                if (!Hosts.TryAdd(host.Page, host))
-                    LogWrapper.Warn("UI", $"页面宿主重复注册：{host.Page}");
-            }
-            catch (Exception ex)
-            {
-                LogWrapper.Error(ex, "UI", $"创建页面宿主失败：{descriptor.Id}");
-            }
+            if (!Hosts.ContainsKey(descriptor.Id))
+                CreateHostCore(descriptor);
 
         if (Hosts.Count == 0)
             LogWrapper.Error("UI", "页面目录中没有可用的页面宿主");
+    }
+
+    private static IPageHost? CreateHostCore(PageDescriptor descriptor)
+    {
+        var factory = _factory
+            ?? throw new InvalidOperationException("页面宿主工厂尚未初始化");
+        try
+        {
+            var host = factory.Create(descriptor);
+            if (!Hosts.TryAdd(host.Page, host))
+                LogWrapper.Warn("UI", $"页面宿主重复注册：{host.Page}");
+            return Hosts.GetValueOrDefault(descriptor.Id);
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Error(ex, "UI", $"创建页面宿主失败：{descriptor.Id}");
+            return null;
+        }
     }
 }
