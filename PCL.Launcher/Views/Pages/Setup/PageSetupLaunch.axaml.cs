@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
@@ -25,29 +27,17 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     };
 
     private bool _isActive;
-    private bool _loaded;
     private RamVisualState? _ramAnimationTarget;
     private int _ramTextLeft = 2;
     private int _ramTextRight = 1;
     private bool _syncing;
+    private MyCheckBox? _disableJlwCheckBox;
 
     public PageSetupLaunch()
     {
         InitializeComponent();
         PanScroll = PanBack;
         DataContext = ViewModel;
-
-        var java = ApplicationRuntime.Current.Platform.Java;
-        CheckAdvanceNoJavaw.IsEnabled = java.SupportsJavaw;
-        if (!java.SupportsJavaw)
-            CheckAdvanceNoJavaw.SetLocalizedValue(
-                ToolTip.TipProperty,
-                "Setup.Launch.Advanced.UseJavaExe.Unsupported");
-
-        if (!OperatingSystem.IsWindows())
-            TextAdvanceRun.SetLocalizedValue(
-                ToolTip.TipProperty,
-                "Setup.Launch.Advanced.PreLaunchCommand.ToolTip.Posix");
 
         SliderRamCustom.getHintText = new Func<object, object>(value =>
             $"{Lang.Number(PageSetupLaunchViewModel.GetRamFromTick(Convert.ToInt32(value)), "N1")} GiB");
@@ -68,7 +58,6 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         SliderRamCustom.Change += (_, _) => RefreshRamVisual(false);
         SliderRamInitialCustom.Change += (_, _) => RefreshRamVisual(false);
 
-        BtnAdvanceJvmReset.Click += (_, _) => ResetJvmArgs();
         BtnSwitch.Click += (_, _) => SwitchToInstanceSetup();
 
         _ramTimer.Tick += (_, _) => RefreshRamVisual(true);
@@ -79,13 +68,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         LabRamTotal.SizeChanged += (_, _) => RefreshRamText();
         LabRamUsedTitle.SizeChanged += (_, _) => RefreshRamText();
 
-        Loaded += (_, _) =>
-        {
-            _loaded = true;
-            _isActive = true;
-            Reload();
-            _ramTimer.Start();
-        };
+        Loaded += (_, _) => _ramTimer.Start();
         Unloaded += (_, _) =>
         {
             _ramTimer.Stop();
@@ -118,9 +101,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     {
         PanBack.ScrollToHome();
         _isActive = true;
-        ViewModel.RefreshInstanceState();
-        if (_loaded) Reload();
-        RefreshRamVisual(false);
+        Reload();
     }
 
     public override void OnNavigatedFrom()
@@ -242,10 +223,10 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         object? sender,
         SelectionChangedEventArgs e)
     {
-        if (_syncing || ComboAdvanceRenderer.SelectedIndex < 0) return;
+        if (_syncing || sender is not ComboBox { SelectedIndex: >= 0 } combo) return;
         var previousValue = Config.Launch.Renderer;
-        var selected = ComboAdvanceRenderer.SelectedIndex;
-        if (selected == previousValue || !IsUserSelecting(ComboAdvanceRenderer)) return;
+        var selected = combo.SelectedIndex;
+        if (selected == previousValue || !IsUserSelecting(combo)) return;
 
         if (!States.Hint.Renderer && selected != 0)
         {
@@ -270,7 +251,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
             _syncing = true;
             try
             {
-                ComboAdvanceRenderer.SelectedIndex = previousValue;
+                combo.SelectedIndex = previousValue;
             }
             finally
             {
@@ -454,16 +435,36 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 
     #region 高级设置
 
+    private void Advanced_OnLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control content) return;
+        var java = ApplicationRuntime.Current.Platform.Java;
+        if (Find<MyCheckBox>("CheckAdvanceNoJavaw") is { } noJavaw)
+        {
+            noJavaw.IsEnabled = java.SupportsJavaw;
+            if (!java.SupportsJavaw)
+                noJavaw.SetLocalizedValue(ToolTip.TipProperty, "Setup.Launch.Advanced.UseJavaExe.Unsupported");
+        }
+        if (!OperatingSystem.IsWindows())
+            Find<MyTextBox>("TextAdvanceRun")?.SetLocalizedValue(
+                ToolTip.TipProperty, "Setup.Launch.Advanced.PreLaunchCommand.ToolTip.Posix");
+        _disableJlwCheckBox = Find<MyCheckBox>("CheckAdvanceDisableJLW");
+        RefreshDisableJlwToolTip();
+
+        T? Find<T>(string name) where T : Control =>
+            content.GetLogicalDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
+    }
+
     private void RefreshDisableJlwToolTip()
     {
-        CheckAdvanceDisableJLW.SetLocalizedValue(
+        _disableJlwCheckBox?.SetLocalizedValue(
             ToolTip.TipProperty,
             ViewModel.DisableJlwEnabled
                 ? "Setup.Launch.Advanced.DisableJlw.ToolTip"
                 : "Setup.Launch.Advanced.DisableJlw.UnsupportedNoticeToolTip");
     }
 
-    private void ResetJvmArgs()
+    private void ResetJvmArgs(object? sender, EventArgs e)
     {
         try
         {

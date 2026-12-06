@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PCL.Core.App;
@@ -37,6 +38,7 @@ public partial class TitleBar : UserControl
     private double _leadingInset;
 
     private bool _updating;
+    private int _tabSelectionGeneration;
 
     public TitleBar()
     {
@@ -113,6 +115,7 @@ public partial class TitleBar : UserControl
     }
 
     public event Action<MainTab>? TabSelected;
+    public event Action? TabSelecting;
 
     public event Action? BackRequested;
 
@@ -150,6 +153,7 @@ public partial class TitleBar : UserControl
 
     public void UpdateState(PageNavigationState state)
     {
+        _tabSelectionGeneration++;
         _updating = true;
         try
         {
@@ -346,10 +350,28 @@ public partial class TitleBar : UserControl
         Dispatcher.UIThread.Post(_tabSelectionIndicator.Update);
     }
 
-    private void Tab_OnCheck(MyRadioButton sender, bool raiseByMouse)
+    private async void Tab_OnCheck(MyRadioButton sender, bool raiseByMouse)
     {
         if (_updating || !raiseByMouse) return;
-        if (sender.CheckCommandParameter is MainTab tab)
+        if (sender.CheckCommandParameter is not MainTab tab) return;
+        var generation = ++_tabSelectionGeneration;
+        TabSelecting?.Invoke();
+        _tabSelectionIndicator.Update();
+        if (OperatingSystem.IsWindows()
+            && ElementComposition.GetElementVisual(TabSelectionIndicator) is { } visual)
+        {
+            try
+            {
+                await visual.Compositor.RequestCompositionBatchCommitAsync().Rendered
+                    .WaitAsync(TimeSpan.FromMilliseconds(200));
+            }
+            catch (TimeoutException)
+            {
+                // 最小化等情况下合成器可能不出帧；导航仍须完成。
+            }
+        }
+        if (generation == _tabSelectionGeneration && sender.Checked && IsLoaded
+            && TopLevel.GetTopLevel(this) is { IsHitTestVisible: true })
             TabSelected?.Invoke(tab);
     }
 

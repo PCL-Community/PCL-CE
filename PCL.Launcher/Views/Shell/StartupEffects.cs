@@ -27,7 +27,9 @@ public sealed class StartupEffects(
     BackgroundLayer background,
     ExtraButtonsPanel extraButtons)
 {
+    private const string WindowAnimationKey = "Startup Window Show";
     private bool _hasRun;
+    private Action? _finishWindowAnimation;
 
     private static double WindowTargetOpacity =>
         Math.Clamp(Config.Preference.Theme.WindowOpacity / 1000d + 0.4d, 0.4d, 1d);
@@ -81,14 +83,23 @@ public sealed class StartupEffects(
         window.Opacity = WindowTargetOpacity;
     }
 
+    internal void FinishWindowAnimation()
+    {
+        if (_finishWindowAnimation is not { } finish) return;
+        AnimationService.CancelAnimationByName(WindowAnimationKey);
+        finish();
+    }
+
     private async Task ShowWindowAsync()
     {
         var root = window.Content as Control;
         TransformGroup? transform = null;
-        BitmapCache? cache = null;
+        _finishWindowAnimation = Finish;
         try
         {
             root?.Opacity = 1d;
+            if (OperatingSystem.IsWindows() && root is not null)
+                root.CacheMode ??= new BitmapCache();
             if (root is null || AnimationService.IsInstant || PlatformStartup.Shell.UsesNativeWindowAnimation)
             {
                 Finish();
@@ -104,12 +115,12 @@ public sealed class StartupEffects(
             root.RenderTransform = transform;
             if (OperatingSystem.IsWindows())
             {
-                // 整窗变换复用首屏位图；零 alpha 会被剔除，预绘制时使用最低非零 alpha。
-                root.CacheMode = cache = new BitmapCache();
+                // 保留实时位图缓存供进场和退场复用；零 alpha 会被剔除，预绘制使用最低非零 alpha。
                 window.Opacity = 1d / 255d;
                 await Dispatcher.UIThread.AwaitWithPriority(WarmUpWindowAsync(root), DispatcherPriority.Loaded);
             }
 
+            if (_finishWindowAnimation is null) return;
             if (!window.IsVisible || window.WindowState == WindowState.Minimized
                 || !ReferenceEquals(root.RenderTransform, transform))
             {
@@ -140,20 +151,20 @@ public sealed class StartupEffects(
                         },
                         true)
                 },
-                "Startup Window Show");
+                WindowAnimationKey);
         }
         catch (Exception ex)
         {
+            if (_finishWindowAnimation is null) return;
             Finish();
             LogWrapper.Warn(ex, "UI", "窗口进场动画失败，直接显示窗口");
         }
 
         void Finish()
         {
+            _finishWindowAnimation = null;
             if (root is not null)
             {
-                if (cache is not null && ReferenceEquals(root.CacheMode, cache))
-                    root.ClearValue(Visual.CacheModeProperty);
                 if (transform is not null)
                 {
                     if (!ReferenceEquals(root.RenderTransform, transform)) return;
