@@ -137,7 +137,6 @@ public class MyScrollViewer : ScrollViewer
         var comboBoxItem = e.Source as ComboBoxItem
             ?? (e.Source as Visual)?.FindAncestorOfType<ComboBoxItem>();
 
-        // 下拉框自己的滚动容器处理列表项，外层容器不抢滚轮
         if (e.Source is ComboBox { IsDropDownOpen: true }
             or CheckBox
             || e.Source is Visual wheelSource
