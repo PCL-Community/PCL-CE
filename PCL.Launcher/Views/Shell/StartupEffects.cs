@@ -2,6 +2,8 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
+using Avalonia.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
@@ -42,7 +44,6 @@ public sealed class StartupEffects(
                 extraButtons.RefreshShutdownButton;
             GameFolders.ApplySelectedFolder(States.Game.SelectedFolder);
             LauncherCommon.ModeDebug = Config.Debug.Enabled;
-            PrepareWindowAnimation();
             ApplyLockWindowSize();
             titleBar.RefreshTitleAppearance();
             background.Refresh();
@@ -56,6 +57,16 @@ public sealed class StartupEffects(
             LogWrapper.Error(ex, "UI", "应用启动界面设置失败");
         }
 
+        try
+        {
+            PageRouter.Navigate(MainTab.Launch);
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Error(ex, "UI", "初始化启动页失败");
+        }
+
+        _ = ShowWindowAsync();
         Basics.RunInNewThread(ShowStartupDialogs, "StartupDialogs");
     }
 
@@ -70,56 +81,108 @@ public sealed class StartupEffects(
         window.Opacity = WindowTargetOpacity;
     }
 
-    private void PrepareWindowAnimation()
+    private async Task ShowWindowAsync()
     {
-        window.IsHitTestVisible = true;
-
-        var target = WindowTargetOpacity;
-        if (window.Content is not Control root)
+        var root = window.Content as Control;
+        TransformGroup? transform = null;
+        BitmapCache? cache = null;
+        try
         {
-            ApplyWindowOpacity();
-            return;
-        }
-
-        root.Opacity = 1d;
-        if (!AnimationService.IsEnabled || PlatformStartup.Shell.UsesNativeWindowAnimation)
-        {
-            ApplyWindowOpacity();
-            return;
-        }
-
-        root.RenderTransformOrigin = RelativePoint.TopLeft;
-        var rotate = new RotateTransform(-4d);
-        var translate = new TranslateTransform(0d, 60d);
-        var group = new TransformGroup();
-        group.Children.Add(rotate);
-        group.Children.Add(translate);
-        root.RenderTransform = group;
-        window.Opacity = 0d;
-
-        AnimationService.Run(
-            new List<IAnimation>
+            root?.Opacity = 1d;
+            if (root is null || AnimationService.IsInstant || PlatformStartup.Shell.UsesNativeWindowAnimation)
             {
-                new OpacityAnimation(window, target, 250),
-                new DoubleAnimation(
-                    value => translate.Y += value,
-                    -translate.Y,
-                    600,
-                    ease: new BackEaseWithPowerOut(EasePower.Weak)),
-                new DoubleAnimation(
-                    value => rotate.Angle += value,
-                    -rotate.Angle,
-                    500,
-                    ease: new BackEaseWithPowerOut(EasePower.Weak)),
-                new ActionAnimation(
-                    () =>
-                    {
-                        root.RenderTransform = null;
-                        LogWrapper.Debug("UI", "窗口进场动画完成");
-                    },
-                    true)
-            },
-            "Startup Window Show");
+                Finish();
+                return;
+            }
+
+            root.RenderTransformOrigin = RelativePoint.TopLeft;
+            var rotate = new RotateTransform(-4d);
+            var translate = new TranslateTransform(0d, 60d);
+            transform = new TransformGroup();
+            transform.Children.Add(rotate);
+            transform.Children.Add(translate);
+            root.RenderTransform = transform;
+            if (OperatingSystem.IsWindows())
+            {
+                // 整窗变换复用首屏位图；零 alpha 会被剔除，预绘制时使用最低非零 alpha。
+                root.CacheMode = cache = new BitmapCache();
+                window.Opacity = 1d / 255d;
+                await Dispatcher.UIThread.AwaitWithPriority(WarmUpWindowAsync(root), DispatcherPriority.Loaded);
+            }
+
+            if (!window.IsVisible || window.WindowState == WindowState.Minimized
+                || !ReferenceEquals(root.RenderTransform, transform))
+            {
+                Finish();
+                return;
+            }
+
+            window.IsHitTestVisible = true;
+            AnimationService.Run(
+                new List<IAnimation>
+                {
+                    new OpacityAnimation(window, WindowTargetOpacity - window.Opacity, 250),
+                    new DoubleAnimation(
+                        value => translate.Y += value,
+                        -translate.Y,
+                        600,
+                        ease: new BackEaseWithPowerOut(EasePower.Weak)),
+                    new DoubleAnimation(
+                        value => rotate.Angle += value,
+                        -rotate.Angle,
+                        500,
+                        ease: new BackEaseWithPowerOut(EasePower.Weak)),
+                    new ActionAnimation(
+                        () =>
+                        {
+                            Finish();
+                            LogWrapper.Debug("UI", "窗口进场动画完成");
+                        },
+                        true)
+                },
+                "Startup Window Show");
+        }
+        catch (Exception ex)
+        {
+            Finish();
+            LogWrapper.Warn(ex, "UI", "窗口进场动画失败，直接显示窗口");
+        }
+
+        void Finish()
+        {
+            if (root is not null)
+            {
+                if (cache is not null && ReferenceEquals(root.CacheMode, cache))
+                    root.ClearValue(Visual.CacheModeProperty);
+                if (transform is not null)
+                {
+                    if (!ReferenceEquals(root.RenderTransform, transform)) return;
+                    root.RenderTransform = null;
+                }
+            }
+
+            ApplyWindowOpacity();
+            window.IsHitTestVisible = true;
+        }
+    }
+
+    private static async Task WarmUpWindowAsync(Control root)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        for (var frame = 0; frame < 2; frame++)
+        {
+            var batch = await Dispatcher.UIThread.InvokeAsync(
+                () =>
+                {
+                    root.InvalidateVisual();
+                    return ElementComposition.GetElementVisual(root)?.Compositor.RequestCompositionBatchCommitAsync();
+                },
+                DispatcherPriority.Loaded,
+                timeout.Token);
+            if (batch is null) return;
+            await Dispatcher.UIThread.AwaitWithPriority(
+                batch.Rendered.WaitAsync(timeout.Token), DispatcherPriority.Loaded);
+        }
     }
 
     private void ApplyLockWindowSize()

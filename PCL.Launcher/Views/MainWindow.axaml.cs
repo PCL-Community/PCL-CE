@@ -91,10 +91,6 @@ public partial class MainWindow : Window
 
         Closed += (_, _) => OnClosed();
 
-        Lifecycle.When(
-            LifecycleState.Running,
-            () => Dispatcher.UIThread.Post(() => PageRouter.Navigate(MainTab.Launch)));
-
         var effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
         Lifecycle.When(LifecycleState.WindowCreated, effects.Run);
 
