@@ -137,7 +137,12 @@ public class MyScrollViewer : ScrollViewer
         // 下拉框展开、复选框中不抢滚轮
         if (e.Source is ComboBox { IsDropDownOpen: true }
             or ComboBoxItem
-            or CheckBox)
+            or CheckBox
+            || e.Source is Visual wheelSource
+            && wheelSource.GetVisualAncestors().Any(ancestor =>
+                ancestor is ComboBox { IsDropDownOpen: true }
+                or ComboBoxItem
+                or CheckBox))
             return;
 
         // 内层滚动容器还有滚动空间时交给它
