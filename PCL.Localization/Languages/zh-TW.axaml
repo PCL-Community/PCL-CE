@@ -3049,7 +3049,7 @@
 
     <!-- Setup.Misc.Network.Proxy -->
 
-    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">應用 Proxy 資訊</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">應用</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Custom">自訂 Proxy</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.InvalidWarning">不正確的 Proxy 伺服器位址會導致無法連線網路，因使用 Proxy 導致的網路問題不予處理。&#xA;請勿填寫不信任的 Proxy 伺服器位址，這可能會導致你的帳戶資訊洩露，甚至帳戶被盜。</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.None">不使用 Proxy</sys:String>
@@ -3132,10 +3132,11 @@
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg">FFmpeg 路徑</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">自動偵測</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">留空時自動偵測 PATH、PCL/ffmpeg 和常見安裝位置</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">瀏覽...</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">瀏覽</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Detect">偵測</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">已偵測到 FFmpeg：{0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未偵測到 FFmpeg，無法播放影片背景。請安裝 FFmpeg，或將 ffmpeg 加入 PATH，或指定其路徑。</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未偵測到 FFmpeg，無法播放影片背景</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound.Tooltip">請安裝 FFmpeg，或將 ffmpeg 加入 PATH，或指定其路徑</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">無法執行指定的 FFmpeg：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">外部命令服務未初始化，無法偵測 FFmpeg</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg 執行檔|ffmpeg*|所有檔案|*</sys:String>

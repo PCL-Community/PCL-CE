@@ -197,11 +197,15 @@ public sealed class BackgroundFfmpegSettings : ObservableObject, IDisposable
                     result.Version
                 }
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
-        FfmpegToolTip = result.IsAvailable
-            ? !string.IsNullOrWhiteSpace(details)
+        FfmpegToolTip = result.Availability switch
+        {
+            FfmpegAvailability.NotFound =>
+                Lang.Text("Setup.Ui.Background.Ffmpeg.NotFound.Tooltip"),
+            FfmpegAvailability.Available => !string.IsNullOrWhiteSpace(details)
                 ? details
-                : Lang.Text("Setup.Ui.Background.Ffmpeg.ToolTip")
-            : FfmpegStatusText;
+                : Lang.Text("Setup.Ui.Background.Ffmpeg.ToolTip"),
+            _ => FfmpegStatusText
+        };
     }
 
     private void OnLanguageChanged()
