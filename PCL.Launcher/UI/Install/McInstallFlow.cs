@@ -12,7 +12,7 @@ internal static class McInstallFlow
     public static Loading.LoaderCombo<string>? TryStart(
         McInstallRequest request,
         bool overwrite,
-        string displayName,
+        Func<string> displayName,
         string input,
         string logMessage,
         Action<Loading.LoaderBase, LoadState> onTerminal)
@@ -41,9 +41,10 @@ internal static class McInstallFlow
             return null;
         }
 
-        var combo = new Loading.LoaderCombo<string>(displayName, loaders)
+        var combo = new Loading.LoaderCombo<string>(displayName(), loaders)
         {
-            Identifier = identifier
+            Identifier = identifier,
+            DisplayNameFactory = displayName
         };
         Loading.LoaderBase.OnStateChangedUiEventHandler? handler = null;
         handler = (loader, newState, _) =>

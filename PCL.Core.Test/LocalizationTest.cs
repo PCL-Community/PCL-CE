@@ -131,6 +131,38 @@ public class LocalizationTest
         Assert.AreEqual(expected, message);
     }
 
+    [TestMethod]
+    [DataRow("en-US", "My Pack Modify completed successfully!", "My Pack Reset completed successfully!")]
+    [DataRow("zh-CN", "My Pack 修改成功！", "My Pack 重置成功！")]
+    [DataRow("zh-TW", "My Pack 修改成功！", "My Pack 重設成功！")]
+    [DataRow("fr-FR", "L’opération « My Pack Modifier » s’est terminée avec succès !", "L’opération « My Pack Réinitialiser » s’est terminée avec succès !")]
+    public void InstanceOperationSuccessShouldUseCompletionAction(
+        string language,
+        string expectedModify,
+        string expectedReset)
+    {
+        var document = XDocument.Load(GetLanguageFilePath(language));
+        var keyAttributeName = XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml");
+        var strings = document
+            .Descendants()
+            .Where(element => element.Attribute(keyAttributeName) is not null)
+            .ToDictionary(element => element.Attribute(keyAttributeName)!.Value, element => element.Value);
+
+        var modifyAction = strings["Common.Action.Modify"];
+        var resetAction = strings["Common.Action.Reset"];
+        var modifyMessage = string.Format(
+            CultureInfo.GetCultureInfo(language),
+            strings["Common.Status.TaskSuccess"],
+            $"My Pack {modifyAction}");
+        var resetMessage = string.Format(
+            CultureInfo.GetCultureInfo(language),
+            strings["Common.Status.TaskSuccess"],
+            $"My Pack {resetAction}");
+
+        Assert.AreEqual(expectedModify, modifyMessage);
+        Assert.AreEqual(expectedReset, resetMessage);
+    }
+
     private static HashSet<string> LoadKeys(string language)
     {
         return [.. LoadKeyList(language)];
