@@ -134,9 +134,10 @@ public class MyScrollBar : ScrollBar
 
     public void NotifyScrolled()
     {
-        _isScrolling = true;
         _scrollIdleTimer.Stop();
         _scrollIdleTimer.Start();
+        if (_isScrolling) return;
+        _isScrolling = true;
         RefreshColor();
     }
 

@@ -26,6 +26,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 
     private bool _isActive;
     private bool _loaded;
+    private RamVisualState? _ramAnimationTarget;
     private int _ramTextLeft = 2;
     private int _ramTextRight = 1;
     private bool _syncing;
@@ -309,6 +310,20 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     {
         var columns = PanRamDisplay.ColumnDefinitions;
         const string animationKey = "SetupLaunch Ram Grid";
+
+        if (_ramAnimationTarget is { } previous)
+        {
+            var total = state.Used + state.GameActual + state.Empty;
+            var largestDelta = Math.Max(
+                Math.Abs(state.Used - previous.Used),
+                Math.Max(
+                    Math.Abs(state.GameActual - previous.GameActual),
+                    Math.Abs(state.Empty - previous.Empty)));
+            if (total > 0d && largestDelta * PanRamDisplay.Bounds.Width / total < 1d)
+                return;
+        }
+
+        _ramAnimationTarget = state;
         if (ContainerAnimation.CanAnimate(this))
         {
             AnimationService.Run(
@@ -340,6 +355,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 
     private void SetRamColumnWidths(RamVisualState state)
     {
+        _ramAnimationTarget = state;
         var columns = PanRamDisplay.ColumnDefinitions;
         columns[0].Width = new GridLength(state.Used, GridUnitType.Star);
         columns[1].Width = new GridLength(state.GameActual, GridUnitType.Star);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -243,37 +242,28 @@ public static partial class KernelInterop
     {
         try
         {
-            var totalText = _RunAndRead("sysctl", "-n", "hw.memsize");
-            if (!ulong.TryParse(
-                    totalText.Trim(),
-                    NumberStyles.Integer,
-                    CultureInfo.InvariantCulture,
-                    out var total))
+            nuint totalLength = sizeof(ulong);
+            if (_SysctlByName("hw.memsize", out var total, ref totalLength, nint.Zero, 0) != 0
+                || total == 0)
                 return (0UL, 0UL);
 
-            var vmStat = _RunAndRead("vm_stat");
-            var pageSize = 4096UL;
-            var pageSizeLine =
-                vmStat.Split('\n').FirstOrDefault(line => line.Contains("page size of"));
-            if (pageSizeLine is not null)
+            var stats = new MacVmStatistics();
+            uint count = (uint)(Marshal.SizeOf<MacVmStatistics>() / sizeof(uint));
+            var host = _MachHostSelf();
+            int result;
+            try
             {
-                var digits = new string(pageSizeLine.Where(char.IsDigit).ToArray());
-                if (ulong.TryParse(digits, out var parsedPageSize) && parsedPageSize > 0)
-                    pageSize = parsedPageSize;
+                result = _HostStatistics(host, HostVmInfo, ref stats, ref count);
+            }
+            finally
+            {
+                _MachPortDeallocate(_MachTaskSelf(), host);
             }
 
-            var pages = 0UL;
-            foreach (var line in vmStat.Split('\n'))
-                if (line.StartsWith("Pages free:", StringComparison.Ordinal)
-                    || line.StartsWith("Pages inactive:", StringComparison.Ordinal)
-                    || line.StartsWith("Pages speculative:", StringComparison.Ordinal))
-                {
-                    var digits = new string(line.Where(char.IsDigit).ToArray());
-                    if (ulong.TryParse(digits, out var count))
-                        pages += count;
-                }
-
-            var available = Math.Min(total, pages * pageSize);
+            if (result != 0 || count < 15)
+                return (0UL, 0UL);
+            var pages = (ulong)stats.FreeCount + stats.InactiveCount;
+            var available = Math.Min(total, pages * (ulong)Environment.SystemPageSize);
             return (total, available);
         }
         catch
@@ -282,24 +272,26 @@ public static partial class KernelInterop
         }
     }
 
-    private static string _RunAndRead(string fileName, params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = fileName,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
+    private const int HostVmInfo = 2;
 
-        using var process = Process.Start(startInfo);
-        if (process is null) return string.Empty;
-        var output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(1000);
-        return output;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MacVmStatistics
+    {
+        public uint FreeCount;
+        public uint ActiveCount;
+        public uint InactiveCount;
+        public uint WireCount;
+        public uint ZeroFillCount;
+        public uint Reactivations;
+        public uint PageIns;
+        public uint PageOuts;
+        public uint Faults;
+        public uint CowFaults;
+        public uint Lookups;
+        public uint Hits;
+        public uint PurgeableCount;
+        public uint Purges;
+        public uint SpeculativeCount;
     }
 
     /// <summary>
@@ -399,6 +391,30 @@ public static partial class KernelInterop
     }
 
     private const int ERROR_ACCESS_DENIED = 5;
+
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "sysctlbyname", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int _SysctlByName(
+        string name,
+        out ulong oldValue,
+        ref nuint oldValueLength,
+        nint newValue,
+        nuint newValueLength);
+
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_host_self")]
+    private static partial uint _MachHostSelf();
+
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_task_self")]
+    private static partial uint _MachTaskSelf();
+
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "host_statistics")]
+    private static partial int _HostStatistics(
+        uint host,
+        int flavor,
+        ref MacVmStatistics statistics,
+        ref uint count);
+
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_port_deallocate")]
+    private static partial int _MachPortDeallocate(uint task, uint name);
 
     [LibraryImport("kernel32.dll", EntryPoint = "AllocConsole")]
     [return: MarshalAs(UnmanagedType.Bool)]

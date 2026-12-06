@@ -26,8 +26,8 @@ public class MyCard : Grid
     private const int ShadowColorTime = 90;
     private const int ThemeColorTime = 300;
 
-    /// <summary>展开距离超过该值时直接完成布局，不再逐帧播放高度动画。</summary>
-    private const double MaxAnimatedExpandDelta = 1200d;
+    /// <summary>高度变化超过该值时直接完成布局，不再逐帧播放高度动画。</summary>
+    private const double MaxAnimatedHeightDelta = 1200d;
 
     public static readonly StyledProperty<string> TitleProperty =
         AvaloniaProperty.Register<MyCard, string>(nameof(Title), string.Empty);
@@ -510,13 +510,21 @@ public class MyCard : Grid
             var start = Bounds.Height > 0d ? Bounds.Height : SwapedHeight;
             if (value)
             {
-                StartHeightAnimation(SwapedHeight - start, start, SwapedHeight);
+                if (start - SwapedHeight > MaxAnimatedHeightDelta)
+                {
+                    TriggerForceResize();
+                    SwapControl.IsVisible = false;
+                }
+                else
+                {
+                    StartHeightAnimation(SwapedHeight - start, start, SwapedHeight);
+                }
             }
             else
             {
                 var full = MeasureExpandedHeight();
                 // 长列表逐帧改变高度会触发整页重排，内容较多时直接展开。
-                if (full - start > MaxAnimatedExpandDelta)
+                if (full - start > MaxAnimatedHeightDelta)
                     TriggerForceResize();
                 else
                     StartHeightAnimation(full - start, start, double.NaN);

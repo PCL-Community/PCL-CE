@@ -53,8 +53,7 @@ public partial class MainWindow : Window
         _ = new KeyboardHandler(this, PageLeftHost);
         _ = new ExitFlow(this);
 
-        PageRouter.Attach(PageLeftHost, PageRightHost, PageWarmUpHost);
-        PreloadLaunchPage();
+        PageRouter.Attach(PageLeftHost, PageRightHost);
         PageRouter.Navigated += OnNavigated;
         PageRouter.PageHostSwapped += OnPageHostSwapped;
         PageRouter.PageChanged += OnPageChanged;
@@ -99,9 +98,6 @@ public partial class MainWindow : Window
         var effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
         Lifecycle.When(LifecycleState.WindowCreated, effects.Run);
 
-        DispatcherTimer.RunOnce(
-            PageRouter.WarmUpMainTabs, TimeSpan.FromMilliseconds(1200), DispatcherPriority.Background);
-
         try
         {
             GameFolders.McFolderListLoader.Start(0);
@@ -123,22 +119,6 @@ public partial class MainWindow : Window
             context.HintPresenter.Attach(this, hintLayer);
         if (this.FindControl<Panel>("PanDialogLayer") is { } dialogLayer)
             context.DialogPresenter.Attach(this, dialogLayer);
-    }
-
-    /// <summary>在窗口显示前预创建启动页，避免首屏导航时再同步实例化页面。</summary>
-    private void PreloadLaunchPage()
-    {
-        try
-        {
-            if (PageRegistry.GetHost(PageIds.Launch) is not { } host) return;
-            var stack = new PageRoute(PageIds.Launch);
-            _ = host.GetLeft(stack);
-            _ = host.GetRight(stack);
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Debug("UI", $"启动页预加载失败：{ex.Message}");
-        }
     }
 
     private void OnNavigated(PageNavigationState state)
