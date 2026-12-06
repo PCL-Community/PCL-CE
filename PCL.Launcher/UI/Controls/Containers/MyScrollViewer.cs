@@ -134,15 +134,18 @@ public class MyScrollViewer : ScrollViewer
             && !ReferenceEquals(TopLevel.GetTopLevel(source), TopLevel.GetTopLevel(this)))
             return;
 
-        // 下拉框展开、复选框中不抢滚轮
+        var comboBoxItem = e.Source as ComboBoxItem
+            ?? (e.Source as Visual)?.FindAncestorOfType<ComboBoxItem>();
+
+        // 下拉框自己的滚动容器处理列表项，外层容器不抢滚轮
         if (e.Source is ComboBox { IsDropDownOpen: true }
-            or ComboBoxItem
             or CheckBox
             || e.Source is Visual wheelSource
             && wheelSource.GetVisualAncestors().Any(ancestor =>
                 ancestor is ComboBox { IsDropDownOpen: true }
-                or ComboBoxItem
-                or CheckBox))
+                or CheckBox)
+            || comboBoxItem is not null
+            && !ReferenceEquals(comboBoxItem.FindAncestorOfType<MyScrollViewer>(), this))
             return;
 
         // 内层滚动容器还有滚动空间时交给它
