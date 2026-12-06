@@ -159,7 +159,7 @@
                         <ui:MyButton x:Name="BtnApplyHttpProxy"
                                      Grid.Row="4"
                                      Grid.Column="4"
-                                     TextPadding="3"
+                                     Padding="13,0"
                                      Text="{loc:Loc Setup.Misc.Network.Proxy.Apply}" />
                     </Grid>
                 </Grid>

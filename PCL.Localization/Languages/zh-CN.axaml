@@ -3107,7 +3107,7 @@
 
     <!-- Setup.Misc.Network.Proxy -->
 
-    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">应用代理信息</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">应用</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Custom">自定义代理</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.InvalidWarning">不正确的代理服务器地址会导致无法连接网络，因使用代理导致的网络问题不予处理。&#xA;请勿填写不信任的代理服务器地址，这可能会导致你的账号信息泄露，甚至账号被盗。</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.None">不使用代理</sys:String>
@@ -3191,10 +3191,11 @@
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg">FFmpeg 路径</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">自动检测</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">留空时自动检测 PATH、PCL/ffmpeg 和常见安装位置</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">浏览...</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">浏览</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Detect">检测</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">已检测到 FFmpeg：{0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未检测到 FFmpeg，无法播放视频背景。请安装 FFmpeg，或将 ffmpeg 加入 PATH，或指定其路径。</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未检测到 FFmpeg，无法播放视频背景</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound.Tooltip">请安装 FFmpeg，或将 ffmpeg 加入 PATH，或指定其路径</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">无法运行指定的 FFmpeg：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">外部命令服务未初始化，无法检测 FFmpeg</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg 可执行文件|ffmpeg*|所有文件|*</sys:String>
