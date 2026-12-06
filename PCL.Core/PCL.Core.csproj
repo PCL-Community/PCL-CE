@@ -56,6 +56,8 @@
         <!-- 日志与遥测 -->
         <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
         <PackageReference Include="Sentry" Version="6.6.0" />
+        <!-- 加密 -->
+        <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
         <!-- 身份认证 -->
         <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
         <!-- 验证 -->
@@ -72,6 +74,9 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="**\*.cs" Exclude="bin\**;obj\**;publish\**;**\*.g.cs;SourceGenerators\**" />
+        <EmbeddedResource Include="ApiV3\trust-store.json">
+            <LogicalName>PCL.Core.ApiV3.trust-store.json</LogicalName>
+        </EmbeddedResource>
     </ItemGroup>
     <!-- 源生成器读取的编译期环境变量，由 CI 注入并写入产物 -->
     <ItemGroup>
@@ -85,6 +90,10 @@
         <CompilerVisibleProperty Include="PCL_LINK_SERVER_ROOT" />
         <CompilerVisibleProperty Include="PCL_LOBBY_DEFAULT_SECRET" />
         <CompilerVisibleProperty Include="PCL_GITHUB_SHA" />
+        <CompilerVisibleProperty Include="PCL_APIV3_BASE_URL" />
+        <CompilerVisibleProperty Include="PCL_APIV3_ORG" />
+        <CompilerVisibleProperty Include="PCL_APIV3_PROJECT" />
+        <CompilerVisibleProperty Include="PCL_APIV3_TRUST_STORE" />
     </ItemGroup>
     <!-- 项目自定义源生成器 -->
     <ItemGroup>

@@ -46,21 +46,9 @@ chmod +x "$APP/Contents/MacOS/PCL.Launcher"
 cp "$ROOT/PCL.Launcher/Assets/Images/icon.icns" "$APP/Contents/Resources/icon.icns"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/PCL.Launcher.Core/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher.Core"
-printf 'macos-app\n' > "$APP/Contents/Resources/package-kind"
-
-cat > "$APP/Contents/MacOS/launcher" <<'LAUNCHER'
-#!/bin/sh
-set -eu
-
-HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-
-export PCL_PACKAGE_KIND=macos-app
-export PCL_DATA_DIR="${PCL_DATA_DIR:-$HOME/PCLCE}"
-export PCL_MINECRAFT_DIR="${PCL_MINECRAFT_DIR:-$HOME/PCLCE/.minecraft}"
-
-exec "$HERE/PCL.Launcher" "$@"
-LAUNCHER
-chmod 0755 "$APP/Contents/MacOS/launcher"
+# 默认写入 macos-app（同时兼容 zip 与已签名 dmg）；后续接入 Sparkle 独立 dmg 构建时可通过 PCL_MACOS_PACKAGE_KIND=macos-dmg 覆盖
+MACOS_PACKAGE_KIND="${PCL_MACOS_PACKAGE_KIND:-macos-app}"
+printf '%s\n' "$MACOS_PACKAGE_KIND" > "$APP/Contents/Resources/package-kind"
 
 BUILD_VERSION="${PCL_BUILD_VERSION:-}"
 if [ -z "$BUILD_VERSION" ]; then
@@ -89,7 +77,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>cc.pclc.pcl-ce</string>
     <key>CFBundleExecutable</key>
-    <string>launcher</string>
+    <string>PCL.Launcher</string>
     <key>CFBundleIconFile</key>
     <string>icon.icns</string>
     <key>CFBundlePackageType</key>

@@ -14,6 +14,8 @@ public static class PlatformServiceRegistration
         services.AddSingleton<IExternalCommandRunner, ExternalCommandRunner>();
         services.AddSingleton<IElevationService, PlatformElevationService>();
         services.AddSingleton<IProcessLauncher, PlatformProcessLauncher>();
+        services.AddSingleton<IProcessRelauncher>(_ => new PlatformProcessRelauncher(kind));
+        services.AddSingleton<IMacOsExternalUpdater, NoOpMacOsExternalUpdater>();
 
         services.AddSingleton<ISystemProxyProvider>(_ =>
         {
@@ -52,7 +54,8 @@ public static class PlatformServiceRegistration
         services.AddSingleton<IGpuPreferenceService>(_ =>
         {
             if (_IsWindows(kind)) return new WindowsGpuPreferenceService();
-            if (kind is PlatformKind.Linux or PlatformKind.MacOs) return new UnsupportedGpuPreferenceService();
+            if (kind is PlatformKind.Linux or PlatformKind.MacOs)
+                return new UnsupportedGpuPreferenceService();
             throw _Throw(kind);
         });
         services.AddSingleton<IScrollGestureService>(_ => kind switch
@@ -118,7 +121,8 @@ public static class PlatformServiceRegistration
         services.AddSingleton<IKeyProtectorFactory>(_ =>
         {
             if (_IsWindows(kind)) return new WindowsKeyProtectorFactory();
-            if (kind is PlatformKind.Linux or PlatformKind.MacOs) return new UnixKeyProtectorFactory();
+            if (kind is PlatformKind.Linux or PlatformKind.MacOs)
+                return new UnixKeyProtectorFactory();
             throw _Throw(kind);
         });
         services.AddSingleton<IPlatformPathService>(_ => kind switch
@@ -165,13 +169,22 @@ public static class PlatformServiceRegistration
     }
 
     [SupportedOSPlatformGuard("windows")]
-    private static bool _IsWindows(PlatformKind kind) => kind == PlatformKind.Windows;
+    private static bool _IsWindows(PlatformKind kind)
+    {
+        return kind == PlatformKind.Windows;
+    }
 
     [SupportedOSPlatformGuard("linux")]
-    private static bool _IsLinux(PlatformKind kind) => kind == PlatformKind.Linux;
+    private static bool _IsLinux(PlatformKind kind)
+    {
+        return kind == PlatformKind.Linux;
+    }
 
     [SupportedOSPlatformGuard("macos")]
-    private static bool _IsMacOs(PlatformKind kind) => kind == PlatformKind.MacOs;
+    private static bool _IsMacOs(PlatformKind kind)
+    {
+        return kind == PlatformKind.MacOs;
+    }
 
     private static PlatformNotSupportedException _Throw(PlatformKind kind)
     {

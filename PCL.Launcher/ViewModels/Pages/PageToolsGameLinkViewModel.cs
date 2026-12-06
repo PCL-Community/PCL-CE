@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO.Net.Http;
@@ -20,6 +21,7 @@ using PCL.Core.Logging;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Core.Updates;
 using PCL.Core.Utils;
 using PCL.Core.Utils.Validate;
 using PCL.Core.ViewModel;
@@ -829,7 +831,10 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         UpdateAccountDisplay();
     }
 
-    private bool TryGetEulaAccepted() => ReadEulaAccepted() ?? false;
+    private bool TryGetEulaAccepted()
+    {
+        return ReadEulaAccepted() ?? false;
+    }
 
     private bool? ReadEulaAccepted()
     {
@@ -1050,6 +1055,9 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     {
         try
         {
+            using var lobbyStatusCts = new CancellationTokenSource(4_000);
+            var lobbyStatusTask = UpdateManager.LobbyStatus.TryGetStatusAsync(lobbyStatusCts.Token);
+
             var root = await RequestAnnouncementAsync(requestId).ConfigureAwait(false);
             if (!IsCurrentAnnouncementRequest(requestId))
                 return;
@@ -1082,6 +1090,19 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
 
             var announcements = ParseAnnouncements(root);
             var relays = ParseRelays(root);
+
+            LobbyHealthSnapshot? lobbyHealth = null;
+            try
+            {
+                lobbyHealth = await lobbyStatusTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // APIv3 状态检测超时不阻塞联机大厅正常加载。
+            }
+
+            if (lobbyHealth is not null)
+                ApplyApiV3LobbyHealth(lobbyHealth, ref available, announcements);
 
             if (!IsCurrentAnnouncementRequest(requestId))
                 return;
@@ -1125,6 +1146,33 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
                     return;
                 NotifyAnnouncement();
             });
+        }
+    }
+
+    private static void ApplyApiV3LobbyHealth(
+        LobbyHealthSnapshot health,
+        ref bool available,
+        List<LinkAnnounceInfo> announcements)
+    {
+        if (health.BlocksLobbyUsage)
+        {
+            available = false;
+            var fallbackKey = health.State == LobbyHealthState.Maintenance
+                ? "Tools.GameLink.LobbyStatus.Maintenance"
+                : "Tools.GameLink.LobbyStatus.Unavailable";
+            var text = !string.IsNullOrWhiteSpace(health.DegradedReason)
+                ? health.DegradedReason!
+                : Lang.Text(fallbackKey);
+            announcements.Insert(0, new LinkAnnounceInfo(LinkAnnounceType.Important, text));
+            return;
+        }
+
+        if (health.State == LobbyHealthState.Degraded)
+        {
+            var text = !string.IsNullOrWhiteSpace(health.DegradedReason)
+                ? health.DegradedReason!
+                : Lang.Text("Tools.GameLink.LobbyStatus.Degraded");
+            announcements.Insert(0, new LinkAnnounceInfo(LinkAnnounceType.Warning, text));
         }
     }
 

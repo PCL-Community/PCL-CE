@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App.Media;
 using PCL.Core.Minecraft.IdentityModel.OAuth;
 using PCL.Core.Platform;
+using PCL.Core.Updates;
 using PCL.UI;
 using PCL.UI.Bridges;
 
@@ -24,7 +25,6 @@ public static class UiServiceRegistration
         typeof(IUserInteraction),
         typeof(IDownloadUserInteraction),
         typeof(IUpdateUi),
-        typeof(IAnnouncementActionHandler),
         typeof(IMediaService),
         typeof(ICrashAnalysisService),
         typeof(ICompNavigationService),
@@ -56,7 +56,6 @@ public static class UiServiceRegistration
         services.AddSingleton<IUserInteraction, UserInteractionBridge>();
         services.AddSingleton<IDownloadUserInteraction, DownloadInteractionBridge>();
         services.AddSingleton<IUpdateUi, UpdateUiBridge>();
-        services.AddSingleton<IAnnouncementActionHandler, AnnouncementActionsBridge>();
         services.AddSingleton<MediaServiceBridge>();
         services.AddSingleton<IMediaService>(provider =>
             provider.GetRequiredService<MediaServiceBridge>());

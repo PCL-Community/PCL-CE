@@ -45,10 +45,13 @@ public sealed class PlatformArchitectureTest
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "App/Essentials/PromoteService.cs",
+            "App/Essentials/UpdateHelper.cs",
+            "App/Essentials/UpdateService.cs",
             "IO/Files.cs",
             "IO/PipeComm.cs",
             "Minecraft/Java/Scanner/DefaultPathsScanner.cs",
             "Platform/PlatformDetector.cs",
+            "Updates/UpdateArtifactDownloader.cs",
             "Utils/OS/EnvironmentInterop.cs",
             "Utils/OS/KernelInterop.cs",
             "Utils/OS/ProcessInterop.cs",
@@ -112,7 +115,8 @@ public sealed class PlatformArchitectureTest
             "Link/Scaffolding/EasyTier/EasyTierPlatform.cs",
             "Platform/PlatformDetector.cs",
             "Platform/PlatformKind.cs",
-            "Platform/PlatformModule.cs"
+            "Platform/PlatformModule.cs",
+            "Updates/UpdateTargetDetector.cs"
         };
 
         var violations = (

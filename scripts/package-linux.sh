@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 生成 Linux 发行包：AppImage、deb、rpm。
+# 生成 Linux 发行包：tar.gz（含 .install-manifest.json）、deb、rpm。
 # 用法：scripts/package-linux.sh <linux-x64|linux-arm64> [configuration] [version] [output-dir]
 set -euo pipefail
 
@@ -14,7 +14,6 @@ case "$RID" in
     ASSET_ARCH=x64
     DEB_ARCH=amd64
     RPM_ARCH=x86_64
-    APPIMAGE_ARCH=x86_64
     PKG_ARCH=amd64
     ;;
   linux-arm64)
@@ -22,7 +21,6 @@ case "$RID" in
     ASSET_ARCH=ARM64
     DEB_ARCH=arm64
     RPM_ARCH=aarch64
-    APPIMAGE_ARCH=aarch64
     PKG_ARCH=arm64
     ;;
   *)
@@ -37,8 +35,6 @@ OUT="$(mkdir -p "$OUT" && cd "$OUT" && pwd)"
 PUBLISH="$OUT/$RID"
 ASSET_PREFIX="PCL2_CE_${CONFIG}_linux_${ASSET_ARCH}"
 NFPM="${NFPM:-nfpm}"
-APPIMAGETOOL="${APPIMAGETOOL:-}"
-APPIMAGE_RUNTIME="${APPIMAGE_RUNTIME:-}"
 
 fail() { echo "[linux-package] $*" >&2; exit 1; }
 
@@ -46,6 +42,31 @@ normalize_app_tree() {
   local root="$1"
   find "$root" -type f -exec chmod 0644 {} +
   chmod 0755 "$root/PCL.Launcher"
+}
+
+write_install_manifest() {
+  local root="$1"
+  python3 - "$root" <<'PY'
+import json
+import os
+import sys
+
+root = os.path.abspath(sys.argv[1])
+files = []
+for current_root, _, filenames in os.walk(root):
+    for name in filenames:
+        if name == ".install-manifest.json":
+            continue
+        full = os.path.join(current_root, name)
+        rel = os.path.relpath(full, root).replace(os.sep, "/")
+        files.append(rel)
+
+files.sort()
+manifest_path = os.path.join(root, ".install-manifest.json")
+with open(manifest_path, "w", encoding="utf-8") as f:
+    json.dump({"files": files}, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+PY
 }
 
 if [ ! -x "$PUBLISH/PCL.Launcher" ]; then
@@ -56,52 +77,21 @@ fi
 
 mkdir -p "$OUT"
 
-# ── AppImage ────────────────────────────────────────────────────────────────
-if [ -z "$APPIMAGETOOL" ]; then
-  APPIMAGETOOL="$(command -v appimagetool || true)"
-fi
-if [ -z "$APPIMAGETOOL" ]; then
-  fail "appimagetool not found; install it or set APPIMAGETOOL"
-fi
+# ── tar.gz（便携目录包，内置 .install-manifest.json 支持精确自更新） ────────
+TARBALL_STAGE="$OUT/.tarball-$RID"
+TARBALL_APP="$TARBALL_STAGE/PCL-CE"
+rm -rf "$TARBALL_STAGE"
+mkdir -p "$TARBALL_APP"
+cp -a "$PUBLISH"/. "$TARBALL_APP/"
+printf 'tar-gz\n' > "$TARBALL_APP/.package-kind"
+normalize_app_tree "$TARBALL_APP"
+write_install_manifest "$TARBALL_APP"
+chmod 0644 "$TARBALL_APP/.install-manifest.json"
 
-APPDIR="$OUT/.AppDir-$RID"
-rm -rf "$APPDIR"
-mkdir -p "$APPDIR/usr/lib/pcl-ce"
-cp -a "$PUBLISH"/. "$APPDIR/usr/lib/pcl-ce/"
-normalize_app_tree "$APPDIR/usr/lib/pcl-ce"
-cp "$ROOT/scripts/linux/AppRun" "$APPDIR/AppRun"
-cp "$ROOT/scripts/linux/pcl-community-edition-appimage.desktop" \
-  "$APPDIR/pcl-community-edition.desktop"
-cp "$ROOT/PCL.Launcher/Assets/Images/icon.png" \
-  "$APPDIR/pcl-community-edition.png"
-ln -sf pcl-community-edition.png "$APPDIR/.DirIcon"
-chmod 0755 "$APPDIR/AppRun"
-grep -q '^Exec=AppRun %U$' "$APPDIR/pcl-community-edition.desktop" \
-  || fail "AppImage desktop entry does not point to AppRun"
-
-APPIMAGE_PATH="$OUT/${ASSET_PREFIX}.AppImage"
-rm -f "$APPIMAGE_PATH"
-APPIMAGE_ARGS=(--no-appstream)
-if [ -n "$APPIMAGE_RUNTIME" ]; then
-  APPIMAGE_ARGS+=(--runtime-file "$APPIMAGE_RUNTIME")
-fi
-ARCH="$APPIMAGE_ARCH" APPIMAGE_EXTRACT_AND_RUN=1 \
-  "$APPIMAGETOOL" "${APPIMAGE_ARGS[@]}" "$APPDIR" "$APPIMAGE_PATH"
-chmod 0755 "$APPIMAGE_PATH"
-
-APPIMAGE_CHECK="$OUT/.AppImage-check-$RID"
-rm -rf "$APPIMAGE_CHECK"
-mkdir -p "$APPIMAGE_CHECK"
-if ! (cd "$APPIMAGE_CHECK" && "$APPIMAGE_PATH" --appimage-extract >/dev/null 2>&1); then
-  rm -rf "$APPIMAGE_CHECK"
-  fail "failed to extract AppImage for verification"
-fi
-grep -q '^Exec=AppRun %U$' "$APPIMAGE_CHECK/squashfs-root/pcl-community-edition.desktop" \
-  || { rm -rf "$APPIMAGE_CHECK"; fail "packaged desktop entry does not point to AppRun"; }
-[ -x "$APPIMAGE_CHECK/squashfs-root/AppRun" ] \
-  || { rm -rf "$APPIMAGE_CHECK"; fail "packaged AppRun is missing or not executable"; }
-rm -rf "$APPIMAGE_CHECK"
-rm -rf "$APPDIR"
+TARBALL_PATH="$OUT/${ASSET_PREFIX}.tar.gz"
+rm -f "$TARBALL_PATH"
+tar -czf "$TARBALL_PATH" -C "$TARBALL_STAGE" "PCL-CE"
+rm -rf "$TARBALL_STAGE"
 
 # ── deb / rpm ───────────────────────────────────────────────────────────────
 command -v "$NFPM" >/dev/null 2>&1 || fail "nfpm not found; install nfpm or set NFPM"

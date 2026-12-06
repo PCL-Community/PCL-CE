@@ -20,6 +20,12 @@
       "license": "https://licenses.nuget.org/MIT"
     },
     {
+      "name": "BouncyCastle.Cryptography",
+      "info": "Copyright © The Legion of the Bouncy Castle Inc.\nLicensed under the MIT License.",
+      "website": "https://www.bouncycastle.org/csharp/",
+      "license": "https://licenses.nuget.org/MIT"
+    },
+    {
       "name": "CommunityToolkit.Mvvm",
       "info": "Copyright © .NET Foundation and Contributors\nLicensed under the MIT License.",
       "website": "https://github.com/CommunityToolkit/dotnet",

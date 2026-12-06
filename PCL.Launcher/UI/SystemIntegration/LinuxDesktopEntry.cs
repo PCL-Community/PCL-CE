@@ -18,7 +18,7 @@ public static class LinuxDesktopEntry
     {
         try
         {
-            if (Paths.PackageKind is "deb" or "rpm" or "appimage") return;
+            if (Paths.PackageKind is "deb" or "rpm") return;
 
             var executable = Environment.ProcessPath;
             var iconPath = Path.Combine(

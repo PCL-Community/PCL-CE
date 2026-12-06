@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+using PCL.Core.ApiV3;
+using PCL.Core.App;
+
+namespace PCL.Core.Updates;
+
+/// <summary>当前安装形态对应的更新安装机制。</summary>
+public enum UpdateInstallMode
+{
+    Unsupported = 0,
+    SingleFile = 1,
+    Directory = 2,
+    MacAppBundle = 3,
+    PackageManagerOnly = 4,
+    ExternalSparkle = 5
+}
+
+/// <summary>更新状态机阶段。</summary>
+public enum UpdateStage
+{
+    Idle = 0,
+    Checking = 1,
+    UpToDate = 2,
+    Paused = 3,
+    UpdateAvailable = 4,
+    PackageManagerUpdateAvailable = 5,
+    Downloading = 6,
+    Verifying = 7,
+    ReadyToInstall = 8,
+    Failed = 9,
+    Unsupported = 10
+}
+
+/// <summary>供反馈与崩溃分析使用的精简版本状态。</summary>
+public enum UpdateVersionStatus
+{
+    Unknown = 0,
+    Latest = 1,
+    NotLatest = 2,
+    Paused = 3
+}
+
+/// <summary>运行环境对应的 APIv3 更新目标描述。</summary>
+public sealed record UpdateTarget(
+    string Platform,
+    string Arch,
+    string PackageFormat,
+    UpdateInstallMode InstallMode,
+    string? FallbackCheckPackageFormat = null,
+    bool IsAppTranslocated = false)
+{
+    public bool SupportsInAppSelfUpdate =>
+        InstallMode is UpdateInstallMode.SingleFile
+            or UpdateInstallMode.Directory
+            or UpdateInstallMode.MacAppBundle
+        && !IsAppTranslocated;
+
+    public bool SupportsExternalUpdater => InstallMode == UpdateInstallMode.ExternalSparkle;
+
+    public bool IsPackageManaged => InstallMode == UpdateInstallMode.PackageManagerOnly;
+}
+
+/// <summary>通过 APIv3 验签后的目标版本详情。</summary>
+public sealed record UpdateReleaseInfo(
+    string DeploymentId,
+    long DeploymentSequence,
+    string? ReleaseId,
+    string Channel,
+    string VersionName,
+    int VersionCode,
+    string AssetFileName,
+    string AssetFormat,
+    string AssetSha256,
+    long AssetSize,
+    IReadOnlyList<string> Downloads,
+    IReadOnlyList<ApiV3PatchMeta> Patches,
+    string FallbackChangelog,
+    DateTimeOffset UpdatedAt,
+    string TargetDelivery,
+    string? LocalizedNotesMarkdown = null)
+{
+    public string EffectiveChangelog =>
+        !string.IsNullOrWhiteSpace(LocalizedNotesMarkdown)
+            ? LocalizedNotesMarkdown
+            : FallbackChangelog;
+}
+
+/// <summary>更新引擎实时状态快照。</summary>
+public sealed record UpdateSnapshot(
+    UpdateStage Stage,
+    UpdateTarget? Target = null,
+    UpdateChannel Channel = UpdateChannel.Release,
+    UpdateReleaseInfo? Release = null,
+    double Progress = 0d,
+    string? Error = null,
+    bool IsStale = false,
+    ApiV3PendingInstallState? PendingInstall = null)
+{
+    public bool IsReadyToInstall =>
+        Stage == UpdateStage.ReadyToInstall && PendingInstall is not null;
+
+    public bool IsBusy =>
+        Stage is UpdateStage.Checking or UpdateStage.Downloading or UpdateStage.Verifying;
+}
+
+/// <summary>传递给早启 <c>UpdateService --apply-update</c> 的任务清单。</summary>
+public sealed record UpdateJobManifest
+{
+    [JsonPropertyName("oldProcessId")] public int OldProcessId { get; init; }
+
+    [JsonPropertyName("installMode")] public required string InstallMode { get; init; }
+
+    [JsonPropertyName("targetPath")] public required string TargetPath { get; init; }
+
+    [JsonPropertyName("stagedPath")] public required string StagedPath { get; init; }
+
+    [JsonPropertyName("stagingRoot")] public required string StagingRoot { get; init; }
+
+    [JsonPropertyName("restart")] public bool Restart { get; init; }
+
+    [JsonPropertyName("relaunchPath")] public string? RelaunchPath { get; init; }
+}
+
+/// <summary>多文件目录发行包内置的文件清单（<c>.install-manifest.json</c>），用于安全清理旧文件而不触碰用户数据。</summary>
+public sealed record InstallManifest
+{
+    public const string FileName = ".install-manifest.json";
+
+    [JsonPropertyName("files")] public IReadOnlyList<string> Files { get; init; } = [];
+}
