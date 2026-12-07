@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -25,9 +26,37 @@ internal interface IPlatformShellIntegration
 
 internal sealed class WindowsShellIntegration : IPlatformShellIntegration
 {
+    private const uint WmNcCalcSize = 0x0083;
+    private const int DwmwaNcRenderingPolicy = 2;
+    private const int DwmNcrpDisabled = 1;
+
     public void OnFrameworkInitialized(Application application)
     {
     }
+
+    public void OnWindowCreating(Window window)
+    {
+        window.WindowDecorations = WindowDecorations.Full;
+        window.ExtendClientAreaToDecorationsHint = true;
+        window.ExtendClientAreaTitleBarHeightHint = 0d;
+        WindowDrawnDecorations.SetTitleBarDecorations(window, TitleBarDecorations.None);
+        window.CanMaximize = false;
+        Win32Properties.AddWndProcHookCallback(window, SuppressNativeFrame);
+    }
+
+    private static nint SuppressNativeFrame(nint hwnd, uint message, nint wParam, nint lParam, ref bool handled)
+    {
+        if (message == WmNcCalcSize && wParam != 0)
+        {
+            var policy = DwmNcrpDisabled;
+            DwmSetWindowAttribute(hwnd, DwmwaNcRenderingPolicy, ref policy, sizeof(int));
+        }
+
+        return 0;
+    }
+
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
 
     public void OnWindowCreated(Window window)
     {
