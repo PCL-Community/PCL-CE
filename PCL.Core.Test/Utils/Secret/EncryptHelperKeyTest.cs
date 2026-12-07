@@ -168,6 +168,62 @@ public class EncryptHelperKeyTest
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void UnixKeyProtector_PinnedMachineIdFileUnavailable_ThrowsRetryable()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_PinnedFile_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var sourceFile = Path.Combine(directory, "machine-id.source");
+        const string marker = "MachineIdFile:/nonexistent/machine-id";
+        File.WriteAllText(sourceFile, marker);
+        try
+        {
+            var protector = new UnixKeyProtector(Entropy, null, null, sourceFile);
+            Assert.ThrowsExactly<IOException>(
+                () => protector.Unprotect(3, new byte[32]));
+            Assert.AreEqual(marker, File.ReadAllText(sourceFile), "固定来源不应被覆盖");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void MachineIdSource_CanonicalizesMachineIdFile()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_MachineIdFile_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "machine-id.source");
+        try
+        {
+            File.WriteAllText(path, "MachineIdFile:/etc/machine-id");
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out var read));
+            Assert.AreEqual("MachineIdFile:/etc/machine-id", read);
+
+            File.WriteAllText(path, "MachineIdFile");
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out read));
+            Assert.AreEqual("MachineIdFile:/etc/machine-id", read, "旧格式应固定到首选文件");
+
+            File.WriteAllText(path, "MachineIdFile:/tmp/not-a-machine-id");
+            Assert.IsFalse(
+                UnixKeyProtector.TryReadMachineIdSource(path, out _),
+                "白名单外的路径应被拒绝");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public void MachineIdSource_IsPersistedOnce()
     {
         if (OperatingSystem.IsWindows()) return;

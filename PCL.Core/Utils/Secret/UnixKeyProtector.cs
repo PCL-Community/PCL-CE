@@ -210,12 +210,14 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
 
         var path = _GetMachineIdSourceFilePath();
         var source = default(MachineIdSource);
+        string? machineIdFile = null;
+        var sourceText = string.Empty;
         var hasSource = path is not null
-                        && TryReadMachineIdSource(path, out var sourceText)
-                        && _TryParseSource(sourceText, out source);
+                        && TryReadMachineIdSource(path, out sourceText)
+                        && _TryParseSource(sourceText, out source, out machineIdFile);
         if (hasSource)
         {
-            if (TryResolveMachineIdSource(source, out var machineId))
+            if (TryResolveMachineIdSource(source, machineIdFile, out var machineId))
             {
                 _pinnedSourceUnavailable = false;
                 return machineId;
@@ -223,35 +225,39 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
 
             // 已固定的来源暂时不可用时保留标记并抛可重试异常，绝不静默改用其它标识。
             _pinnedSourceUnavailable = true;
-            throw new IOException($"已固定的机器标识来源暂时不可用：{source}");
+            throw new IOException($"已固定的机器标识来源暂时不可用：{sourceText}");
         }
 
         var (resolved, resolvedSource) = _ResolveLiveMachineId();
         if (path is not null)
-            ReadOrPersistMachineIdSource(path, resolvedSource.ToString());
+            ReadOrPersistMachineIdSource(path, resolvedSource);
         return resolved;
     }
 
-    private (string MachineId, MachineIdSource Source) _ResolveLiveMachineId()
+    private (string MachineId, string Source) _ResolveLiveMachineId()
     {
         if (_GetIoPlatformUuid() is { Length: > 0 } uuid)
-            return (uuid, MachineIdSource.Uuid);
+            return (uuid, _FormatSource(MachineIdSource.Uuid, null));
 
         foreach (var file in _MachineIdFiles)
             try
             {
                 var machineId = File.ReadAllText(file).Trim();
-                if (machineId.Length > 0) return (machineId, MachineIdSource.MachineIdFile);
+                if (machineId.Length > 0)
+                    return (machineId, _FormatSource(MachineIdSource.MachineIdFile, file));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Continue to the next identifier source.
             }
 
-        return (_GetOrCreateFallbackMachineId(), MachineIdSource.Fallback);
+        return (_GetOrCreateFallbackMachineId(), _FormatSource(MachineIdSource.Fallback, null));
     }
 
-    private bool TryResolveMachineIdSource(MachineIdSource source, out string machineId)
+    private bool TryResolveMachineIdSource(
+        MachineIdSource source,
+        string? machineIdFile,
+        out string machineId)
     {
         machineId = string.Empty;
         switch (source)
@@ -261,19 +267,18 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
                 machineId = uuid;
                 return true;
             case MachineIdSource.MachineIdFile:
-                foreach (var file in _MachineIdFiles)
-                    try
-                    {
-                        var candidate = File.ReadAllText(file).Trim();
-                        if (candidate.Length == 0) continue;
-                        machineId = candidate;
-                        return true;
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        // Continue to the next identifier source.
-                    }
-                return false;
+                if (machineIdFile is null) return false;
+                try
+                {
+                    var candidate = File.ReadAllText(machineIdFile).Trim();
+                    if (candidate.Length == 0) return false;
+                    machineId = candidate;
+                    return true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return false;
+                }
             case MachineIdSource.Fallback:
                 var path = _GetFallbackMachineIdFilePath();
                 if (path is not null && TryReadMachineId(path, out machineId)) return true;
@@ -292,9 +297,29 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         }
     }
 
-    private static bool _TryParseSource(string text, out MachineIdSource source)
+    private static bool _TryParseSource(
+        string text,
+        out MachineIdSource source,
+        out string? machineIdFile)
     {
-        return Enum.TryParse(text, ignoreCase: true, out source) && Enum.IsDefined(source);
+        source = default;
+        machineIdFile = null;
+        var separator = text.IndexOf(':');
+        var kind = separator < 0 ? text : text[..separator];
+        if (!Enum.TryParse(kind, ignoreCase: true, out source) || !Enum.IsDefined(source))
+            return false;
+        if (source != MachineIdSource.MachineIdFile) return true;
+
+        // 旧格式没有路径，固定到首选文件。
+        machineIdFile = separator < 0 ? _MachineIdFiles[0] : text[(separator + 1)..];
+        return Array.IndexOf(_MachineIdFiles, machineIdFile!) >= 0;
+    }
+
+    private static string _FormatSource(MachineIdSource source, string? machineIdFile)
+    {
+        return source == MachineIdSource.MachineIdFile
+            ? $"{source}:{machineIdFile}"
+            : source.ToString();
     }
 
     /// <summary>按优先级惰性枚举所有可用于解密的机器标识，已去重。</summary>
@@ -400,8 +425,8 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
     {
         source = string.Empty;
         if (!TryReadMachineId(path, out var text)) return false;
-        if (!_TryParseSource(text, out var parsed)) return false;
-        source = parsed.ToString();
+        if (!_TryParseSource(text, out var parsed, out var machineIdFile)) return false;
+        source = _FormatSource(parsed, machineIdFile);
         return true;
     }
 
