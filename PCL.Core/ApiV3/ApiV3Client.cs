@@ -77,7 +77,10 @@ public sealed partial class ApiV3Client
         {
             var cachedManifest =
                 JsonSerializer.Deserialize<ApiV3Manifest>(previous.CachedManifestRawJson);
-            if (cachedManifest is not null && _timeProvider.GetUtcNow() <= cachedManifest.ExpiresAt)
+            if (cachedManifest is
+                    { SchemaVersion: ManifestSignatureVerifier.SupportedSchemaVersion }
+                && (cachedManifest.Paused || cachedManifest.Asset is not null)
+                && _timeProvider.GetUtcNow() <= cachedManifest.ExpiresAt)
                 return new VerifiedManifestResult(
                     cachedManifest,
                     previous.CachedManifestSha256 ?? string.Empty,

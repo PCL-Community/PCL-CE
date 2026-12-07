@@ -9,7 +9,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using ICSharpCode.SharpZipLib.BZip2;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.App.Essentials;
 using PCL.Core.Platform;
@@ -265,7 +267,7 @@ public sealed class CrossPlatformUpdateTests
                 "2.16.0",
                 21600,
                 "PCL2_CE_Release_linux_x64.tar.gz",
-                "tar_gz",
+                ApiV3AssetFormats.TarGz,
                 sha,
                 tarGzBytes.Length,
                 ["https://cdn.example.test/app.tar.gz"],
@@ -307,7 +309,7 @@ public sealed class CrossPlatformUpdateTests
             var evilRelease = release with
             {
                 AssetFileName = "evil.zip",
-                AssetFormat = "zip",
+                AssetFormat = ApiV3AssetFormats.Zip,
                 AssetSha256 = evilSha,
                 AssetSize = evilZipBytes.Length
             };
@@ -322,6 +324,244 @@ public sealed class CrossPlatformUpdateTests
         finally
         {
             Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
+    public async Task DownloaderStagesZipFormatForWindowsPortableAndMacAppBundle()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"pcl-upd-zip-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            // 1. Windows portable zip (asset.format == "zip")
+            var winZipBytes = CreateZip(("PCL.Launcher.exe", "win-exe-v2"));
+            var winZipSha = Convert.ToHexStringLower(SHA256.HashData(winZipBytes));
+
+            using var winHttp = new HttpClient(
+                new StubHttpMessageHandler((_, _) =>
+                    Task.FromResult(
+                        new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = new ByteArrayContent(winZipBytes)
+                        })));
+            var winTarget = UpdateTargetDetector.Detect(
+                PlatformKind.Windows,
+                Architecture.X64,
+                null,
+                null);
+            var winRelease = new UpdateReleaseInfo(
+                "dep-win-zip",
+                1,
+                "rel-1",
+                "stable",
+                "2.17.0",
+                21700,
+                "PCL2_CE_Release_win_x64.zip",
+                ApiV3AssetFormats.Zip,
+                winZipSha,
+                winZipBytes.Length,
+                ["https://cdn.example.test/win.zip"],
+                [],
+                string.Empty,
+                DateTimeOffset.UtcNow,
+                "direct");
+
+            var winStaged = await new UpdateArtifactDownloader(() => winHttp).DownloadAndStageAsync(
+                winRelease,
+                winTarget,
+                root,
+                cancellationToken: TestContext.CancellationToken);
+            Assert.IsTrue(File.Exists(winStaged.StagedExecutablePath));
+            Assert.AreEqual(
+                "win-exe-v2",
+                await File.ReadAllTextAsync(
+                    winStaged.StagedExecutablePath,
+                    TestContext.CancellationToken));
+
+            // 2. macOS .app.zip (asset.format == "zip")
+            var macZipBytes = CreateZip(
+                ("PCL CE.app/Contents/Info.plist", "<plist>v2</plist>"),
+                ("PCL CE.app/Contents/MacOS/PCL.Launcher", "mac-bin-v2"));
+            var macZipSha = Convert.ToHexStringLower(SHA256.HashData(macZipBytes));
+
+            using var macHttp = new HttpClient(
+                new StubHttpMessageHandler((_, _) =>
+                    Task.FromResult(
+                        new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = new ByteArrayContent(macZipBytes)
+                        })));
+            var macTarget = UpdateTargetDetector.Detect(
+                PlatformKind.MacOs,
+                Architecture.Arm64,
+                "macos-app",
+                "/Applications/PCL CE.app/Contents/MacOS/PCL.Launcher");
+            var macRelease = new UpdateReleaseInfo(
+                "dep-mac-zip",
+                1,
+                "rel-1",
+                "stable",
+                "2.17.0",
+                21700,
+                "PCL2_CE_Release_macos_arm64.app.zip",
+                ApiV3AssetFormats.Zip,
+                macZipSha,
+                macZipBytes.Length,
+                ["https://cdn.example.test/mac.app.zip"],
+                [],
+                string.Empty,
+                DateTimeOffset.UtcNow,
+                "direct");
+
+            var macStaged = await new UpdateArtifactDownloader(() => macHttp).DownloadAndStageAsync(
+                macRelease,
+                macTarget,
+                root,
+                cancellationToken: TestContext.CancellationToken);
+            Assert.EndsWith("PCL CE.app", macStaged.StagedPath);
+            Assert.IsTrue(File.Exists(macStaged.StagedExecutablePath));
+            Assert.AreEqual(
+                "mac-bin-v2",
+                await File.ReadAllTextAsync(
+                    macStaged.StagedExecutablePath,
+                    TestContext.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
+    public async Task DownloaderAppliesBsDiffPatchDirectlyFromPatchUrls()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"pcl-upd-patch-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var oldExePath = Path.Combine(root, "current.exe");
+            var oldBytes = "old-binary-v1"u8.ToArray();
+            var newBytes = "new-binary-v2-patched"u8.ToArray();
+            await File.WriteAllBytesAsync(oldExePath, oldBytes, TestContext.CancellationToken);
+
+            var baseSha = Convert.ToHexStringLower(SHA256.HashData(oldBytes));
+            var targetSha = Convert.ToHexStringLower(SHA256.HashData(newBytes));
+            var patchBytes = CreateReplaceAllBsDiffPatch(newBytes);
+            var patchSha = Convert.ToHexStringLower(SHA256.HashData(patchBytes));
+            var patchUrl = $"https://cdn.example.test/patches/{baseSha}_{targetSha}.patch";
+
+            var requestedPatchUrl = false;
+            var requestedFullUrl = false;
+
+            using var http = new HttpClient(
+                new StubHttpMessageHandler((req, _) =>
+                {
+                    var uri = req.RequestUri!.ToString();
+                    if (uri == patchUrl)
+                    {
+                        requestedPatchUrl = true;
+                        return Task.FromResult(
+                            new HttpResponseMessage(HttpStatusCode.OK)
+                            {
+                                Content = new ByteArrayContent(patchBytes)
+                            });
+                    }
+
+                    requestedFullUrl = true;
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                }));
+
+            var target = UpdateTargetDetector.Detect(
+                PlatformKind.Windows,
+                Architecture.X64,
+                null,
+                oldExePath);
+            var release = new UpdateReleaseInfo(
+                "dep-patch-1",
+                2,
+                "rel-2",
+                "stable",
+                "2.18.0",
+                21800,
+                "PCL.Launcher.exe",
+                ApiV3AssetFormats.SingleFile,
+                targetSha,
+                newBytes.Length,
+                ["https://cdn.example.test/full/PCL.Launcher.exe"],
+                [
+                    new ApiV3ManifestPatch
+                    {
+                        Name = $"{baseSha}_{targetSha}.patch",
+                        Sha256 = patchSha,
+                        Size = patchBytes.Length,
+                        BaseSha256 = baseSha,
+                        TargetSha256 = targetSha,
+                        Urls = [patchUrl]
+                    }
+                ],
+                string.Empty,
+                DateTimeOffset.UtcNow,
+                "direct");
+
+            var staged = await new UpdateArtifactDownloader(() => http).DownloadAndStageAsync(
+                release,
+                target,
+                root,
+                oldExePath,
+                cancellationToken: TestContext.CancellationToken);
+
+            Assert.IsTrue(requestedPatchUrl);
+            Assert.IsFalse(requestedFullUrl);
+            Assert.IsTrue(File.Exists(staged.StagedExecutablePath));
+            Assert.AreSequenceEqual(
+                newBytes,
+                await File.ReadAllBytesAsync(
+                    staged.StagedExecutablePath,
+                    TestContext.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    private static byte[] CreateReplaceAllBsDiffPatch(byte[] newBytes)
+    {
+        var ctrlRaw = new byte[24];
+        BitConverter.TryWriteBytes(ctrlRaw.AsSpan(0, 8), 0L); // addRange = 0
+        BitConverter.TryWriteBytes(
+            ctrlRaw.AsSpan(8, 8),
+            (long)newBytes.Length); // copyRange = newBytes.Length
+        BitConverter.TryWriteBytes(ctrlRaw.AsSpan(16, 8), 0L); // seekPos = 0
+
+        var ctrl = CompressBZip2(ctrlRaw);
+        var diff = CompressBZip2([]);
+        var extra = CompressBZip2(newBytes);
+
+        using var outMs = new MemoryStream();
+        outMs.Write("BSDIFF40"u8);
+        outMs.Write(BitConverter.GetBytes((long)ctrl.Length));
+        outMs.Write(BitConverter.GetBytes((long)diff.Length));
+        outMs.Write(BitConverter.GetBytes((long)newBytes.Length));
+        outMs.Write(ctrl);
+        outMs.Write(diff);
+        outMs.Write(extra);
+        return outMs.ToArray();
+
+        static byte[] CompressBZip2(byte[] data)
+        {
+            using var ms = new MemoryStream();
+            using (
+                var bz = new BZip2OutputStream(ms)
+                {
+                    IsStreamOwner = false
+                })
+            {
+                bz.Write(data, 0, data.Length);
+            }
+
+            return ms.ToArray();
         }
     }
 

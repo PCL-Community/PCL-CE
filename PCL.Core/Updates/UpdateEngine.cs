@@ -113,7 +113,10 @@ public sealed class UpdateEngine : IDisposable
                         IsStale: verified.IsStale));
             }
 
-            var asset = verified.Manifest.Assets[0];
+            var asset = verified.Manifest.Asset
+                ?? throw new ApiV3SecurityException(
+                    ApiV3SecurityFailureKind.InvalidManifestFormat,
+                    "正常发布清单缺少必需的 asset 对象");
             var release = new UpdateReleaseInfo(
                 verified.Manifest.Deployment.Id,
                 verified.Manifest.Deployment.Sequence,
@@ -126,9 +129,9 @@ public sealed class UpdateEngine : IDisposable
                 asset.Sha256,
                 asset.Size,
                 asset.Downloads,
-                asset.PatchMeta,
+                asset.Patches,
                 asset.Changelog,
-                asset.UpdatedAt,
+                asset.ReleasedAt,
                 verified.Manifest.Target.Delivery);
 
             if (!_IsNewerThanCurrent(release))

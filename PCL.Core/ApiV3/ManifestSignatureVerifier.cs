@@ -31,6 +31,7 @@ public sealed class ManifestSignatureVerifier(
     ApiV3TrustStore trustStore,
     TimeProvider? timeProvider = null)
 {
+    public const int SupportedSchemaVersion = 1;
     public const string SchemeMlDsa87 = "ml-dsa-87";
     public const string SchemeRsa4096 = "rsa-4096";
     public const string ManifestScope = "manifest";
@@ -111,7 +112,7 @@ public sealed class ManifestSignatureVerifier(
                 false,
                 new ParametersWithContext(mlDsaKey, MlDsaContext.ToArray()));
             signer.BlockUpdate(rawManifestBytes);
-            return signer.VerifySignature(signature.ToArray());
+            return signer.VerifySignature([.. signature]);
         }
         catch
         {
@@ -153,10 +154,14 @@ public sealed class ManifestSignatureVerifier(
         ReadOnlySpan<byte> mlDsaSignature,
         ReadOnlySpan<byte> rsaSignature)
     {
-        if (!string.Equals(manifest.SignaturePolicy.Scope, ManifestScope, StringComparison.Ordinal))
+        if (manifest.SignaturePolicy is null
+            || !string.Equals(
+                manifest.SignaturePolicy.Scope,
+                ManifestScope,
+                StringComparison.Ordinal))
             throw new ApiV3SecurityException(
                 ApiV3SecurityFailureKind.InvalidManifestFormat,
-                $"不支持的签名范围：{manifest.SignaturePolicy.Scope}");
+                $"不支持的签名范围：{manifest.SignaturePolicy?.Scope}");
 
         string? mlDsaKeyId = null;
         string? rsaKeyId = null;
@@ -253,7 +258,7 @@ public sealed class ManifestSignatureVerifier(
         ApiV3Manifest manifest,
         ManifestVerificationExpectation expectation)
     {
-        if (manifest.SchemaVersion != 2)
+        if (manifest.SchemaVersion != SupportedSchemaVersion)
             throw new ApiV3SecurityException(
                 ApiV3SecurityFailureKind.InvalidManifestFormat,
                 $"不支持的 Manifest schemaVersion：{manifest.SchemaVersion}");
@@ -304,20 +309,24 @@ public sealed class ManifestSignatureVerifier(
 
         if (manifest.Paused)
         {
-            if (manifest.Assets.Count != 0 || manifest.Deployment.ReleaseId is not null)
+            if (manifest.Asset is not null || manifest.Deployment.ReleaseId is not null)
                 throw new ApiV3SecurityException(
                     ApiV3SecurityFailureKind.InvalidManifestFormat,
-                    "Pause Manifest 必须满足 assets 为空且 releaseId 为 null");
+                    "Pause Manifest 必须满足 asset 为 null 且 releaseId 为 null");
 
             return;
         }
 
-        if (manifest.Assets.Count != 1)
+        var asset = manifest.Asset
+            ?? throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.InvalidManifestFormat,
+                "正常发布清单缺少必需的 asset 对象");
+
+        if (asset.Version is null)
             throw new ApiV3SecurityException(
                 ApiV3SecurityFailureKind.InvalidManifestFormat,
-                $"正常发布清单必须且只能包含 1 个资产条目，实际为 {manifest.Assets.Count}");
+                "Manifest asset 缺少 version 字段");
 
-        var asset = manifest.Assets[0];
         if (!string.Equals(
                 asset.Version.Channel,
                 expectation.ExpectedChannel,
@@ -328,7 +337,13 @@ public sealed class ManifestSignatureVerifier(
 
         if (string.Equals(manifest.Target.Delivery, "direct", StringComparison.OrdinalIgnoreCase))
         {
-            if (asset.Downloads.Count == 0
+            if (!ApiV3AssetFormats.IsSupported(asset.Format))
+                throw new ApiV3SecurityException(
+                    ApiV3SecurityFailureKind.InvalidManifestFormat,
+                    $"不支持的资产格式：{asset.Format}");
+
+            if (asset.Downloads is null
+                || asset.Downloads.Count == 0
                 || string.IsNullOrWhiteSpace(asset.Sha256)
                 || asset.Size <= 0)
                 throw new ApiV3SecurityException(
@@ -336,19 +351,49 @@ public sealed class ManifestSignatureVerifier(
                     "direct 交付清单缺少必需的 downloads / sha256 / size");
 
             foreach (var url in asset.Downloads)
-                if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrWhiteSpace(url)
+                    || !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     throw new ApiV3SecurityException(
                         ApiV3SecurityFailureKind.InvalidManifestFormat,
                         $"清单包含非 HTTPS 下载链接：{url}");
 
-            foreach (var patch in asset.PatchMeta)
-                if (!string.Equals(
-                        patch.TargetSha256,
-                        asset.Sha256,
-                        StringComparison.OrdinalIgnoreCase))
-                    throw new ApiV3SecurityException(
-                        ApiV3SecurityFailureKind.InvalidManifestFormat,
-                        $"增量补丁目标哈希与资产哈希不一致：{patch.Name}");
+            if (asset.Patches is not null)
+                foreach (var patch in asset.Patches)
+                {
+                    if (string.IsNullOrWhiteSpace(patch.BaseSha256)
+                        || string.IsNullOrWhiteSpace(patch.TargetSha256)
+                        || string.IsNullOrWhiteSpace(patch.Sha256)
+                        || patch.Size <= 0)
+                        throw new ApiV3SecurityException(
+                            ApiV3SecurityFailureKind.InvalidManifestFormat,
+                            $"增量补丁元数据不完整：{patch.Name}");
+
+                    if (!string.Equals(
+                            patch.TargetSha256,
+                            asset.Sha256,
+                            StringComparison.OrdinalIgnoreCase))
+                        throw new ApiV3SecurityException(
+                            ApiV3SecurityFailureKind.InvalidManifestFormat,
+                            $"增量补丁目标哈希与资产哈希不一致：{patch.Name}");
+
+                    var expectedPatchName = $"{patch.BaseSha256}_{patch.TargetSha256}.patch";
+                    if (!string.Equals(patch.Name, expectedPatchName, StringComparison.Ordinal))
+                        throw new ApiV3SecurityException(
+                            ApiV3SecurityFailureKind.InvalidManifestFormat,
+                            $"增量补丁文件名不符合规范：{patch.Name}（期望 {expectedPatchName}）");
+
+                    if (patch.Urls is null || patch.Urls.Count == 0)
+                        throw new ApiV3SecurityException(
+                            ApiV3SecurityFailureKind.InvalidManifestFormat,
+                            $"增量补丁缺少下载地址：{patch.Name}");
+
+                    foreach (var patchUrl in patch.Urls)
+                        if (string.IsNullOrWhiteSpace(patchUrl)
+                            || !patchUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                            throw new ApiV3SecurityException(
+                                ApiV3SecurityFailureKind.InvalidManifestFormat,
+                                $"增量补丁包含非 HTTPS 下载链接：{patchUrl}");
+                }
         }
     }
 }

@@ -53,6 +53,9 @@ internal sealed record ApiV3TestVectors
     [JsonPropertyName("linuxTarGzSeq12")]
     public required SignedManifestVector LinuxTarGzSeq12 { get; init; }
 
+    [JsonPropertyName("macAppZipSeq13")]
+    public required SignedManifestVector MacAppZipSeq13 { get; init; }
+
     [JsonPropertyName("revokedKeyManifest")]
     public required SignedManifestVector RevokedKeyManifest { get; init; }
 

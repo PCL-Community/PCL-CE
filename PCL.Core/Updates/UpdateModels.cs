@@ -75,9 +75,9 @@ public sealed record UpdateReleaseInfo(
     string AssetSha256,
     long AssetSize,
     IReadOnlyList<string> Downloads,
-    IReadOnlyList<ApiV3PatchMeta> Patches,
+    IReadOnlyList<ApiV3ManifestPatch> Patches,
     string FallbackChangelog,
-    DateTimeOffset UpdatedAt,
+    DateTimeOffset ReleasedAt,
     string TargetDelivery,
     string? LocalizedNotesMarkdown = null)
 {

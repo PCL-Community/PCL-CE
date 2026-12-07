@@ -5,7 +5,22 @@ using System.Text.Json.Serialization;
 
 namespace PCL.Core.ApiV3;
 
-/// <summary>APIv3 签名清单（schemaVersion = 2，包含正常发布清单与暂停/撤回清单）。</summary>
+/// <summary>APIv3 清单资产支持的分发格式常量。</summary>
+public static class ApiV3AssetFormats
+{
+    public const string SingleFile = "single_file";
+    public const string Zip = "zip";
+    public const string TarGz = "tar_gz";
+
+    public static bool IsSupported(string? format)
+    {
+        return string.Equals(format, SingleFile, StringComparison.Ordinal)
+            || string.Equals(format, Zip, StringComparison.Ordinal)
+            || string.Equals(format, TarGz, StringComparison.Ordinal);
+    }
+}
+
+/// <summary>APIv3 签名清单（schemaVersion = 1，包含正常发布清单与暂停/撤回清单）。</summary>
 public sealed record ApiV3Manifest
 {
     [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; init; }
@@ -21,10 +36,7 @@ public sealed record ApiV3Manifest
     [JsonPropertyName("signaturePolicy")]
     public required ApiV3SignaturePolicy SignaturePolicy { get; init; }
 
-    [JsonPropertyName("patchBaseUrl")] public string? PatchBaseUrl { get; init; }
-
-    [JsonPropertyName("assets")]
-    public IReadOnlyList<ApiV3ManifestAsset> Assets { get; init; } = [];
+    [JsonPropertyName("asset")] public ApiV3ManifestAsset? Asset { get; init; }
 }
 
 public sealed record ApiV3Deployment
@@ -47,7 +59,7 @@ public sealed record ApiV3Target
 
     [JsonPropertyName("arch")] public required string Arch { get; init; }
 
-    [JsonPropertyName("package_format")] public required string PackageFormat { get; init; }
+    [JsonPropertyName("packageFormat")] public required string PackageFormat { get; init; }
 
     [JsonPropertyName("delivery")] public required string Delivery { get; init; }
 }
@@ -69,20 +81,18 @@ public sealed record ApiV3RequiredSignature
 
 public sealed record ApiV3ManifestAsset
 {
-    [JsonPropertyName("file_name")] public string FileName { get; init; } = string.Empty;
+    [JsonPropertyName("fileName")] public string FileName { get; init; } = string.Empty;
 
     [JsonPropertyName("format")] public string Format { get; init; } = string.Empty;
 
     [JsonPropertyName("version")] public required ApiV3AssetVersion Version { get; init; }
 
-    [JsonPropertyName("upd_time")] public DateTimeOffset UpdatedAt { get; init; }
+    [JsonPropertyName("releasedAt")] public DateTimeOffset ReleasedAt { get; init; }
 
     [JsonPropertyName("downloads")] public IReadOnlyList<string> Downloads { get; init; } = [];
 
-    [JsonPropertyName("patches")] public IReadOnlyList<string> Patches { get; init; } = [];
-
-    [JsonPropertyName("patch_meta")]
-    public IReadOnlyList<ApiV3PatchMeta> PatchMeta { get; init; } = [];
+    [JsonPropertyName("patches")]
+    public IReadOnlyList<ApiV3ManifestPatch> Patches { get; init; } = [];
 
     [JsonPropertyName("sha256")] public string Sha256 { get; init; } = string.Empty;
 
@@ -100,7 +110,7 @@ public sealed record ApiV3AssetVersion
     [JsonPropertyName("code")] public int Code { get; init; }
 }
 
-public sealed record ApiV3PatchMeta
+public sealed record ApiV3ManifestPatch
 {
     [JsonPropertyName("name")] public required string Name { get; init; }
 
@@ -284,26 +294,19 @@ public sealed record ApiV3ProblemDetails
 }
 
 /// <summary>APIv3 HTTP 协议错误。</summary>
-public sealed class ApiV3Exception : Exception
+public sealed class ApiV3Exception(
+    HttpStatusCode statusCode,
+    string? errorCode,
+    string message,
+    string? requestId = null,
+    Exception? innerException = null)
+    : Exception(message, innerException)
 {
-    public ApiV3Exception(
-        HttpStatusCode statusCode,
-        string? errorCode,
-        string message,
-        string? requestId = null,
-        Exception? innerException = null)
-        : base(message, innerException)
-    {
-        StatusCode = statusCode;
-        ErrorCode = errorCode;
-        RequestId = requestId;
-    }
+    public HttpStatusCode StatusCode { get; } = statusCode;
 
-    public HttpStatusCode StatusCode { get; }
+    public string? ErrorCode { get; } = errorCode;
 
-    public string? ErrorCode { get; }
-
-    public string? RequestId { get; }
+    public string? RequestId { get; } = requestId;
 }
 
 /// <summary>APIv3 安全校验错误（签名、摘要、过期、目标不匹配或防回滚拦截）。</summary>

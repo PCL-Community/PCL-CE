@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.IO;
 using PCL.Core.IO.Net;
@@ -106,7 +107,7 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         if (target.InstallMode != UpdateInstallMode.SingleFile
             || !string.Equals(
                 release.AssetFormat,
-                "single_file",
+                ApiV3AssetFormats.SingleFile,
                 StringComparison.OrdinalIgnoreCase)
             || release.Patches.Count == 0
             || !File.Exists(currentExecutablePath))
@@ -276,11 +277,20 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         {
             case UpdateInstallMode.SingleFile:
             {
-                if (string.Equals(assetFormat, "single_file", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(
+                        assetFormat,
+                        ApiV3AssetFormats.SingleFile,
+                        StringComparison.OrdinalIgnoreCase))
                 {
                     _EnsureExecutableBit(downloadedPath, target.Platform);
                     return new StagedUpdateArtifact(stagingRoot, downloadedPath, downloadedPath);
                 }
+
+                if (!string.Equals(
+                        assetFormat,
+                        ApiV3AssetFormats.Zip,
+                        StringComparison.OrdinalIgnoreCase))
+                    throw new NotSupportedException($"SingleFile 模式不支持资产格式：{assetFormat}");
 
                 _ExtractZipSafely(downloadedPath, extractDir);
                 var exePath = _LocateSingleExecutable(extractDir, target.Platform);
@@ -291,12 +301,21 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
 
             case UpdateInstallMode.Directory:
             {
-                if (string.Equals(assetFormat, "tar_gz", StringComparison.OrdinalIgnoreCase)
+                if (string.Equals(
+                        assetFormat,
+                        ApiV3AssetFormats.TarGz,
+                        StringComparison.OrdinalIgnoreCase)
                     || downloadedPath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
                     || downloadedPath.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase))
                     _ExtractTarGzSafely(downloadedPath, extractDir);
-                else
+                else if (string.Equals(
+                             assetFormat,
+                             ApiV3AssetFormats.Zip,
+                             StringComparison.OrdinalIgnoreCase)
+                         || downloadedPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     _ExtractZipSafely(downloadedPath, extractDir);
+                else
+                    throw new NotSupportedException($"Directory 模式不支持资产格式：{assetFormat}");
 
                 var payloadRoot = _UnwrapSingleTopLevelDirectory(extractDir);
                 var exePath = _LocateDirectoryLauncherExecutable(payloadRoot, target.Platform);
@@ -307,10 +326,18 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
 
             case UpdateInstallMode.MacAppBundle:
             {
-                if (string.Equals(assetFormat, "tar_gz", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(
+                        assetFormat,
+                        ApiV3AssetFormats.TarGz,
+                        StringComparison.OrdinalIgnoreCase))
                     _ExtractTarGzSafely(downloadedPath, extractDir);
-                else
+                else if (string.Equals(
+                             assetFormat,
+                             ApiV3AssetFormats.Zip,
+                             StringComparison.OrdinalIgnoreCase))
                     _ExtractZipSafely(downloadedPath, extractDir);
+                else
+                    throw new NotSupportedException($"MacAppBundle 模式不支持资产格式：{assetFormat}");
 
                 var appBundleDir = _LocateMacAppBundle(extractDir);
                 var exePath = Path.Combine(appBundleDir, "Contents", "MacOS", "PCL.Launcher");

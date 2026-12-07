@@ -68,6 +68,10 @@ public sealed class ApiV3ClientAndRollbackTests
                     var path = req.RequestUri!.AbsolutePath;
                     if (path.EndsWith("/updates/stable", StringComparison.Ordinal))
                     {
+                        var query = req.RequestUri.Query;
+                        Assert.Contains("package_format=portable", query);
+                        Assert.DoesNotContain("&package=", query);
+                        Assert.DoesNotContain("?package=", query);
                         manifestHits++;
                         if (req.Headers.TryGetValues("If-None-Match", out var etags)
                             && string.Join(",", etags) == activeEtag)
@@ -116,6 +120,9 @@ public sealed class ApiV3ClientAndRollbackTests
             Assert.IsFalse(first.FromCache);
             Assert.IsFalse(first.IsStale);
             Assert.AreEqual(1, first.Manifest.Deployment.PublicationSequence);
+            Assert.IsNotNull(first.Manifest.Asset);
+            Assert.HasCount(1, first.Manifest.Asset.Patches);
+            Assert.StartsWith("https://", first.Manifest.Asset.Patches[0].Urls[0]);
 
             // 2. 命中 ETag 304 复用缓存并保留 Warning 110 标记
             var second = await client.GetVerifiedManifestAsync(
