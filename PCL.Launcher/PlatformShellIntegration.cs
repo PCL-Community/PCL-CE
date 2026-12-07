@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -25,9 +26,59 @@ internal interface IPlatformShellIntegration
 
 internal sealed class WindowsShellIntegration : IPlatformShellIntegration
 {
+    private const uint WmWindowPosChanged = 0x0047;
+
     public void OnFrameworkInitialized(Application application)
     {
     }
+
+    public void OnWindowCreating(Window window)
+    {
+        window.WindowDecorations = WindowDecorations.Full;
+        window.ExtendClientAreaToDecorationsHint = true;
+        window.ExtendClientAreaTitleBarHeightHint = 0d;
+        WindowDrawnDecorations.SetTitleBarDecorations(window, TitleBarDecorations.None);
+        window.CanMaximize = false;
+
+        PixelRect region = default;
+        Win32Properties.AddWndProcHookCallback(window, (hwnd, message, wParam, lParam, ref handled) =>
+        {
+            if (message == WmWindowPosChanged) ClipToClient(hwnd, ref region);
+            return 0;
+        });
+    }
+
+    private static void ClipToClient(nint hwnd, ref PixelRect region)
+    {
+        var info = new WindowInfo { Size = (uint)Marshal.SizeOf<WindowInfo>() };
+        if (GetWindowInfo(hwnd, ref info) == 0) return;
+
+        var next = new PixelRect(info.ClientLeft - info.WindowLeft, info.ClientTop - info.WindowTop,
+            info.ClientRight - info.ClientLeft, info.ClientBottom - info.ClientTop);
+        if (next == region || next.Width <= 0 || next.Height <= 0) return;
+
+        region = next;
+        SetWindowRgn(hwnd, CreateRectRgn(next.X, next.Y, next.Right, next.Bottom), 1);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowInfo
+    {
+        public uint Size;
+        public int WindowLeft, WindowTop, WindowRight, WindowBottom;
+        public int ClientLeft, ClientTop, ClientRight, ClientBottom;
+        public uint Style, ExtendedStyle, Status, BorderWidth, BorderHeight;
+        public ushort WindowType, CreatorVersion;
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int GetWindowInfo(nint hwnd, ref WindowInfo info);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int SetWindowRgn(nint hwnd, nint region, int redraw);
+
+    [DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern nint CreateRectRgn(int left, int top, int right, int bottom);
 
     public void OnWindowCreated(Window window)
     {
