@@ -74,12 +74,22 @@ public partial class PageSetupLeft : MyPageLeft
     {
         try
         {
-            var forceShow = HiddenFeatureState.ForceShow;
-            foreach (var (_, item) in _items)
-                item.IsVisible = true;
-            foreach (var (title, _) in _groups)
-                title.IsVisible = true;
-            PanItem.IsVisible = forceShow || Page.VisibleSubPageCount() >= 2;
+            var visible = Page
+                .VisibleSubPages(HiddenFeatureState.ForceShow)
+                .Select(descriptor => descriptor.Id)
+                .ToHashSet();
+            foreach (var (sub, item) in _items)
+                item.IsVisible = visible.Contains(sub);
+
+            var visibleGroups = Page
+                .VisibleSubPages(HiddenFeatureState.ForceShow)
+                .Select(descriptor => descriptor.GroupKey)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var (title, groupKey) in _groups)
+                title.IsVisible = visibleGroups.Contains(groupKey);
+
+            PanItem.IsVisible = HiddenFeatureState.ForceShow
+                || Page.VisibleSubPageCount() >= 2;
         }
         catch (Exception)
         {
@@ -133,8 +143,8 @@ public partial class PageSetupLeft : MyPageLeft
             return;
         }
 
-        BuildItems();
         ApplyHiddenState();
+        PageNavigationListBuilder.Select(_items, _viewModel.PageId, false);
     }
 
     private void RefreshPage(SubPageId subPage)
