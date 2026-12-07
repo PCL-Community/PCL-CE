@@ -74,12 +74,14 @@ public partial class PageSetupLeft : MyPageLeft
     {
         try
         {
-            var forceShow = HiddenFeatureState.ForceShow;
-            foreach (var (_, item) in _items)
-                item.IsVisible = true;
-            foreach (var (title, _) in _groups)
-                title.IsVisible = true;
-            PanItem.IsVisible = forceShow || Page.VisibleSubPageCount() >= 2;
+            foreach (var (sub, item) in _items)
+                item.IsVisible = !IsSubPageHidden(sub);
+            foreach (var (title, groupKey) in _groups)
+                title.IsVisible = _items.Any(pair =>
+                    string.Equals(Page.FindSubPage(pair.Sub)?.GroupKey, groupKey, StringComparison.Ordinal)
+                    && pair.Item.IsVisible);
+            PanItem.IsVisible = HiddenFeatureState.ForceShow
+                || Page.VisibleSubPageCount() >= 2;
         }
         catch (Exception)
         {
@@ -118,7 +120,8 @@ public partial class PageSetupLeft : MyPageLeft
             },
             _pageProvider,
             RefreshPage,
-            resetSub => _ = ResetPageAsync(resetSub));
+            resetSub => _ = ResetPageAsync(resetSub),
+            includeHidden: true);
         _items.Clear();
         _items.AddRange(result.Items);
         _groups.Clear();
@@ -133,8 +136,16 @@ public partial class PageSetupLeft : MyPageLeft
             return;
         }
 
-        BuildItems();
         ApplyHiddenState();
+
+        var normalized = Page.NormalizeSubPage(_viewModel.PageId, HiddenFeatureState.ForceShow);
+        if (normalized != _viewModel.PageId && PageRouter.Current.Page == PageIds.Setup)
+        {
+            PageRouter.Navigate(PageIds.Setup, normalized);
+            return;
+        }
+
+        Select(normalized);
     }
 
     private void RefreshPage(SubPageId subPage)
