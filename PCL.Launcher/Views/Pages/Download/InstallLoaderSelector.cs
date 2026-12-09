@@ -2107,7 +2107,8 @@ internal sealed class InstallLoaderSelector : IDisposable
         if (neoVersion.Contains('.'))
             return McVersionComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
         return int.TryParse(neoVersion, out var revision)
-            && neoForge.version.Revision == revision;
+            && int.TryParse(neoForge.version.ToString().Split('.').Last(), out var last)
+            && last == revision;
     }
 
     private static string NormalizeGameVersion(string version)
