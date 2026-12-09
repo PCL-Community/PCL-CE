@@ -394,8 +394,7 @@ internal static class LoaderSpecialInstall
             var trimmed = line.TrimStart();
             return !trimmed.StartsWith("Same:", StringComparison.Ordinal)
                 && !trimmed.StartsWith("Source:", StringComparison.Ordinal)
-                && !trimmed.StartsWith("Dest:", StringComparison.Ordinal)
-                && !trimmed.StartsWith("Extracting", StringComparison.OrdinalIgnoreCase);
+                && !trimmed.StartsWith("Dest:", StringComparison.Ordinal);
         }
 
         return line.TrimStart().StartsWith("at ", StringComparison.Ordinal);
