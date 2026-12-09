@@ -647,6 +647,8 @@
     <!-- Download.Install.Compat -->
 
     <sys:String x:Key="Download.Install.Compat.CompatForgeSpecificOnly">Compatible only with certain Forge versions</sys:String>
+    <sys:String x:Key="Download.Install.Compat.CompatNeoForgeSpecificOnly">Compatible only with certain NeoForge versions</sys:String>
+    <sys:String x:Key="Download.Install.Compat.IncompatibleWithForgeAndNeoForge">Incompatible with both Forge and NeoForge</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLiteLoader">Incompatible with LiteLoader</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLoader">Incompatible with {0}</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithOptiFine">Incompatible with OptiFine</sys:String>
@@ -749,8 +751,9 @@
     <sys:String x:Key="Download.Version.NeoForge.Intro.Title">Introduction of NeoForge</sys:String>
     <sys:String x:Key="Download.Version.NeoForge.LoadingList">Getting NeoForge list...</sys:String>
     <sys:String x:Key="Download.Version.OpenWebsite">Official website</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">Compatible with Forge {0}</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">Incompatible with Forge</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">Compatible only with Forge {0}</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleNeoForge">Compatible only with NeoForge {0}</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">Incompatible with both Forge and NeoForge</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Description">OptiFine allows you to install shaders, use HD resource packs, and improve game performance significantly.</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Title">Introduction of OptiFine</sys:String>
     <sys:String x:Key="Download.Version.Optifine.LoadingList">Getting OptiFine list...</sys:String>

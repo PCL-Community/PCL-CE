@@ -137,6 +137,8 @@ public static partial class GameDownload
                 };
                 if (entry.RequiredForgeVersion.Contains("N/A"))
                     entry.RequiredForgeVersion = null;
+                else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
+                    entry.RequiredForgeVersion = $"Neo{entry.RequiredForgeVersion[3..].Trim()}";
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{name[i].Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
                 versions.Add(entry);
@@ -190,6 +192,8 @@ public static partial class GameDownload
                 };
                 if (entry.RequiredForgeVersion.Contains("N/A"))
                     entry.RequiredForgeVersion = null;
+                else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
+                    entry.RequiredForgeVersion = $"Neo{entry.RequiredForgeVersion[3..].Trim()}";
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{((token["type"]?.ToString() ?? "") + " " + (token["patch"]?.ToString() ?? ""))
                         .Replace(".0 ", " ").Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
@@ -261,7 +265,8 @@ public static partial class GameDownload
         public DateTime? ReleaseTime;
 
         /// <summary>
-        ///     需要的最低 Forge 版本。空字符串为无限制，Nothing 为不兼容，“28.1.56” 表示版本号，“1161” 表示版本号的最后一位。
+        ///     需要的最低 Forge 版本。空字符串为无限制，Nothing 为不兼容，“28.1.56” 表示版本号，“1161” 表示版本号的最后一位。<br />
+        ///     以 “Neo” 开头的值表示对应的 NeoForge 版本。
         /// </summary>
         public string? RequiredForgeVersion;
 

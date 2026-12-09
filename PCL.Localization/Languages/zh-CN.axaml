@@ -686,6 +686,8 @@
     <!-- Download.Install.Compat -->
 
     <sys:String x:Key="Download.Install.Compat.CompatForgeSpecificOnly">仅兼容特定版本的 Forge</sys:String>
+    <sys:String x:Key="Download.Install.Compat.CompatNeoForgeSpecificOnly">仅兼容特定版本的 NeoForge</sys:String>
+    <sys:String x:Key="Download.Install.Compat.IncompatibleWithForgeAndNeoForge">不兼容 Forge 和 NeoForge</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLiteLoader">与 LiteLoader 不兼容</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLoader">与 {0} 不兼容</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithOptiFine">与 OptiFine 不兼容</sys:String>
@@ -779,8 +781,9 @@
     <sys:String x:Key="Download.Version.NeoForge.Intro.Title">NeoForge 简介</sys:String>
     <sys:String x:Key="Download.Version.NeoForge.LoadingList">正在获取 NeoForge 列表</sys:String>
     <sys:String x:Key="Download.Version.OpenWebsite">打开官网</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">兼容 Forge {0}</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">不兼容 Forge</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">仅兼容 Forge {0}</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleNeoForge">仅兼容 NeoForge {0}</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">不兼容 Forge 和 NeoForge</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Description">OptiFine 又称为高清修复，以允许安装光影、使用高清材质、提高游戏性能，但与模组的兼容性不佳。</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Title">OptiFine 简介</sys:String>
     <sys:String x:Key="Download.Version.Optifine.LoadingList">正在获取 OptiFine 列表</sys:String>

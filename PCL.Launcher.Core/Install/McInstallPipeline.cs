@@ -70,15 +70,19 @@ public static class McInstallPipeline
                 "LiteLoader");
 
         var hasOptiFine = request.optiFineEntry is not null || request.optiFineVersion is not null;
-        if (hasOptiFine
-            && (request.neoForgeEntry is not null
-                || request.neoForgeVersion is not null
+        if (hasOptiFine)
+        {
+            var hasNeoForge = request.neoForgeEntry is not null || request.neoForgeVersion is not null;
+            var optiFineNeoOnly =
+                request.optiFineEntry?.RequiredForgeVersion?.StartsWithF("Neo") == true;
+            if (hasNeoForge && !optiFineNeoOnly
                 || request.labyModCommitRef is not null
                 || request.cleanroomEntry is not null
-                || request.cleanroomVersion is not null))
-            return Lang.Text(
-                "Download.Install.Compat.IncompatibleWithLoader",
-                "OptiFine");
+                || request.cleanroomVersion is not null)
+                return Lang.Text(
+                    "Download.Install.Compat.IncompatibleWithLoader",
+                    "OptiFine");
+        }
 
         if (hasOptiFine
             && request.fabricVersion is not null

@@ -1081,6 +1081,11 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
                             Lang.Date(entry.ReleaseTime.Value, "d")));
                 if (entry.RequiredForgeVersion is null)
                     infoParts.Add(Lang.Text("Download.Version.Optifine.IncompatibleForge"));
+                else if (entry.RequiredForgeVersion.StartsWith("Neo", StringComparison.Ordinal))
+                    infoParts.Add(
+                        Lang.Text(
+                            "Download.Version.Optifine.CompatibleNeoForge",
+                            entry.RequiredForgeVersion[3..]));
                 else if (!string.IsNullOrEmpty(entry.RequiredForgeVersion))
                     infoParts.Add(
                         Lang.Text(
