@@ -814,21 +814,30 @@ internal sealed class InstallLoaderSelector : IDisposable
             return Lang.Text(
                 "Download.Install.Compat.IncompatibleWithLoader",
                 Selection.Cleanroom is not null ? "Cleanroom" : "LabyMod");
+        var loaderError = GetListError(InstallLoaderKind.OptiFine);
+        if (loaderError is not null)
+            return loaderError;
         if (Selection.NeoForge is not null)
         {
-            var hasNeoForge = false;
+            var hasSameVersion = false;
+            var hasNeo = false;
             foreach (var version in GameDownload.DlOptiFineListLoader.output.Value ?? [])
             {
                 if (version.Inherit != MinecraftName)
                     continue;
-                hasNeoForge = true;
+                hasSameVersion = true;
+                if (version.RequiredForgeVersion?.StartsWithF("Neo") != true)
+                    continue;
+                hasNeo = true;
                 if (IsOptiFineSuitForNeoForge(version, Selection.NeoForge))
                     return null;
             }
 
-            return Lang.Text(hasNeoForge
+            return Lang.Text(hasNeo
                 ? "Download.Install.Compat.CompatNeoForgeSpecificOnly"
-                : "Download.Install.State.NoVersion");
+                : hasSameVersion
+                    ? "Download.Install.Compat.IncompatibleWithForgeAndNeoForge"
+                    : "Download.Install.State.NoVersion");
         }
 
         if (Selection.Forge is not null
@@ -839,9 +848,6 @@ internal sealed class InstallLoaderSelector : IDisposable
             && McVersionComparer.CompareVersionGe(MinecraftName ?? "", "1.20.5")
             && Selection.OptiFabric is null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
-        var loaderError = GetListError(InstallLoaderKind.OptiFine);
-        if (loaderError is not null)
-            return loaderError;
         var hasAny = false;
         var hasForge = false;
         var hasNeoOnly = false;

@@ -73,15 +73,22 @@ public static class McInstallPipeline
         if (hasOptiFine)
         {
             var hasNeoForge = request.neoForgeEntry is not null || request.neoForgeVersion is not null;
-            var optiFineNeoOnly =
-                request.optiFineEntry?.RequiredForgeVersion?.StartsWithF("Neo") == true;
-            if (hasNeoForge && !optiFineNeoOnly
+            var hasForge = request.forgeEntry is not null || request.forgeVersion is not null;
+            var required = request.optiFineEntry?.RequiredForgeVersion;
+            var optiFineNeoOnly = required?.StartsWithF("Neo") == true;
+            if (hasForge && optiFineNeoOnly
+                || hasNeoForge && required is not null && !optiFineNeoOnly
                 || request.labyModCommitRef is not null
                 || request.cleanroomEntry is not null
                 || request.cleanroomVersion is not null)
                 return Lang.Text(
                     "Download.Install.Compat.IncompatibleWithLoader",
                     "OptiFine");
+            if (hasNeoForge && optiFineNeoOnly
+                && !IsOptiFineNeoRequirementMatched(
+                    required![3..],
+                    request.neoForgeEntry?.version.ToString() ?? request.neoForgeVersion ?? ""))
+                return Lang.Text("Download.Install.Compat.CompatNeoForgeSpecificOnly");
         }
 
         if (hasOptiFine
@@ -95,6 +102,17 @@ public static class McInstallPipeline
     public static bool IsSupported(McInstallRequest request)
     {
         return GetCombinationError(request) is null;
+    }
+
+    private static bool IsOptiFineNeoRequirementMatched(string required, string selected)
+    {
+        if (string.IsNullOrEmpty(selected))
+            return true;
+        if (required.Contains('.'))
+            return McVersionComparer.CompareVersion(selected, required) == 0;
+        return int.TryParse(required, out var revision)
+            && int.TryParse(selected.BeforeFirst("-").Split('.').Last(), out var last)
+            && last == revision;
     }
 
     /// <summary>
