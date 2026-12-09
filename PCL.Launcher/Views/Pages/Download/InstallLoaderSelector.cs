@@ -725,8 +725,7 @@ internal sealed class InstallLoaderSelector : IDisposable
     private string? GetNeoForgeError()
     {
         if (Selection.OptiFine is not null
-            && (Selection.OptiFine.RequiredForgeVersion is null
-                || !Selection.OptiFine.RequiredForgeVersion.StartsWithF("Neo")))
+            && Selection.OptiFine.RequiredNeoForgeVersion is null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
         var loaderError = GetListError(InstallLoaderKind.NeoForge);
         if (loaderError is not null)
@@ -826,7 +825,7 @@ internal sealed class InstallLoaderSelector : IDisposable
                 if (version.Inherit != MinecraftName)
                     continue;
                 hasSameVersion = true;
-                if (version.RequiredForgeVersion?.StartsWithF("Neo") != true)
+                if (version.RequiredNeoForgeVersion is null)
                     continue;
                 hasNeo = true;
                 if (IsOptiFineSuitForNeoForge(version, Selection.NeoForge))
@@ -849,7 +848,6 @@ internal sealed class InstallLoaderSelector : IDisposable
             && Selection.OptiFabric is null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
         var hasAny = false;
-        var hasForge = false;
         var hasNeoOnly = false;
         foreach (var version in GameDownload.DlOptiFineListLoader.output.Value ?? [])
         {
@@ -860,22 +858,14 @@ internal sealed class InstallLoaderSelector : IDisposable
                 return null;
             if (IsOptiFineSuitForForge(version, Selection.Forge))
                 return null;
-            if (version.RequiredForgeVersion is { } required)
-            {
-                if (required.StartsWithF("Neo"))
-                    hasNeoOnly = true;
-                else
-                    hasForge = true;
-            }
+            hasNeoOnly = version.RequiredNeoForgeVersion is not null;
         }
 
         if (!hasAny)
             return Lang.Text("Download.Install.State.NoVersion");
-        if (hasForge)
-            return Lang.Text("Download.Install.Compat.CompatForgeSpecificOnly");
-        if (hasNeoOnly)
-            return Lang.Text("Download.Install.Compat.CompatNeoForgeSpecificOnly");
-        return Lang.Text("Download.Install.Compat.IncompatibleWithForgeAndNeoForge");
+        return Lang.Text(hasNeoOnly
+            ? "Download.Install.Compat.CompatNeoForgeSpecificOnly"
+            : "Download.Install.Compat.CompatForgeSpecificOnly");
     }
 
     private string? GetOptiFabricError()
@@ -1396,13 +1386,13 @@ internal sealed class InstallLoaderSelector : IDisposable
                 Lang.Text(
                     "Download.Version.ReleaseDate",
                     Lang.Date(releaseTime, "d")));
-        if (entry.RequiredForgeVersion is null)
+        if (entry.RequiredForgeVersion is null && entry.RequiredNeoForgeVersion is null)
             parts.Add(Lang.Text("Download.Version.Optifine.IncompatibleForge"));
-        else if (entry.RequiredForgeVersion.StartsWithF("Neo"))
+        else if (entry.RequiredNeoForgeVersion is { } neoVersion)
             parts.Add(
                 Lang.Text(
                     "Download.Version.Optifine.CompatibleNeoForge",
-                    entry.RequiredForgeVersion[3..]));
+                    neoVersion));
         else if (!string.IsNullOrEmpty(entry.RequiredForgeVersion))
             parts.Add(
                 Lang.Text(
@@ -1659,12 +1649,6 @@ internal sealed class InstallLoaderSelector : IDisposable
                 break;
             case InstallLoaderKind.OptiFine:
                 Selection.OptiFine = (GameDownload.DlOptiFineListEntry)entry;
-                if (Selection.Forge is not null
-                    && !IsOptiFineSuitForForge(Selection.OptiFine, Selection.Forge))
-                    Selection.Forge = null;
-                if (Selection.NeoForge is not null
-                    && !IsOptiFineSuitForNeoForge(Selection.OptiFine, Selection.NeoForge))
-                    Selection.NeoForge = null;
                 _autoOptiFabric = false;
                 break;
             case InstallLoaderKind.LiteLoader:
@@ -2081,8 +2065,6 @@ internal sealed class InstallLoaderSelector : IDisposable
             return false;
         if (optiFine.RequiredForgeVersion is null)
             return false;
-        if (optiFine.RequiredForgeVersion.StartsWithF("Neo"))
-            return false;
         if (string.IsNullOrWhiteSpace(optiFine.RequiredForgeVersion))
             return true;
         if (optiFine.RequiredForgeVersion.Contains('.'))
@@ -2100,10 +2082,9 @@ internal sealed class InstallLoaderSelector : IDisposable
     {
         if (!string.Equals(neoForge.Inherit ?? "", optiFine.Inherit ?? "", StringComparison.Ordinal))
             return false;
-        var required = optiFine.RequiredForgeVersion;
-        if (required is null || !required.StartsWithF("Neo"))
+        var neoVersion = optiFine.RequiredNeoForgeVersion;
+        if (neoVersion is null)
             return false;
-        var neoVersion = required[3..];
         if (neoVersion.Contains('.'))
             return McVersionComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
         return int.TryParse(neoVersion, out var revision)

@@ -74,19 +74,19 @@ public static class McInstallPipeline
         {
             var hasNeoForge = request.neoForgeEntry is not null || request.neoForgeVersion is not null;
             var hasForge = request.forgeEntry is not null || request.forgeVersion is not null;
-            var required = request.optiFineEntry?.RequiredForgeVersion;
-            var optiFineNeoOnly = required?.StartsWithF("Neo") == true;
-            if (hasForge && optiFineNeoOnly
-                || hasNeoForge && required is not null && !optiFineNeoOnly
+            var requiredNeoForge = request.optiFineEntry?.RequiredNeoForgeVersion;
+            var requiredForge = request.optiFineEntry?.RequiredForgeVersion;
+            if (hasForge && requiredNeoForge is not null
+                || hasNeoForge && requiredForge is not null
                 || request.labyModCommitRef is not null
                 || request.cleanroomEntry is not null
                 || request.cleanroomVersion is not null)
                 return Lang.Text(
                     "Download.Install.Compat.IncompatibleWithLoader",
                     "OptiFine");
-            if (hasNeoForge && optiFineNeoOnly
+            if (hasNeoForge && requiredNeoForge is not null
                 && !IsOptiFineNeoRequirementMatched(
-                    required![3..],
+                    requiredNeoForge,
                     request.neoForgeEntry?.version.ToString() ?? request.neoForgeVersion ?? ""))
                 return Lang.Text("Download.Install.Compat.CompatNeoForgeSpecificOnly");
         }
@@ -106,8 +106,6 @@ public static class McInstallPipeline
 
     private static bool IsOptiFineNeoRequirementMatched(string required, string selected)
     {
-        if (string.IsNullOrEmpty(selected))
-            return true;
         if (required.Contains('.'))
             return McVersionComparer.CompareVersion(selected, required) == 0;
         return int.TryParse(required, out var revision)
@@ -303,6 +301,7 @@ public static class McInstallPipeline
                     NameVersion = existingOptiFine.NameVersion,
                     ReleaseTime = existingOptiFine.ReleaseTime,
                     RequiredForgeVersion = existingOptiFine.RequiredForgeVersion,
+                    RequiredNeoForgeVersion = existingOptiFine.RequiredNeoForgeVersion,
                     Inherit = inherit
                 };
         }

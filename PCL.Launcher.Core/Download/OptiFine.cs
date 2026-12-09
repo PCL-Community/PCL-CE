@@ -138,7 +138,10 @@ public static partial class GameDownload
                 if (entry.RequiredForgeVersion.Contains("N/A"))
                     entry.RequiredForgeVersion = null;
                 else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
-                    entry.RequiredForgeVersion = $"Neo{entry.RequiredForgeVersion[3..].Trim()}";
+                {
+                    entry.RequiredNeoForgeVersion = entry.RequiredForgeVersion[3..].Trim();
+                    entry.RequiredForgeVersion = null;
+                }
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{name[i].Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
                 versions.Add(entry);
@@ -193,7 +196,10 @@ public static partial class GameDownload
                 if (entry.RequiredForgeVersion.Contains("N/A"))
                     entry.RequiredForgeVersion = null;
                 else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
-                    entry.RequiredForgeVersion = $"Neo{entry.RequiredForgeVersion[3..].Trim()}";
+                {
+                    entry.RequiredNeoForgeVersion = entry.RequiredForgeVersion[3..].Trim();
+                    entry.RequiredForgeVersion = null;
+                }
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{((token["type"]?.ToString() ?? "") + " " + (token["patch"]?.ToString() ?? ""))
                         .Replace(".0 ", " ").Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
@@ -265,10 +271,14 @@ public static partial class GameDownload
         public DateTime? ReleaseTime;
 
         /// <summary>
-        ///     需要的最低 Forge 版本。空字符串为无限制，Nothing 为不兼容，“28.1.56” 表示版本号，“1161” 表示版本号的最后一位。<br />
-        ///     以 “Neo” 开头的值表示对应的 NeoForge 版本。
+        ///     需要的最低 Forge 版本。空字符串为无限制，Nothing 为不兼容，“28.1.56” 表示版本号，“1161” 表示版本号的最后一位。
         /// </summary>
         public string? RequiredForgeVersion;
+
+        /// <summary>
+        ///     需要的 NeoForge 版本。空字符串为无限制，Nothing 为不兼容，“21.1.0” 表示版本号，“118” 表示 #118 版本号最后一段。
+        /// </summary>
+        public string? RequiredNeoForgeVersion;
 
         public DlOptiFineListEntry(
             string? displayName = null,
@@ -277,7 +287,8 @@ public static partial class GameDownload
             string? nameVersion = null,
             DateTime? releaseTime = null,
             string? requiredForgeVersion = null,
-            string? inherit = null)
+            string? inherit = null,
+            string? requiredNeoForgeVersion = null)
         {
             DisplayName = displayName;
             IsPreview = isPreview;
@@ -286,6 +297,7 @@ public static partial class GameDownload
             ReleaseTime = releaseTime;
             RequiredForgeVersion = requiredForgeVersion;
             Inherit = inherit;
+            RequiredNeoForgeVersion = requiredNeoForgeVersion;
         }
 
         /// <summary>
