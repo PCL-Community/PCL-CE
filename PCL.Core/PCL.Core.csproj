@@ -57,7 +57,8 @@
         <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
         <PackageReference Include="Sentry" Version="6.6.0" />
         <!-- 身份认证 -->
-        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1"/>
         <!-- 验证 -->
         <PackageReference Include="FluentValidation" Version="12.2.0" />
     </ItemGroup>
