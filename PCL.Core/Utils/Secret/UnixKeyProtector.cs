@@ -44,6 +44,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
     private string? _cachedIoPlatformUuid;
 
     private bool _pinnedSourceUnavailable;
+    private bool _machineIdReadFailed;
 
     private readonly byte[] _entropy;
 
@@ -135,6 +136,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             }
         }
 
+        _machineIdReadFailed = false;
         foreach (var machineId in _EnumerateMachineIds(preferred))
         {
             var key = _DeriveKey(machineId);
@@ -154,8 +156,8 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             }
         }
 
-        if (_pinnedSourceUnavailable)
-            throw new IOException("已固定的机器标识来源暂时不可用，无法解密用户密钥");
+        if (_pinnedSourceUnavailable || _machineIdReadFailed)
+            throw new IOException("机器标识来源暂时不可用，无法解密用户密钥");
         throw preferredError ?? new CryptographicException("无法使用任何已知机器标识解密用户密钥");
     }
 
@@ -357,6 +359,7 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                _machineIdReadFailed = true;
                 // Continue to the next identifier source.
             }
 
@@ -365,10 +368,14 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         }
 
         var fallbackPath = _GetFallbackMachineIdFilePath();
-        if (fallbackPath is not null
-            && TryReadMachineId(fallbackPath, out var fallback)
-            && seen.Add(fallback))
-            yield return fallback;
+        if (fallbackPath is not null)
+        {
+            var fallbackRead = _ReadMachineId(fallbackPath, out var fallback);
+            if (fallbackRead == MachineIdFileReadResult.Error)
+                _machineIdReadFailed = true;
+            else if (fallbackRead == MachineIdFileReadResult.Read && seen.Add(fallback))
+                yield return fallback;
+        }
     }
 
     private string? _GetMachineIdSourceFilePath()
