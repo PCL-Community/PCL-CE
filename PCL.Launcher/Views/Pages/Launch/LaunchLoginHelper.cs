@@ -265,7 +265,10 @@ public static class LaunchLoginHelper
 
     public static string GetSkinVariant(string uuid)
     {
-        if (uuid.Length != 32)
+        if (uuid.Length != 32
+            || !char.IsAsciiHexDigit(uuid[7])
+            || !char.IsAsciiHexDigit(uuid[15])
+            || !char.IsAsciiHexDigit(uuid[23]))
             return "Steve";
 
         var a = Convert.ToInt32(uuid[7].ToString(), 16);
@@ -352,8 +355,24 @@ public static class LaunchLoginHelper
             .ConfigureAwait(false);
         if (string.IsNullOrEmpty(downloaded))
             throw new InvalidDataException("皮肤下载失败");
-        File.Copy(downloaded, cacheFile, true);
+        PublishFileAtomically(cacheFile, temp => File.Copy(downloaded, temp, true));
         return cacheFile;
+    }
+
+    /// <summary>先写入同目录临时文件，成功后再原子替换目标文件，避免读者看到半成品。</summary>
+    internal static void PublishFileAtomically(string path, Action<string> writeTemp)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            writeTemp(temp);
+            File.Move(temp, path, true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+        }
     }
 
     #endregion

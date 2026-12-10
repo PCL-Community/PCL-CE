@@ -44,15 +44,17 @@ public partial class PageLoginProfile : LoginPageBase
     private async Task LoadAvatarAsync(MyListItem listItem, McProfile profile)
     {
         var fallbackAddress = LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
-        try
+        if (string.IsNullOrEmpty(listItem.Logo))
         {
-            // 先显示离线头像，避免在线皮肤请求较慢时列表一直停在默认图标。
-            await ApplyAvatarAsync(listItem, fallbackAddress);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, $"[Profile] 加载头像失败：{profile.UserName}");
-            return;
+            try
+            {
+                // 先显示离线头像，避免在线皮肤请求较慢时列表一直停在默认图标。
+                await ApplyAvatarAsync(listItem, fallbackAddress);
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(ex, $"[Profile] 加载头像失败：{profile.UserName}");
+            }
         }
 
         if (profile.ProfileType == ProfileType.Offline)
@@ -61,8 +63,7 @@ public partial class PageLoginProfile : LoginPageBase
         try
         {
             var address = await LaunchLoginHelper.GetOnlineSkinAddressAsync(profile);
-            if (!string.Equals(address, fallbackAddress, StringComparison.Ordinal))
-                await ApplyAvatarAsync(listItem, address);
+            await ApplyAvatarAsync(listItem, address);
         }
         catch (Exception ex)
         {
@@ -79,10 +80,15 @@ public partial class PageLoginProfile : LoginPageBase
             var isAsset = address.StartsWith("avares://");
             if (!File.Exists(path) || (!isAsset && File.GetLastWriteTimeUtc(path) < File.GetLastWriteTimeUtc(address)))
             {
-                using var stream = isAsset ? AssetLoader.Open(new Uri(address)) : File.OpenRead(address);
-                using var skin = new Bitmap(stream);
-                using var head = PageToolsTestViewModel.CreateHeadBitmap(skin, 64);
-                head.Save(path, PngBitmapEncoderOptions.Default);
+                LaunchLoginHelper.PublishFileAtomically(
+                    path,
+                    temp =>
+                    {
+                        using var stream = isAsset ? AssetLoader.Open(new Uri(address)) : File.OpenRead(address);
+                        using var skin = new Bitmap(stream);
+                        using var head = PageToolsTestViewModel.CreateHeadBitmap(skin, 64);
+                        head.Save(temp, PngBitmapEncoderOptions.Default);
+                    });
             }
 
             listItem.SvgIcon = string.Empty;
