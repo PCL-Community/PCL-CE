@@ -137,6 +137,11 @@ public static partial class GameDownload
                 };
                 if (entry.RequiredForgeVersion.Contains("N/A"))
                     entry.RequiredForgeVersion = null;
+                else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
+                {
+                    entry.RequiredNeoForgeVersion = entry.RequiredForgeVersion[3..].Trim();
+                    entry.RequiredForgeVersion = null;
+                }
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{name[i].Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
                 versions.Add(entry);
@@ -190,6 +195,11 @@ public static partial class GameDownload
                 };
                 if (entry.RequiredForgeVersion.Contains("N/A"))
                     entry.RequiredForgeVersion = null;
+                else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
+                {
+                    entry.RequiredNeoForgeVersion = entry.RequiredForgeVersion[3..].Trim();
+                    entry.RequiredForgeVersion = null;
+                }
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{((token["type"]?.ToString() ?? "") + " " + (token["patch"]?.ToString() ?? ""))
                         .Replace(".0 ", " ").Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
@@ -265,6 +275,11 @@ public static partial class GameDownload
         /// </summary>
         public string? RequiredForgeVersion;
 
+        /// <summary>
+        ///     需要的 NeoForge 版本。空字符串为无限制，Nothing 为不兼容，“21.1.0” 表示版本号，“118” 表示 #118 版本号最后一段。
+        /// </summary>
+        public string? RequiredNeoForgeVersion;
+
         public DlOptiFineListEntry(
             string? displayName = null,
             bool isPreview = false,
@@ -272,7 +287,8 @@ public static partial class GameDownload
             string? nameVersion = null,
             DateTime? releaseTime = null,
             string? requiredForgeVersion = null,
-            string? inherit = null)
+            string? inherit = null,
+            string? requiredNeoForgeVersion = null)
         {
             DisplayName = displayName;
             IsPreview = isPreview;
@@ -281,6 +297,7 @@ public static partial class GameDownload
             ReleaseTime = releaseTime;
             RequiredForgeVersion = requiredForgeVersion;
             Inherit = inherit;
+            RequiredNeoForgeVersion = requiredNeoForgeVersion;
         }
 
         /// <summary>
