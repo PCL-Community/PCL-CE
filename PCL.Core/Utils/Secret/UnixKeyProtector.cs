@@ -359,7 +359,9 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _machineIdReadFailed = true;
+                // 文件不存在只是没有此候选，不算临时故障。
+                if (ex is not FileNotFoundException and not DirectoryNotFoundException)
+                    _machineIdReadFailed = true;
                 // Continue to the next identifier source.
             }
 
@@ -414,7 +416,9 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return MachineIdFileReadResult.Error;
+            return ex is FileNotFoundException or DirectoryNotFoundException
+                ? MachineIdFileReadResult.Missing
+                : MachineIdFileReadResult.Error;
         }
     }
 
