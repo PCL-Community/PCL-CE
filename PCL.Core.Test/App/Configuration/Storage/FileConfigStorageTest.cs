@@ -23,7 +23,7 @@ public class FileConfigStorageTest
     }
 
     [TestMethod]
-    public void EncryptedStorage_InvalidValue_OnlyResetsEncryptedKeys()
+    public void EncryptedStorage_InvalidValues_ResetEachEncryptedKey()
     {
         var directory = Path.Combine(
             Path.GetTempPath(),
@@ -53,11 +53,11 @@ public class FileConfigStorageTest
             var backups = Directory.GetFiles(
                 directory,
                 "config.v1.json.decrypt-failed-*");
-            Assert.HasCount(1, backups);
-            var backup = File.ReadAllText(backups[0]);
-            Assert.Contains("PublicSetting", backup);
-            Assert.Contains("not-encrypted-a", backup);
-            Assert.Contains("not-encrypted-b", backup);
+            Assert.HasCount(2, backups);
+            var backupContent = string.Concat(Array.ConvertAll(backups, File.ReadAllText));
+            Assert.Contains("PublicSetting", backupContent);
+            Assert.Contains("not-encrypted-a", backupContent);
+            Assert.Contains("not-encrypted-b", backupContent);
             source.Stop();
 
             var reopened = new JsonFileProvider(path);
