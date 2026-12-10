@@ -156,8 +156,18 @@ public class EncryptHelperKeyTest
                 null,
                 null,
                 sourceFile);
-            Assert.ThrowsExactly<IOException>(
-                () => protector.Unprotect(3, new byte[32]));
+            {
+                Exception? error = null;
+                try
+                {
+                    protector.Unprotect(3, new byte[32]);
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                Assert.IsInstanceOfType<IOException>(error);
+            }
             Assert.AreEqual("Uuid", File.ReadAllText(sourceFile), "固定来源不应被覆盖");
         }
         finally
@@ -181,8 +191,18 @@ public class EncryptHelperKeyTest
         try
         {
             var protector = new UnixKeyProtector(Entropy, null, null, sourceFile);
-            Assert.ThrowsExactly<IOException>(
-                () => protector.Unprotect(3, new byte[32]));
+            {
+                Exception? error = null;
+                try
+                {
+                    protector.Unprotect(3, new byte[32]);
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                Assert.IsInstanceOfType<IOException>(error);
+            }
             Assert.AreEqual(marker, File.ReadAllText(sourceFile), "固定来源不应被覆盖");
         }
         finally
@@ -215,6 +235,63 @@ public class EncryptHelperKeyTest
             Assert.IsFalse(
                 UnixKeyProtector.TryReadMachineIdSource(path, out _),
                 "白名单外的路径应被拒绝");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void UnixKeyProtector_UnreadableSourceMarker_ThrowsRetryable()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_Marker_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var sourceFile = Path.Combine(directory, "machine-id.source");
+        try
+        {
+            File.WriteAllText(sourceFile, "Fallback");
+            using (new FileStream(
+                       sourceFile,
+                       FileMode.Open,
+                       FileAccess.Read,
+                       FileShare.None))
+            {
+                var protector = new UnixKeyProtector(Entropy, null, null, sourceFile);
+                {
+                    Exception? error = null;
+                    try
+                    {
+                        protector.Unprotect(3, new byte[32]);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex;
+                    }
+                    Assert.IsInstanceOfType<IOException>(error);
+                }
+            }
+
+            Assert.AreEqual("Fallback", File.ReadAllText(sourceFile), "标记不应被覆盖");
+
+            File.WriteAllText(sourceFile, "garbage");
+            var invalid = new UnixKeyProtector(Entropy, null, null, sourceFile);
+            {
+                Exception? error = null;
+                try
+                {
+                    invalid.Unprotect(3, new byte[32]);
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                Assert.IsInstanceOfType<IOException>(error);
+            }
         }
         finally
         {

@@ -212,11 +212,24 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
         var source = default(MachineIdSource);
         string? machineIdFile = null;
         var sourceText = string.Empty;
-        var hasSource = path is not null
-                        && TryReadMachineIdSource(path, out sourceText)
-                        && _TryParseSource(sourceText, out source, out machineIdFile);
-        if (hasSource)
+        var marker = path is null
+            ? MachineIdFileReadResult.Missing
+            : _ReadMachineId(path, out sourceText);
+        if (marker == MachineIdFileReadResult.Error)
         {
+            // 读不到标记时不能当作「没有标记」，否则会静默切换到其它标识。
+            _pinnedSourceUnavailable = true;
+            throw new IOException($"无法读取机器标识来源标记：{path}");
+        }
+
+        if (marker == MachineIdFileReadResult.Read)
+        {
+            if (!_TryParseSource(sourceText, out source, out machineIdFile))
+            {
+                _pinnedSourceUnavailable = true;
+                throw new IOException($"机器标识来源标记无效：{sourceText}");
+            }
+
             if (TryResolveMachineIdSource(source, machineIdFile, out var machineId))
             {
                 _pinnedSourceUnavailable = false;
@@ -374,21 +387,33 @@ public sealed class UnixKeyProtector : IKeyProtector, IKeyProtectorMigration
             : Path.Combine(Paths.SharedData, FallbackMachineIdFileName);
     }
 
-    private static bool TryReadMachineId(string path, out string machineId)
+    private enum MachineIdFileReadResult
+    {
+        Missing,
+        Read,
+        Error
+    }
+
+    private static MachineIdFileReadResult _ReadMachineId(string path, out string machineId)
     {
         machineId = string.Empty;
         try
         {
-            if (!File.Exists(path)) return false;
+            if (!File.Exists(path)) return MachineIdFileReadResult.Missing;
             var candidate = File.ReadAllText(path).Trim();
-            if (candidate.Length == 0) return false;
+            if (candidate.Length == 0) return MachineIdFileReadResult.Missing;
             machineId = candidate;
-            return true;
+            return MachineIdFileReadResult.Read;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return MachineIdFileReadResult.Error;
         }
+    }
+
+    private static bool TryReadMachineId(string path, out string machineId)
+    {
+        return _ReadMachineId(path, out machineId) == MachineIdFileReadResult.Read;
     }
 
     /// <summary>仅在文件不存在时写入；并发创建时保留已有内容。</summary>
