@@ -24,6 +24,10 @@ public sealed class WindowsJavaPlatformInfo : IJavaPlatformInfo
     public bool SupportsJavaw => true;
     public bool SupportsJavaLaunchWrapper => !SystemInfo.IsArm64System;
 
+    public void MakeExecutable(string path)
+    {
+    }
+
     public IJavaParser CreateParser()
     {
         return new WindowsJavaParser();

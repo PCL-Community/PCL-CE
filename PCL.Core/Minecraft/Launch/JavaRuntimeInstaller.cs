@@ -35,8 +35,9 @@ public sealed class JavaRuntimeInstaller(
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var runtimeKey = ApplicationRuntime.GetService<IJavaPlatformInfo>()?.JavaRuntimePlatformKey
+        var javaPlatform = ApplicationRuntime.GetService<IJavaPlatformInfo>()
             ?? throw new InvalidOperationException("Java 平台信息未初始化");
+        var runtimeKey = javaPlatform.JavaRuntimePlatformKey;
 
         var allJson = await _FetchRuntimeIndexAsync(cancellationToken).ConfigureAwait(false);
         if (allJson[runtimeKey] is not JsonObject platform)
@@ -67,6 +68,17 @@ public sealed class JavaRuntimeInstaller(
             .ConfigureAwait(false);
         if (manifest["files"] is not JsonObject files)
             throw new InvalidOperationException("Java 运行时 manifest 缺少 files");
+
+        var executablePaths = new List<string>();
+        foreach (var (relativePath, node) in files)
+        {
+            if (!bool.TryParse(node?["executable"]?.ToString(), out var executable)
+                || !executable)
+                continue;
+            var path = Path.GetFullPath(Path.Combine(baseDirectory, relativePath));
+            if (Files.IsPathWithinDirectory(path, baseDirectory))
+                executablePaths.Add(path);
+        }
 
         List<DownloadRequest> tasks =
         [
@@ -108,6 +120,9 @@ public sealed class JavaRuntimeInstaller(
 
             progress?.Report((double)++completed / tasks.Count);
         }
+
+        foreach (var path in executablePaths)
+            javaPlatform.MakeExecutable(path);
 
         progress?.Report(1d);
         return baseDirectory;

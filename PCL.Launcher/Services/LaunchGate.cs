@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using PCL.Core.Minecraft.Launch;
 
 namespace PCL.Services;
@@ -7,7 +8,9 @@ public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
 {
     public LaunchRequest? Prepare(LaunchRequest request)
     {
-        var overrides = LaunchPolicy.Run(request.Overrides);
+        var overrides = Dispatcher.UIThread.CheckAccess()
+            ? Task.Run(() => LaunchPolicy.Run(request.Overrides)).GetAwaiter().GetResult()
+            : LaunchPolicy.Run(request.Overrides);
         if (overrides is null) return null;
 
         request = request with
@@ -17,8 +20,8 @@ public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
         if (!RestrictedFeatures.IsRestricted) return request;
 
         var instance = new MinecraftInstance(
-            request.GameDirectory,
             request.InstanceDirectory,
+            request.GameDirectory,
             request.Isolation);
         if (!GameDownload.McClientFilesAvailableLocally(instance))
         {

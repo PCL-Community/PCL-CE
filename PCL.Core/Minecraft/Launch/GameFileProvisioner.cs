@@ -184,8 +184,7 @@ public sealed class GameFileProvisioner(
         {
             if (plan.ExtraFiles.FirstOrDefault(static f => f.Name == "authlib-injector")
                     is not { LocalPath: var localPath }
-                || !string.Equals(credential?.Type, "Auth", StringComparison.OrdinalIgnoreCase)
-                || File.Exists(localPath))
+                || !string.Equals(credential?.Type, "Auth", StringComparison.OrdinalIgnoreCase))
                 return null;
 
             try
@@ -195,17 +194,22 @@ public sealed class GameFileProvisioner(
                         cancellationToken)
                     .ConfigureAwait(false);
 
-                return json["download_url"]?.ToString() is { Length: > 0 } url
-                    ? new DownloadRequest(
-                        localPath,
-                        [
-                            url,
-                            url.Replace(
-                                "authlib-injector.yushi.moe",
-                                "bmclapi2.bangbang93.com/mirrors/authlib-injector")
-                        ],
-                        new FileExpectation(Hash: json["checksums"]?["sha256"]?.ToString()))
-                    : null;
+                if (json["download_url"]?.ToString() is not { Length: > 0 } url)
+                    return null;
+
+                var hash = json["checksums"]?["sha256"]?.ToString();
+                return string.IsNullOrEmpty(hash)
+                    || new FileExpectation(Hash: hash).IsSatisfied(localPath)
+                        ? null
+                        : new DownloadRequest(
+                            localPath,
+                            [
+                                url,
+                                url.Replace(
+                                    "authlib-injector.yushi.moe",
+                                    "bmclapi2.bangbang93.com/mirrors/authlib-injector")
+                            ],
+                            new FileExpectation(Hash: hash));
             }
             catch (Exception ex)
             {

@@ -229,4 +229,43 @@ public sealed class MinecraftInstanceTest
             MinecraftInstancePaths.EnsureTrailingSeparator(labyModDir),
             instance.WorkingDirectory);
     }
+
+    [TestMethod]
+    public void InfersLiteLoaderParentFromJar()
+    {
+        var parentDir = Path.Combine(_root, "versions", "1.20.1");
+        Directory.CreateDirectory(parentDir);
+        File.WriteAllText(
+            Path.Combine(parentDir, "1.20.1.json"),
+            """
+            {
+              "id": "1.20.1",
+              "type": "release",
+              "releaseTime": "2023-06-12T13:25:51+00:00",
+              "mainClass": "net.minecraft.client.main.Main",
+              "libraries": []
+            }
+            """);
+
+        var childDir = Path.Combine(_root, "versions", "liteloader");
+        Directory.CreateDirectory(childDir);
+        File.WriteAllText(
+            Path.Combine(childDir, "liteloader.json"),
+            """
+            {
+              "id": "1.20.1",
+              "jar": "1.20.1",
+              "libraries": [
+                { "name": "com.mumfrey:liteloader:1.20.1" }
+              ]
+            }
+            """);
+
+        var instance = new MinecraftInstance(childDir, _root);
+
+        Assert.AreEqual("1.20.1", instance.InheritInstanceName);
+        Assert.AreEqual(
+            "net.minecraft.client.main.Main",
+            instance.Json["mainClass"]?.ToString());
+    }
 }

@@ -122,7 +122,7 @@ public sealed class AssetIndexReader
         catch (Exception ex)
         {
             LogWrapper.Warn(ex, "Assets", $"读取资源索引失败：{indexPlan.LocalPath}");
-            return [];
+            throw new InvalidDataException($"读取资源索引失败：{indexPlan.LocalPath}", ex);
         }
     }
 

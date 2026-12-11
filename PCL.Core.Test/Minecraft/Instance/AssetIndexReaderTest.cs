@@ -100,4 +100,20 @@ public sealed class AssetIndexReaderTest
         Assert.AreEqual("legacy", plan.Id);
         Assert.IsTrue(plan.Url?.Contains("launchermeta.mojang.com", StringComparison.Ordinal));
     }
+
+    [TestMethod]
+    public void ThrowsOnCorruptAssetIndex()
+    {
+        var indexPath = Path.Combine(_root, "assets", "indexes", "17.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
+        File.WriteAllText(indexPath, "{ not json");
+
+        var instance = new MinecraftInstance(
+            Path.Combine(_root, "versions", "test"),
+            _root);
+        var plan = AssetIndexReader.ReadIndexPlan(instance);
+
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            AssetIndexReader.ReadObjects(instance, plan));
+    }
 }

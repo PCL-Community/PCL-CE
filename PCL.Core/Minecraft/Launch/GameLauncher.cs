@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.App;
 using PCL.Core.Logging;
@@ -113,7 +114,13 @@ public sealed class GameLauncher(
                     settings);
 
             session.Report(LaunchStage.RunningPreLaunch, 0.70d, "正在执行预启动命令");
-            _RunPreLaunchCommands(instance, replacements, session, settings);
+            await _RunPreLaunchCommandsAsync(
+                    instance,
+                    replacements,
+                    session,
+                    settings,
+                    session.CancellationToken)
+                .ConfigureAwait(false);
 
             if (!string.IsNullOrEmpty(request.ExportScriptPath))
             {
@@ -313,11 +320,12 @@ public sealed class GameLauncher(
         }
     }
 
-    private static void _RunPreLaunchCommands(
+    private static async Task _RunPreLaunchCommandsAsync(
         MinecraftInstance instance,
         IReadOnlyDictionary<string, string> replacements,
         LaunchSession session,
-        ILaunchSettings settings)
+        ILaunchSettings settings,
+        CancellationToken cancellationToken)
     {
         var shell = ApplicationRuntime.GetService<IShellCommandService>();
         if (shell is null)
@@ -337,13 +345,37 @@ public sealed class GameLauncher(
             var command = new ArgumentSubstitutor(replacements).Replace(raw);
             if (string.IsNullOrWhiteSpace(command))
                 continue;
+
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 using var process = new Process();
                 process.StartInfo = shell.CreateCommand(command, instance.GameDirectory);
                 process.Start();
-                if (wait)
-                    process.WaitForExit();
+                if (!wait)
+                    continue;
+
+                try
+                {
+                    await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    try
+                    {
+                        if (!process.HasExited) process.Kill(true);
+                    }
+                    catch
+                    {
+                        // 进程可能已经退出。
+                    }
+
+                    throw;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {

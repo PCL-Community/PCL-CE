@@ -76,6 +76,19 @@ public static class MinecraftInstanceLoader
             if (string.Equals(inheritName, instanceName, StringComparison.Ordinal))
                 inheritName = string.Empty;
 
+            if (string.IsNullOrEmpty(inheritName)
+                && !isHmclFormat
+                && jsonText.Contains("liteloader", StringComparison.OrdinalIgnoreCase)
+                && !jsonText.Contains("logging", StringComparison.OrdinalIgnoreCase)
+                && ownJson["jar"]?.ToString() is { Length: > 0 } jar
+                && !string.Equals(jar, instanceName, StringComparison.Ordinal))
+            {
+                var parentPath = FindJsonPath(
+                    Path.Combine(gameDirectory, "versions", jar),
+                    jar);
+                if (File.Exists(parentPath)) inheritName = jar;
+            }
+
             JsonObject json;
             if (isHmclFormat || string.IsNullOrEmpty(inheritName))
             {
