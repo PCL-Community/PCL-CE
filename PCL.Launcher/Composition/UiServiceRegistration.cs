@@ -5,6 +5,7 @@ using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 using PCL.Core.UI.Game.Launch;
 using PCL.Core.UI.Profile;
+using PCL.Services;
 using PCL.UI;
 using PCL.UI.Bridges;
 
@@ -70,8 +71,14 @@ public static class UiServiceRegistration
         services.AddSingleton<IEventUi, EventUiBridge>();
         var launchInteraction = new LaunchInteractionService();
         services.AddSingleton<ILaunchInteraction>(launchInteraction);
-        services.AddSingleton<IGameLaunchService>(
-            new GameLaunchService(launchInteraction, new LaunchHookService()));
+        services.AddSingleton<ILaunchCrashHandler, LaunchCrashHandler>();
+        services.AddSingleton<ILaunchGate, LaunchGate>();
+        services.AddSingleton<IGameLaunchService>(provider =>
+            new GameLaunchService(
+                provider.GetRequiredService<ILaunchInteraction>(),
+                new LaunchHookService(),
+                provider.GetRequiredService<ILaunchGate>(),
+                provider.GetRequiredService<ILaunchCrashHandler>()));
 
         return services;
     }

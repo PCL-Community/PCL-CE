@@ -20,11 +20,18 @@ public interface IGameLaunchService
 /// <summary>启动服务入口，每次启动创建独立会话。</summary>
 public sealed class GameLaunchService(
     ILaunchInteraction interaction,
-    ILaunchHook hook)
+    ILaunchHook hook,
+    ILaunchGate? gate = null,
+    ILaunchCrashHandler? crashHandler = null)
     : IGameLaunchService
 {
     private static readonly Lazy<IGameLaunchService> _Fallback = new(() =>
         new GameLaunchService(new NullLaunchInteraction(), new NullLaunchHook()));
+
+    private readonly ILaunchCrashHandler _crashHandler =
+        crashHandler ?? new NullLaunchCrashHandler();
+
+    private readonly ILaunchGate _gate = gate ?? new NullLaunchGate();
 
     private readonly ILaunchHook _hook =
         hook ?? throw new ArgumentNullException(nameof(hook));
@@ -50,13 +57,19 @@ public sealed class GameLaunchService(
         if (current is { State: LaunchState.Running })
             throw new LaunchException("已有启动流程正在进行");
 
+        request = _gate.Prepare(request)
+            ?? throw new OperationCanceledException("启动已取消");
+
         var session = new LaunchSession(request);
         Volatile.Write(ref _current, session);
+        _gate.OnStarted(session);
         _ = Task.Run(async () =>
         {
             try
             {
-                await new GameLauncher(_interaction, _hook).RunAsync(session).ConfigureAwait(false);
+                await new GameLauncher(_interaction, _hook, crashHandler: _crashHandler)
+                    .RunAsync(session)
+                    .ConfigureAwait(false);
             }
             catch (Exception ex)
             {

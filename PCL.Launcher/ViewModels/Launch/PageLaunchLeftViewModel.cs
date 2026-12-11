@@ -1,5 +1,3 @@
-using PCL.Views.Shell;
-using PCL.Services;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,21 +6,20 @@ using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Launch;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.Minecraft.Profile.Models;
+using PCL.Core.Platform;
 using PCL.Core.UI.Hints;
 using PCL.Core.Utils.Exts;
 using PCL.Core.ViewModel;
-using PCL.Navigation;
 using PCL.Network;
+using PCL.Services;
 using PCL.Views.Pages.Homepage;
+using PCL.Views.Shell;
 
 namespace PCL;
 
 /// <summary>启动页左栏的视图模型：实例状态、账号状态与启动按钮状态机。</summary>
 public partial class PageLaunchLeftViewModel : ViewModelBase
 {
-    private readonly ILaunchPageHost _pageHost =
-        PCL.Core.Platform.ApplicationRuntime.GetService<ILaunchPageHost>() ?? new LaunchPageHost();
-
     /// <summary>启动页左栏内嵌的登录子视图种类。</summary>
     public enum LaunchPageKind
     {
@@ -34,12 +31,15 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         Offline
     }
 
+    private readonly ILaunchPageHost _pageHost =
+        ApplicationRuntime.GetService<ILaunchPageHost>() ?? new LaunchPageHost();
+
     private bool _isLoadFinished;
-    private bool _logAttached;
 
     private LaunchButtonAction _launchButtonAction = LaunchButtonAction.Loading;
 
     private LaunchStage _launchStage = LaunchStage.Preflight;
+    private bool _logAttached;
 
     [ObservableProperty] private bool _shouldShowHint;
 
@@ -102,22 +102,35 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
     public string LaunchingProgressText => Lang.Number(ShowProgress, "P2");
 
-    public string LaunchingStageText => _launchStage switch
-    {
-        LaunchStage.Preflight => Lang.Text("Minecraft.Launch.Stage.Root"),
-        LaunchStage.Authenticating => Lang.Text("Minecraft.Launch.Stage.Login"),
-        LaunchStage.ResolvingJava => Lang.Text("Minecraft.Launch.Stage.GetJava"),
-        LaunchStage.PlanningFiles or LaunchStage.DownloadingLibraries
-            or LaunchStage.DownloadingAssets => Lang.Text("Minecraft.Launch.Stage.CompleteFiles"),
-        LaunchStage.BuildingArguments => Lang.Text("Minecraft.Launch.Stage.GetArguments"),
-        LaunchStage.ExtractingNatives => Lang.Text("Minecraft.Launch.Stage.ExtractNatives"),
-        LaunchStage.PreparingEnvironment => Lang.Text("Minecraft.Launch.Stage.PreLaunch"),
-        LaunchStage.RunningPreLaunch => Lang.Text("Minecraft.Launch.Stage.CustomCommand"),
-        LaunchStage.StartingProcess => Lang.Text("Minecraft.Launch.Stage.StartProcess"),
-        LaunchStage.WaitingForWindow => Lang.Text("Minecraft.Launch.Stage.WaitWindow"),
-        LaunchStage.Completed => Lang.Text("Minecraft.Launch.Stage.End"),
-        _ => Lang.Text("Common.Action.Initialize")
-    };
+    public string LaunchingStageText =>
+        _launchStage switch
+        {
+            LaunchStage.Preflight
+                => Lang.Text("Minecraft.Launch.Stage.Root"),
+            LaunchStage.Authenticating
+                => Lang.Text("Minecraft.Launch.Stage.Login"),
+            LaunchStage.ResolvingJava
+                => Lang.Text("Minecraft.Launch.Stage.GetJava"),
+            LaunchStage.PlanningFiles
+                or LaunchStage.DownloadingLibraries
+                or LaunchStage.DownloadingAssets
+                => Lang.Text("Minecraft.Launch.Stage.CompleteFiles"),
+            LaunchStage.BuildingArguments
+                => Lang.Text("Minecraft.Launch.Stage.GetArguments"),
+            LaunchStage.ExtractingNatives
+                => Lang.Text("Minecraft.Launch.Stage.ExtractNatives"),
+            LaunchStage.PreparingEnvironment
+                => Lang.Text("Minecraft.Launch.Stage.PreLaunch"),
+            LaunchStage.RunningPreLaunch
+                => Lang.Text("Minecraft.Launch.Stage.CustomCommand"),
+            LaunchStage.StartingProcess
+                => Lang.Text("Minecraft.Launch.Stage.StartProcess"),
+            LaunchStage.WaitingForWindow
+                => Lang.Text("Minecraft.Launch.Stage.WaitWindow"),
+            LaunchStage.Completed
+                => Lang.Text("Minecraft.Launch.Stage.End"),
+            _ => Lang.Text("Common.Action.Initialize")
+        };
 
     public string LaunchingTitleText =>
         IsShowingLaunching && ShowProgress >= 1d
@@ -324,15 +337,16 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     [RelayCommand]
     private void Launch()
     {
-        if (GameLaunchService.Resolve().IsLaunching || !IsLaunchButtonEnabled)
+        if (GameLaunchService.Resolve() is { IsLaunching: true } || !IsLaunchButtonEnabled)
             return;
 
         switch (_launchButtonAction)
         {
             case LaunchButtonAction.Launch:
-                if (InstanceList.McMinecraftInstanceSelected is null)
+                if (InstanceList.McMinecraftInstanceSelected is not { } instance)
                     return;
-                if (File.Exists(InstanceList.McMinecraftInstanceSelected.Directory + ".pclignore"))
+
+                if (File.Exists($"{instance.Directory}.pclignore"))
                 {
                     HintService.Show(
                         Hints.Error(Lang.Text("Launch.Home.Instance.InstallingCannotLaunch")));
@@ -340,31 +354,29 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
                 }
 
                 _logAttached = false;
-                var instance = InstanceList.McMinecraftInstanceSelected!;
-                var session = LaunchRequestFactory.Start(instance);
-                if (session is null)
+                if (LaunchRequestFactory.Start(instance) is not { } session)
                     return;
-                _pageHost.ShowLaunching();
+
                 RefreshButtonState();
-                _pageHost.ClearLaunchLog();
-                session.Log += (_, args) => Dispatcher.UIThread.Post(() =>
-                    _pageHost.AppendLaunchLog(
-                        $"\r\n[{DateTime.Now:HH:mm:ss}] {args.Message}"));
-                _ = session.Completion.ContinueWith(task => Dispatcher.UIThread.Post(() =>
-                {
-                    var result = task.Result;
-                    if (!result.Success && !result.Cancelled && result.Error is { } error)
-                        HintService.Show(Hints.Error(error.Message));
-                    _pageHost.ShowLogin();
-                    RefreshButtonState();
-                }), TaskScheduler.Default);
+                _ = session.Completion.ContinueWith(
+                    task => Dispatcher.UIThread.Post(() =>
+                    {
+                        if (task.Result is { Success: false, Cancelled: false, Error: { } error })
+                            HintService.Show(Hints.Error(error.Message));
+
+                        _pageHost.ShowLogin();
+                        RefreshButtonState();
+                    }),
+                    TaskScheduler.Default);
                 break;
+
             case LaunchButtonAction.Download:
                 _pageHost.NavigateToDownloadInstall();
                 break;
-            case LaunchButtonAction.Loading:
-            case LaunchButtonAction.Disabled:
+
+            case LaunchButtonAction.Loading or LaunchButtonAction.Disabled:
                 break;
+
             default:
                 throw new ArgumentOutOfRangeException();
         }
@@ -595,9 +607,9 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     {
         var first = InstanceList.Instances.FirstOrDefault();
         return first is null
-               || InstancePresentationService.Describe(first).Logo.Contains("RedstoneBlock")
-            ? null
-            : first;
+            || InstancePresentationService.Describe(first).Logo.Contains("RedstoneBlock")
+                ? null
+                : first;
     }
 
     #endregion

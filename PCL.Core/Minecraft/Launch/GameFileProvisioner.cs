@@ -50,10 +50,33 @@ public sealed class GameFileProvisioner(
                 Path.GetFileName(transformerPath),
                 Path.GetDirectoryName(transformerPath));
 
+        var errors = new List<string>();
+        var downloaded = 0;
+        var assetIndexRequest = plan.AssetIndex is { Url.Length: > 0 } assetIndex
+            && !assetIndex.Expectation.IsSatisfied(assetIndex.LocalPath)
+                ? new DownloadRequest(
+                    assetIndex.LocalPath,
+                    DownloadSourceOrder.Client(assetIndex.Url, preferOfficial),
+                    assetIndex.Expectation)
+                : null;
+
+        if (assetIndexRequest is not null)
+        {
+            var indexResult = await _download
+                .DownloadAsync(assetIndexRequest, null, cancellationToken)
+                .ConfigureAwait(false);
+            if (indexResult.Success)
+                downloaded++;
+            else
+                errors.Add(
+                    indexResult.Error?.Message
+                    ?? $"下载失败：{assetIndexRequest.LocalPath}");
+        }
+
         var assetObjects = plan switch
         {
             { Assets: [_, ..] existing } => existing,
-            { AssetIndex: { } assetIndex } => AssetIndexReader.ReadObjects(instance, assetIndex),
+            { AssetIndex: { } index } => AssetIndexReader.ReadObjects(instance, index),
             _ => []
         };
 
@@ -83,17 +106,6 @@ public sealed class GameFileProvisioner(
                 ],
                 lib.Expectation),
 
-            .. plan.AssetIndex is { Url.Length: > 0 } index
-            && !index.Expectation.IsSatisfied(index.LocalPath)
-                ?
-                [
-                    new DownloadRequest(
-                        index.LocalPath,
-                        DownloadSourceOrder.Client(index.Url, preferOfficial),
-                        index.Expectation)
-                ]
-                : ReadOnlySpan<DownloadRequest>.Empty,
-
             ..
             from asset in assetObjects
             where !asset.Expectation.IsSatisfied(asset.LocalPath)
@@ -115,8 +127,8 @@ public sealed class GameFileProvisioner(
             }
         ];
 
-        var errors = new List<string>();
-        var downloaded = 0;
+        var total = requests.Count + (assetIndexRequest is null ? 0 : 1);
+        var completed = assetIndexRequest is null ? 0 : 1;
 
         for (var i = 0; i < requests.Count; i++)
         {
@@ -137,7 +149,8 @@ public sealed class GameFileProvisioner(
                     break;
             }
 
-            progress?.Report((double)(i + 1) / requests.Count);
+            completed++;
+            progress?.Report(total == 0 ? 1d : (double)completed / total);
         }
 
         progress?.Report(1d);

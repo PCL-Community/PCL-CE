@@ -115,11 +115,12 @@ public static class MinecraftLoaderDetector
             info.NeoForge = MinecraftVersionHelper.Seek(raw, RegexPatterns.NeoForgeVersion);
         }
 
+        var isSnapshot = _IsSnapshot(info, name, json);
         var state = info.VanillaName switch
         {
             MinecraftInstanceInfo.UnknownVanillaName => MinecraftInstanceState.Error,
             "Old" => MinecraftInstanceState.Old,
-            _ when _IsSnapshot(info, name, json) => MinecraftInstanceState.Snapshot,
+            _ when isSnapshot => MinecraftInstanceState.Snapshot,
             _ => MinecraftInstanceState.Original
         };
 
@@ -138,7 +139,8 @@ public static class MinecraftLoaderDetector
             _ => state
         };
 
-        var isRelease = info.VanillaName is not ("Old" or "pending" or "Unknown");
+        var isRelease = !isSnapshot
+            && info.VanillaName is not ("Old" or "pending" or "Unknown");
         var workingDirectory = MinecraftInstancePaths.ResolveWorkingDirectory(
             directory,
             gameDirectory,
@@ -148,7 +150,8 @@ public static class MinecraftLoaderDetector
             || info.HasForge
             || info.HasLiteLoader
             || info.HasNeoForge
-            || info.HasCleanroom,
+            || info.HasCleanroom
+            || info.HasLabyMod,
             isRelease,
             isolationSettings);
 

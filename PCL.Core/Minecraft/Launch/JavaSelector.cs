@@ -21,12 +21,20 @@ public interface IJavaSelector
         ILaunchSettings settings,
         bool enforceVersionRange = false,
         CancellationToken cancellationToken = default);
+
+    Task RefreshAsync();
 }
 
 /// <summary>按实例偏好、全局偏好和自动扫描顺序选择 Java。</summary>
 public sealed class JavaSelector(JavaManager? manager = null) : IJavaSelector
 {
     private JavaManager _Manager => manager ?? JavaService.JavaManager;
+
+    public async Task RefreshAsync()
+    {
+        await _Manager.ScanJavaAsync(true).ConfigureAwait(false);
+        _Manager.CheckAllAvailability();
+    }
 
     public async Task<JavaEntry?> SelectAsync(
         MinecraftInstance? instance,

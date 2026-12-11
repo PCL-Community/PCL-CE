@@ -61,7 +61,10 @@ public sealed class JavaRuntimeInstaller(
         var baseDirectory = Path.Combine(_runtimeRoot, targetName);
         Directory.CreateDirectory(baseDirectory);
 
-        var manifest = await _FetchJsonAsync(manifestUrl, cancellationToken).ConfigureAwait(false);
+        var manifest = await _FetchJsonWithMirrorAsync(
+                manifestUrl,
+                cancellationToken)
+            .ConfigureAwait(false);
         if (manifest["files"] is not JsonObject files)
             throw new InvalidOperationException("Java 运行时 manifest 缺少 files");
 
@@ -81,7 +84,13 @@ public sealed class JavaRuntimeInstaller(
             let size = long.TryParse(raw["size"]?.ToString(), out var parsed) ? parsed : -1L
             let expectation = new FileExpectation(size, sha1)
             where !expectation.IsSatisfied(path)
-            select new DownloadRequest(path, [url], expectation)
+            let mirror = url.Replace(
+                "piston-data.mojang.com",
+                "bmclapi2.bangbang93.com")
+            select new DownloadRequest(
+                path,
+                mirror == url ? [url] : [url, mirror],
+                expectation)
         ];
 
         var completed = 0;
@@ -125,6 +134,36 @@ public sealed class JavaRuntimeInstaller(
             }
 
         throw new InvalidOperationException("无法获取 Java 运行时索引", last);
+    }
+
+    private static async Task<JsonObject> _FetchJsonWithMirrorAsync(
+        string url,
+        CancellationToken cancellationToken)
+    {
+        var mirror = url.Replace("piston-meta.mojang.com", "bmclapi2.bangbang93.com");
+        Exception? last = null;
+        foreach (
+            var candidate in mirror == url
+                ? new[]
+                {
+                    url
+                }
+                : new[]
+                {
+                    url,
+                    mirror
+                })
+            try
+            {
+                return await _FetchJsonAsync(candidate, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                LogWrapper.Warn(ex, "Java", $"获取 Java 运行时清单失败：{candidate}");
+            }
+
+        throw new InvalidOperationException("无法获取 Java 运行时清单", last);
     }
 
     private static async Task<JsonObject> _FetchJsonAsync(

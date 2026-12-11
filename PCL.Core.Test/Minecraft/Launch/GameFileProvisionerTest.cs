@@ -62,6 +62,62 @@ public sealed class GameFileProvisionerTest
         }
     }
 
+    [TestMethod]
+    public async Task ReadsAssetObjectsAfterDownloadingMissingIndex()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"pcl-provision-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var instanceDir = Path.Combine(root, "versions", "test");
+        Directory.CreateDirectory(instanceDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(instanceDir, "test.json"),
+            // language=JSON
+            """
+            {
+              "id": "test",
+              "type": "release",
+              "releaseTime": "2023-01-01T00:00:00+00:00"
+            }
+            """,
+            TestContext.CancellationToken);
+        var assetsRoot = Path.Combine(root, "assets");
+        var indexPath = Path.Combine(assetsRoot, "indexes", "5.json");
+        const string hash = "0123456789012345678901234567890123456789";
+        var assetPath = Path.Combine(assetsRoot, "objects", hash[..2], hash);
+        try
+        {
+            var plan = new GameFilePlan(
+                null,
+                [],
+                new AssetIndexPlan(
+                    "5",
+                    indexPath,
+                    "https://example.invalid/5.json",
+                    new FileExpectation(),
+                    false,
+                    false),
+                [],
+                []);
+            var instance = new MinecraftInstance(instanceDir, root);
+            var provisioner = new GameFileProvisioner(new IndexDownloader(indexPath, hash));
+            var result = await provisioner.ProvisionAsync(
+                instance,
+                plan,
+                null,
+                DefaultLaunchSettings.Instance,
+                cancellationToken: CancellationToken.None);
+
+            Assert.AreEqual(2, result.Downloaded);
+            Assert.AreEqual(0, result.Failed);
+            Assert.IsTrue(File.Exists(indexPath));
+            Assert.IsTrue(File.Exists(assetPath));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
     private sealed class FakeDownloader : IDownloadService
     {
         public Task<DownloadResult> DownloadAsync(
@@ -72,6 +128,22 @@ public sealed class GameFileProvisionerTest
             Directory.CreateDirectory(Path.GetDirectoryName(request.LocalPath)!);
             File.WriteAllText(request.LocalPath, "fake");
             return Task.FromResult(new DownloadResult(request.LocalPath, true, 4));
+        }
+    }
+
+    private sealed class IndexDownloader(string indexPath, string hash) : IDownloadService
+    {
+        public Task<DownloadResult> DownloadAsync(
+            DownloadRequest request,
+            IProgress<DownloadProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(request.LocalPath)!);
+            var content = request.LocalPath == indexPath
+                ? $"{{\"objects\":{{\"asset\":{{\"hash\":\"{hash}\",\"size\":4}}}}}}"
+                : "fake";
+            File.WriteAllText(request.LocalPath, content);
+            return Task.FromResult(new DownloadResult(request.LocalPath, true, content.Length));
         }
     }
 }

@@ -53,19 +53,43 @@ public sealed class LaunchScriptExporter(ILaunchScriptService? service = null)
         IReadOnlyList<string> arguments,
         string? customGlobalCommand,
         string? customVersionCommand,
-        string? targetPath)
+        string? targetPath,
+        LaunchCredential? credential = null)
     {
         if (_service is null)
             throw new InvalidOperationException("启动脚本服务尚未初始化");
 
         var path = targetPath ?? LaunchPaths.LatestScriptPath;
+        var safeArguments = string.Join(
+            ' ',
+            arguments.Select(argument => LaunchLogFilter.FilterAccessToken(
+                argument,
+                '*',
+                credential?.AccessToken,
+                credential?.Uuid)));
+        safeArguments = LaunchLogFilter.FilterAccessToken(
+            safeArguments,
+            '*',
+            credential?.AccessToken,
+            credential?.Uuid);
+        var safeGlobalCommand = LaunchLogFilter.FilterAccessToken(
+            customGlobalCommand ?? string.Empty,
+            '*',
+            credential?.AccessToken,
+            credential?.Uuid);
+        var safeVersionCommand = LaunchLogFilter.FilterAccessToken(
+            customVersionCommand ?? string.Empty,
+            '*',
+            credential?.AccessToken,
+            credential?.Uuid);
+
         var script = _service.CreateScript(
             new LaunchScriptOptions(
                 instance.WorkingDirectory,
                 java.Installation.JavaExePath,
-                string.Join(' ', arguments.Select(_service.QuoteArgument)),
-                customGlobalCommand ?? string.Empty,
-                customVersionCommand ?? string.Empty,
+                safeArguments,
+                safeGlobalCommand,
+                safeVersionCommand,
                 java.Installation.MajorVersion,
                 $"启动 {instance.Name}",
                 "正在启动 Minecraft",

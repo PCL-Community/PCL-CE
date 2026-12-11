@@ -52,7 +52,9 @@ public sealed class MinecraftInstanceTest
 
         Assert.AreEqual("1.20.1", instance.Name);
         Assert.AreEqual("1.20.1", instance.Json["id"]?.ToString());
-        Assert.AreEqual(new DateTime(2023, 6, 12, 21, 25, 51), instance.ReleaseTime);
+        Assert.AreEqual(
+            new DateTime(2023, 6, 12, 13, 25, 51, DateTimeKind.Utc),
+            instance.ReleaseTime.ToUniversalTime());
         Assert.AreEqual("1.20.1", instance.Info.VanillaName);
         Assert.IsTrue(instance.Info.Valid);
         Assert.AreEqual("5", instance.AssetsIndexName);
@@ -166,5 +168,65 @@ public sealed class MinecraftInstanceTest
         Assert.AreEqual(
             new Version(30, 0, 0),
             MinecraftVersionHelper.ParseThreePartVersion("30.0"));
+    }
+
+    [TestMethod]
+    public void SnapshotUsesIsolatedDirectory()
+    {
+        var snapshotDir = Path.Combine(_root, "versions", "24w14a");
+        Directory.CreateDirectory(snapshotDir);
+        File.WriteAllText(
+            Path.Combine(snapshotDir, "24w14a.json"),
+            // language=JSON
+            """
+            {
+              "id": "24w14a",
+              "type": "snapshot",
+              "releaseTime": "2024-04-03T12:00:00+00:00",
+              "libraries": []
+            }
+            """);
+
+        var instance = new MinecraftInstance(
+            snapshotDir,
+            _root,
+            new InstanceIsolationSettings(IndieSolutionV2: 2));
+
+        Assert.AreEqual(MinecraftInstanceState.Snapshot, instance.Load().State);
+        Assert.AreEqual(
+            MinecraftInstancePaths.EnsureTrailingSeparator(snapshotDir),
+            instance.WorkingDirectory);
+    }
+
+    [TestMethod]
+    public void LabyModCountsAsModdableForIsolation()
+    {
+        var labyModDir = Path.Combine(_root, "versions", "labymod");
+        Directory.CreateDirectory(labyModDir);
+        File.WriteAllText(
+            Path.Combine(labyModDir, "labymod.json"),
+            // language=JSON
+            """
+            {
+              "id": "1.20.1",
+              "clientVersion": "1.20.1",
+              "type": "release",
+              "releaseTime": "2023-06-12T13:25:51+00:00",
+              "labymod_data": {
+                "version": "4.0.0"
+              },
+              "libraries": []
+            }
+            """);
+
+        var instance = new MinecraftInstance(
+            labyModDir,
+            _root,
+            new InstanceIsolationSettings(IndieSolutionV2: 1));
+
+        Assert.AreEqual(MinecraftInstanceState.LabyMod, instance.Load().State);
+        Assert.AreEqual(
+            MinecraftInstancePaths.EnsureTrailingSeparator(labyModDir),
+            instance.WorkingDirectory);
     }
 }

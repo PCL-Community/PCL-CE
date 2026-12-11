@@ -18,7 +18,8 @@ public sealed class GameLauncher(
     IJavaSelector? javaSelector = null,
     JavaRuntimeInstaller? javaInstaller = null,
     GameFileProvisioner? fileProvisioner = null,
-    LaunchResourceProvisioner? resources = null)
+    LaunchResourceProvisioner? resources = null,
+    ILaunchCrashHandler? crashHandler = null)
 {
     private readonly LaunchArgumentAssembler _argumentAssembler = new(resources);
 
@@ -37,7 +38,7 @@ public sealed class GameLauncher(
     private readonly LaunchResourceProvisioner _resources =
         resources ?? new LaunchResourceProvisioner();
 
-    private readonly LaunchWatcherService _watcherService = new(hook);
+    private readonly LaunchWatcherService _watcherService = new(hook, crashHandler);
 
     public async Task RunAsync(LaunchSession session)
     {
@@ -127,7 +128,8 @@ public sealed class GameLauncher(
                     allArguments,
                     globalCommand,
                     instanceCommand,
-                    request.ExportScriptPath);
+                    request.ExportScriptPath,
+                    credential);
                 session.Report(
                     LaunchStage.Completed,
                     1d,
@@ -142,10 +144,21 @@ public sealed class GameLauncher(
                 return;
             }
 
-            _TryExportLatestScript(instance, java, allArguments, replacements, settings);
+            _TryExportLatestScript(
+                instance,
+                java,
+                allArguments,
+                replacements,
+                settings,
+                credential);
 
             session.Report(LaunchStage.StartingProcess, 0.75d, "正在启动游戏进程");
-            var process = LaunchProcessStarter.Start(instance, java, allArguments, request, settings);
+            var process = LaunchProcessStarter.Start(
+                instance,
+                java,
+                allArguments,
+                request,
+                settings);
             session.Process = process;
             try
             {
@@ -249,6 +262,7 @@ public sealed class GameLauncher(
                 session.CancellationToken)
             .ConfigureAwait(false);
 
+        await _javaSelector.RefreshAsync().ConfigureAwait(false);
         java = await _javaSelector
             .SelectAsync(
                 instance,
@@ -343,7 +357,8 @@ public sealed class GameLauncher(
         JavaEntry java,
         IReadOnlyList<string> arguments,
         IReadOnlyDictionary<string, string> replacements,
-        ILaunchSettings settings)
+        ILaunchSettings settings,
+        LaunchCredential credential)
     {
         try
         {
@@ -353,7 +368,8 @@ public sealed class GameLauncher(
                 arguments,
                 new ArgumentSubstitutor(replacements).Replace(settings.GlobalPreLaunchCommand),
                 new ArgumentSubstitutor(replacements).Replace(settings.InstancePreLaunchCommand),
-                null);
+                null,
+                credential);
         }
         catch (Exception ex)
         {

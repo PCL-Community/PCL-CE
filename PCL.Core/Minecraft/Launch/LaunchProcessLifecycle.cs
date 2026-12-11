@@ -91,8 +91,13 @@ public sealed class LaunchProcessStarter
 }
 
 /// <summary>创建游戏窗口/日志监视器，并把窗口 ready 转成启动钩子。</summary>
-public sealed class LaunchWatcherService(ILaunchHook? hook = null)
+public sealed class LaunchWatcherService(
+    ILaunchHook? hook = null,
+    ILaunchCrashHandler? crashHandler = null)
 {
+    private readonly ILaunchCrashHandler _crashHandler =
+        crashHandler ?? new NullLaunchCrashHandler();
+
     private readonly ILaunchHook _hook = hook ?? new NullLaunchHook();
 
     public GameSession Start(
@@ -128,7 +133,11 @@ public sealed class LaunchWatcherService(ILaunchHook? hook = null)
                     0.80d + value * 0.18d),
                 AbortToken = session.CancellationToken
             },
-            _ => session.WriteLog("检测到游戏崩溃"));
+            args =>
+            {
+                session.WriteLog("检测到游戏崩溃");
+                _crashHandler.Handle(session, instance, args);
+            });
         watcher.StateChanged += (__, args) =>
         {
             if (args.NewState == GameSessionState.Running)

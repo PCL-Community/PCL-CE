@@ -28,13 +28,16 @@ public static class LaunchRequestFactory
         string? exportScriptPath = null,
         bool captureLiveLog = false)
     {
-        var finalOverrides = LaunchPolicy.Run(overrides ?? new LaunchOverrides());
-        return finalOverrides is null
-            ? null
-            : GameLaunchService
+        try
+        {
+            return GameLaunchService
                 .Resolve()
-                .Start(
-                    Create(instance, finalOverrides, exportScriptPath, captureLiveLog));
+                .Start(Create(instance, overrides, exportScriptPath, captureLiveLog));
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     public static LaunchRequest Create(
