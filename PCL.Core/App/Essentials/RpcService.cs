@@ -64,18 +64,17 @@ public sealed partial class RpcService
         foreach (var (func, name) in items) AddFunction(name, func);
     }
 
-    [LifecycleDependencyInjection("rpc-property", AttributeTargets.Property)]
+    [DependencyInjectionPoint("rpc-property")]
     private static void _CollectRpcPropertyRegistry(
-        ImmutableList<(PropertyAccessor<string> prop, string name)> items)
+        PropertyAccessor<string> prop, string name)
     {
-        foreach (var (prop, name) in items)
-            AddProperty(
-                new RpcProperty(
-                    name,
-                    () => prop.Value,
-                    value => prop.Value = value ?? "",
-                    prop.CanSet
-                ));
+        AddProperty(
+            new RpcProperty(
+                name,
+                () => prop.Value,
+                value => prop.Value = value ?? "",
+                prop.CanSet
+            ));
     }
 
     private static bool _EchoPipeCallback(StreamReader reader, StreamWriter writer, Process? client)
