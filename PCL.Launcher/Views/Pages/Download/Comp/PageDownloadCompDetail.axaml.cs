@@ -672,12 +672,12 @@ public partial class PageDownloadCompDetail : MyPageRight
         };
     }
 
-    private static McInstance? FindApplicableInstance(
+    private static MinecraftInstance? FindApplicableInstance(
         Comp.CompFile file,
         Comp.CompProject project)
     {
         var allowedLoaders = GetAllowedLoaders(file, project);
-        var current = InstanceList.McMcInstanceSelected;
+        var current = InstanceList.McMinecraftInstanceSelected;
         if (IsFileSuitableForInstance(current, file, allowedLoaders))
             return current;
 
@@ -714,10 +714,10 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
 
         var allowedLoaders = GetAllowedLoaders(file, project);
-        var current = InstanceList.McMcInstanceSelected;
+        var current = InstanceList.McMinecraftInstanceSelected;
         if (IsFileSuitableForInstance(current, file, allowedLoaders))
         {
-            var folder = Path.Combine(current!.PathIndie, subFolder);
+            var folder = Path.Combine(current!.WorkingDirectory, subFolder);
             Directory.CreateDirectory(folder);
             return folder;
         }
@@ -739,7 +739,7 @@ public partial class PageDownloadCompDetail : MyPageRight
         var suitableFolders = InstanceList
             .Instances
             .Where(instance => IsFileSuitableForInstance(instance, file, allowedLoaders))
-            .Select(instance => new DirectoryInfo(Path.Combine(instance.PathIndie, subFolder)))
+            .Select(instance => new DirectoryInfo(Path.Combine(instance.WorkingDirectory, subFolder)))
             .ToList();
         if (suitableFolders.Count > 0)
         {
@@ -768,7 +768,7 @@ public partial class PageDownloadCompDetail : MyPageRight
     }
 
     private static bool IsFileSuitableForInstance(
-        McInstance? instance,
+        MinecraftInstance? instance,
         Comp.CompFile file,
         List<Comp.CompLoaderType> allowedLoaders)
     {
@@ -795,19 +795,19 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
     }
 
-    private static McInstance? FindInstanceByIndiePath(string targetDir)
+    private static MinecraftInstance? FindInstanceByIndiePath(string targetDir)
     {
         try
         {
-            var instances = new List<McInstance>();
-            if (InstanceList.McMcInstanceSelected is { } current)
+            var instances = new List<MinecraftInstance>();
+            if (InstanceList.McMinecraftInstanceSelected is { } current)
                 instances.Add(current);
             instances.AddRange(InstanceList.Instances);
             var normalizedTarget = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir));
             foreach (var instance in instances.Distinct())
             {
                 var pathIndie = Path.TrimEndingDirectorySeparator(
-                    Path.GetFullPath(instance.PathIndie));
+                    Path.GetFullPath(instance.WorkingDirectory));
                 if (string.Equals(normalizedTarget, pathIndie, StringComparison.OrdinalIgnoreCase)
                     || normalizedTarget.StartsWith(
                         pathIndie + Path.DirectorySeparatorChar,
@@ -976,7 +976,7 @@ public partial class PageDownloadCompDetail : MyPageRight
         Comp.CompFile file,
         Comp.CompProject project,
         string targetDir,
-        McInstance? targetInstance,
+        MinecraftInstance? targetInstance,
         List<Comp.CompLoaderType> fallbackLoaders)
     {
         try
@@ -1054,7 +1054,7 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
     }
 
-    private static List<Comp.CompLoaderType> GetInstanceLoaders(McInstance instance)
+    private static List<Comp.CompLoaderType> GetInstanceLoaders(MinecraftInstance instance)
     {
         var loaders = new List<Comp.CompLoaderType>();
         if (instance.Info.HasForge || instance.Info.HasCleanroom)
@@ -1115,7 +1115,7 @@ public partial class PageDownloadCompDetail : MyPageRight
                 return;
             }
 
-            var baseFolder = instance.PathIndie;
+            var baseFolder = instance.WorkingDirectory;
             if (instance.Info.HasLabyMod && file.Type == Comp.CompType.Mod)
                 baseFolder = Path.Combine(
                     baseFolder,
@@ -1446,10 +1446,10 @@ public partial class PageDownloadCompDetail : MyPageRight
     {
         try
         {
-            var current = InstanceList.McMcInstanceSelected;
+            var current = InstanceList.McMinecraftInstanceSelected;
             if (current is not null)
             {
-                var saves = Path.Combine(current.PathIndie, "saves");
+                var saves = Path.Combine(current.WorkingDirectory, "saves");
                 Directory.CreateDirectory(saves);
                 return saves;
             }

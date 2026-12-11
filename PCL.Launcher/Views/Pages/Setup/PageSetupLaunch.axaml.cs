@@ -479,7 +479,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 
     private static void SwitchToInstanceSetup()
     {
-        var instance = InstanceList.McMcInstanceSelected;
+        var instance = InstanceList.McMinecraftInstanceSelected;
         if (instance is null) return;
         PageRouter.Navigate(PageIds.InstanceSetup, SubPageIds.VersionSetup, instance);
     }

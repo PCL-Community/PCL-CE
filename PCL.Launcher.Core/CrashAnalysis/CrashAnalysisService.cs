@@ -7,7 +7,7 @@ public interface ICrashAnalysisService
 {
     void Analyze(
         int pid,
-        McInstance version,
+        MinecraftInstance version,
         string pathIndie,
         IReadOnlyList<string> logs,
         IReadOnlyList<string> outputPaths);

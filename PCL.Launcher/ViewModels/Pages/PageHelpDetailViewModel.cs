@@ -2,7 +2,10 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.App;
+using PCL.Core.Minecraft.Launch;
+using PCL.Core.Minecraft.Profile;
 using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
@@ -129,10 +132,10 @@ public partial class PageHelpDetailViewModel : ViewModelBase
             .Replace("{path_temp}", Paths.Temp)
             .Replace("{date}", Lang.Date(DateTime.Now, "d"))
             .Replace("{time}", Lang.Date(DateTime.Now, "T"))
-            .Replace("{java}", GameLaunch.mcLaunchJavaSelected?.Installation.JavaFolder ?? "")
+            .Replace("{java}", GameLaunchService.Resolve().Current?.Java?.Installation.JavaFolder ?? "")
             .Replace("{minecraft}", GameFolders.mcFolderSelected ?? "");
 
-        var instance = InstanceList.McMcInstanceSelected;
+        var instance = InstanceList.McMinecraftInstanceSelected;
         if (instance is null)
         {
             text = text
@@ -146,10 +149,10 @@ public partial class PageHelpDetailViewModel : ViewModelBase
         else
         {
             text = text
-                .Replace("{version_path}", instance.PathInstance)
-                .Replace("{verpath}", instance.PathInstance)
-                .Replace("{version_indie}", instance.PathIndie ?? "")
-                .Replace("{verindie}", instance.PathIndie ?? "")
+                .Replace("{version_path}", instance.Directory)
+                .Replace("{verpath}", instance.Directory)
+                .Replace("{version_indie}", instance.WorkingDirectory ?? "")
+                .Replace("{verindie}", instance.WorkingDirectory ?? "")
                 .Replace("{name}", instance.Name);
             var vanillaName = instance.Info.VanillaName;
             var versionName = vanillaName is "unknown" or "old" or "pending"
@@ -158,22 +161,23 @@ public partial class PageHelpDetailViewModel : ViewModelBase
             text = text.Replace("{version}", versionName);
         }
 
-        var loginLoader = GameLaunch.mcLoginLoader;
-        if (loginLoader.State == LoadState.Finished)
+        var profile = ProfileService.Current;
+        if (profile is not null)
         {
-            var login = loginLoader.output;
             text = text
-                .Replace("{user}", login.Name ?? "")
-                .Replace("{uuid}", login.Uuid?.ToLowerInvariant() ?? "");
-            text = loginLoader.input?.LoginType switch
+                .Replace("{user}", profile.UserName ?? "")
+                .Replace("{uuid}", profile.Uuid?.ToLowerInvariant() ?? "");
+            text = profile.ProfileType switch
             {
-                GameLaunch.McLoginType.Legacy => text.Replace(
+                ProfileType.Offline => text.Replace(
                     "{login}",
                     Lang.Text("Launch.Account.Type.Offline")),
-                GameLaunch.McLoginType.Ms => text.Replace(
+                ProfileType.Microsoft => text.Replace(
                     "{login}",
                     Lang.Text("Launch.Account.Type.Microsoft")),
-                GameLaunch.McLoginType.Auth => text.Replace("{login}", "Authlib-Injector"),
+                ProfileType.Authlib or ProfileType.YggdrasilConnect => text.Replace(
+                    "{login}",
+                    "Authlib-Injector"),
                 _ => text.Replace("{login}", "")
             };
         }
@@ -193,7 +197,7 @@ public partial class PageHelpDetailViewModel : ViewModelBase
                 if (!ConfigService.TryGetConfigItemNoType(match.Groups[1].Value, out var item)
                     || item.Source == ConfigSource.SharedEncrypt)
                     return "";
-                return item.GetValueNoType(instance?.PathInstance)?.ToString() ?? "";
+                return item.GetValueNoType(instance?.Directory)?.ToString() ?? "";
             });
         text = Regex.Replace(
             text,

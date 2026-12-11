@@ -5,12 +5,12 @@ namespace PCL;
 public static partial class InstanceList
 {
     /// <summary>任一实例缓存无效时返回 null 以完整重载。</summary>
-    private static List<McInstance>? LoadMcInstancesFromCache(string path)
+    private static List<MinecraftInstance>? LoadMinecraftInstancesFromCache(string path)
     {
-        var instances = new List<McInstance>();
+        var instances = new List<MinecraftInstance>();
         foreach (var instanceFolder in EnumerateInstanceFolders(path))
         {
-            McInstance? instance;
+            MinecraftInstance? instance;
             try
             {
                 instance = RestoreFromCache(instanceFolder);
@@ -29,45 +29,38 @@ public static partial class InstanceList
         return instances.Count == 0 ? null : instances;
     }
 
-    private static McInstance? RestoreFromCache(string instanceFolder)
+    private static MinecraftInstance? RestoreFromCache(string instanceFolder)
     {
-        var instance = new McInstance(instanceFolder);
+        var instance = MinecraftInstanceService.FromName(
+            instanceFolder);
         var instanceCfg = States.Instance;
-        instance.CustomDesc = instanceCfg.CustomInfo[instance.PathInstance];
         var hasCachedInfo = false;
 
-        if (!instanceCfg.LogoPathConfig.IsDefault(instance.PathInstance))
-            instance.Logo = instanceCfg.LogoPath[instance.PathInstance];
+        if (!instanceCfg.StateConfig.IsDefault(instance.Directory))
+            instance.State = (MinecraftInstanceState)instanceCfg
+                .State[instance.Directory];
 
-        if (!instanceCfg.ReleaseTimeConfig.IsDefault(instance.PathInstance))
-            instance.releaseTime = DateTime.Parse(
-                instanceCfg.ReleaseTime[instance.PathInstance]);
-
-        if (!instanceCfg.StateConfig.IsDefault(instance.PathInstance))
-            instance.state = (McInstanceState)instanceCfg
-                .State[instance.PathInstance];
-
-        if (instance.state != McInstanceState.Error
+        if (instance.State != MinecraftInstanceState.Error
             && !instanceCfg.VanillaVersionNameConfig
-                .IsDefault(instance.PathInstance)
+                .IsDefault(instance.Directory)
             && !instanceCfg.VanillaVersionConfig
-                .IsDefault(instance.PathInstance))
+                .IsDefault(instance.Directory))
         {
-            var instanceInfo = new McInstanceInfo
+            var instanceInfo = new MinecraftInstanceInfo
             {
-                Fabric = instanceCfg.FabricVersion[instance.PathInstance],
+                Fabric = instanceCfg.FabricVersion[instance.Directory],
                 LegacyFabric = instanceCfg
-                    .LegacyFabricVersion[instance.PathInstance],
-                Quilt = instanceCfg.QuiltVersion[instance.PathInstance],
-                Forge = instanceCfg.ForgeVersion[instance.PathInstance],
-                LabyMod = instanceCfg.LabyModVersion[instance.PathInstance],
-                NeoForge = instanceCfg.NeoForgeVersion[instance.PathInstance],
-                Cleanroom = instanceCfg.CleanroomVersion[instance.PathInstance],
-                OptiFine = instanceCfg.OptiFineVersion[instance.PathInstance],
-                HasLiteLoader = instanceCfg.HasLiteLoader[instance.PathInstance],
-                VanillaName = instanceCfg.VanillaVersionName[instance.PathInstance],
-                vanilla = new Version(
-                    instanceCfg.VanillaVersion[instance.PathInstance])
+                    .LegacyFabricVersion[instance.Directory],
+                Quilt = instanceCfg.QuiltVersion[instance.Directory],
+                Forge = instanceCfg.ForgeVersion[instance.Directory],
+                LabyMod = instanceCfg.LabyModVersion[instance.Directory],
+                NeoForge = instanceCfg.NeoForgeVersion[instance.Directory],
+                Cleanroom = instanceCfg.CleanroomVersion[instance.Directory],
+                OptiFine = instanceCfg.OptiFineVersion[instance.Directory],
+                HasLiteLoader = instanceCfg.HasLiteLoader[instance.Directory],
+                VanillaName = instanceCfg.VanillaVersionName[instance.Directory],
+                Vanilla = new Version(
+                    instanceCfg.VanillaVersion[instance.Directory])
             };
             instanceInfo.HasFabric = !string.IsNullOrEmpty(instanceInfo.Fabric);
             instanceInfo.HasLegacyFabric =
@@ -78,16 +71,16 @@ public static partial class InstanceList
             instanceInfo.HasCleanroom =
                 !string.IsNullOrEmpty(instanceInfo.Cleanroom);
             instanceInfo.HasOptiFine = !string.IsNullOrEmpty(instanceInfo.OptiFine);
-            instance.Info = instanceInfo;
+            instance.ApplyCachedInfo(instanceInfo);
             hasCachedInfo = true;
         }
 
-        if (instance.state == McInstanceState.Error)
+        if (instance.State == MinecraftInstanceState.Error)
         {
             // 重新获取实例错误信息。
-            instance.state = McInstanceState.Original;
+            instance.State = MinecraftInstanceState.Original;
             instance.Check();
-            if (instance.state == McInstanceState.Original)
+            if (instance.State == MinecraftInstanceState.Original)
             {
                 LauncherCommon.Log(
                     $"[Minecraft] 实例 {instance.Name} 的错误状态已解除，重新加载缓存");
@@ -101,11 +94,9 @@ public static partial class InstanceList
                 LauncherCommon.Log($"[Minecraft] 实例 {instance.Name} 缺少缓存信息，重新加载");
                 return null;
             }
-
-            instance.MarkDescriptionLoaded();
         }
 
-        if (string.IsNullOrEmpty(instance.Logo))
+        if (string.IsNullOrEmpty(InstancePresentationService.Describe(instance).Logo))
         {
             LauncherCommon.Log($"[Minecraft] 实例 {instance.Name} 未被加载");
             return null;

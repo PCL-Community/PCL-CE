@@ -5,7 +5,7 @@ public sealed class CrashAnalysisBridge : ICrashAnalysisService
 {
     public void Analyze(
         int pid,
-        McInstance version,
+        MinecraftInstance version,
         string pathIndie,
         IReadOnlyList<string> logs,
         IReadOnlyList<string> outputPaths)

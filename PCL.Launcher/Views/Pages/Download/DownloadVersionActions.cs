@@ -59,7 +59,7 @@ internal static class DownloadVersionActions
                     Lang.Text("Minecraft.Download.Stage.AnalyzeCoreJarUrl"),
                     task =>
                     {
-                        var instance = new McInstance(versionFolder);
+                        var instance = MinecraftInstanceService.FromName(versionFolder);
                         if (!instance.IsLoaded)
                             instance.Load();
                         task.output = GameDownload.DlClientJarGet(instance, false) is { } jar
@@ -212,11 +212,11 @@ internal static class DownloadVersionActions
         string versionFolder)
     {
         var jsonPath = Path.Combine(versionFolder, $"{id}.json");
-        var instance = new McInstance(versionFolder);
+        var instance = MinecraftInstanceService.FromName(versionFolder);
         if (!instance.IsLoaded)
             instance.Load();
 
-        var serverDownload = instance.JsonObject["downloads"]?["server"];
+        var serverDownload = instance.Json["downloads"]?["server"];
         if (serverDownload?["url"] is null)
         {
             TryDeleteFile(jsonPath);

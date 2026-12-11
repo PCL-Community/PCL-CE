@@ -124,7 +124,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
 
     public IReadOnlyCollection<string> SelectedKeys => _selection.Keys;
 
-    public McInstance? Instance { get; private set; }
+    public MinecraftInstance? Instance { get; private set; }
 
     public object? Page { get; private set; }
 
@@ -135,7 +135,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
 
     public event Action? ReloadRequested;
 
-    public void SetInstance(McInstance? instance)
+    public void SetInstance(MinecraftInstance? instance)
     {
         Instance = instance;
     }
@@ -246,7 +246,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
 
     private async Task<List<LocalComp.LocalCompFile>> LoadEntriesAsync(
         string saveFolder,
-        McInstance? instance)
+        MinecraftInstance? instance)
     {
         var path = Path.Combine(saveFolder, "datapacks");
         if (!Directory.Exists(path))

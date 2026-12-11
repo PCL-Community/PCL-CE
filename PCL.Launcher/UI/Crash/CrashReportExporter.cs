@@ -4,6 +4,7 @@ using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Utils.Codecs;
 using PCL.Core.Utils.OS;
 using PCL.Core.Utils.Secret;
@@ -13,11 +14,11 @@ namespace PCL;
 internal sealed class CrashReportExporter
 {
     private const string ReportFolderName = "Report";
-    private static string LaunchScriptFileName => $"启动脚本{GameLaunch.LaunchScriptExtension}";
     private const string RawOutputFileName = "游戏崩溃前的输出.log";
     private const string LauncherLogFileName = "PCL CE 启动器日志.log";
     private const string EnvironmentFileName = "环境与启动信息.txt";
     private const string ModInfoFileName = "模组列表.txt";
+    private static string LaunchScriptFileName => $"启动脚本{LaunchPaths.ScriptExtension}";
 
     public static void Export(
         CrashAnalysisContext context,
@@ -113,7 +114,7 @@ internal sealed class CrashReportExporter
 
         switch (fileName)
         {
-            case var _ when fileName == Path.GetFileName(GameLaunch.LatestLaunchScriptPath):
+            case var _ when fileName == Path.GetFileName(LaunchPaths.LatestScriptPath):
                 return LaunchScriptFileName;
 
             case "RawOutput.log":
@@ -146,8 +147,8 @@ internal sealed class CrashReportExporter
     {
         var tokenMask = fileName == LaunchScriptFileName ? 'F' : '*';
 
-        fileContent = LogFilter.FilterAccessToken(fileContent, tokenMask);
-        return LogFilter.FilterUserName(fileContent, '*');
+        fileContent = LaunchLogFilter.FilterAccessToken(fileContent, tokenMask);
+        return LaunchLogFilter.FilterUserName(fileContent, '*');
     }
 
     private static void _WriteEnvironmentInfo(string reportFolder)
@@ -288,7 +289,7 @@ internal sealed class CrashReportExporter
             : "";
     }
 
-    private static void _WriteModInfo(string reportFolder, McInstance? instance)
+    private static void _WriteModInfo(string reportFolder, MinecraftInstance? instance)
     {
         if (instance is null)
             return;
@@ -298,12 +299,12 @@ internal sealed class CrashReportExporter
             var modsFolderName = LocalComp.GetPathNameByCompType(Comp.CompType.Mod);
             var modsFolder = instance.Info.HasLabyMod
                 ? Path.Combine(
-                    instance.PathIndie,
+                    instance.WorkingDirectory,
                     "labymod-neo",
                     "fabric",
                     instance.Info.VanillaName,
                     modsFolderName)
-                : Path.Combine(instance.PathIndie, modsFolderName);
+                : Path.Combine(instance.WorkingDirectory, modsFolderName);
 
             if (!Directory.Exists(modsFolder))
                 return;
@@ -320,21 +321,23 @@ internal sealed class CrashReportExporter
             }
 
             var activeMods = new List<LocalComp.LocalCompFile>();
-            foreach (var folder in scanFolders)
-            foreach (var file in Directory.GetFiles(folder))
+            foreach (
+                var mod in
+                from folder in scanFolders
+                from file in Directory.GetFiles(folder)
+                where LocalComp.LocalCompFile.IsModFile(file)
+                select new LocalComp.LocalCompFile(file))
             {
-                if (!LocalComp.LocalCompFile.IsModFile(file))
-                    continue;
-
-                var mod = new LocalComp.LocalCompFile(file);
                 mod.Load();
                 if (mod.State == LocalComp.LocalCompFile.LocalFileStatus.Fine)
                     activeMods.Add(mod);
             }
 
-            activeMods = activeMods
-                .OrderBy(m => m.Name ?? m.FileName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            activeMods =
+            [
+                .. activeMods
+                    .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            ];
 
             var sb = new StringBuilder();
             sb.AppendLine(Lang.Text("Crash.Report.ModList.Section"));

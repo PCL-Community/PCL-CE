@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.UI.Theme;
@@ -395,7 +396,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     #region 登录页面切换
 
-    public void RefreshPage(bool anim, GameLaunch.McLoginType targetLoginType = default)
+    public void RefreshPage(bool anim, ProfileType? targetLoginType = null)
     {
         var kind = ViewModel.ResolveLoginPageKind(targetLoginType);
 
@@ -581,7 +582,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
         ProfileService.IsCreatingProfile = true;
         PageLoginAuth.PendingAuthServer = server;
         _loginPageCurrent = LaunchPageKind.None;
-        RefreshPage(true, GameLaunch.McLoginType.Auth);
+        RefreshPage(true, ProfileType.Authlib);
     }
 
     #endregion

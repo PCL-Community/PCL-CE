@@ -9,6 +9,12 @@ public sealed class LinuxJavaPlatformInfo : IJavaPlatformInfo
     public string JavaExecutableName => "java";
     public string? JavawExecutableName => null;
     public string JstackExecutableName => "jstack";
+
+    public string JavaRuntimePlatformKey =>
+        Environment.Is64BitOperatingSystem
+            ? "linux"
+            : "linux-i386";
+
     public bool SupportsJavaw => false;
     public bool SupportsJavaLaunchWrapper => false;
 

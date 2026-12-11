@@ -3,6 +3,7 @@ using PCL.Core.App;
 using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Network;
@@ -155,20 +156,28 @@ public class CustomEvent
         var args = SplitArgs(arg);
         if (args[0] == "\\current")
         {
-            if (InstanceList.McMcInstanceSelected is null)
+            if (InstanceList.McMinecraftInstanceSelected is null)
                 throw new InvalidOperationException(Lang.Text("Event.LaunchGame.SelectVersion"));
-            args[0] = InstanceList.McMcInstanceSelected.Name;
+            args[0] = InstanceList.McMinecraftInstanceSelected.Name;
         }
 
         LauncherCommon.RunInUi(() =>
         {
-            var launchOptions = new GameLaunch.McLaunchOptions
+            var instance = MinecraftInstanceService.FromName(args[0]);
+            var request = new LaunchRequest(
+                instance.GameDirectory,
+                instance.Directory,
+                instance.Name)
             {
-                ServerIp = args.Length >= 2 ? args[1] : null,
-                instance = new McInstance(args[0])
+                Overrides = new LaunchOverrides
+                {
+                    ServerAddress = args.Length >= 2 ? args[1] : null
+                },
+                Isolation = MinecraftInstanceService.CreateIsolationSettings(instance.Directory),
+                Settings = new ConfigLaunchSettings(instance)
             };
-            if (GameLaunch.McLaunchStart(launchOptions))
-                LauncherUi.Interaction?.ShowHint(Lang.Text("Event.LaunchGame.Starting", args[0]));
+            GameLaunchService.Resolve().Start(request);
+            LauncherUi.Interaction?.ShowHint(Lang.Text("Event.LaunchGame.Starting", args[0]));
         });
     }
 
@@ -329,7 +338,7 @@ public class CustomEvent
         {
             if (!CanWriteSettingFromCustomEvent(args[0]))
                 return;
-            item.SetValueNoType(args[1], InstanceList.McMcInstanceSelected?.PathInstance);
+            item.SetValueNoType(args[1], InstanceList.McMinecraftInstanceSelected?.Directory);
         }
 
         if (args.Length == 2)

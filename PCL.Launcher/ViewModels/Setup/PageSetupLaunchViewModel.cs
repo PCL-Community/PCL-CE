@@ -2,10 +2,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.Utils.OS;
 using PCL.Core.ViewModel;
+using PCL.Services;
 
 namespace PCL;
 
@@ -204,7 +206,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
 
     public void RefreshInstanceState()
     {
-        ShowSwitchButton = InstanceList.McMcInstanceSelected is not null;
+        ShowSwitchButton = InstanceList.McMinecraftInstanceSelected is not null;
     }
 
     public void RefreshJvmResetVisibility()
@@ -225,8 +227,8 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
     {
         try
         {
-            var instance = InstanceList.McMcInstanceSelected;
-            var ramGame = Math.Round(MemorySettings.Current?.GetRam(instance!) ?? 0d, 5);
+            var instance = InstanceList.McMinecraftInstanceSelected;
+            var ramGame = Math.Round(LaunchRequestFactory.GetRam(instance!), 5);
             var phyRam = LauncherCommon.GetMemoryInfo();
             var ramTotal = Math.Round(phyRam.TotalBytes / 1024d / 1024d / 1024d, 1);
             var ramAvailable = Math.Round(phyRam.AvailableBytes / 1024d / 1024d / 1024d, 1);
@@ -242,7 +244,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
                 _ => (int)Math.Round(Math.Floor((ramTotal - 16d) / 2d) + 33d)
             };
 
-            var ramInitial = MemorySettings.Current?.GetInitialRam(instance!);
+            var ramInitial = LaunchRequestFactory.GetInitialRam(instance!);
 
             _ramGame = ramGame;
             _ramGameActual = ramGameActual;
@@ -254,9 +256,9 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             OnPropertyChanged(nameof(RamUsedText));
             OnPropertyChanged(nameof(RamTotalText));
             RamWarnVisible = ramGame == 1d
-                && !JavaRuntime.IsGameSet64BitJava(instance)
+                && !JavaPreferenceService.IsGameSet64BitJava(JavaService.JavaManager, instance)
                 && !SystemInfo.Is32BitSystem
-                && JavaRuntime.Javas.ExistAnyJava();
+                && JavaService.JavaManager.ExistAnyJava();
             RamTooHighVisible = ramGame / ramTotal > 0.75d;
 
             return new RamVisualState(ramUsed, ramGameActual, ramEmpty, maxTick);

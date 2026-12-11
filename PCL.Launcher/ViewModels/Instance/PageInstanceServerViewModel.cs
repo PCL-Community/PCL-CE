@@ -1,3 +1,4 @@
+using PCL.Services;
 using System.Collections.ObjectModel;
 using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -5,12 +6,14 @@ using fNbt;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Core.Utils.Validate;
 using PCL.Core.ViewModel;
 using PCL.Navigation;
 using PCL.Views.Pages.Instance;
+using PCL.Views.Pages.Launch;
 using Path = System.IO.Path;
 
 namespace PCL;
@@ -21,7 +24,7 @@ public partial class PageInstanceServerViewModel : ViewModelBase
     private const int PingConcurrency = 5;
 
     private readonly SemaphoreSlim _saveLock = new(1, 1);
-    private McInstance? _instance;
+    private MinecraftInstance? _instance;
     private DateTime _lastRefresh = DateTime.MinValue;
 
     private CancellationTokenSource? _loadCts;
@@ -37,9 +40,9 @@ public partial class PageInstanceServerViewModel : ViewModelBase
     public string ListTitle => $"{Lang.Text("Instance.Server.FoundServers")} ({Servers.Count})";
 
     public string? ServersPath =>
-        _instance is null ? null : Path.Combine(_instance.PathIndie, "servers.dat");
+        _instance is null ? null : Path.Combine(_instance.WorkingDirectory, "servers.dat");
 
-    public void SetInstance(McInstance? instance)
+    public void SetInstance(MinecraftInstance? instance)
     {
         _instance = instance;
     }
@@ -382,17 +385,13 @@ public partial class PageInstanceServerViewModel : ViewModelBase
             return;
         try
         {
-            if (GameLaunch.McLaunchStart(
-                    new GameLaunch.McLaunchOptions
-                    {
-                        ServerIp = card.Address,
-                        instance = _instance
-                    }))
-            {
-                HintService.Show(
-                    Hints.Info(Lang.Text("Instance.Server.Card.ConnectingTo", card.Name)));
-                PageRouter.Navigate(PageIds.Launch);
-            }
+            if (LaunchRequestFactory.Start(
+                    _instance,
+                    new LaunchOverrides { ServerAddress = card.Address }) is null)
+                return;
+            HintService.Show(
+                Hints.Info(Lang.Text("Instance.Server.Card.ConnectingTo", card.Name)));
+            PageRouter.Navigate(PageIds.Launch);
         }
         catch (Exception ex)
         {

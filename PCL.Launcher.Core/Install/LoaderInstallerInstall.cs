@@ -4,6 +4,7 @@ using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.IO.Download;
 using PCL.Core.Utils;
 using PCL.Network;
 using PCL.Network.Loaders;
@@ -244,7 +245,7 @@ internal static class LoaderInstallerInstall
                 .FirstOrDefault(entry =>
                     string.Equals(entry.VersionName, forgeVersion, StringComparison.Ordinal)
                     || entry.version.ToString() == forgeVersion
-                    || McVersionComparer.CompareVersion(entry.VersionName, forgeVersion) == 0);
+                    || MinecraftVersionComparer.CompareVersion(entry.VersionName, forgeVersion) == 0);
             if (forgeEntry is null)
                 throw new Exception(
                     Lang.Text(
@@ -307,7 +308,7 @@ internal static class LoaderInstallerInstall
             var inherit = version[..dashIndex];
             var rest = version[(dashIndex + 1)..];
             if (inherit.StartsWith("1.", StringComparison.Ordinal)
-                && McVersionComparer.CompareVersion(inherit, minecraftName) == 0)
+                && MinecraftVersionComparer.CompareVersion(inherit, minecraftName) == 0)
                 return (rest, inherit);
         }
 
@@ -349,9 +350,8 @@ internal static class LoaderInstallerInstall
         if (plan.InheritVersion == "1.16.5" && Config.Download.FixAuthLib)
             installProfile = FixLegacyAuthLib(installProfile);
 
-        var libraries = Libraries.McLibListGetWithJson(
+        var libraries = LibraryDownloadPlanner.PlanFromJson(
             installProfile,
-            true,
             plan.RunFolder);
         if (installProfile["data"]?["MOJMAPS"] is not null)
         {
@@ -370,21 +370,22 @@ internal static class LoaderInstallerInstall
                 ?? throw new InvalidOperationException("未找到 MOJMAPS 客户端映射");
             var mappingsClient = mappingsClientNode.ToString().Trim('[', ']');
             var originalName = mappingsClient.BeforeFirst("@");
-            var address = Libraries
-                .McLibGet(originalName, customMcFolder: plan.RunFolder)
+            var address = LibraryDownloadPlanner
+                .GetPath(originalName, customMcFolder: plan.RunFolder)
                 .Replace(".jar", $"-mappings.{mappingsClient.Split("@")[1]}");
             var clientMappings = rawJson["downloads"]?["client_mappings"]
                 ?? throw new InvalidOperationException("未找到客户端映射下载信息");
             libraries.Add(
-                new Libraries.McLibToken
-                {
-                    IsNatives = false,
-                    LocalPath = address,
-                    OriginalName = originalName,
-                    Url = clientMappings["url"]?.ToString() ?? "",
-                    size = (long?)clientMappings["size"] ?? -1L,
-                    Sha1 = clientMappings["sha1"]?.ToString() ?? ""
-                });
+                new LibraryPlan(
+                    originalName,
+                    originalName.Contains(':') ? originalName[..originalName.LastIndexOf(':')] : originalName,
+                    address,
+                    [clientMappings["url"]?.ToString() ?? ""],
+                    new FileExpectation(
+                        (long?)clientMappings["size"] ?? -1L,
+                        clientMappings["sha1"]?.ToString()),
+                    false,
+                    false));
         }
 
         task.Progress = 0.8d;
@@ -401,7 +402,7 @@ internal static class LoaderInstallerInstall
                         StringComparison.OrdinalIgnoreCase))
                 libraries.RemoveAt(i);
 
-        return Libraries.McLibNetFilesFromTokens(libraries, plan.RunFolder);
+        return LibraryDownloadPlanner.BuildLibraryFiles(libraries, plan.RunFolder);
     }
 
     private static JsonObject FixLegacyAuthLib(JsonObject json)
@@ -468,15 +469,16 @@ internal static class LoaderInstallerInstall
             .Select(name => name!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var wrapperPath = ExtractWrapper(plan.RunFolder);
-        var minJava = McVersionComparer.CompareVersionGe(plan.InheritVersion, "1.20.5")
+        var minJava = MinecraftVersionComparer.CompareVersionGe(plan.InheritVersion, "1.20.5")
             ? new Version(21, 0, 0, 0)
-            : McVersionComparer.CompareVersionGe(plan.InheritVersion, "1.18")
+            : MinecraftVersionComparer.CompareVersionGe(plan.InheritVersion, "1.18")
                 ? new Version(17, 0, 0, 0)
                 : new Version(1, 8, 0, 60);
         var java = LoaderSpecialInstall.SelectJava(
             task,
             minJava,
-            true);
+            true,
+            new ConfigLaunchSettings());
         task.Progress = 0.1d;
 
         var classPath = $"{wrapperPath}{Path.PathSeparator}{plan.InstallerPath}";
@@ -591,7 +593,7 @@ internal static class LoaderInstallerInstall
                 if (installProfile?["install"] is not null)
                 {
                     var installInfo = installProfile["install"]!;
-                    var jarAddress = Libraries.McLibGet(
+                    var jarAddress = LibraryDownloadPlanner.GetPath(
                         installInfo["path"]?.ToString()
                         ?? throw new InvalidOperationException("安装器缺少安装路径"),
                         customMcFolder: LoaderSpecialInstall.GetMcFolder(instanceFolder));
