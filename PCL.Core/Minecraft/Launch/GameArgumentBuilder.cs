@@ -21,7 +21,6 @@ public sealed class GameArgumentBuilder(
     IReadOnlyList<LibraryPlan> libraries,
     ClientJarPlan? clientJar,
     JavaEntry java,
-    NativesExtractor nativesExtractor,
     ILaunchSettings settings)
 {
     private readonly MinecraftVersionRuleEvaluator _rules = new();

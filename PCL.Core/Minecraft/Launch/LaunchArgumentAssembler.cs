@@ -23,7 +23,6 @@ public sealed class LaunchArgumentAssembler(LaunchResourceProvisioner? resources
         LaunchRequest request,
         GameFilePlan plan,
         JavaEntry java,
-        NativesExtractor natives,
         ILaunchSettings settings)
     {
         var gameBuilder = new GameArgumentBuilder(
@@ -33,14 +32,12 @@ public sealed class LaunchArgumentAssembler(LaunchResourceProvisioner? resources
             plan.Libraries,
             plan.ClientJar,
             java,
-            natives,
             settings);
         var jvm = new JvmArgumentBuilder(
             instance,
             credential,
             plan.Libraries,
             java,
-            natives,
             _resources,
             settings).Build();
         var game = gameBuilder.Build();

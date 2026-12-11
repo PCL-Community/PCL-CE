@@ -19,7 +19,6 @@ public sealed class JvmArgumentBuilder(
     LaunchCredential credential,
     IReadOnlyList<LibraryPlan> libraries,
     JavaEntry java,
-    NativesExtractor nativesExtractor,
     LaunchResourceProvisioner resources,
     ILaunchSettings settings)
 {

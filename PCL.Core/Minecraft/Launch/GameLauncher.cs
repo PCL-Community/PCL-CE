@@ -32,7 +32,6 @@ public sealed class GameLauncher(
         javaInstaller ?? new JavaRuntimeInstaller();
 
     private readonly IJavaSelector _javaSelector = javaSelector ?? new JavaSelector();
-    private readonly NativesExtractor _natives = new();
     private readonly LaunchProcessStarter _processStarter = new();
 
     private readonly LaunchResourceProvisioner _resources =
@@ -110,7 +109,6 @@ public sealed class GameLauncher(
                     request,
                     filePlan,
                     java,
-                    _natives,
                     settings);
 
             session.Report(LaunchStage.RunningPreLaunch, 0.70d, "正在执行预启动命令");
