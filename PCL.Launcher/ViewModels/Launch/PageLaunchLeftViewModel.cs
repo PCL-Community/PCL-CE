@@ -335,7 +335,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Launch()
+    private async Task Launch()
     {
         if (GameLaunchService.Resolve() is { IsLaunching: true } || !IsLaunchButtonEnabled)
             return;
@@ -354,7 +354,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
                 }
 
                 _logAttached = false;
-                if (LaunchRequestFactory.Start(instance) is not { } session)
+                if (await LaunchRequestFactory.StartAsync(instance) is not { } session)
                     return;
 
                 RefreshButtonState();

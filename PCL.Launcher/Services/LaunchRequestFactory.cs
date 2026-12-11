@@ -22,7 +22,7 @@ public static class LaunchRequestFactory
             new ConfigLaunchSettings(instance));
     }
 
-    public static LaunchSession? Start(
+    public static async Task<LaunchSession?> StartAsync(
         MinecraftInstance instance,
         LaunchOverrides? overrides = null,
         string? exportScriptPath = null,
@@ -30,9 +30,10 @@ public static class LaunchRequestFactory
     {
         try
         {
-            return GameLaunchService
+            return await GameLaunchService
                 .Resolve()
-                .Start(Create(instance, overrides, exportScriptPath, captureLiveLog));
+                .StartAsync(Create(instance, overrides, exportScriptPath, captureLiveLog))
+                .ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {

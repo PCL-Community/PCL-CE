@@ -308,13 +308,13 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void LaunchSave(string? folder)
+    private async Task LaunchSave(string? folder)
     {
         if (string.IsNullOrEmpty(folder) || Instance is null)
             return;
         try
         {
-            if (LaunchRequestFactory.Start(
+            if (await LaunchRequestFactory.StartAsync(
                     Instance,
                     new LaunchOverrides
                     {

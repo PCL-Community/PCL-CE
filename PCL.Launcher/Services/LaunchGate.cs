@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using PCL.Core.Minecraft.Launch;
 
 namespace PCL.Services;
@@ -6,11 +5,15 @@ namespace PCL.Services;
 /// <summary>统一处理启动策略、区域限制和启动页通知。</summary>
 public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
 {
-    public LaunchRequest? Prepare(LaunchRequest request)
+    public async Task<LaunchRequest?> PrepareAsync(
+        LaunchRequest request,
+        CancellationToken cancellationToken)
     {
-        var overrides = Dispatcher.UIThread.CheckAccess()
-            ? Task.Run(() => LaunchPolicy.Run(request.Overrides)).GetAwaiter().GetResult()
-            : LaunchPolicy.Run(request.Overrides);
+        var overrides = await Task
+            .Run(
+                () => LaunchPolicy.Run(request.Overrides),
+                cancellationToken)
+            .ConfigureAwait(false);
         if (overrides is null) return null;
 
         request = request with

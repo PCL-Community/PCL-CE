@@ -161,23 +161,39 @@ public class CustomEvent
             args[0] = InstanceList.McMinecraftInstanceSelected.Name;
         }
 
-        LauncherCommon.RunInUi(() =>
+        LauncherCommon.RunInUi(async void () =>
         {
-            var instance = MinecraftInstanceService.FromName(args[0]);
-            var request = new LaunchRequest(
-                instance.GameDirectory,
-                instance.Directory,
-                instance.Name)
+            try
             {
-                Overrides = new LaunchOverrides
+                var instance = MinecraftInstanceService.FromName(args[0]);
+                var request = new LaunchRequest(
+                    instance.GameDirectory,
+                    instance.Directory,
+                    instance.Name)
                 {
-                    ServerAddress = args.Length >= 2 ? args[1] : null
-                },
-                Isolation = MinecraftInstanceService.CreateIsolationSettings(instance.Directory),
-                Settings = new ConfigLaunchSettings(instance)
-            };
-            GameLaunchService.Resolve().Start(request);
-            LauncherUi.Interaction?.ShowHint(Lang.Text("Event.LaunchGame.Starting", args[0]));
+                    Overrides = new LaunchOverrides
+                    {
+                        ServerAddress = args.Length >= 2 ? args[1] : null
+                    },
+                    Isolation =
+                        MinecraftInstanceService.CreateIsolationSettings(instance.Directory),
+                    Settings = new ConfigLaunchSettings(instance)
+                };
+                if (await GameLaunchService
+                        .Resolve()
+                        .StartAsync(request)
+                        .ConfigureAwait(true) is null)
+                    return;
+                LauncherUi.Interaction?.ShowHint(Lang.Text("Event.LaunchGame.Starting", args[0]));
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(
+                    ex,
+                    Lang.Text("Event.Error.ExecutionFailed", type, arg),
+                    LauncherLogLevel.Msgbox,
+                    userSummary: Lang.Text("Event.Error.ExecutionFailed", type, arg));
+            }
         });
     }
 

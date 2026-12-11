@@ -379,13 +379,13 @@ public partial class PageInstanceServerViewModel : ViewModelBase
         }
     }
 
-    public void ConnectServer(ServerCardViewModel card)
+    public async Task ConnectServer(ServerCardViewModel card)
     {
         if (_instance is null)
             return;
         try
         {
-            if (LaunchRequestFactory.Start(
+            if (await LaunchRequestFactory.StartAsync(
                     _instance,
                     new LaunchOverrides { ServerAddress = card.Address }) is null)
                 return;

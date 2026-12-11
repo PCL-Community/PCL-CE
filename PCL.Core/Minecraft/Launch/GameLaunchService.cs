@@ -14,7 +14,7 @@ public interface IGameLaunchService
         LaunchRequest request,
         CancellationToken cancellationToken = default);
 
-    LaunchSession Start(LaunchRequest request);
+    Task<LaunchSession?> StartAsync(LaunchRequest request);
 }
 
 /// <summary>启动服务入口，每次启动创建独立会话。</summary>
@@ -39,6 +39,7 @@ public sealed class GameLaunchService(
     private readonly ILaunchInteraction _interaction =
         interaction ?? throw new ArgumentNullException(nameof(interaction));
 
+    private readonly SemaphoreSlim _startGate = new(1, 1);
     private LaunchSession? _current;
 
     public LaunchSession? Current => Volatile.Read(ref _current);
@@ -51,37 +52,58 @@ public sealed class GameLaunchService(
         return new LaunchPreflight(_interaction).CheckAsync(request, cancellationToken);
     }
 
-    public LaunchSession Start(LaunchRequest request)
+    public async Task<LaunchSession?> StartAsync(LaunchRequest request)
     {
-        var current = Current;
-        if (current is { State: LaunchState.Running })
+        if (!await _startGate.WaitAsync(0, request.CancellationToken).ConfigureAwait(false))
             throw new LaunchException("已有启动流程正在进行");
 
-        request = _gate.Prepare(request)
-            ?? throw new OperationCanceledException("启动已取消");
-
-        var session = new LaunchSession(request);
-        Volatile.Write(ref _current, session);
-        _gate.OnStarted(session);
-        _ = Task.Run(async () =>
+        try
         {
+            if (Current is { State: LaunchState.Running })
+                throw new LaunchException("已有启动流程正在进行");
+
+            request = await _gate
+                    .PrepareAsync(request, request.CancellationToken)
+                    .ConfigureAwait(false)
+                ?? throw new OperationCanceledException("启动已取消");
+
+            var session = new LaunchSession(request);
+            Volatile.Write(ref _current, session);
             try
             {
-                await new GameLauncher(_interaction, _hook, crashHandler: _crashHandler)
-                    .RunAsync(session)
-                    .ConfigureAwait(false);
+                _gate.OnStarted(session);
             }
             catch (Exception ex)
             {
+                Volatile.Write(ref _current, null);
                 session.Fail(ex);
+                throw;
             }
-            finally
+
+            _ = Task.Run(async () =>
             {
-                if (ReferenceEquals(Current, session))
-                    Volatile.Write(ref _current, null);
-            }
-        });
-        return session;
+                try
+                {
+                    await new GameLauncher(_interaction, _hook, crashHandler: _crashHandler)
+                        .RunAsync(session)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    session.Fail(ex);
+                }
+                finally
+                {
+                    if (ReferenceEquals(Current, session))
+                        Volatile.Write(ref _current, null);
+                }
+            });
+            return session;
+        }
+        finally
+        {
+            _startGate.Release();
+        }
     }
 
     /// <summary>从应用组合根解析启动服务。</summary>

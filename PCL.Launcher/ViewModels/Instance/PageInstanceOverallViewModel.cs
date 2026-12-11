@@ -466,7 +466,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                 return;
             }
 
-            if (LaunchRequestFactory.Start(Instance, exportScriptPath: savePath) is null)
+            if (await LaunchRequestFactory.StartAsync(Instance, exportScriptPath: savePath) is null)
                 return;
             HintService.Show(
                 ProfileService.Current?.ProfileType == ProfileType.Offline
@@ -480,13 +480,13 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public void TestGame()
+    public async Task TestGame()
     {
         if (Instance is null)
             return;
         try
         {
-            if (LaunchRequestFactory.Start(Instance, captureLiveLog: true) is null)
+            if (await LaunchRequestFactory.StartAsync(Instance, captureLiveLog: true) is null)
                 return;
             PageRouter.Navigate(PageIds.Launch);
         }
