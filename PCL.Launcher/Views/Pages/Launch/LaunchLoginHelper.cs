@@ -265,7 +265,10 @@ public static class LaunchLoginHelper
 
     public static string GetSkinVariant(string uuid)
     {
-        if (uuid.Length != 32)
+        if (uuid.Length != 32
+            || !char.IsAsciiHexDigit(uuid[7])
+            || !char.IsAsciiHexDigit(uuid[15])
+            || !char.IsAsciiHexDigit(uuid[23]))
             return "Steve";
 
         var a = Convert.ToInt32(uuid[7].ToString(), 16);
@@ -278,6 +281,42 @@ public static class LaunchLoginHelper
     {
         var variant = GetSkinVariant(uuid);
         return $"{LauncherPaths.ImageRoot}Skins/{variant}.png";
+    }
+
+    /// <summary>皮肤头像缓存：按皮肤地址散列，和下载/生成头像时使用的路径保持一致。</summary>
+    public static string GetSkinHeadCachePath(string skinAddress)
+    {
+        return Path.Combine(
+            LauncherPaths.Temp,
+            "Cache",
+            "Skin",
+            "Head",
+            LauncherCommon.GetHash(skinAddress) + ".png");
+    }
+
+    /// <summary>查找档案已经生成过的头像缓存，找不到时返回 <see langword="null" />。</summary>
+    public static string? GetCachedSkinHeadPath(McProfile profile)
+    {
+        // 兼容旧档案保存的皮肤 ID。
+        if (!string.IsNullOrEmpty(profile.SkinHeadId))
+        {
+            var legacyPath = Path.Combine(
+                LauncherPaths.Temp,
+                "Cache",
+                "Skin",
+                "Head",
+                profile.SkinHeadId + ".png");
+            if (IsUsableFile(legacyPath)) return legacyPath;
+        }
+
+        var offlinePath = GetSkinHeadCachePath(GetOfflineSkinAddress(profile.Uuid));
+        return IsUsableFile(offlinePath) ? offlinePath : null;
+
+        static bool IsUsableFile(string path)
+        {
+            var file = new FileInfo(path);
+            return file is { Exists: true, Length: > 0L };
+        }
     }
 
     public static async Task<string> GetOnlineSkinAddressAsync(McProfile profile)
@@ -316,8 +355,24 @@ public static class LaunchLoginHelper
             .ConfigureAwait(false);
         if (string.IsNullOrEmpty(downloaded))
             throw new InvalidDataException("皮肤下载失败");
-        File.Copy(downloaded, cacheFile, true);
+        PublishFileAtomically(cacheFile, temp => File.Copy(downloaded, temp, true));
         return cacheFile;
+    }
+
+    /// <summary>先写入同目录临时文件，成功后再原子替换目标文件，避免读者看到半成品。</summary>
+    internal static void PublishFileAtomically(string path, Action<string> writeTemp)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            writeTemp(temp);
+            File.Move(temp, path, true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+        }
     }
 
     #endregion
