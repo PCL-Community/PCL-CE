@@ -12,4 +12,8 @@ public interface IPlatformCapabilities
     bool SupportsDisplayProtocolSelection { get; }
     bool SupportsTitleBarStyleSelection { get; }
     bool SupportsCustomThemes { get; }
+    bool SupportsGpuPreference { get; }
+    bool GpuPreferenceEnabledByDefault { get; }
+    RendererBackend RendererBackend { get; }
+    IReadOnlyList<GameRenderer> SupportedRenderers { get; }
 }

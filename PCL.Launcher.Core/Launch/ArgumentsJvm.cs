@@ -133,28 +133,7 @@ public static partial class GameLaunch
 
     private static void _AddRendererJvmArgs(List<string> dataList)
     {
-        // Mesa Loader javaagent 仅用于 Windows；Linux 在启动进程时通过 Mesa 环境变量选择渲染器
-        if (!ApplicationRuntime.Current.Platform.Java.SupportsJavaw) return;
-
-        var instanceRenderer = Config.Instance.Renderer[
-            InstanceList.McMcInstanceSelected!.PathInstance
-        ];
-        var renderer = instanceRenderer != 0 ? instanceRenderer - 1 : Config.Launch.Renderer;
-        if (renderer == 0)
-            return;
-
-        var mesaLoaderWindowsTargetFile = Path.Combine(
-            LauncherPaths.PureAsciiDirectory,
-            "mesa-loader-windows",
-            MesaLoaderWindowsVersion,
-            "Loader.jar");
-        var rendererName = renderer switch
-        {
-            1 => "llvmpipe",
-            2 => "d3d12",
-            _ => "zink"
-        };
-        dataList.Insert(0, $"-javaagent:\"{mesaLoaderWindowsTargetFile}\"={rendererName}");
+        GameRendererLaunch.AddJvmArguments(dataList, InstanceList.McMcInstanceSelected);
     }
 
     private static void _AddProxyJvmArgs(List<string> dataList, McInstance instance)
@@ -170,8 +149,10 @@ public static partial class GameLaunch
             var defaultPort = proxyAddress.Scheme == "https" ? 443 : 80;
             dataList.Add($"-Dhttp.proxyHost={proxyAddress.Host}");
             dataList.Add($"-Dhttps.proxyHost={proxyAddress.Host}");
-            dataList.Add($"-Dhttp.proxyPort={(proxyAddress.Port == -1? defaultPort:proxyAddress.Port)}");
-            dataList.Add($"-Dhttps.proxyPort={(proxyAddress.Port == -1? defaultPort:proxyAddress.Port)}");
+            dataList.Add(
+                $"-Dhttp.proxyPort={(proxyAddress.Port == -1 ? defaultPort : proxyAddress.Port)}");
+            dataList.Add(
+                $"-Dhttps.proxyPort={(proxyAddress.Port == -1 ? defaultPort : proxyAddress.Port)}");
         }
         catch (Exception ex)
         {

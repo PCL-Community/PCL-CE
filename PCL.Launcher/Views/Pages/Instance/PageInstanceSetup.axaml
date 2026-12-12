@@ -385,7 +385,7 @@
                        CanSwap="True"
                        IsSwapped="True">
                 <Grid Margin="25,40,25,15"
-                      RowDefinitions="28,9,Auto,9,28,9,28,9,31,Auto,Auto">
+                      RowDefinitions="Auto,9,Auto,9,28,9,28,9,31,Auto,Auto">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"
                                           SharedSizeGroup="Name" />
@@ -396,18 +396,14 @@
                                Margin="0,0,25,0"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Left"
+                               IsVisible="{Binding SupportsRenderer}"
                                Text="{loc:Loc Setup.Launch.Advanced.Renderer.Label}" />
                     <ui:MyComboBox x:Name="ComboAdvanceRenderer"
                                    Grid.Row="0"
                                    Grid.Column="1"
-                                   HorizontalAlignment="Stretch">
-                        <ui:MyComboBoxItem Content="{loc:Loc Instance.Setup.FollowGlobal}"
-                                           IsSelected="True" />
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.GameDefault}" />
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.Software}" />
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.DirectX12}" />
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.Vulkan}" />
-                    </ui:MyComboBox>
+                                   Height="28"
+                                   HorizontalAlignment="Stretch"
+                                   IsVisible="{Binding SupportsRenderer}" />
 
                     <TextBlock Grid.Row="2"
                                Margin="0,0,25,0"

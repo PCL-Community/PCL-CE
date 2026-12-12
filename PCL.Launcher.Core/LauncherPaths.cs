@@ -9,6 +9,14 @@ public static class LauncherPaths
     /// <summary>Mesa Loader Windows 版本。</summary>
     public const string MesaLoaderWindowsVersion = "26.0.4";
 
+    /// <summary>Mesa Loader Windows 的 Java agent 文件路径。</summary>
+    public static string MesaLoaderWindowsTargetFile =>
+        Path.Combine(
+            PureAsciiDirectory,
+            "mesa-loader-windows",
+            MesaLoaderWindowsVersion,
+            "Loader.jar");
+
     /// <summary>程序内嵌图片根路径，具体 URI 方案由 UI 层注册的资源访问实现决定。</summary>
     public static string ImageRoot => Basics.GetAppImageRootUri();
 

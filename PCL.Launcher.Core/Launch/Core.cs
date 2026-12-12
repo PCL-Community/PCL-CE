@@ -10,8 +10,6 @@ namespace PCL;
 
 public static partial class GameLaunch
 {
-    public const string MesaLoaderWindowsVersion = "26.0.4";
-
     public const string LaunchStageLoginId = "Launch:Login";
     public const string LaunchStageGetJavaId = "Launch:GetJava";
     public const string LaunchStageCompleteFilesId = "Launch:CompleteFiles";

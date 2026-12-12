@@ -8,11 +8,17 @@ public sealed class UnsupportedLaunchEnvironmentService : ILaunchEnvironmentServ
 {
     public bool IsSupported => false;
 
-    public void ApplyGpuPreference(ProcessStartInfo startInfo, bool enabled, Action<string> log)
+    public void ApplyGpuPreference(
+        ProcessStartInfo startInfo,
+        bool enabled,
+        Action<string> log)
     {
     }
 
-    public void ApplyRenderer(ProcessStartInfo startInfo, int renderer, Action<string> log)
+    public void ApplyRenderer(
+        ProcessStartInfo startInfo,
+        GameRenderer renderer,
+        Action<string> log)
     {
     }
 }

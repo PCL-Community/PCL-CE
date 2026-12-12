@@ -8,7 +8,6 @@ using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
 using PCL.Core.Platform;
 using PCL.Core.UI.Hints;
-using PCL.Core.Utils.OS;
 using PCL.Core.Utils.Validate;
 using PCL.Navigation;
 using PCL.UI.Controls;
@@ -26,12 +25,13 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         Interval = TimeSpan.FromSeconds(1)
     };
 
+    private MyComboBox? _comboRenderer;
+    private MyCheckBox? _disableJlwCheckBox;
     private bool _isActive;
     private RamVisualState? _ramAnimationTarget;
     private int _ramTextLeft = 2;
     private int _ramTextRight = 1;
     private bool _syncing;
-    private MyCheckBox? _disableJlwCheckBox;
 
     public PageSetupLaunch()
     {
@@ -115,6 +115,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         try
         {
             ViewModel.Reload();
+            RefreshRendererCombo();
             var ramType = Math.Clamp(ViewModel.MemoryAllocationMode, 0, 1);
             (ramType == 0 ? RadioRamType0 : RadioRamType1).SetChecked(true, false);
             RefreshRamVisual(false);
@@ -128,6 +129,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
                 userSummary: Lang.Text("Setup.Launch.Error.ConfigReset"));
             Config.Launch.Reset();
             ViewModel.Reload();
+            RefreshRendererCombo();
         }
         catch (Exception ex)
         {
@@ -219,13 +221,32 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         }
     }
 
+    private void RefreshRendererCombo()
+    {
+        if (_comboRenderer is null) return;
+        var wasSyncing = _syncing;
+        _syncing = true;
+        try
+        {
+            RendererComboBoxHelper.Populate(_comboRenderer, false);
+            RendererComboBoxHelper.SelectValue(
+                _comboRenderer,
+                ViewModel.RendererIndex,
+                false);
+        }
+        finally
+        {
+            _syncing = wasSyncing;
+        }
+    }
+
     private async void ComboAdvanceRenderer_OnSelectionChanged(
         object? sender,
         SelectionChangedEventArgs e)
     {
-        if (_syncing || sender is not ComboBox { SelectedIndex: >= 0 } combo) return;
+        if (_syncing || sender is not MyComboBox { SelectedIndex: >= 0 } combo) return;
         var previousValue = Config.Launch.Renderer;
-        var selected = combo.SelectedIndex;
+        var selected = RendererComboBoxHelper.GetValue(combo);
         if (selected == previousValue || !IsUserSelecting(combo)) return;
 
         if (!States.Hint.Renderer && selected != 0)
@@ -251,7 +272,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
             _syncing = true;
             try
             {
-                combo.SelectedIndex = previousValue;
+                RendererComboBoxHelper.SelectValue(combo, previousValue, false);
             }
             finally
             {
@@ -438,21 +459,40 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     private void Advanced_OnLoaded(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control content) return;
+        _comboRenderer = Find<MyComboBox>("ComboAdvanceRenderer");
+        RefreshRendererCombo();
         var java = ApplicationRuntime.Current.Platform.Java;
         if (Find<MyCheckBox>("CheckAdvanceNoJavaw") is { } noJavaw)
         {
             noJavaw.IsEnabled = java.SupportsJavaw;
             if (!java.SupportsJavaw)
-                noJavaw.SetLocalizedValue(ToolTip.TipProperty, "Setup.Launch.Advanced.UseJavaExe.Unsupported");
+                noJavaw.SetLocalizedValue(
+                    ToolTip.TipProperty,
+                    "Setup.Launch.Advanced.UseJavaExe.Unsupported");
         }
+
         if (!OperatingSystem.IsWindows())
-            Find<MyTextBox>("TextAdvanceRun")?.SetLocalizedValue(
-                ToolTip.TipProperty, "Setup.Launch.Advanced.PreLaunchCommand.ToolTip.Posix");
+        {
+            Find<MyTextBox>("TextAdvanceRun")
+                ?.SetLocalizedValue(
+                    ToolTip.TipProperty,
+                    "Setup.Launch.Advanced.PreLaunchCommand.ToolTip.Posix");
+            Find<MyCheckBox>("CheckAdvanceGraphicCard")
+                ?.SetLocalizedValue(
+                    ToolTip.TipProperty,
+                    "Setup.Launch.Advanced.GpuPreference.ToolTip.Posix");
+        }
+
         _disableJlwCheckBox = Find<MyCheckBox>("CheckAdvanceDisableJLW");
         RefreshDisableJlwToolTip();
 
-        T? Find<T>(string name) where T : Control =>
-            content.GetLogicalDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
+        T? Find<T>(string name) where T : Control
+        {
+            return content
+                .GetLogicalDescendants()
+                .OfType<T>()
+                .FirstOrDefault(control => control.Name == name);
+        }
     }
 
     private void RefreshDisableJlwToolTip()
