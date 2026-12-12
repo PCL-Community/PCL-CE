@@ -402,15 +402,7 @@ public static partial class GameDownload
         var assets = AssetIndexReader.ReadObjects(instance, indexPlan);
         return skipVerification
             ? assets.All(static asset => File.Exists(asset.LocalPath))
-            : assets.All(static asset =>
-                (asset.Expectation.ActualSize, new FileInfo(asset.LocalPath)) switch
-                {
-                    (_, { Exists: false } or { Length: <= 0 })
-                        => false,
-                    (> 0 and var expected, { Length: var actual })
-                        => actual == expected,
-                    _ => true
-                });
+            : assets.All(static asset => asset.Expectation.IsSatisfied(asset.LocalPath));
     }
 
     private static void DlClientListMain(Loading.LoaderTask<string, DlClientListResult> loader)

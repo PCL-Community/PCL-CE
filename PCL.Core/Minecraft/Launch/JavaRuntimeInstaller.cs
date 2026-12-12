@@ -28,7 +28,7 @@ public sealed class JavaRuntimeInstaller(
     ];
 
     private readonly IDownloadService _download = downloadService ?? new DownloadService();
-    private readonly string _runtimeRoot = runtimeRoot ?? Path.Combine(Paths.Data, "JavaRuntime");
+    private readonly string _runtimeRoot = runtimeRoot ?? Paths.JavaRuntime;
 
     public async Task<string?> InstallAsync(
         string component,

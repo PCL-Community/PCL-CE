@@ -86,6 +86,8 @@ public static class Paths
     /// <summary>Per-instance data directory.</summary>
     public static string Data { get; set; }
 
+    internal static string JavaRuntime => Path.Combine(Data, "JavaRuntime");
+
     /// <summary>Shared synchronized data directory.</summary>
     public static string SharedData { get; set; }
 

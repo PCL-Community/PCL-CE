@@ -142,8 +142,7 @@ public sealed class GameFileProvisioner(
 
             ..
             from asset in assetObjects
-            where new FileInfo(asset.LocalPath) is not { Exists: true, Length: > 0 } file
-                || (asset.Expectation.ActualSize > 0 && file.Length != asset.Expectation.ActualSize)
+            where !asset.Expectation.IsSatisfied(asset.LocalPath)
             select new DownloadRequest(
                 asset.LocalPath,
                 DownloadSourceOrder.Assets(asset.Url, preferOfficial),

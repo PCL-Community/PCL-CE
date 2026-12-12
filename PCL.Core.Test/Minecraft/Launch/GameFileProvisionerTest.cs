@@ -121,8 +121,10 @@ public sealed class GameFileProvisionerTest
             TestContext.CancellationToken);
         var assetsRoot = Path.Combine(root, "assets");
         var indexPath = Path.Combine(assetsRoot, "indexes", "5.json");
-        const string hash = "0123456789012345678901234567890123456789";
+        const string hash = "c053ecf9ed41df0311b9df13cc6c3b6078d2d3c2";
         var assetPath = Path.Combine(assetsRoot, "objects", hash[..2], hash);
+        Directory.CreateDirectory(Path.GetDirectoryName(assetPath)!);
+        await File.WriteAllTextAsync(assetPath, "bad!", TestContext.CancellationToken);
         Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
         await File.WriteAllTextAsync(
             indexPath,
@@ -160,7 +162,7 @@ public sealed class GameFileProvisionerTest
             Assert.AreEqual(2, result.Downloaded);
             Assert.AreEqual(0, result.Failed);
             Assert.IsTrue(File.Exists(indexPath));
-            Assert.IsTrue(File.Exists(assetPath));
+            Assert.AreEqual("fake", File.ReadAllText(assetPath));
         }
         finally
         {
