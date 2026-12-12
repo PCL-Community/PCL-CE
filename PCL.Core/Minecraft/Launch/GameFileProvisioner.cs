@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -55,13 +56,27 @@ public sealed class GameFileProvisioner(
 
         var errors = new ConcurrentQueue<string>();
         var downloaded = 0;
-        var assetIndexRequest = plan.AssetIndex is { Url.Length: > 0 } assetIndex
-            && !assetIndex.Expectation.IsSatisfied(assetIndex.LocalPath)
-                ? new DownloadRequest(
+        DownloadRequest? assetIndexRequest = null;
+        if (plan.AssetIndex is { } assetIndex)
+        {
+            var expectation = assetIndex.Expectation with
+            {
+                IsJson = true,
+                RequiredObjectProperty = "objects"
+            };
+            if (!expectation.IsSatisfied(assetIndex.LocalPath))
+            {
+                if (string.IsNullOrWhiteSpace(assetIndex.Url))
+                    return new GameFileProvisionResult(
+                        0,
+                        1,
+                        [$"资源索引无效且没有下载地址：{assetIndex.LocalPath}"]);
+                assetIndexRequest = new DownloadRequest(
                     assetIndex.LocalPath,
                     DownloadSourceOrder.Client(assetIndex.Url, preferOfficial),
-                    assetIndex.Expectation)
-                : null;
+                    expectation);
+            }
+        }
 
         if (assetIndexRequest is not null)
         {
@@ -211,25 +226,34 @@ public sealed class GameFileProvisioner(
                     .ConfigureAwait(false);
 
                 if (json["download_url"]?.ToString() is not { Length: > 0 } url)
-                    return null;
+                    throw new InvalidDataException("缺少 authlib-injector 下载地址");
 
                 var hash = json["checksums"]?["sha256"]?.ToString();
-                return string.IsNullOrEmpty(hash)
-                    || new FileExpectation(Hash: hash).IsSatisfied(localPath)
-                        ? null
-                        : new DownloadRequest(
-                            localPath,
-                            [
-                                url,
-                                url.Replace(
-                                    "authlib-injector.yushi.moe",
-                                    "bmclapi2.bangbang93.com/mirrors/authlib-injector")
-                            ],
-                            new FileExpectation(Hash: hash));
+                if (hash is not { Length: 64 } || !hash.All(Uri.IsHexDigit))
+                    throw new InvalidDataException("缺少有效的 authlib-injector SHA256");
+
+                return new FileExpectation(Hash: hash).IsSatisfied(localPath)
+                    ? null
+                    : new DownloadRequest(
+                        localPath,
+                        [
+                            url,
+                            url.Replace(
+                                "authlib-injector.yushi.moe",
+                                "bmclapi2.bangbang93.com/mirrors/authlib-injector")
+                        ],
+                        new FileExpectation(Hash: hash));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
-                LogWrapper.Warn(ex, "Launch", "获取 authlib-injector 信息失败");
+                if (!HasInjector(localPath))
+                    throw new LaunchException("无法获取 authlib-injector 信息，且本地没有可用的登录组件", ex);
+
+                LogWrapper.Warn(ex, "Launch", "获取 authlib-injector 信息失败，使用本地缓存");
                 return null;
             }
         }
@@ -298,6 +322,33 @@ public sealed class GameFileProvisioner(
         {
             LogWrapper.Warn(ex, "Launch", "获取 LabyMod 资源清单失败，跳过");
             return [];
+        }
+    }
+
+    internal static bool HasInjector(string path)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(path);
+            if (archive.GetEntry("META-INF/MANIFEST.MF") is not { } manifest)
+                return false;
+
+            using var reader = new StreamReader(manifest.Open());
+            while (reader.ReadLine() is { Length: > 0 } line)
+                if (line.StartsWith("Premain-Class:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var name = line["Premain-Class:".Length..].Trim().Replace('.', '/');
+                    return archive.GetEntry(name + ".class") is { Length: > 0 };
+                }
+
+            return false;
+        }
+        catch (Exception ex) when (
+            ex is IOException
+                or InvalidDataException
+                or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

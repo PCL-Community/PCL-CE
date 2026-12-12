@@ -296,7 +296,7 @@ public sealed class ClassPathBuilder(
 
     public string BuildString()
     {
-        return string.Join(Path.PathSeparator, Build());
+        return string.Join(Path.PathSeparator, Build().Select(Shorten));
     }
 
     public static string Shorten(string path)

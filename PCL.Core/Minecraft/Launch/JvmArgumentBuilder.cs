@@ -196,11 +196,8 @@ public sealed class JvmArgumentBuilder(
 
         var server = credential.Server.Replace("/authserver", string.Empty);
         var path = Path.Combine(LaunchPaths.PureAsciiDirectory, "authlib-injector.jar");
-        if (!File.Exists(path))
-        {
-            LogWrapper.Warn("Launch", $"authlib-injector.jar 不存在，跳过注入：{path}");
-            return;
-        }
+        if (!GameFileProvisioner.HasInjector(path))
+            throw new LaunchException($"第三方登录组件缺失或损坏：{path}");
 
         result.Insert(0, "-Dauthlibinjector.side=client");
         result.Insert(0, $"-javaagent:{path}={server}");

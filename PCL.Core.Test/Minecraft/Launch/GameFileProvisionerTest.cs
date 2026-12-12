@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -84,6 +85,8 @@ public sealed class GameFileProvisionerTest
         var indexPath = Path.Combine(assetsRoot, "indexes", "5.json");
         const string hash = "0123456789012345678901234567890123456789";
         var assetPath = Path.Combine(assetsRoot, "objects", hash[..2], hash);
+        Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
+        File.WriteAllText(indexPath, "{}");
         try
         {
             var plan = new GameFilePlan(
@@ -121,6 +124,34 @@ public sealed class GameFileProvisionerTest
         finally
         {
             if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
+    public void CachedInjectorRequiresAnAgentEntryPoint()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            Assert.IsFalse(GameFileProvisioner.HasInjector(path));
+            using (var jar = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                using var writer = new StreamWriter(jar.CreateEntry("META-INF/MANIFEST.MF").Open());
+                writer.WriteLine("Premain-Class: sample.Agent");
+            }
+
+            Assert.IsFalse(GameFileProvisioner.HasInjector(path));
+            using (var jar = ZipFile.Open(path, ZipArchiveMode.Update))
+            {
+                using var stream = jar.CreateEntry("sample/Agent.class").Open();
+                stream.WriteByte(1);
+            }
+
+            Assert.IsTrue(GameFileProvisioner.HasInjector(path));
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 

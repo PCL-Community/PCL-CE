@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Minecraft.Instance;
@@ -102,18 +103,39 @@ public sealed class AssetIndexReaderTest
     }
 
     [TestMethod]
-    public void ThrowsOnCorruptAssetIndex()
+    [DataRow("{ not json")]
+    [DataRow("{}")]
+    [DataRow("{\"objects\":[]}")]
+    public void ThrowsOnCorruptAssetIndex(string content)
     {
         var indexPath = Path.Combine(_root, "assets", "indexes", "17.json");
         Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
-        File.WriteAllText(indexPath, "{ not json");
+        File.WriteAllText(indexPath, content);
 
         var instance = new MinecraftInstance(
             Path.Combine(_root, "versions", "test"),
             _root);
         var plan = AssetIndexReader.ReadIndexPlan(instance);
 
+        Assert.IsFalse(plan.Expectation.IsSatisfied(indexPath));
         Assert.ThrowsExactly<InvalidDataException>(() =>
             AssetIndexReader.ReadObjects(instance, plan));
+    }
+
+    [TestMethod]
+    public void RestrictedLaunchRequiresIndexEvenWhenVerificationIsDisabled()
+    {
+        var instance = new MinecraftInstance(Path.Combine(_root, "versions", "test"), _root);
+        using (ZipFile.Open(instance.JarPath, ZipArchiveMode.Create))
+        {
+        }
+
+        Assert.IsFalse(GameDownload.McClientFilesAvailableLocally(instance, true));
+        var index = AssetIndexReader.ReadIndexPlan(instance);
+        Directory.CreateDirectory(Path.GetDirectoryName(index.LocalPath)!);
+        File.WriteAllText(index.LocalPath, "{}");
+        Assert.IsFalse(GameDownload.McClientFilesAvailableLocally(instance, true));
+        File.WriteAllText(index.LocalPath, """{"objects":{}}""");
+        Assert.IsTrue(GameDownload.McClientFilesAvailableLocally(instance, true));
     }
 }

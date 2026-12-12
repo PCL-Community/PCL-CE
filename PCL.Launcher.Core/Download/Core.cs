@@ -372,7 +372,7 @@ public static partial class GameDownload
                 instance.Load();
             return File.Exists(Path.Combine(instance.Directory, $"{instance.Name}.json"))
                 && _HasAllLocalLibraries(instance, skipVerification)
-                && (skipVerification || _HasAllLocalAssets(instance));
+                && _HasAllLocalAssets(instance, skipVerification);
         }
         catch (Exception ex)
         {
@@ -395,27 +395,21 @@ public static partial class GameDownload
                     : library.Expectation.IsSatisfied(library.LocalPath));
     }
 
-    private static bool _HasAllLocalAssets(MinecraftInstance instance)
+    private static bool _HasAllLocalAssets(MinecraftInstance instance, bool skipVerification)
     {
-        var coreInstance = new MinecraftInstance(
-            instance.Directory,
-            instance.GameDirectory,
-            MinecraftInstanceService.CreateIsolationSettings(instance.Directory));
-        _ = new AssetIndexReader();
-        var indexPlan = AssetIndexReader.ReadIndexPlan(coreInstance);
-
-        return File.Exists(indexPlan.LocalPath)
-            && AssetIndexReader
-                .ReadObjects(coreInstance, indexPlan)
-                .All(static asset =>
-                    (asset.Expectation.ActualSize, new FileInfo(asset.LocalPath)) switch
-                    {
-                        (_, { Exists: false } or { Length: <= 0 })
-                            => false,
-                        (> 0 and var expected, { Length: var actual })
-                            => actual == expected,
-                        _ => true
-                    });
+        var indexPlan = AssetIndexReader.ReadIndexPlan(instance);
+        if (!File.Exists(indexPlan.LocalPath)) return false;
+        var assets = AssetIndexReader.ReadObjects(instance, indexPlan);
+        return skipVerification
+            || assets.All(static asset =>
+                (asset.Expectation.ActualSize, new FileInfo(asset.LocalPath)) switch
+                {
+                    (_, { Exists: false } or { Length: <= 0 })
+                        => false,
+                    (> 0 and var expected, { Length: var actual })
+                        => actual == expected,
+                    _ => true
+                });
     }
 
     private static void DlClientListMain(Loading.LoaderTask<string, DlClientListResult> loader)

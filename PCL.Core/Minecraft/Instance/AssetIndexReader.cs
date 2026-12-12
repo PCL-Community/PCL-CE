@@ -61,7 +61,10 @@ public sealed class AssetIndexReader
             id,
             localPath,
             url,
-            new FileExpectation(size, sha1, IsJson: true),
+            new FileExpectation(size, sha1, IsJson: true)
+            {
+                RequiredObjectProperty = "objects"
+            },
             false,
             false);
     }
@@ -74,7 +77,8 @@ public sealed class AssetIndexReader
         try
         {
             var root = JsonCompat.ParseNode(Files.ReadAllTextOrEmpty(indexPlan.LocalPath));
-            if (root["objects"] is not JsonObject objects) return [];
+            if (root["objects"] is not JsonObject objects)
+                throw new InvalidDataException("资源索引缺少 objects 对象");
 
             var virtualAssets = root["virtual"]?.GetValue<bool>() == true;
             var mapToResources = root["map_to_resources"]?.GetValue<bool>() == true;
