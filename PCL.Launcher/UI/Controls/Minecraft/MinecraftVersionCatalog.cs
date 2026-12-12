@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PCL.Views.Pages.Download;
 
 namespace PCL.UI.Controls.Minecraft;
@@ -13,6 +14,10 @@ internal sealed class MinecraftVersionCatalog(
     private readonly Dictionary<string, MyListItem> _items = new(StringComparer.OrdinalIgnoreCase);
 
     private bool _active;
+
+    private JsonArray? _builtVersions;
+
+    private readonly HashSet<string> _installedVersions = new(StringComparer.OrdinalIgnoreCase);
 
     public LoadState State => GameDownload.dlClientListLoader.State;
 
@@ -38,7 +43,20 @@ internal sealed class MinecraftVersionCatalog(
         GameDownload.dlClientListLoader.PreviewFinish += OnVersionListPreviewFinish;
         GameDownload.dlClientListLoader.OnStateChangedUi += OnVersionListStateChanged;
         GameFolders.McFolderListLoader.PreviewFinish += OnFolderListPreviewFinish;
-        Rebuild();
+        if (HasVersions && ReferenceEquals(CurrentVersions(), _builtVersions))
+        {
+            RefreshInstalledMarks();
+            RaiseStateChanged();
+        }
+        else
+        {
+            Rebuild();
+        }
+    }
+
+    private static JsonArray? CurrentVersions()
+    {
+        return GameDownload.dlClientListLoader.output.Value?["versions"] as JsonArray;
     }
 
     public void Deactivate()
@@ -93,11 +111,15 @@ internal sealed class MinecraftVersionCatalog(
         {
             _items.Clear();
             host.Children.Clear();
+            var installed = DownloadVersionList.GetInstalledVersionNames();
+            _installedVersions.Clear();
+            foreach (var name in installed)
+                _installedVersions.Add(name);
             if (GameDownload.dlClientListLoader.output.Value?["versions"] is JsonArray
                 {
                     Count: > 0
                 } versions)
-                DownloadVersionList.Build(host, versions, onSelect, mode, _items);
+                DownloadVersionList.Build(host, versions, onSelect, mode, _items, _installedVersions);
         }
         catch (Exception ex)
         {
@@ -107,6 +129,7 @@ internal sealed class MinecraftVersionCatalog(
             host.Children.Clear();
         }
 
+        _builtVersions = CurrentVersions();
         Rebuilt?.Invoke();
         RaiseStateChanged();
     }
@@ -119,21 +142,19 @@ internal sealed class MinecraftVersionCatalog(
             return;
         }
 
-        if (_items.Count == 0)
-            return;
-        if (GameDownload.dlClientListLoader.output.Value?["versions"] is not JsonArray versions)
-            return;
+        var installed = DownloadVersionList.GetInstalledVersionNames();
+        _installedVersions.Clear();
+        foreach (var name in installed)
+            _installedVersions.Add(name);
 
         try
         {
-            var installed = DownloadVersionList.GetInstalledVersionNames();
-            foreach (var node in versions)
+            foreach (var item in host.GetVisualDescendants().OfType<MyListItem>())
             {
-                if (node is not JsonObject version)
+                if (item.Tag is not JsonObject version)
                     continue;
                 var versionId = version["id"]?.ToString();
-                if (string.IsNullOrEmpty(versionId)
-                    || !_items.TryGetValue(versionId, out var item))
+                if (string.IsNullOrEmpty(versionId))
                     continue;
                 DownloadVersionList.ApplyVersionTags(
                     item,
