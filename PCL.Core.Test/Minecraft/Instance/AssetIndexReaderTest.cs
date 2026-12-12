@@ -132,6 +132,38 @@ public sealed class AssetIndexReaderTest
     }
 
     [TestMethod]
+    public void RestrictedLaunchRequiresAssetFilesEvenWhenVerificationIsDisabled()
+    {
+        var instance = new MinecraftInstance(Path.Combine(_root, "versions", "test"), _root);
+        using (ZipFile.Open(instance.JarPath, ZipArchiveMode.Create))
+        {
+        }
+
+        instance.Load();
+        var index = AssetIndexReader.ReadIndexPlan(instance);
+        Directory.CreateDirectory(Path.GetDirectoryName(index.LocalPath)!);
+        File.WriteAllText(
+            index.LocalPath,
+            // language=JSON
+            """
+            {
+              "objects": {
+                "sound": {
+                  "hash":"0123456789abcdef0123456789abcdef01234567",
+                  "size":10
+                }
+              }
+            }
+            """);
+        Assert.IsFalse(GameDownload.McClientFilesAvailableLocally(instance, true));
+
+        var asset = AssetIndexReader.ReadObjects(instance, index).Single();
+        Directory.CreateDirectory(Path.GetDirectoryName(asset.LocalPath)!);
+        File.WriteAllBytes(asset.LocalPath, [1]);
+        Assert.IsTrue(GameDownload.McClientFilesAvailableLocally(instance, true));
+    }
+
+    [TestMethod]
     public void RestrictedLaunchRequiresIndexEvenWhenVerificationIsDisabled()
     {
         var instance = new MinecraftInstance(Path.Combine(_root, "versions", "test"), _root);

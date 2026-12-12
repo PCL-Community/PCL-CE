@@ -401,7 +401,8 @@ public static partial class GameDownload
         if (!File.Exists(indexPlan.LocalPath)) return false;
         var assets = AssetIndexReader.ReadObjects(instance, indexPlan);
         return skipVerification
-            || assets.All(static asset =>
+            ? assets.All(static asset => File.Exists(asset.LocalPath))
+            : assets.All(static asset =>
                 (asset.Expectation.ActualSize, new FileInfo(asset.LocalPath)) switch
                 {
                     (_, { Exists: false } or { Length: <= 0 })

@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using PCL.Core.IO;
 using PCL.Core.IO.Download;
 using PCL.Core.IO.Net;
 using PCL.Core.Logging;
@@ -308,10 +309,10 @@ public sealed class GameFileProvisioner(
                 from pair in assets
                 let sha1 = pair.Value?.ToString()
                 where sha1 is { Length: > 0 }
-                let safeName = Path.GetFileName(pair.Key)
-                where safeName is { Length: > 0 }
+                let localPath = GetLabyModAssetPath(assetsDir, pair.Key)
+                where localPath is not null
                 select new DownloadRequest(
-                    Path.Combine(assetsDir, $"{safeName}.jar"),
+                    localPath,
                     [
                         $"https://releases.r2.labymod.net/api/v1/download/assets/labymod4/{channel}/{commit}/{pair.Key}/{sha1}.jar"
                     ],
@@ -323,6 +324,21 @@ public sealed class GameFileProvisioner(
             LogWrapper.Warn(ex, "Launch", "获取 LabyMod 资源清单失败，跳过");
             return [];
         }
+    }
+
+    internal static string? GetLabyModAssetPath(string assetsDir, string key)
+    {
+        if (key.Contains(':')
+            || key
+                .Split('/', '\\')
+                .Any(static part =>
+                    string.IsNullOrWhiteSpace(part)
+                    || part is "." or ".."
+                    || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+            return null;
+
+        var path = Path.GetFullPath(Path.Combine(assetsDir, $"{key.Replace('\\', '/')}.jar"));
+        return Files.IsPathWithinDirectory(path, assetsDir) ? path : null;
     }
 
     internal static bool HasInjector(string path)

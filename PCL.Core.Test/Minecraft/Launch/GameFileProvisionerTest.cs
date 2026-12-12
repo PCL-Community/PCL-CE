@@ -16,6 +16,31 @@ public sealed class GameFileProvisionerTest
     public TestContext TestContext { get; set; }
 
     [TestMethod]
+    public void LabyModAssetsKeepDistinctManifestDirectories()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "assets");
+        foreach (
+            var folder in new[]
+            {
+                "first",
+                "second"
+            })
+            Assert.AreEqual(
+                Path.Combine(root, folder, "common.jar"),
+                GameFileProvisioner.GetLabyModAssetPath(root, $"{folder}/common"));
+    }
+
+    [TestMethod]
+    [DataRow("../outside")]
+    [DataRow(@"nested\..\..\outside")]
+    [DataRow("/absolute")]
+    [DataRow(@"C:\outside")]
+    public void RejectsUnsafeLabyModAssetPaths(string key)
+    {
+        Assert.IsNull(GameFileProvisioner.GetLabyModAssetPath(Path.GetTempPath(), key));
+    }
+
+    [TestMethod]
     public void LegacyIndexUsesDistinctSourcesInPreferredOrder()
     {
         const string official =
