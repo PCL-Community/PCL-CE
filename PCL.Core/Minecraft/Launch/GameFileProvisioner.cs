@@ -327,13 +327,7 @@ public sealed class GameFileProvisioner(
 
     internal static string? GetLabyModAssetPath(string assetsDir, string key)
     {
-        if (key.Contains(':')
-            || key
-                .Split('/', '\\')
-                .Any(static part =>
-                    string.IsNullOrWhiteSpace(part)
-                    || part is "." or ".."
-                    || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+        if (!Files.IsSafeRelativePath(key))
             return null;
 
         var path = Path.GetFullPath(Path.Combine(assetsDir, $"{key.Replace('\\', '/')}.jar"));

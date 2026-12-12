@@ -48,7 +48,11 @@ public sealed class AssetIndexReader
     {
         var indexNode = instance.Json["assetIndex"];
         var id = indexNode?["id"]?.ToString() ?? instance.Json["assets"]?.ToString();
-        if (string.IsNullOrEmpty(id)) id = "legacy";
+        if (string.IsNullOrEmpty(id))
+            id = "legacy";
+
+        if (!Files.IsSafeRelativePath(id) || id.Contains('/') || id.Contains('\\'))
+            throw new InvalidDataException($"无效的资源索引 ID：{id}");
 
         var localPath = Path.Combine(instance.AssetsDirectory, "indexes", $"{id}.json");
         var url = indexNode?["url"]?.ToString();
@@ -71,8 +75,10 @@ public sealed class AssetIndexReader
 
     internal static void ValidateIndex(JsonNode? root)
     {
-        foreach (var (path, node) in _GetObjects(root))
-            _ReadEntry(path, node);
+        var objects = _GetObjects(root);
+        var mapped = _UsesMappedPaths(root!);
+        foreach (var (path, node) in objects)
+            _ReadEntry(path, node, mapped);
     }
 
     private static JsonObject _GetObjects(JsonNode? root)
@@ -82,9 +88,17 @@ public sealed class AssetIndexReader
             : throw new InvalidDataException("资源索引缺少 objects 对象");
     }
 
-    private static (string Hash, long Size) _ReadEntry(string path, JsonNode? node)
+    private static bool _UsesMappedPaths(JsonNode root)
     {
-        return node is not JsonObject entry
+        return root["map_to_resources"]?.GetValue<bool>() == true
+            || root["virtual"]?.GetValue<bool>() == true;
+    }
+
+    private static (string Hash, long Size) _ReadEntry(string path, JsonNode? node, bool mapped)
+    {
+        return mapped && !Files.IsSafeRelativePath(path)
+            ? throw new InvalidDataException($"无效的资源路径：{path}")
+            : node is not JsonObject entry
             || entry["hash"] is not JsonValue value
             || !value.TryGetValue<string>(out var hash)
             || hash is not { Length: 40 }
@@ -103,31 +117,21 @@ public sealed class AssetIndexReader
             var root = JsonCompat.ParseNode(Files.ReadAllTextOrEmpty(indexPlan.LocalPath));
             var objects = _GetObjects(root);
 
-            var virtualAssets = root["virtual"]?.GetValue<bool>() == true;
-            var mapToResources = root["map_to_resources"]?.GetValue<bool>() == true;
+            var assetRoot = !_UsesMappedPaths(root)
+                ? null
+                : root["map_to_resources"]?.GetValue<bool>() == true
+                    ? Path.Combine(instance.WorkingDirectory, "resources")
+                    : Path.Combine(instance.AssetsDirectory, "virtual", "legacy");
             var result = new List<AssetObjectPlan>();
 
             foreach (var (sourcePath, node) in objects)
             {
-                var (hash, size) = _ReadEntry(sourcePath, node);
-                string localPath;
-                if (mapToResources)
-                    localPath = Path.Combine(
-                        instance.WorkingDirectory,
-                        "resources",
-                        sourcePath.Replace('/', Path.DirectorySeparatorChar));
-                else if (virtualAssets)
-                    localPath = Path.Combine(
-                        instance.AssetsDirectory,
-                        "virtual",
-                        "legacy",
-                        sourcePath.Replace('/', Path.DirectorySeparatorChar));
-                else
-                    localPath = Path.Combine(
-                        instance.AssetsDirectory,
-                        "objects",
-                        hash[..2],
-                        hash);
+                var (hash, size) = _ReadEntry(sourcePath, node, assetRoot is not null);
+                var localPath = assetRoot is null
+                    ? Path.Combine(instance.AssetsDirectory, "objects", hash[..2], hash)
+                    : Path.GetFullPath(Path.Combine(assetRoot, sourcePath.Replace('\\', '/')));
+                if (assetRoot is not null && !Files.IsPathWithinDirectory(localPath, assetRoot))
+                    throw new InvalidDataException($"资源路径超出目标目录：{sourcePath}");
 
                 result.Add(
                     new AssetObjectPlan(

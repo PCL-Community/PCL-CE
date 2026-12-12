@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Minecraft.Instance;
 
@@ -41,24 +42,26 @@ public sealed class AssetIndexReaderTest
     }
 
     [TestMethod]
-    public void ReadsVirtualAssetLayout()
+    [DataRow("virtual")]
+    [DataRow("map_to_resources")]
+    public void ReadsMappedAssetLayout(string layout)
     {
         var indexPath = Path.Combine(_root, "assets", "indexes", "17.json");
         Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
         File.WriteAllText(
             indexPath,
             // language=JSON
-            """
-            {
-              "virtual": true,
-              "objects": {
-                "minecraft/sounds/test.ogg": {
-                  "hash": "abcdef0123456789abcdef0123456789abcdef01",
-                  "size": 3
+            $$"""
+              {
+                "{{layout}}": true,
+                "objects": {
+                  "minecraft/sounds/test.ogg": {
+                    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+                    "size": 3
+                  }
                 }
               }
-            }
-            """);
+              """);
 
         var instance = new MinecraftInstance(
             Path.Combine(_root, "versions", "test"),
@@ -72,13 +75,65 @@ public sealed class AssetIndexReaderTest
         var asset = AssetIndexReader.ReadObjects(instance, plan).Single();
         Assert.AreEqual("minecraft/sounds/test.ogg", asset.SourcePath);
         Assert.AreEqual(
-            Path.Combine(_root, "assets", "virtual", "legacy", "minecraft", "sounds", "test.ogg"),
+            layout == "virtual"
+                ? Path.Combine(
+                    _root,
+                    "assets",
+                    "virtual",
+                    "legacy",
+                    "minecraft",
+                    "sounds",
+                    "test.ogg")
+                : Path.Combine(
+                    instance.WorkingDirectory,
+                    "resources",
+                    "minecraft",
+                    "sounds",
+                    "test.ogg"),
             asset.LocalPath);
         Assert.AreEqual(
             "https://resources.download.minecraft.net/ab/abcdef0123456789abcdef0123456789abcdef01",
             asset.Url);
         Assert.AreEqual(3L, asset.Expectation.ActualSize);
         Assert.AreEqual("abcdef0123456789abcdef0123456789abcdef01", asset.Expectation.Hash);
+    }
+
+    [TestMethod]
+    [DataRow("virtual", "../outside")]
+    [DataRow("virtual", @"C:\outside")]
+    [DataRow("virtual", @"\\host\share\outside")]
+    [DataRow("map_to_resources", @"sounds\..\..\outside")]
+    [DataRow("map_to_resources", "/outside")]
+    [DataRow("map_to_resources", "C:outside")]
+    public void RejectsUnsafeMappedAssetPaths(string layout, string path)
+    {
+        var instance = new MinecraftInstance(Path.Combine(_root, "versions", "test"), _root);
+        var plan = AssetIndexReader.ReadIndexPlan(instance);
+        Directory.CreateDirectory(Path.GetDirectoryName(plan.LocalPath)!);
+        var index = new JsonObject
+        {
+            [layout] = true,
+            ["objects"] = new JsonObject
+            {
+                [path] = new JsonObject
+                {
+                    ["hash"] = "abcdef0123456789abcdef0123456789abcdef01"
+                }
+            }
+        };
+        File.WriteAllText(plan.LocalPath, index.ToJsonString());
+
+        Assert.IsFalse(plan.Expectation.IsSatisfied(plan.LocalPath));
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            AssetIndexReader.ReadObjects(instance, plan));
+    }
+
+    [TestMethod]
+    public void RejectsIndexIdOutsideIndexesDirectory()
+    {
+        var instance = new MinecraftInstance(Path.Combine(_root, "versions", "test"), _root);
+        instance.Json["assetIndex"]!["id"] = "../outside";
+        Assert.ThrowsExactly<InvalidDataException>(() => AssetIndexReader.ReadIndexPlan(instance));
     }
 
     [TestMethod]
