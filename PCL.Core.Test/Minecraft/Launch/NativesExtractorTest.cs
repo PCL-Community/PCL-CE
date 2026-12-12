@@ -16,7 +16,13 @@ namespace PCL.Core.Test.Minecraft.Launch;
 public sealed class NativesExtractorTest
 {
     [TestMethod]
-    public void ExtractsNativesIntoLegacyAndJavaDirectories()
+    [DataRow(PlatformKind.Windows, "windows", "lwjgl.dll")]
+    [DataRow(PlatformKind.Linux, "linux", "liblwjgl.so")]
+    [DataRow(PlatformKind.MacOs, "macos", "liblwjgl.dylib")]
+    public void ExtractsNativesIntoLegacyAndJavaDirectories(
+        PlatformKind kind,
+        string classifier,
+        string fileName)
     {
         var root = Path.Combine(Path.GetTempPath(), $"pcl-natives-{Guid.NewGuid():N}");
         var instanceDir = Path.Combine(root, "versions", "26.3");
@@ -24,12 +30,11 @@ public sealed class NativesExtractorTest
         var archivePath = Path.Combine(root, "lwjgl-natives.jar");
         using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
         {
-            var entry = archive.CreateEntry("linux/x64/org/lwjgl/liblwjgl.so");
+            var entry = archive.CreateEntry($"{classifier}/x64/org/lwjgl/{fileName}");
             using var stream = entry.Open();
             stream.Write([1, 2, 3]);
         }
 
-        var kind = PlatformDetector.Detect();
         var platform = PlatformModuleFactory.Create(kind);
         var ui = UiModuleFactory.Create(kind);
         var services = new ServiceCollection();
@@ -52,7 +57,7 @@ public sealed class NativesExtractorTest
                 instance,
                 [
                     new LibraryPlan(
-                        "org.lwjgl:lwjgl:3.4.3:natives-linux",
+                        $"org.lwjgl:lwjgl:3.4.3:natives-{classifier}",
                         "lwjgl",
                         archivePath,
                         [],
@@ -62,8 +67,8 @@ public sealed class NativesExtractorTest
                 ]);
 
             var natives = Path.Combine(instanceDir, "26.3-natives");
-            Assert.IsTrue(File.Exists(Path.Combine(natives, "liblwjgl.so")));
-            Assert.IsTrue(File.Exists(Path.Combine(natives, "java", "liblwjgl.so")));
+            Assert.IsTrue(File.Exists(Path.Combine(natives, fileName)));
+            Assert.IsTrue(File.Exists(Path.Combine(natives, "java", fileName)));
             Assert.IsTrue(Directory.Exists(Path.Combine(natives, "jna")));
             Assert.IsTrue(Directory.Exists(Path.Combine(natives, "lwjgl")));
             Assert.IsTrue(Directory.Exists(Path.Combine(natives, "netty")));
