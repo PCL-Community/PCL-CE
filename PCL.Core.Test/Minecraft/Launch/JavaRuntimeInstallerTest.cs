@@ -12,6 +12,8 @@ namespace PCL.Core.Test.Minecraft.Launch;
 [TestClass]
 public sealed class JavaRuntimeInstallerTest
 {
+    public TestContext TestContext { get; set; }
+
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -70,10 +72,10 @@ public sealed class JavaRuntimeInstallerTest
                 files,
                 _ => { },
                 null,
-                CancellationToken.None);
-            Assert.AreEqual("runtime", await File.ReadAllTextAsync(java, source.Token));
+                TestContext.CancellationToken);
+            Assert.AreEqual("runtime", await File.ReadAllTextAsync(java, TestContext.CancellationToken));
 
-            await File.WriteAllTextAsync(java, "previous", source.Token);
+            await File.WriteAllTextAsync(java, "previous", TestContext.CancellationToken);
             installer = new JavaRuntimeInstaller(new RuntimeDownloader(() => false), root);
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
                 installer.InstallFilesAsync(
@@ -81,8 +83,8 @@ public sealed class JavaRuntimeInstallerTest
                     files,
                     _ => { },
                     null,
-                    CancellationToken.None));
-            Assert.AreEqual("previous", await File.ReadAllTextAsync(java, source.Token));
+                    TestContext.CancellationToken));
+            Assert.AreEqual("previous", await File.ReadAllTextAsync(java, TestContext.CancellationToken));
         }
         finally
         {
