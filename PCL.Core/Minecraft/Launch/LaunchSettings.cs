@@ -56,6 +56,7 @@ public sealed class DefaultLaunchSettings : ILaunchSettings
 {
     public static DefaultLaunchSettings Instance { get; } = new();
 
+    public bool DisableFileVerification { get; init; }
     public string JvmArgs => string.Empty;
     public string GameArgs => string.Empty;
     public string ClasspathHead => string.Empty;

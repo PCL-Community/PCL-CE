@@ -74,7 +74,7 @@ public sealed class GameLauncher(
                 .ConfigureAwait(false);
 
             session.Report(LaunchStage.PlanningFiles, 0.15d, "正在检查游戏文件");
-            var skip = request.Overrides.SkipFileProvisioning || settings.DisableFileVerification;
+            var skip = request.Overrides.SkipFileProvisioning;
             var filePlan = new GameFilePlanner(instance).Create(skip);
             if (!skip)
             {

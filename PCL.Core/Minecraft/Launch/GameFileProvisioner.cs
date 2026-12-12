@@ -42,7 +42,7 @@ public sealed class GameFileProvisioner(
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (settings.DisableFileVerification) return new GameFileProvisionResult(0, 0, []);
+        var skipVerification = settings.DisableFileVerification;
         var preferOfficial = settings.PreferOfficialSource;
 
         if (plan.Libraries.FirstOrDefault(static lib =>
@@ -65,7 +65,14 @@ public sealed class GameFileProvisioner(
                 IsJson = true,
                 ValidateJson = AssetIndexReader.ValidateIndex
             };
-            if (!expectation.IsSatisfied(assetIndex.LocalPath))
+            var cachedIndex = skipVerification
+                ? expectation with
+                {
+                    ActualSize = -1,
+                    Hash = null
+                }
+                : expectation;
+            if (!cachedIndex.IsSatisfied(assetIndex.LocalPath))
             {
                 if (string.IsNullOrWhiteSpace(assetIndex.Url))
                     return new GameFileProvisionResult(
@@ -111,6 +118,7 @@ public sealed class GameFileProvisioner(
         List<DownloadRequest> requests =
         [
             .. plan.ClientJar is { Url.Length: > 0 } client
+            && (!skipVerification || !File.Exists(client.LocalPath))
                 ?
                 [
                     new DownloadRequest(
@@ -122,7 +130,7 @@ public sealed class GameFileProvisioner(
 
             ..
             from lib in plan.Libraries
-            where !lib.IsLocal && !lib.Expectation.IsSatisfied(lib.LocalPath)
+            where !lib.IsLocal && NeedsDownload(lib.LocalPath, lib.Expectation)
             let primaryUrl = lib.Urls.FirstOrDefault()
                 ?? "https://libraries.minecraft.net/"
                 + Path
@@ -142,7 +150,7 @@ public sealed class GameFileProvisioner(
 
             ..
             from asset in assetObjects
-            where !asset.Expectation.IsSatisfied(asset.LocalPath)
+            where NeedsDownload(asset.LocalPath, asset.Expectation)
             select new DownloadRequest(
                 asset.LocalPath,
                 DownloadSourceOrder.Assets(asset.Url, preferOfficial),
@@ -155,6 +163,7 @@ public sealed class GameFileProvisioner(
             {
                 { HasLabyMod: true } => await _CreateLabyModRequestsAsync(
                         instance,
+                        skipVerification,
                         cancellationToken)
                     .ConfigureAwait(false),
                 _ => []
@@ -187,7 +196,14 @@ public sealed class GameFileProvisioner(
         progress?.Report(1d);
         foreach (var error in errors)
             LogWrapper.Warn("Launch", error);
-        return new GameFileProvisionResult(downloaded, errors.Count, errors.ToArray());
+        return new GameFileProvisionResult(downloaded, errors.Count, [.. errors]);
+
+        bool NeedsDownload(string path, FileExpectation expectation)
+        {
+            return skipVerification
+                ? !File.Exists(path)
+                : !expectation.IsSatisfied(path);
+        }
     }
 
     private async Task<IReadOnlyList<DownloadRequest>> _CreateExtraRequestsAsync(
@@ -283,6 +299,7 @@ public sealed class GameFileProvisioner(
 
     private static async Task<IReadOnlyList<DownloadRequest>> _CreateLabyModRequestsAsync(
         MinecraftInstance instance,
+        bool skipVerification,
         CancellationToken cancellationToken)
     {
         if (instance.Json["labymod_data"]?["channelType"]?.ToString() is not
@@ -309,7 +326,7 @@ public sealed class GameFileProvisioner(
                 let sha1 = pair.Value?.ToString()
                 where sha1 is { Length: > 0 }
                 let localPath = GetLabyModAssetPath(assetsDir, pair.Key)
-                where localPath is not null
+                where localPath is not null && (!skipVerification || !File.Exists(localPath))
                 select new DownloadRequest(
                     localPath,
                     [
