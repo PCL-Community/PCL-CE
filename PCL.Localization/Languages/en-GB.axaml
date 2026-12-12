@@ -3345,15 +3345,21 @@
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Launcher update - missing runtime</sys:String>
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">Unable to retrieve latest version information. Please check your network connection.</sys:String>
     <sys:String x:Key="Setup.Update.Install">Download and install</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Update through Flatpak/software centre</sys:String>
     <sys:String x:Key="Setup.Update.OpenDownload">Open download page</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">Launcher Announcement</sys:String>
+    <sys:String x:Key="Setup.Update.AppTranslocated.Message">PCL CE is currently running from a temporary read-only location (App Translocation) and cannot apply in-app updates.&#xA;Please move PCL CE.app to your Applications folder (/Applications), relaunch it, and try updating again.</sys:String>
+    <sys:String x:Key="Setup.Update.AppTranslocated.Title">In-app update unavailable</sys:String>
     <sys:String x:Key="Setup.Update.Latest">Already up to date</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">Get CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan (mirrorchyan.com) is a paid third-party application distribution platform that provides high-speed download sources in China.&#xA;This is an optional service. Leaving the CDK blank does not affect normal use or updates.&#xA;If you have a MirrorChyan CDK, you can provide it to PCL CE, and the launcher will prioritise its high-speed download source for software updates. This can also help reduce pressure on the community update server...</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 is the first major update of PCL CE. It brings a refreshing new design, uses the latest development technologies, completely rebuilds the core experience, and adds support for macOS, Linux, and other platforms.</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Title">Other update options - upgrade to AquaCL</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager">Update via package manager</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager.Message">A new version ({0}) is available. Because PCL CE is installed as a system package ({1}), please upgrade using your system package manager or download the new package from the Releases page.</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager.Title">Update via package manager</sys:String>
+    <sys:String x:Key="Setup.Update.Paused">Updates for this channel are paused</sys:String>
+    <sys:String x:Key="Setup.Update.PausedWithReason">Updates for this channel are paused: {0}</sys:String>
     <sys:String x:Key="Setup.Update.RestartInstall">Restart to install</sys:String>
+    <sys:String x:Key="Setup.Update.Unsupported">In-app updates are not supported for this installation</sys:String>
+    <sys:String x:Key="Setup.Update.Verifying">Verifying update...</sys:String>
 
     <!-- Setup.Update.Auto -->
 
@@ -3454,6 +3460,9 @@
     <sys:String x:Key="Tools.GameLink.Error.ServerExit">An error occurred whilst exiting the server!</sys:String>
     <sys:String x:Key="Tools.GameLink.Error.ServerMessage">A lobby server error occurred.&#xA;&#xA;Original error:&#xA;{0}</sys:String>
     <sys:String x:Key="Tools.GameLink.Error.UpdateRequired">Please update to the latest PCL CE to use lobby features.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Some lobby services are currently degraded; connections may be unstable.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">The lobby service is currently under maintenance. Please try again later.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">The lobby service is temporarily unavailable. Please try again later.</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.Disabled">Lobby feature disabled!</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.NotAccepted">You haven't accepted the lobby terms yet</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.RevokeConfirm">Are you sure you want to revoke the lobby agreement authorisation?</sys:String>

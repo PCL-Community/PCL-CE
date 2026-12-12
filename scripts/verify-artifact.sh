@@ -32,9 +32,10 @@ case "$RID" in
     if [ -n "$(find "$DIR" -maxdepth 1 \( -name '*.so' -o -name '*.dylib' \) -print -quit)" ]; then
       fail "Linux/macOS native files found in Windows artifact"
     fi
-    for name in "${win_native[@]}"; do
-      [ -e "$DIR/$name" ] || fail "missing Windows native library: $name"
-    done
+    [ -f "$DIR/PCL.Launcher.exe" ] || fail "missing Windows single-file executable: PCL.Launcher.exe"
+    if [ -n "$(find "$DIR" -maxdepth 1 -name '*.dll' -print -quit)" ]; then
+      fail "unexpected loose DLL files found in Windows single-file artifact"
+    fi
     ;;
   osx-*)
     if [ -n "$(find "$DIR" -maxdepth 1 -name '*.so' -print -quit)" ]; then

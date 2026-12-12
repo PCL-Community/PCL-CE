@@ -49,7 +49,7 @@ public static class Paths
         var dataOverride = Environment.GetEnvironmentVariable("PCL_DATA_DIR");
         if (!string.IsNullOrWhiteSpace(dataOverride))
             Data = Path.GetFullPath(ExpandUserPath(dataOverride));
-        else if (!string.IsNullOrWhiteSpace(PackageKind) || !_CanWriteDirectory(DefaultDirectory))
+        else if (IsSystemInstalledPackage(PackageKind) || !_CanWriteDirectory(DefaultDirectory))
             Data = isLinux
                 ? Path.Combine(XdgPaths.DataHome, appName)
                 : Path.Combine(
@@ -80,7 +80,7 @@ public static class Paths
     /// <summary>The default directory used for relative path combining.</summary>
     public static string DefaultDirectory => Basics.ExecutableDirectory;
 
-    /// <summary>当前安装形态，例如 <c>deb</c>、<c>rpm</c>、<c>appimage</c>、<c>macos-app</c>。 便携构建为空。</summary>
+    /// <summary>当前安装形态，例如 <c>deb</c>、<c>rpm</c>、<c>tar-gz</c>、<c>macos-app</c>。便携构建为空。</summary>
     public static string? PackageKind { get; }
 
     /// <summary>Per-instance data directory.</summary>
@@ -141,6 +141,18 @@ public static class Paths
         };
     }
 
+    /// <summary>判断当前打包形态是否属于系统级安装（需将数据重定向到用户目录而非程序目录）。</summary>
+    public static bool IsSystemInstalledPackage(string? packageKind)
+    {
+        return !string.IsNullOrWhiteSpace(packageKind)
+            && packageKind.Trim().ToLowerInvariant() is
+                "deb"
+                or "rpm"
+                or "macos-app"
+                or "macos-dmg"
+                or "macos-zip";
+    }
+
     private static bool _CanWriteDirectory(string directory)
     {
         return Directories.CanWrite(directory);
@@ -171,8 +183,6 @@ public static class Paths
             // 打包标记不可读时按便携构建处理。
         }
 
-        return string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPIMAGE"))
-            ? null
-            : "appimage";
+        return null;
     }
 }

@@ -3345,15 +3345,21 @@
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">啟動器更新 - 缺少執行環境</sys:String>
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">無法取得最新版本資訊，請檢查網路連線</sys:String>
     <sys:String x:Key="Setup.Update.Install">下載並安裝</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">請透過 Flatpak 或軟體中心更新</sys:String>
     <sys:String x:Key="Setup.Update.OpenDownload">開啟下載頁</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">啟動器公告</sys:String>
+    <sys:String x:Key="Setup.Update.AppTranslocated.Message">目前 PCL CE 正從暫時唯讀目錄（App Translocation）執行，無法直接套用應用程式內更新。&#xA;請先將 PCL CE.app 移動至「應用程式（/Applications）」目錄後重新啟動，再嘗試更新。</sys:String>
+    <sys:String x:Key="Setup.Update.AppTranslocated.Title">無法套用應用程式內更新</sys:String>
     <sys:String x:Key="Setup.Update.Latest">已是最新版本</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">取得 CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">Mirror 醬 CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">Mirror 醬 (mirrorchyan.com) 是一個付費的第三方應用分發平台，用於提供有償高速下載源。&#xA;這是一項可選服務，不填入 CDK 不影響正常使用與更新。&#xA;如果你有 Mirror 醬的 CDK，可以提供給 PCL CE，啟動器會優先使用他們的高速下載源下載軟體更新，也能紓解社群公益更新伺服器的一些壓力……</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 是 PCL CE 的第一個主要更新，帶來了讓人眼睛一亮的新設計，使用了最新開發技術，完全重構了基礎體驗，並更支援 macOS、Linux 等其他平台。</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Title">其他更新選項 - 升級到 AquaCL</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager">透過套件管理員更新</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager.Message">偵測到新版本 {0}。目前的安裝類型為系統套件（{1}），請使用系統套件管理員或前往發佈頁下載新安裝包完成升級。</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager.Title">透過套件管理員更新</sys:String>
+    <sys:String x:Key="Setup.Update.Paused">目前通道更新已暫停</sys:String>
+    <sys:String x:Key="Setup.Update.PausedWithReason">目前通道更新已暫停：{0}</sys:String>
     <sys:String x:Key="Setup.Update.RestartInstall">重啟安裝</sys:String>
+    <sys:String x:Key="Setup.Update.Unsupported">目前發佈方式不支援應用程式內更新</sys:String>
+    <sys:String x:Key="Setup.Update.Verifying">正在驗證更新...</sys:String>
 
     <!-- Setup.Update.Auto -->
 
@@ -3454,6 +3460,9 @@
     <sys:String x:Key="Tools.GameLink.Error.ServerExit">在伺服器退出時發生了錯誤！</sys:String>
     <sys:String x:Key="Tools.GameLink.Error.ServerMessage">與大廳伺服器的連線出現錯誤。&#xA;&#xA;原始錯誤資訊：&#xA;{0}</sys:String>
     <sys:String x:Key="Tools.GameLink.Error.UpdateRequired">請更新到最新版 PCL CE 以使用大廳</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">聯機大廳部分服務目前處於降級狀態，連線可能不穩定。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">聯機大廳正在維護中，請稍後再試。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">聯機大廳服務暫時無法使用，請稍後再試。</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.Disabled">連線功能已停用！</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.NotAccepted">你尚未同意連線大廳說明與條款</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.RevokeConfirm">你確認要復原連線協議授權嗎？</sys:String>

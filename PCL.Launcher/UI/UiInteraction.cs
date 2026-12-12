@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
@@ -11,6 +12,7 @@ using PCL.Core.Minecraft.Watcher;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Core.Updates;
 using PCL.Navigation;
 using PCL.Views.Pages.Launch;
 using PCL.Views.Pages.Log;
@@ -372,7 +374,7 @@ public sealed class UserInteractionBridge : IUserInteraction
     }
 }
 
-/// <summary>更新流程的通知桥接：更新页导航、重启按钮、下载按钮与设置页按钮都接到真实界面。</summary>
+/// <summary>更新流程的通知桥接：更新页导航、重启按钮、下载按钮、公告弹窗与设置页按钮都接到真实界面。</summary>
 public sealed class UpdateUiBridge : IUpdateUi
 {
     public int ShowMessageBox(
@@ -398,14 +400,66 @@ public sealed class UpdateUiBridge : IUpdateUi
             button3Action);
     }
 
-    public void ShowHint(string text, NotificationType type = NotificationType.Info)
+    public async Task ShowAnnouncementDialogAsync(ApiV3AnnouncementItem announcement)
     {
+        ArgumentNullException.ThrowIfNull(announcement);
+
+        var buttons = new List<DialogButton>
+        {
+            DialogButton.Create(Lang.Text("Common.Action.Confirm"))
+        };
+
+        if (announcement.Actions is { Count: > 0 })
+            foreach (var action in announcement.Actions)
+            {
+                if (buttons.Count >= 3)
+                    break;
+                if (string.IsNullOrWhiteSpace(action.Label))
+                    continue;
+                if (!AnnouncementManager.IsSafeActionUrl(action.Url))
+                    continue;
+
+                var capturedUrl = action.Url.Trim();
+                buttons.Add(
+                    DialogButton.Create(
+                        action.Label.Trim(),
+                        () => UiInteraction.OpenWebsite(capturedUrl)));
+            }
+
+        var isWarn = announcement.Pinned;
+
+        var markdown = string.IsNullOrWhiteSpace(announcement.BodyMarkdown)
+            ? announcement.Title
+            : announcement.BodyMarkdown;
+
+        await DialogService
+            .Instance.ShowAsync(
+                new MarkdownDialogRequest
+                {
+                    Title = string.IsNullOrWhiteSpace(announcement.Title)
+                        ? Lang.Text("Setup.Update.Announcement.Title")
+                        : announcement.Title,
+                    Content = markdown,
+                    Buttons = DialogButtons.From(buttons.ToArray()),
+                    IsWarn = isWarn
+                })
+            .ConfigureAwait(false);
+    }
+
+    public void ShowHint(string text, UpdateHintSeverity severity = UpdateHintSeverity.Info)
+    {
+        var type = severity switch
+        {
+            UpdateHintSeverity.Success => NotificationType.Success,
+            UpdateHintSeverity.Error => NotificationType.Error,
+            _ => NotificationType.Info
+        };
         UiInteraction.Hint(text, type);
     }
 
     public void NavigateSetupUpdate()
     {
-        PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate);
+        UiInteraction.RunOnUi(() => PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate));
     }
 
     public void ShowUpdateRestartButton(string tooltipKey, params object?[] args)
@@ -436,34 +490,16 @@ public sealed class UpdateUiBridge : IUpdateUi
 
     public void ExitApplication(bool restart)
     {
-        if (restart)
+        UiInteraction.RunOnUi(() =>
         {
-            UiInteraction.Restart();
-            return;
-        }
+            if (restart)
+            {
+                UiInteraction.Restart();
+                return;
+            }
 
-        UiInteraction.Shutdown();
-    }
-}
-
-/// <summary>公告按钮动作桥接：把公告里的命令交给自定义事件分发。</summary>
-public sealed class AnnouncementActionsBridge : IAnnouncementActionHandler
-{
-    public void Execute(string command, string? parameter)
-    {
-        if (!EventTypeMapper.TryParse(command, out var eventType))
-        {
-            LogWrapper.Warn("UI", $"公告动作命令无法识别：{command}");
-            return;
-        }
-
-        if (EventTypeMapper.IsUnsupportedType(command))
-        {
-            LogWrapper.Warn("UI", $"公告动作命令在当前版本不支持：{command}");
-            return;
-        }
-
-        CustomEvent.Raise(eventType, parameter ?? "");
+            UiInteraction.Shutdown();
+        });
     }
 }
 

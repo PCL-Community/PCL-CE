@@ -13,6 +13,7 @@ using PCL.Core.Platform;
 using PCL.Core.UI.Background;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Game;
+using PCL.Core.Updates;
 using PCL.Core.Utils.OS;
 using PCL.Navigation;
 using PCL.UI;
@@ -241,7 +242,7 @@ public sealed class StartupEffects(
         try
         {
             GameDownload.dlClientListMojangLoader.Start(1);
-            UpdateManager.serverLoader.Start(1);
+            UpdateManager.StartBackgroundChecks();
             States.System.StartupCount += 1;
         }
         catch (Exception ex)
@@ -298,7 +299,7 @@ public sealed class StartupEffects(
                         Lang.Text("Main.SpecialVersion.OpenDownloadPageAndExit"),
                         () =>
                         {
-                            OpenWebsite("https://github.com/PCL-Community/PCL2-CE/releases/latest");
+                            OpenWebsite("https://github.com/PCL-Community/PCL-CE/releases/latest");
                             UiInteraction.Shutdown();
                         })),
                 IsWarn = true
