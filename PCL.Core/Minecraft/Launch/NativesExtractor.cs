@@ -37,44 +37,43 @@ public sealed class NativesExtractor
         Action<string>? log = null)
     {
         var target = GetNativesDirectory(instance);
+        var javaTarget = Path.Combine(target, "java");
         Directory.CreateDirectory(target);
+        Directory.CreateDirectory(javaTarget);
+        Directory.CreateDirectory(Path.Combine(target, "jna"));
+        Directory.CreateDirectory(Path.Combine(target, "lwjgl"));
+        Directory.CreateDirectory(Path.Combine(target, "netty"));
         var allowed = ApplicationRuntime.Current.Platform.Capabilities.NativeLibraryExtensions;
         var extracted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var library in libraries.Where(library => library.IsNative))
-            _ExtractArchive(library, target, allowed, extracted, log);
+            _ExtractArchive(library, target, javaTarget, allowed, extracted, log);
 
         _Cleanup(target, extracted, log);
+        _Cleanup(javaTarget, extracted, log);
     }
 
     private static void _ExtractArchive(
         LibraryPlan library,
         string target,
+        string javaTarget,
         IReadOnlyList<string> allowedExtensions,
         HashSet<string> extracted,
         Action<string>? log)
     {
         try
         {
-            using var stream = new FileStream(
-                library.LocalPath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read);
+            using var stream = File.OpenRead(library.LocalPath);
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+
             foreach (var entry in archive.Entries)
             {
-                if (entry.FullName.EndsWith('/'))
+                var fullName = entry.FullName.AsSpan();
+                if (fullName is [.., '/']
+                    || !IsAllowedExtension(Path.GetExtension(fullName), allowedExtensions))
                     continue;
 
-                var extension = Path.GetExtension(entry.FullName);
-                if (!allowedExtensions.Contains(
-                        extension,
-                        StringComparer.OrdinalIgnoreCase))
-                    continue;
-
-                var fileName = Path.GetFileName(entry.FullName);
-                if (string.IsNullOrEmpty(fileName))
+                if (Path.GetFileName(entry.FullName) is not { Length: > 0 } fileName)
                     continue;
 
                 var path = Path.GetFullPath(Path.Combine(target, fileName));
@@ -84,24 +83,35 @@ public sealed class NativesExtractor
                     continue;
                 }
 
+                var javaPath = Path.Combine(javaTarget, fileName);
                 extracted.Add(path);
-                var info = new FileInfo(path);
-                if (info.Exists && info.Length == entry.Length)
-                    continue;
+                extracted.Add(javaPath);
 
                 try
                 {
-                    if (info.Exists) File.Delete(path);
+                    if (new FileInfo(path) is var info
+                        && (!info.Exists || info.Length != entry.Length))
+                    {
+                        if (info.Exists)
+                            File.Delete(path);
+
+                        using var source = entry.Open();
+                        Files.WriteAllStream(path, source);
+                        log?.Invoke($"已解压 Natives：{path}");
+                    }
+
+                    if (new FileInfo(javaPath) is not { Exists: true, Length: var javaLen }
+                        || javaLen != entry.Length)
+                    {
+                        Directory.CreateDirectory(javaTarget);
+                        File.Copy(path, javaPath, true);
+                        log?.Invoke($"已复制 Natives 到 java 目录：{javaPath}");
+                    }
                 }
                 catch (UnauthorizedAccessException ex)
                 {
-                    log?.Invoke($"删除旧 Natives 文件失败，跳过：{path}（{ex.Message}）");
-                    continue;
+                    log?.Invoke($"写入 Natives 文件失败，跳过：{path}（{ex.Message}）");
                 }
-
-                using var source = entry.Open();
-                Files.WriteAllStream(path, source);
-                log?.Invoke($"已解压 Natives：{path}");
             }
         }
         catch (InvalidDataException ex)
@@ -117,6 +127,17 @@ public sealed class NativesExtractor
             }
 
             throw new InvalidDataException($"Natives 文件损坏：{library.LocalPath}", ex);
+        }
+
+        return;
+
+        static bool IsAllowedExtension(ReadOnlySpan<char> extension, IReadOnlyList<string> allowed)
+        {
+            foreach (var t in allowed)
+                if (extension.Equals(t, StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+            return false;
         }
     }
 
