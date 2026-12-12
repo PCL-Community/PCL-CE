@@ -16,6 +16,19 @@ public sealed class GameFileProvisionerTest
     public TestContext TestContext { get; set; }
 
     [TestMethod]
+    public void LegacyIndexUsesDistinctSourcesInPreferredOrder()
+    {
+        const string official =
+            "https://launchermeta.mojang.com/mc-staging/assets/legacy/id/legacy.json";
+        const string mirror =
+            "https://bmclapi2.bangbang93.com/mc-staging/assets/legacy/id/legacy.json";
+        Assert.AreSequenceEqual([official, mirror], [.. DownloadSourceOrder.Client(official)]);
+        Assert.AreSequenceEqual(
+            [mirror, official],
+            [.. DownloadSourceOrder.Client(official, false)]);
+    }
+
+    [TestMethod]
     public async Task DownloadsPlannedClientJar()
     {
         var root = Path.Combine(Path.GetTempPath(), $"pcl-provision-{Guid.NewGuid():N}");
@@ -86,7 +99,10 @@ public sealed class GameFileProvisionerTest
         const string hash = "0123456789012345678901234567890123456789";
         var assetPath = Path.Combine(assetsRoot, "objects", hash[..2], hash);
         Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
-        File.WriteAllText(indexPath, "{}");
+        await File.WriteAllTextAsync(
+            indexPath,
+            """{"objects":{"old":{}}}""",
+            TestContext.CancellationToken);
         try
         {
             var plan = new GameFilePlan(

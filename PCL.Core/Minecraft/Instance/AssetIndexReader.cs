@@ -63,10 +63,34 @@ public sealed class AssetIndexReader
             url,
             new FileExpectation(size, sha1, IsJson: true)
             {
-                RequiredObjectProperty = "objects"
+                ValidateJson = ValidateIndex
             },
             false,
             false);
+    }
+
+    internal static void ValidateIndex(JsonNode? root)
+    {
+        foreach (var (path, node) in _GetObjects(root))
+            _ReadEntry(path, node);
+    }
+
+    private static JsonObject _GetObjects(JsonNode? root)
+    {
+        return root is JsonObject index && index["objects"] is JsonObject objects
+            ? objects
+            : throw new InvalidDataException("资源索引缺少 objects 对象");
+    }
+
+    private static (string Hash, long Size) _ReadEntry(string path, JsonNode? node)
+    {
+        return node is not JsonObject entry
+            || entry["hash"] is not JsonValue value
+            || !value.TryGetValue<string>(out var hash)
+            || hash is not { Length: 40 }
+            || hash.AsSpan().ContainsAnyExcept("0123456789abcdefABCDEF")
+                ? throw new InvalidDataException($"资源 {path} 缺少有效的 SHA-1 哈希")
+                : (hash.ToLowerInvariant(), _Long(entry["size"]));
     }
 
     public static IReadOnlyList<AssetObjectPlan> ReadObjects(
@@ -77,8 +101,7 @@ public sealed class AssetIndexReader
         try
         {
             var root = JsonCompat.ParseNode(Files.ReadAllTextOrEmpty(indexPlan.LocalPath));
-            if (root["objects"] is not JsonObject objects)
-                throw new InvalidDataException("资源索引缺少 objects 对象");
+            var objects = _GetObjects(root);
 
             var virtualAssets = root["virtual"]?.GetValue<bool>() == true;
             var mapToResources = root["map_to_resources"]?.GetValue<bool>() == true;
@@ -86,14 +109,7 @@ public sealed class AssetIndexReader
 
             foreach (var (sourcePath, node) in objects)
             {
-                if (node is not JsonObject obj)
-                    continue;
-
-                var hash = obj["hash"]?.ToString();
-                if (string.IsNullOrWhiteSpace(hash))
-                    continue;
-
-                var size = _Long(obj["size"]);
+                var (hash, size) = _ReadEntry(sourcePath, node);
                 string localPath;
                 if (mapToResources)
                     localPath = Path.Combine(

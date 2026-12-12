@@ -62,7 +62,7 @@ public sealed class GameFileProvisioner(
             var expectation = assetIndex.Expectation with
             {
                 IsJson = true,
-                RequiredObjectProperty = "objects"
+                ValidateJson = AssetIndexReader.ValidateIndex
             };
             if (!expectation.IsSatisfied(assetIndex.LocalPath))
             {
@@ -414,6 +414,7 @@ public static class DownloadSourceOrder
                 url
                     .Replace("piston-data.mojang.com", "bmclapi2.bangbang93.com")
                     .Replace("piston-meta.mojang.com", "bmclapi2.bangbang93.com")
+                    .Replace("launchermeta.mojang.com", "bmclapi2.bangbang93.com")
             ],
             preferOfficial);
     }

@@ -12,7 +12,7 @@ public sealed record FileExpectation(
     bool CanUseExistsFile = true,
     bool IsJson = false)
 {
-    public string? RequiredObjectProperty { get; init; }
+    internal Action<JsonNode?>? ValidateJson { get; init; }
 
     public string? Check(string path)
     {
@@ -49,9 +49,7 @@ public sealed record FileExpectation(
                     try
                     {
                         var root = JsonNode.Parse(text);
-                        if (RequiredObjectProperty != null
-                            && root?[RequiredObjectProperty] is not JsonObject)
-                            errors.Add($"JSON 缺少对象字段 {RequiredObjectProperty}");
+                        ValidateJson?.Invoke(root);
                     }
                     catch (Exception ex)
                     {

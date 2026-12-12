@@ -53,7 +53,7 @@ public sealed class AssetIndexReaderTest
               "virtual": true,
               "objects": {
                 "minecraft/sounds/test.ogg": {
-                  "hash": "abcdef0123456789",
+                  "hash": "abcdef0123456789abcdef0123456789abcdef01",
                   "size": 3
                 }
               }
@@ -74,9 +74,11 @@ public sealed class AssetIndexReaderTest
         Assert.AreEqual(
             Path.Combine(_root, "assets", "virtual", "legacy", "minecraft", "sounds", "test.ogg"),
             asset.LocalPath);
-        Assert.AreEqual("https://resources.download.minecraft.net/ab/abcdef0123456789", asset.Url);
+        Assert.AreEqual(
+            "https://resources.download.minecraft.net/ab/abcdef0123456789abcdef0123456789abcdef01",
+            asset.Url);
         Assert.AreEqual(3L, asset.Expectation.ActualSize);
-        Assert.AreEqual("abcdef0123456789", asset.Expectation.Hash);
+        Assert.AreEqual("abcdef0123456789abcdef0123456789abcdef01", asset.Expectation.Hash);
     }
 
     [TestMethod]
@@ -106,6 +108,13 @@ public sealed class AssetIndexReaderTest
     [DataRow("{ not json")]
     [DataRow("{}")]
     [DataRow("{\"objects\":[]}")]
+    [DataRow("""{"objects":{"bad":null}}""")]
+    [DataRow("""{"objects":{"bad":{}}}""")]
+    [DataRow("""{"objects":{"bad":{"hash":" "}}}""")]
+    [DataRow("""{"objects":{"bad":{"hash":"ab"}}}""")]
+    [DataRow("""{"objects":{"bad":{"hash":"gggggggggggggggggggggggggggggggggggggggg"}}}""")]
+    [DataRow("{你知道的，我从未诋毁过 GPT-6.3 Astra，也从未在互联网上嘲讽过 OpenAI。")]
+    [DataRow("Sam Altman 是我的兄弟，我们很早就认识了，我从来没有说过 GPT 模型掺过他的骨灰。}}")]
     public void ThrowsOnCorruptAssetIndex(string content)
     {
         var indexPath = Path.Combine(_root, "assets", "indexes", "17.json");
@@ -134,6 +143,8 @@ public sealed class AssetIndexReaderTest
         var index = AssetIndexReader.ReadIndexPlan(instance);
         Directory.CreateDirectory(Path.GetDirectoryName(index.LocalPath)!);
         File.WriteAllText(index.LocalPath, "{}");
+        Assert.IsFalse(GameDownload.McClientFilesAvailableLocally(instance, true));
+        File.WriteAllText(index.LocalPath, """{"objects":{"bad":{}}}""");
         Assert.IsFalse(GameDownload.McClientFilesAvailableLocally(instance, true));
         File.WriteAllText(index.LocalPath, """{"objects":{}}""");
         Assert.IsTrue(GameDownload.McClientFilesAvailableLocally(instance, true));

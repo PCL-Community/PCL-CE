@@ -62,7 +62,7 @@ public sealed class ConfigLaunchSettings : ILaunchSettings
         GlobalInitialMemorySize = Config.Launch.CustomInitialMemorySize;
         LoginRequirement = Config.InstanceAuth.LoginRequirementSolution[directory];
         AuthServerAddress = Config.InstanceAuth.AuthServerAddress[directory];
-        PreferOfficialSource = Config.Download.FileSource != 0;
+        PreferOfficialSource = GameDownload.DlSourcePreferMojang;
         SuppressNonAsciiPathWarning = States.Hint.NonAsciiGamePath;
     }
 
