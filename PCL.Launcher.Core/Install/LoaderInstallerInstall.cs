@@ -475,7 +475,7 @@ internal static class LoaderInstallerInstall
                 ? new Version(17, 0, 0, 0)
                 : new Version(1, 8, 0, 60);
         var java = LoaderSpecialInstall.SelectJava(
-            task,
+            task.AbortedToken,
             minJava,
             true,
             new ConfigLaunchSettings());

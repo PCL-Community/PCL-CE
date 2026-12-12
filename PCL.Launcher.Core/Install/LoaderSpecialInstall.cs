@@ -2,12 +2,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using PCL.Core.App;
-using PCL.Core.Minecraft;
-using PCL.Core.Minecraft.Launch;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.IO.Net.Http;
+using PCL.Core.Minecraft;
 using PCL.Core.Minecraft.Java;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 using PCL.Core.Utils;
 using PCL.Network;
@@ -348,7 +348,7 @@ internal static class LoaderSpecialInstall
         bool useWrapper,
         ILaunchSettings settings)
     {
-        var java = SelectJava(task, javaVersion, true, settings);
+        var java = SelectJava(task.AbortedToken, javaVersion, true, settings);
         var args = new StringBuilder();
         if (useWrapper)
             args.Append(
@@ -657,7 +657,7 @@ internal static class LoaderSpecialInstall
     #region 公共
 
     internal static JavaEntry SelectJava(
-        Loading.LoaderBase task,
+        CancellationToken cancellationToken,
         Version javaVersion,
         bool enforceVersionRange,
         ILaunchSettings settings)
@@ -668,48 +668,53 @@ internal static class LoaderSpecialInstall
             new Version(999, 999, 999, 999));
         var selector = new JavaSelector(manager);
 
-        if (TrySelect() is { } existing)
-            return existing;
-
-        EnsureNotAborted();
-
-        if (LauncherUi.Interaction?.ShowConfirm(
-                Lang.Text("Minecraft.Download.Error.JavaVersionRequired"),
-                Lang.Text("Minecraft.Launch.Java.AutoDownload.Title"),
-                Lang.Text("Minecraft.Launch.Java.AutoDownload.Action"),
-                Lang.Text("Common.Action.Cancel")) is not true)
-            throw CreateCanceledException();
-
         try
         {
-            new JavaRuntimeInstaller()
-                .InstallAsync(JavaSelector.GetDownloadCode(requirement))
-                .GetAwaiter()
-                .GetResult();
-            manager.ScanJavaAsync(true).GetAwaiter().GetResult();
-            manager.CheckAllAvailability();
-        }
-        catch (Exception ex)
-        {
-            throw CreateCanceledException(ex);
-        }
+            if (TrySelect() is { } existing)
+                return existing;
 
-        EnsureNotAborted();
-        return TrySelect()
-            ?? throw CreateCanceledException();
+            cancellationToken.ThrowIfCancellationRequested();
+            if (LauncherUi.Interaction?.ShowConfirm(
+                    Lang.Text("Minecraft.Download.Error.JavaVersionRequired"),
+                    Lang.Text("Minecraft.Launch.Java.AutoDownload.Title"),
+                    Lang.Text("Minecraft.Launch.Java.AutoDownload.Action"),
+                    Lang.Text("Common.Action.Cancel")) is not true)
+                throw CreateCanceledException();
+
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                new JavaRuntimeInstaller()
+                    .InstallAsync(
+                        JavaSelector.GetDownloadCode(requirement),
+                        cancellationToken: cancellationToken)
+                    .GetAwaiter()
+                    .GetResult();
+                manager.ScanJavaAsync(true, cancellationToken).GetAwaiter().GetResult();
+                cancellationToken.ThrowIfCancellationRequested();
+                manager.CheckAllAvailability();
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw CreateCanceledException(ex);
+            }
+
+            return TrySelect() ?? throw CreateCanceledException();
+        }
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new CancelledException(ex);
+        }
 
         JavaEntry? TrySelect()
         {
-            return selector
-                .SelectAsync(null, requirement, settings, enforceVersionRange)
+            cancellationToken.ThrowIfCancellationRequested();
+            var java = selector
+                .SelectAsync(null, requirement, settings, enforceVersionRange, cancellationToken)
                 .GetAwaiter()
                 .GetResult();
-        }
-
-        void EnsureNotAborted()
-        {
-            if (task is { State: LoadState.Aborted })
-                throw new CancelledException();
+            cancellationToken.ThrowIfCancellationRequested();
+            return java;
         }
 
         static Exception CreateCanceledException(Exception? inner = null)

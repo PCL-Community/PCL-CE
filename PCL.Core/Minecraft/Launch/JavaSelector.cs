@@ -68,7 +68,7 @@ public sealed class JavaSelector(JavaManager? manager = null) : IJavaSelector
 
         javaManager.CheckAllAvailability();
         var candidates = await javaManager
-            .SelectSuitableJavaAsync(requirement.Min, requirement.Max)
+            .SelectSuitableJavaAsync(requirement.Min, requirement.Max, cancellationToken)
             .ConfigureAwait(false);
         if (requirement.CompatibleMajors is { Count: > 0 } majors)
             candidates =
@@ -80,9 +80,11 @@ public sealed class JavaSelector(JavaManager? manager = null) : IJavaSelector
         var result = candidates.FirstOrDefault();
         if (result is null)
         {
-            await javaManager.ScanJavaAsync().ConfigureAwait(false);
+            await javaManager
+                .ScanJavaAsync(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
             candidates = await javaManager
-                .SelectSuitableJavaAsync(requirement.Min, requirement.Max)
+                .SelectSuitableJavaAsync(requirement.Min, requirement.Max, cancellationToken)
                 .ConfigureAwait(false);
             if (requirement.CompatibleMajors is { Count: > 0 } majors2)
                 candidates =
