@@ -87,7 +87,7 @@ public sealed class AssetIndexReaderTest
             Path.Combine(instanceDir, "legacy.json"),
             // language=JSON
             """
-            { 
+            {
               "id": "legacy",
               "type": "release",
               "releaseTime": "2013-05-01T00:00:00+00:00"

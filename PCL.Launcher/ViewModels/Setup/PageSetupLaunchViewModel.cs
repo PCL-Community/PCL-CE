@@ -14,87 +14,16 @@ namespace PCL;
 /// <summary>设置页面中「启动」页的视图模型。</summary>
 public partial class PageSetupLaunchViewModel : ViewModelBase
 {
-    [ObservableProperty] private bool _checkAdvanceRunWaitVisible;
-
-    [ObservableProperty]
-    private int _customInitialMemorySize = Config.Launch.CustomInitialMemorySize;
-
-    [ObservableProperty] private int _customMemorySize = Config.Launch.CustomMemorySize;
-
-    [ObservableProperty] private bool _disableCrashAnalysis = Config.Launch.DisableCrashAnalysis;
-
-    [ObservableProperty]
-    private bool _disableJlwEnabled = SupportsJlw;
-
-    [ObservableProperty]
-    private bool _disableJlw = !SupportsJlw || Config.Launch.DisableJlw;
-
-    [ObservableProperty] private bool _disableLF = Config.Launch.DisableLF;
-
-    [ObservableProperty]
-    private bool _disableLwjglUnsafeAgent = Config.Launch.DisableLwjglUnsafeAgent;
-
-    [ObservableProperty] private string _gameArgsText = Config.Launch.GameArgs;
-
-    [ObservableProperty] private int _indieSolutionIndex = Math.Max(
-        0,
-        Config.Launch.IndieSolutionV2);
-
-    [ObservableProperty] private string _jvmArgsText = Config.Launch.JvmArgs;
-
-    [ObservableProperty] private bool _jvmResetVisible;
-
-    [ObservableProperty] private bool _lockMemory = Config.Launch.LockMemory;
-
-    [ObservableProperty] private int _memoryAllocationMode = Math.Clamp(
-        Config.Launch.MemoryAllocationMode,
-        0,
-        1);
-
-    [ObservableProperty] private int _msAuthTypeIndex = Math.Max(0, (int)Config.Launch.MsLoginMethod);
-
-    [ObservableProperty] private bool _noJavaw = Config.Launch.NoJavaw;
-
-    [ObservableProperty] private bool _preLaunchCommandWait = Config.Launch.PreLaunchCommandWait;
-
-    [ObservableProperty] private string _preLaunchText = Config.Launch.PreLaunchCommand;
-
-    [ObservableProperty] private int _preferredIpStackIndex = Math.Max(
-        0,
-        (int)Config.Launch.PreferredIpStack);
-
-    [ObservableProperty]
-    private int _priorityIndex = PriorityToIndex((int)Config.Launch.ProcessPriority);
-
-    [ObservableProperty] private bool _ramCustomEnabled;
-
     private double _ramGame = 2.5d;
     private double _ramGameActual = 2.5d;
     private double? _ramInitial;
 
-    [ObservableProperty] private bool _ramInitialCustomEnabled;
     private bool _ramLimited;
 
-    [ObservableProperty] private bool _ramTooHighVisible;
     private double _ramTotal = 7.9d;
     private double _ramUsed = 4.7d;
 
-    [ObservableProperty] private bool _ramWarnVisible;
-
     private bool _reloading;
-
-    private static bool SupportsJlw =>
-        ApplicationRuntime.Current.Platform.Java.SupportsJavaLaunchWrapper;
-
-    [ObservableProperty] private int _rendererIndex = Math.Max(0, Config.Launch.Renderer);
-
-    [ObservableProperty] private bool _setGpuPreference = Config.Launch.SetGpuPreference;
-
-    [ObservableProperty] private bool _showSwitchButton;
-
-    [ObservableProperty] private bool _showWindowSize;
-
-    [ObservableProperty] private string _typeInfoText = Config.Launch.TypeInfo;
 
     [ObservableProperty] private int _visibilityIndex = Math.Max(
         0,
@@ -110,6 +39,93 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
         (int)Config.Launch.GameWindowMode);
 
     [ObservableProperty] private string _windowWidthText = Config.Launch.GameWindowWidth.ToString();
+
+    [ObservableProperty] public partial bool CheckAdvanceRunWaitVisible { get; set; }
+
+    [ObservableProperty]
+    public partial int CustomInitialMemorySize { get; set; } =
+        Config.Launch.CustomInitialMemorySize;
+
+    [ObservableProperty]
+    public partial int CustomMemorySize { get; set; } = Config.Launch.CustomMemorySize;
+
+    [ObservableProperty]
+    public partial bool DisableCrashAnalysis { get; set; } = Config.Launch.DisableCrashAnalysis;
+
+    [ObservableProperty]
+    public partial bool DisableJlw { get; set; } = !SupportsJlw || Config.Launch.DisableJlw;
+
+    [ObservableProperty] public partial bool DisableJlwEnabled { get; set; } = SupportsJlw;
+
+    [ObservableProperty] public partial bool DisableLF { get; set; } = Config.Launch.DisableLF;
+
+    [ObservableProperty]
+    public partial bool DisableLwjglUnsafeAgent { get; set; } =
+        Config.Launch.DisableLwjglUnsafeAgent;
+
+    [ObservableProperty] public partial string GameArgsText { get; set; } = Config.Launch.GameArgs;
+
+    [ObservableProperty]
+    public partial int IndieSolutionIndex { get; set; } = Math.Max(
+        0,
+        Config.Launch.IndieSolutionV2);
+
+    [ObservableProperty] public partial string JvmArgsText { get; set; } = Config.Launch.JvmArgs;
+
+    [ObservableProperty] public partial bool JvmResetVisible { get; set; }
+
+    [ObservableProperty] public partial bool LockMemory { get; set; } = Config.Launch.LockMemory;
+
+    [ObservableProperty]
+    public partial int MemoryAllocationMode { get; set; } = Math.Clamp(
+        Config.Launch.MemoryAllocationMode,
+        0,
+        1);
+
+    [ObservableProperty]
+    public partial int MsAuthTypeIndex { get; set; } = Math.Max(
+        0,
+        (int)Config.Launch.MsLoginMethod);
+
+    [ObservableProperty] public partial bool NoJavaw { get; set; } = Config.Launch.NoJavaw;
+
+    [ObservableProperty]
+    public partial bool PreLaunchCommandWait { get; set; } = Config.Launch.PreLaunchCommandWait;
+
+    [ObservableProperty]
+    public partial string PreLaunchText { get; set; } = Config.Launch.PreLaunchCommand;
+
+    [ObservableProperty]
+    public partial int PreferredIpStackIndex { get; set; } = Math.Max(
+        0,
+        (int)Config.Launch.PreferredIpStack);
+
+    [ObservableProperty]
+    public partial int PriorityIndex { get; set; } =
+        PriorityToIndex((int)Config.Launch.ProcessPriority);
+
+    [ObservableProperty] public partial bool RamCustomEnabled { get; set; }
+
+    [ObservableProperty] public partial bool RamInitialCustomEnabled { get; set; }
+
+    [ObservableProperty] public partial bool RamTooHighVisible { get; set; }
+
+    [ObservableProperty] public partial bool RamWarnVisible { get; set; }
+
+    [ObservableProperty]
+    public partial int RendererIndex { get; set; } = Math.Max(0, Config.Launch.Renderer);
+
+    [ObservableProperty]
+    public partial bool SetGpuPreference { get; set; } = Config.Launch.SetGpuPreference;
+
+    [ObservableProperty] public partial bool ShowSwitchButton { get; set; }
+
+    [ObservableProperty] public partial bool ShowWindowSize { get; set; }
+
+    [ObservableProperty] public partial string TypeInfoText { get; set; } = Config.Launch.TypeInfo;
+
+    private static bool SupportsJlw =>
+        ApplicationRuntime.Current.Platform.Java.SupportsJavaLaunchWrapper;
 
     public string RamGameText
     {
@@ -228,7 +244,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
         try
         {
             var instance = InstanceList.McMinecraftInstanceSelected;
-            var ramGame = Math.Round(LaunchRequestFactory.GetRam(instance!), 5);
+            var ramGame = Math.Round(LaunchRequestFactory.GetRam(instance), 5);
             var phyRam = LauncherCommon.GetMemoryInfo();
             var ramTotal = Math.Round(phyRam.TotalBytes / 1024d / 1024d / 1024d, 1);
             var ramAvailable = Math.Round(phyRam.AvailableBytes / 1024d / 1024d / 1024d, 1);
@@ -244,7 +260,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
                 _ => (int)Math.Round(Math.Floor((ramTotal - 16d) / 2d) + 33d)
             };
 
-            var ramInitial = LaunchRequestFactory.GetInitialRam(instance!);
+            var ramInitial = LaunchRequestFactory.GetInitialRam(instance);
 
             _ramGame = ramGame;
             _ramGameActual = ramGameActual;

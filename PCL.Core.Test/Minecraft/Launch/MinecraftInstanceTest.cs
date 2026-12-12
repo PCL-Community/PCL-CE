@@ -237,6 +237,7 @@ public sealed class MinecraftInstanceTest
         Directory.CreateDirectory(parentDir);
         File.WriteAllText(
             Path.Combine(parentDir, "1.20.1.json"),
+            // language=JSON
             """
             {
               "id": "1.20.1",
@@ -251,12 +252,15 @@ public sealed class MinecraftInstanceTest
         Directory.CreateDirectory(childDir);
         File.WriteAllText(
             Path.Combine(childDir, "liteloader.json"),
+            // language=JSON
             """
             {
               "id": "1.20.1",
               "jar": "1.20.1",
               "libraries": [
-                { "name": "com.mumfrey:liteloader:1.20.1" }
+                {
+                  "name": "com.mumfrey:liteloader:1.20.1"
+                }
               ]
             }
             """);
@@ -267,5 +271,94 @@ public sealed class MinecraftInstanceTest
         Assert.AreEqual(
             "net.minecraft.client.main.Main",
             instance.Json["mainClass"]?.ToString());
+    }
+
+    [TestMethod]
+    public void ModernVersionKeepsDropAndPatch()
+    {
+        var dir = Path.Combine(_root, "versions", "26.3.2");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(
+            Path.Combine(dir, "26.3.2.json"),
+            // language=JSON
+            """
+            {
+              "id":"26.3.2",
+              "clientVersion":"26.3.2"
+            }
+            """);
+        var instance = new MinecraftInstance(dir, _root);
+        Assert.AreEqual(new Version(26, 3, 2), instance.Info.Vanilla);
+        Assert.AreEqual(263, instance.Info.Drop);
+    }
+
+    [TestMethod]
+    public void HmclPatchesKeepInstanceIdAndRepeatedOptions()
+    {
+        var path = Path.Combine(_root, "versions", "1.20.1", "1.20.1.json");
+        File.WriteAllText(
+            path,
+            // language=JSON
+            """
+            {
+              "id": "test",
+              "patches": [
+                {
+                  "id": "game",
+                  "arguments": {
+                    "game": [
+                      "--tweakClass",
+                      "a"
+                    ]
+                  }
+                },
+                {
+                  "id": "loader",
+                  "arguments": {
+                    "game": [
+                      "--tweakClass",
+                      "b"
+                    ]
+                  }
+                }
+              ]
+            }
+            """);
+        var json = MinecraftInstanceLoader.Load(path, _root, "test").Json;
+        Assert.AreEqual("test", json["id"]!.ToString());
+        Assert.AreEqual(4, json["arguments"]!["game"]!.AsArray().Count);
+    }
+
+    [TestMethod]
+    public void ExplicitJarSelectsTheReferencedInstance()
+    {
+        var dir = Path.Combine(_root, "versions", "1.20.1");
+        File.WriteAllText(
+            Path.Combine(dir, "1.20.1.json"),
+            // language=JSON
+            """
+            {
+              "id":"1.20.1",
+              "jar":"base"
+            }
+            """);
+        var parent = Directory.CreateDirectory(Path.Combine(_root, "versions", "base"));
+        File.WriteAllText(
+            Path.Combine(parent.FullName, "base.json"),
+            // language=JSON
+            """
+            {
+              "id": "base",
+              "downloads": {
+                "client": {
+                  "url": "https://example.invalid/base.jar"
+                }
+              }
+            }
+            """);
+        var plan = new GameFilePlanner(new MinecraftInstance(dir, _root)).CreateClientJarPlan();
+        Assert.IsNotNull(plan);
+        Assert.AreEqual(Path.Combine(parent.FullName, "base.jar"), plan.LocalPath);
+        Assert.AreEqual("https://example.invalid/base.jar", plan.Url);
     }
 }

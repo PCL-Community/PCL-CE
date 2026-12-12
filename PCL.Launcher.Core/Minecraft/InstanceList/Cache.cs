@@ -71,7 +71,12 @@ public static partial class InstanceList
             instanceInfo.HasCleanroom =
                 !string.IsNullOrEmpty(instanceInfo.Cleanroom);
             instanceInfo.HasOptiFine = !string.IsNullOrEmpty(instanceInfo.OptiFine);
-            instance.ApplyCachedInfo(instanceInfo);
+            instanceInfo.HasLabyMod = !string.IsNullOrEmpty(instanceInfo.LabyMod);
+            if (!DateTime.TryParse(
+                    instanceCfg.ReleaseTime[instance.Directory],
+                    out var releaseTime))
+                return null;
+            instance.ApplyCachedInfo(instanceInfo, releaseTime);
             hasCachedInfo = true;
         }
 

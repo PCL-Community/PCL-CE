@@ -94,9 +94,8 @@ public sealed class LibraryFilePlanner(
             if (plan is not null) result.Add(plan);
         }
 
-        result = _Deduplicate(result);
         _ApplyNativeOverrides(result);
-        return result;
+        return _Deduplicate(result);
     }
 
     private LibraryPlan? _CreateArtifactPlan(
@@ -119,6 +118,17 @@ public sealed class LibraryFilePlanner(
         var urls = new List<string>();
         if (rootUrl is not null) urls.Add(rootUrl);
         if (artifact?["url"]?.ToString() is { Length: > 0 } artifactUrl) urls.Add(artifactUrl);
+
+        if (!isLocal
+            && urls.Count == 0
+            && mavenId.StartsWith("optifine:OptiFine:", StringComparison.Ordinal))
+        {
+            var version = mavenId.Split(':')[2];
+            var prefix = version.Contains("_pre") ? "preview_" : "";
+            var file = Path.GetFileName(localPath).Replace("-", "_");
+            urls.Add(
+                $"https://bmclapi2.bangbang93.com/maven/com/optifine/{prefix}{version.Split('_')[0]}/{file}");
+        }
 
         return new LibraryPlan(
             mavenId,
@@ -265,7 +275,7 @@ public sealed class LibraryFilePlanner(
         var result = new Dictionary<string, LibraryPlan>(StringComparer.Ordinal);
         foreach (var plan in plans)
         {
-            var key = $"{plan.MavenId}|{plan.IsNative}";
+            var key = $"{plan.Name}|{_GetClassifier(plan.MavenId)}|{plan.IsNative}";
             if (!result.TryGetValue(key, out var existing)
                 || MinecraftVersionComparer.CompareVersionGe(plan.Version, existing.Version))
                 result[key] = plan;
@@ -292,9 +302,23 @@ public sealed class LibraryFilePlanner(
                     continue;
 
                 var replacementName = obj["name"]?.ToString();
-                if (string.IsNullOrEmpty(replacementName)) continue;
+                if (string.IsNullOrEmpty(replacementName))
+                    continue;
                 var parts = replacementName.Split(':');
-                if (parts.Length < 4) continue;
+                if (parts.Length < 4 && plan.IsNative)
+                {
+                    var file = Path.GetFileNameWithoutExtension(plan.LocalPath);
+                    var start = file.IndexOf("-natives-", StringComparison.Ordinal);
+                    if (start < 0
+                        || replacements[$"{plan.MavenId}:{file[(start + 1)..]}"] is not JsonObject
+                            native)
+                        continue;
+                    obj = native;
+                    replacementName = obj["name"]?.ToString();
+                    if (string.IsNullOrEmpty(replacementName))
+                        continue;
+                }
+
                 var localPath = MavenPathResolver.GetLibraryPath(librariesRoot, replacementName);
                 plans[i] = plan with
                 {
@@ -302,7 +326,10 @@ public sealed class LibraryFilePlanner(
                     LocalPath = localPath,
                     Urls =
                     [
-                        $"https://libraries.minecraft.net/{MavenPathResolver.GetRelativePath(replacementName).Replace(Path.DirectorySeparatorChar, '/')}"
+                        "https://libraries.minecraft.net/"
+                        + MavenPathResolver
+                            .GetRelativePath(replacementName)
+                            .Replace(Path.DirectorySeparatorChar, '/')
                     ],
                     Expectation = new FileExpectation(
                         long.TryParse(obj["size"]?.ToString(), out var size) ? size : -1L,

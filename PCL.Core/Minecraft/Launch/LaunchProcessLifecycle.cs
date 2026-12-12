@@ -152,6 +152,7 @@ public sealed class LaunchWatcherService(
         while (watcher is { State: GameSessionState.Loading } && !token.IsCancellationRequested)
             await Task.Delay(100, token).ConfigureAwait(false);
 
+        token.ThrowIfCancellationRequested();
         switch (watcher.State)
         {
             case GameSessionState.Crashed:

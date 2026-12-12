@@ -142,8 +142,8 @@ internal static partial class MinecraftVersionHelper
         if (_ModernVersionRegex().IsMatch(text))
             return new Version(
                 (int)Math.Round(Val(segments[0])),
-                0,
-                (int)Math.Round(Val(segments.Length >= 2 ? segments[1] : "0")));
+                (int)Math.Round(Val(segments[1])),
+                (int)Math.Round(Val(segments.Length >= 3 ? segments[2] : "0")));
 
         return new Version(9999, 0, 0);
     }

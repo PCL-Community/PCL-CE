@@ -94,8 +94,7 @@ public sealed class GameLaunchService(
                 }
                 finally
                 {
-                    if (ReferenceEquals(Current, session))
-                        Volatile.Write(ref _current, null);
+                    Interlocked.CompareExchange(ref _current, null, session);
                 }
             });
             return session;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -38,6 +39,8 @@ public sealed class GameFileProvisioner(
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (settings.DisableFileVerification) return new GameFileProvisionResult(0, 0, []);
         var preferOfficial = settings.PreferOfficialSource;
 
         if (plan.Libraries.FirstOrDefault(static lib =>
@@ -50,7 +53,7 @@ public sealed class GameFileProvisioner(
                 Path.GetFileName(transformerPath),
                 Path.GetDirectoryName(transformerPath));
 
-        var errors = new List<string>();
+        var errors = new ConcurrentQueue<string>();
         var downloaded = 0;
         var assetIndexRequest = plan.AssetIndex is { Url.Length: > 0 } assetIndex
             && !assetIndex.Expectation.IsSatisfied(assetIndex.LocalPath)
@@ -68,15 +71,24 @@ public sealed class GameFileProvisioner(
             if (indexResult.Success)
                 downloaded++;
             else
-                errors.Add(
+                errors.Enqueue(
                     indexResult.Error?.Message
                     ?? $"下载失败：{assetIndexRequest.LocalPath}");
         }
 
+        if (!errors.IsEmpty)
+            return new GameFileProvisionResult(
+                downloaded,
+                errors.Count,
+                [.. errors]);
+
         var assetObjects = plan switch
         {
-            { Assets: [_, ..] existing } => existing,
-            { AssetIndex: { } index } => AssetIndexReader.ReadObjects(instance, index),
+            { Assets: [_, ..] existing }
+                when assetIndexRequest is null
+                => existing,
+            { AssetIndex: { } index }
+                => AssetIndexReader.ReadObjects(instance, index),
             _ => []
         };
 
@@ -94,8 +106,14 @@ public sealed class GameFileProvisioner(
 
             ..
             from lib in plan.Libraries
-            where !lib.IsLocal && lib.Urls is [_, ..] && !lib.Expectation.IsSatisfied(lib.LocalPath)
-            let primaryUrl = lib.Urls[0]
+            where !lib.IsLocal && !lib.Expectation.IsSatisfied(lib.LocalPath)
+            let primaryUrl = lib.Urls.FirstOrDefault()
+                ?? "https://libraries.minecraft.net/"
+                + Path
+                    .GetRelativePath(
+                        instance.LibrariesDirectory,
+                        lib.LocalPath)
+                    .Replace(Path.DirectorySeparatorChar, '/')
             select new DownloadRequest(
                 lib.LocalPath,
                 [
@@ -108,7 +126,8 @@ public sealed class GameFileProvisioner(
 
             ..
             from asset in assetObjects
-            where !asset.Expectation.IsSatisfied(asset.LocalPath)
+            where new FileInfo(asset.LocalPath) is not { Exists: true, Length: > 0 } file
+                || (asset.Expectation.ActualSize > 0 && file.Length != asset.Expectation.ActualSize)
             select new DownloadRequest(
                 asset.LocalPath,
                 DownloadSourceOrder.Assets(asset.Url, preferOfficial),
@@ -127,36 +146,33 @@ public sealed class GameFileProvisioner(
             }
         ];
 
-        var total = requests.Count + (assetIndexRequest is null ? 0 : 1);
-        var completed = assetIndexRequest is null ? 0 : 1;
-
-        for (var i = 0; i < requests.Count; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var request = requests[i];
-
-            switch (
-                await _download
-                    .DownloadAsync(request, null, cancellationToken)
-                    .ConfigureAwait(false))
-            {
-                case { Success: true }:
-                    downloaded++;
-                    break;
-
-                case var failed:
-                    errors.Add(failed.Error?.Message ?? $"下载失败：{request.LocalPath}");
-                    break;
-            }
-
-            completed++;
-            progress?.Report(total == 0 ? 1d : (double)completed / total);
-        }
+        var unique = requests.DistinctBy(request => request.LocalPath).ToArray();
+        var completed = 0;
+        await Parallel
+            .ForEachAsync(
+                unique,
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = 8,
+                    CancellationToken = cancellationToken
+                },
+                async (request, token) =>
+                {
+                    var result = await _download
+                        .DownloadAsync(request, null, token)
+                        .ConfigureAwait(false);
+                    if (result.Success)
+                        Interlocked.Increment(ref downloaded);
+                    else
+                        errors.Enqueue(result.Error?.Message ?? $"下载失败：{request.LocalPath}");
+                    progress?.Report((double)Interlocked.Increment(ref completed) / unique.Length);
+                })
+            .ConfigureAwait(false);
 
         progress?.Report(1d);
         foreach (var error in errors)
             LogWrapper.Warn("Launch", error);
-        return new GameFileProvisionResult(downloaded, errors.Count, errors);
+        return new GameFileProvisionResult(downloaded, errors.Count, errors.ToArray());
     }
 
     private async Task<IReadOnlyList<DownloadRequest>> _CreateExtraRequestsAsync(

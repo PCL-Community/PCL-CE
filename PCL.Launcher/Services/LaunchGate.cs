@@ -1,4 +1,9 @@
+using Avalonia.Threading;
+using PCL.Core.App;
 using PCL.Core.Minecraft.Launch;
+using PCL.Core.Platform;
+using PCL.Core.UI.Hints;
+using PCL.UI;
 
 namespace PCL.Services;
 
@@ -9,24 +14,41 @@ public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
         LaunchRequest request,
         CancellationToken cancellationToken)
     {
-        var overrides = await Task
-            .Run(
-                () => LaunchPolicy.Run(request.Overrides),
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (overrides is null) return null;
+        if (await Task
+                .Run(() => LaunchPolicy.Run(request.Overrides), cancellationToken)
+                .ConfigureAwait(false)
+            is not { } overrides)
+            return null;
 
-        request = request with
-        {
-            Overrides = overrides
-        };
-        if (!RestrictedFeatures.IsRestricted) return request;
+        var usesPhysicalPixels = ApplicationRuntime.GetService<IMinecraftPlatformRules>()
+            ?.GameWindowUsesPhysicalPixels is true;
+
+        if (request.Settings.GameWindowMode is GameWindowSizeMode.Launcher || usesPhysicalPixels)
+            overrides = await Dispatcher.UIThread.InvokeAsync(() =>
+                UiInteraction.MainWindow is { } window
+                    ? overrides with
+                    {
+                        LauncherWindowWidth = overrides.LauncherWindowWidth ?? window.Bounds.Width,
+                        LauncherWindowHeight =
+                        overrides.LauncherWindowHeight ?? window.Bounds.Height,
+                        WindowScale = usesPhysicalPixels ? window.RenderScaling : 1d
+                    }
+                    : overrides);
+
+        if (!RestrictedFeatures.IsRestricted)
+            return request with
+            {
+                Overrides = overrides
+            };
 
         var instance = new MinecraftInstance(
             request.InstanceDirectory,
             request.GameDirectory,
             request.Isolation);
-        if (!GameDownload.McClientFilesAvailableLocally(instance))
+
+        if (!GameDownload.McClientFilesAvailableLocally(
+                instance,
+                request.Settings.DisableFileVerification))
         {
             RestrictedFeatures.Check("minecraft-launch-missing-files");
             return null;
@@ -44,8 +66,20 @@ public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
     public void OnStarted(LaunchSession session)
     {
         pageHost.ShowLaunching();
+        _ = _ObserveCompletionAsync(session);
         pageHost.ClearLaunchLog();
         session.Log += (_, args) => pageHost.AppendLaunchLog(
             $"\r\n[{DateTime.Now:HH:mm:ss}] {args.Message}");
+    }
+
+    private async Task _ObserveCompletionAsync(LaunchSession session)
+    {
+        var result = await session.Completion.ConfigureAwait(false);
+        if (GameLaunchService.Resolve().Current is { } current && current != session)
+            return;
+
+        pageHost.ShowLogin();
+        if (result is { Success: false, Cancelled: false, Error: { } error })
+            Dispatcher.UIThread.Post(() => HintService.Show(Hints.Error(error.Message)));
     }
 }

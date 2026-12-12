@@ -6,7 +6,7 @@ namespace PCL.Services;
 /// <summary>把实例模型转换为核心启动请求。</summary>
 public static class LaunchRequestFactory
 {
-    public static double GetRam(MinecraftInstance instance)
+    public static double GetRam(MinecraftInstance? instance)
     {
         return MemoryAllocator.GetRam(
             instance,
@@ -14,7 +14,7 @@ public static class LaunchRequestFactory
             new ConfigLaunchSettings(instance));
     }
 
-    public static double? GetInitialRam(MinecraftInstance instance)
+    public static double? GetInitialRam(MinecraftInstance? instance)
     {
         return MemoryAllocator.GetInitialRam(
             instance,

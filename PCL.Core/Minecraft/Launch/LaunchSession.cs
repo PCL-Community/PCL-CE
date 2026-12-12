@@ -28,13 +28,6 @@ public sealed class LaunchSession : IAsyncDisposable
     {
         Request = request;
         _cancellation = CancellationTokenSource.CreateLinkedTokenSource(request.CancellationToken);
-        _cancellation.Token.Register(() =>
-        {
-            lock (_sync)
-            {
-                if (_state == LaunchState.Running) _state = LaunchState.Cancelled;
-            }
-        });
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -139,6 +132,10 @@ public sealed class LaunchSession : IAsyncDisposable
         lock (_sync)
         {
             var oldState = _state;
+            if (_completed
+                || (stage is LaunchStage.DownloadingLibraries or LaunchStage.ResolvingJava
+                    && (stage < _stage || progress < _progress)))
+                return;
             _stage = stage;
             _progress = Math.Clamp(progress, 0d, 1d);
             _state = (oldState, stage) switch
@@ -179,7 +176,7 @@ public sealed class LaunchSession : IAsyncDisposable
         {
             if (_completed)
                 return false;
-            
+
             _completed = true;
             var oldState = _state;
             _state = result.Cancelled

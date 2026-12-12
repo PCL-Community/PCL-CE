@@ -362,15 +362,17 @@ public static partial class GameDownload
     }
 
     /// <summary>只读取本地文件，判断实例是否可以在不下载 Minecraft 文件的情况下启动。</summary>
-    public static bool McClientFilesAvailableLocally(MinecraftInstance instance)
+    public static bool McClientFilesAvailableLocally(
+        MinecraftInstance instance,
+        bool skipVerification = false)
     {
         try
         {
             if (!instance.IsLoaded)
                 instance.Load();
             return File.Exists(Path.Combine(instance.Directory, $"{instance.Name}.json"))
-                && _HasAllLocalLibraries(instance)
-                && _HasAllLocalAssets(instance);
+                && _HasAllLocalLibraries(instance, skipVerification)
+                && (skipVerification || _HasAllLocalAssets(instance));
         }
         catch (Exception ex)
         {
@@ -379,17 +381,18 @@ public static partial class GameDownload
         }
     }
 
-    private static bool _HasAllLocalLibraries(MinecraftInstance instance)
+    private static bool _HasAllLocalLibraries(MinecraftInstance instance, bool skipVerification)
     {
-        foreach (var library in new LibraryFilePlanner(instance).Create())
-        {
-            if (library.IsLocal)
-                continue;
-            if (library.Expectation.Check(library.LocalPath) is not null)
-                return false;
-        }
-
-        return true;
+        var client = new GameFilePlanner(instance).CreateClientJarPlan();
+        return client is not null
+            && File.Exists(client.LocalPath)
+            && (skipVerification || client.Expectation.IsSatisfied(client.LocalPath))
+            && new LibraryFilePlanner(instance)
+                .Create()
+                .Where(library => !library.IsLocal)
+                .All(library => skipVerification
+                    ? File.Exists(library.LocalPath)
+                    : library.Expectation.IsSatisfied(library.LocalPath));
     }
 
     private static bool _HasAllLocalAssets(MinecraftInstance instance)
@@ -401,15 +404,18 @@ public static partial class GameDownload
         _ = new AssetIndexReader();
         var indexPlan = AssetIndexReader.ReadIndexPlan(coreInstance);
 
-        return AssetIndexReader
-            .ReadObjects(coreInstance, indexPlan)
-            .All(static asset =>
-                (asset.Expectation.ActualSize, new FileInfo(asset.LocalPath)) switch
-                {
-                    (_, { Exists: false } or { Length: <= 0 }) => false,
-                    (> 0 and var expected, { Length: var actual }) => actual == expected,
-                    _ => true
-                });
+        return File.Exists(indexPlan.LocalPath)
+            && AssetIndexReader
+                .ReadObjects(coreInstance, indexPlan)
+                .All(static asset =>
+                    (asset.Expectation.ActualSize, new FileInfo(asset.LocalPath)) switch
+                    {
+                        (_, { Exists: false } or { Length: <= 0 })
+                            => false,
+                        (> 0 and var expected, { Length: var actual })
+                            => actual == expected,
+                        _ => true
+                    });
     }
 
     private static void DlClientListMain(Loading.LoaderTask<string, DlClientListResult> loader)

@@ -5,10 +5,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.App;
+using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Instance;
 using PCL.Core.Minecraft.Java;
 using PCL.Core.Platform;
+using PCL.Core.Utils.Secret;
 
 namespace PCL.Core.Minecraft.Launch;
 
@@ -43,39 +45,38 @@ public sealed class GameLauncher(
 
     public async Task RunAsync(LaunchSession session)
     {
+        var token = session.CancellationToken;
+
         try
         {
             var request = session.Request;
             var settings = request.Settings;
-            var instance = new MinecraftInstance(
+            var instance = session.Instance = new MinecraftInstance(
                 request.InstanceDirectory,
                 request.GameDirectory,
                 request.Isolation);
-            session.Instance = instance;
+
             session.Report(LaunchStage.Preflight, 0.01d, "开始启动预检");
             var preflight = await new LaunchPreflight(_interaction)
-                .CheckAsync(request, session.CancellationToken)
+                .CheckAsync(request, token)
                 .ConfigureAwait(false);
             if (!preflight.CanLaunch)
-            {
-                var message = string.Join("\n", preflight.Issues.Select(issue => issue.Message));
-                throw new LaunchException(message);
-            }
+                throw new LaunchException(
+                    string.Join('\n', preflight.Issues.Select(static issue => issue.Message)));
 
-            var credential = await new CredentialResolver(_interaction)
-                .ResolveAsync(instance, request, session.CancellationToken)
+            var credential = session.Credential = await new CredentialResolver(_interaction)
+                .ResolveAsync(instance, request, token)
                 .ConfigureAwait(false);
-            session.Credential = credential;
             session.WriteLog($"使用档案：{credential.Name}（{credential.Type}）");
 
             session.Report(LaunchStage.ResolvingJava, 0.08d, "正在选择 Java");
-            var java = await _ResolveJavaAsync(instance, request, session, settings)
+            var java = session.Java = await _ResolveJavaAsync(instance, request, session, settings)
                 .ConfigureAwait(false);
-            session.Java = java;
 
             session.Report(LaunchStage.PlanningFiles, 0.15d, "正在检查游戏文件");
-            var filePlan = new GameFilePlanner(instance).Create();
-            if (!request.Overrides.SkipFileProvisioning)
+            var skip = request.Overrides.SkipFileProvisioning || settings.DisableFileVerification;
+            var filePlan = new GameFilePlanner(instance).Create(skip);
+            if (!skip)
             {
                 session.Report(LaunchStage.DownloadingLibraries, 0.18d, "正在补全游戏文件");
                 var provision = await _fileProvisioner
@@ -87,60 +88,63 @@ public sealed class GameLauncher(
                         new Progress<double>(value => session.Report(
                             LaunchStage.DownloadingLibraries,
                             0.18d + value * 0.35d)),
-                        session.CancellationToken)
+                        token)
                     .ConfigureAwait(false);
 
-                if (provision.Failed > 0)
+                if (provision is { Failed: > 0 })
                     throw new LaunchException(
-                        $"游戏文件补全失败：\n{string.Join("\n", provision.Errors.Take(10))}");
+                        $"游戏文件补全失败：\n{string.Join('\n', provision.Errors.Take(10))}");
             }
 
             session.Report(LaunchStage.ExtractingNatives, 0.55d, "正在解压 Natives");
+            token.ThrowIfCancellationRequested();
             NativesExtractor.Extract(instance, filePlan.Libraries, session.WriteLog);
 
             session.Report(LaunchStage.PreparingEnvironment, 0.60d, "正在准备启动环境");
+            token.ThrowIfCancellationRequested();
             GameOptionsFile.Apply(instance, settings);
             LauncherProfilesFile.MergeMicrosoftProfile(instance.GameDirectory, credential);
             _ApplyGpuPreference(java, settings);
 
             session.Report(LaunchStage.BuildingArguments, 0.65d, "正在生成启动参数");
-            var (_, _, allArguments, replacements) =
-                _argumentAssembler.Build(
-                    instance,
-                    credential,
-                    request,
-                    filePlan,
-                    java,
-                    settings);
+            var (_, _, allArguments, replacements) = _argumentAssembler.Build(
+                instance,
+                credential,
+                request,
+                filePlan,
+                java,
+                settings);
 
-            session.Report(LaunchStage.RunningPreLaunch, 0.70d, "正在执行预启动命令");
-            await _RunPreLaunchCommandsAsync(
-                    instance,
-                    replacements,
-                    session,
-                    settings,
-                    session.CancellationToken)
-                .ConfigureAwait(false);
+            var title = request.Overrides.WindowTitle ?? settings.Title;
+            var now = DateTime.Now;
+            var templates = BuildTemplates(
+                instance,
+                credential,
+                java,
+                settings,
+                title,
+                replacements,
+                now);
+            var template = new ArgumentSubstitutor(templates);
+            title = template.Replace(title);
 
-            if (!string.IsNullOrEmpty(request.ExportScriptPath))
+            if (request.ExportScriptPath is { Length: > 0 } exportPath)
             {
                 session.Report(LaunchStage.PreparingEnvironment, 0.72d, "正在导出启动脚本");
-                var globalCommand = new ArgumentSubstitutor(replacements)
-                    .Replace(settings.GlobalPreLaunchCommand);
-                var instanceCommand = new ArgumentSubstitutor(replacements)
-                    .Replace(settings.InstancePreLaunchCommand);
+                var globalCommand = template.Replace(settings.GlobalPreLaunchCommand);
+                var instanceCommand = template.Replace(settings.InstancePreLaunchCommand);
+                token.ThrowIfCancellationRequested();
+
                 new LaunchScriptExporter().Export(
                     instance,
                     java,
                     allArguments,
                     globalCommand,
                     instanceCommand,
-                    request.ExportScriptPath,
+                    exportPath,
                     credential);
-                session.Report(
-                    LaunchStage.Completed,
-                    1d,
-                    "启动脚本导出完成");
+
+                session.Report(LaunchStage.Completed, 1d, "启动脚本导出完成");
                 session.Complete(
                     new LaunchResult(
                         true,
@@ -151,44 +155,49 @@ public sealed class GameLauncher(
                 return;
             }
 
-            _TryExportLatestScript(
-                instance,
-                java,
-                allArguments,
-                replacements,
-                settings,
-                credential);
+            session.Report(LaunchStage.RunningPreLaunch, 0.70d, "正在执行预启动命令");
+            await _RunPreLaunchCommandsAsync(instance, templates, session, settings, token)
+                .ConfigureAwait(false);
+
+            token.ThrowIfCancellationRequested();
+            _TryExportLatestScript(instance, java, allArguments, templates, settings, credential);
 
             session.Report(LaunchStage.StartingProcess, 0.75d, "正在启动游戏进程");
-            var process = LaunchProcessStarter.Start(
+            token.ThrowIfCancellationRequested();
+            var process = session.Process = LaunchProcessStarter.Start(
                 instance,
                 java,
                 allArguments,
                 request,
                 settings);
-            session.Process = process;
-            try
+
+            if (token.IsCancellationRequested)
             {
-                await _hook
-                    .OnProcessStartedAsync(session, session.CancellationToken)
-                    .ConfigureAwait(false);
+                session.Cancel();
+                token.ThrowIfCancellationRequested();
             }
-            catch (Exception ex)
-            {
-                LogWrapper.Warn(ex, "Launch", "进程启动 hook 执行失败");
-            }
+
+            await InvokeHookSafelyAsync(
+                    () => _hook.OnProcessStartedAsync(session, token),
+                    "进程启动 hook 执行失败")
+                .ConfigureAwait(false);
 
             session.WriteLog($"游戏进程已启动：{process.Id}");
 
             session.Report(LaunchStage.WaitingForWindow, 0.80d, "正在等待游戏窗口");
-            var watcher = _watcherService.Start(
+            var watcher = session.Watcher = _watcherService.Start(
                 session,
                 instance,
                 process,
-                request,
+                request with
+                {
+                    Overrides = request.Overrides with
+                    {
+                        WindowTitle = title
+                    }
+                },
                 java,
                 settings);
-            session.Watcher = watcher;
             await LaunchWatcherService.WaitAsync(session, watcher).ConfigureAwait(false);
 
             var result = new LaunchResult(
@@ -198,25 +207,17 @@ public sealed class GameLauncher(
                 null,
                 DateTime.UtcNow - session.StartedAt);
             session.Report(LaunchStage.Completed, 1d, "Minecraft 启动完成");
-            try
-            {
-                await _hook
-                    .OnCompletedAsync(session, result, session.CancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                LogWrapper.Warn(ex, "Launch", "启动完成 hook 执行失败");
-            }
+
+            await InvokeHookSafelyAsync(
+                    () => _hook.OnCompletedAsync(session, result, token),
+                    "启动完成 hook 执行失败")
+                .ConfigureAwait(false);
 
             session.Complete(result);
         }
         catch (OperationCanceledException)
         {
-            session.Report(
-                LaunchStage.Cancelled,
-                session.Progress,
-                "启动已取消");
+            session.Report(LaunchStage.Cancelled, session.Progress, "启动已取消");
             session.Complete(
                 new LaunchResult(
                     false,
@@ -230,6 +231,70 @@ public sealed class GameLauncher(
             LogWrapper.Error(ex, "Launch", "Minecraft 启动失败");
             session.WriteLog($"启动失败：{ex}");
             session.Fail(ex);
+        }
+
+        return;
+
+        static Dictionary<string, string> BuildTemplates(
+            MinecraftInstance instance,
+            LaunchCredential credential,
+            JavaEntry java,
+            ILaunchSettings settings,
+            string title,
+            IReadOnlyDictionary<string, string> replacements,
+            DateTime now)
+        {
+            var templates = new Dictionary<string, string>(19 + replacements.Count)
+            {
+                ["{pcl_version}"] = settings.LauncherVersion,
+                ["{pcl_version_code}"] = Basics.VersionCode.ToString(),
+                ["{pcl_version_branch}"] = settings.LauncherBranch,
+                ["{path}"] = Basics.CurrentDirectory,
+                ["{path_with_name}"] = Basics.ExecutablePath,
+                ["{path_temp}"] = MinecraftInstancePaths.EnsureTrailingSeparator(Paths.Temp),
+                ["{java}"] = java.Installation.JavaFolder,
+                ["{minecraft}"] = instance.GameDirectory,
+                ["{version_path}"] = instance.Directory,
+                ["{verpath}"] = instance.Directory,
+                ["{version_indie}"] = instance.WorkingDirectory,
+                ["{verindie}"] = instance.WorkingDirectory,
+                ["{name}"] = instance.Name,
+                ["{version}"] = instance.Info.VanillaName is "Unknown" or "Old" or "pending"
+                    ? instance.Name
+                    : instance.Info.VanillaName,
+                ["{user}"] = credential.Name,
+                ["{uuid}"] = credential.Uuid.ToLowerInvariant(),
+                ["{login}"] = credential.Type switch
+                {
+                    "Legacy" => "离线",
+                    "Microsoft" => "正版",
+                    _ => "Authlib-Injector"
+                },
+                ["{date}"] = Lang.Date(now, "d"),
+                ["{time}"] = Lang.Date(now, "T")
+            };
+
+            if (title.Contains("{identify}")
+                || settings.GlobalPreLaunchCommand.Contains("{identify}")
+                || settings.InstancePreLaunchCommand.Contains("{identify}"))
+                templates["{identify}"] = Identify.LauncherId;
+
+            foreach (var (key, value) in replacements)
+                templates.Add(key, value);
+
+            return templates;
+        }
+
+        static async ValueTask InvokeHookSafelyAsync(Func<ValueTask> action, string warningMessage)
+        {
+            try
+            {
+                await action().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogWrapper.Warn(ex, "Launch", warningMessage);
+            }
         }
     }
 

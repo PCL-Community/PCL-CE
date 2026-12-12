@@ -5,6 +5,9 @@ namespace PCL.Core.Minecraft.Launch;
 /// <summary>一次启动使用的配置快照。</summary>
 public interface ILaunchSettings
 {
+    bool DisableFileVerification => false;
+    string LauncherVersion => Basics.VersionName;
+    string LauncherBranch => string.Empty;
     string JvmArgs { get; }
     string GameArgs { get; }
     string ClasspathHead { get; }

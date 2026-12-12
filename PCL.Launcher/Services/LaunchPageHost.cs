@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.Minecraft.Watcher;
 using PCL.Navigation;
@@ -22,7 +23,13 @@ public sealed class LaunchPageHost : ILaunchPageHost
 
     public void ShowLogin()
     {
-        OnUi(() => PageLaunchLeft.Current?.ShowLogin());
+        OnUi(() =>
+        {
+            if (GameLaunchService.Resolve().IsLaunching)
+                return;
+            PageLaunchLeft.Current?.ShowLogin();
+            PageLaunchLeft.Current?.RefreshLaunchButtons();
+        });
     }
 
     public void ClearLaunchLog()

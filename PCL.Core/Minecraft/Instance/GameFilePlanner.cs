@@ -12,25 +12,32 @@ public sealed class GameFilePlanner(
     MinecraftInstance instance,
     MinecraftVersionRuleEvaluator? rules = null)
 {
-    private readonly AssetIndexReader _assets = new();
-
     private readonly MinecraftVersionRuleEvaluator _rules =
         rules ?? new MinecraftVersionRuleEvaluator();
 
-    public GameFilePlan Create()
+    public GameFilePlan Create(bool skipProvisioning = false)
     {
         var client = CreateClientJarPlan();
         var libraries = new LibraryFilePlanner(instance, _rules).Create();
-        var assetIndex = AssetIndexReader.ReadIndexPlan(instance);
-        var assets = AssetIndexReader.ReadObjects(instance, assetIndex);
-        var extras = _CreateExtras();
-        return new GameFilePlan(client, libraries, assetIndex, assets, extras);
+        return skipProvisioning
+            ? new GameFilePlan(
+                client,
+                libraries,
+                null,
+                [],
+                [])
+            : new GameFilePlan(
+                client,
+                libraries,
+                AssetIndexReader.ReadIndexPlan(instance),
+                [],
+                _CreateExtras());
     }
 
     public ClientJarPlan? CreateClientJarPlan()
     {
         var baseInstance = _ResolveBaseInstance();
-        var download = instance.Json["downloads"]?["client"];
+        var download = baseInstance.Json["downloads"]?["client"];
         var localPath = Path.Combine(baseInstance.Directory, $"{baseInstance.Name}.jar");
         if (download is null && !File.Exists(localPath)) return null;
 
@@ -77,6 +84,21 @@ public sealed class GameFilePlanner(
 
     private MinecraftInstance _ResolveBaseInstance()
     {
+        if (!instance.IsHmclFormat
+            && instance.Json["jar"]?.ToString() is { Length: > 0 } jar and not ("." or "..")
+            && Path.GetFileName(jar) == jar)
+        {
+            var target = new MinecraftInstance(
+                Path.Combine(instance.GameDirectory, "versions", jar),
+                instance.GameDirectory);
+            if (File.Exists(target.JsonPath)) return target;
+        }
+
+        if (instance.Info.Drop >= 170
+            && (instance.Info.HasForge || instance.Info.HasNeoForge)
+            && File.Exists(instance.JarPath))
+            return instance;
+
         var current = instance;
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         while (!string.IsNullOrEmpty(current.InheritInstanceName)

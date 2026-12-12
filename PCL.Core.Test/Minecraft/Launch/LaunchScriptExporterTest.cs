@@ -70,13 +70,14 @@ public sealed class LaunchScriptExporterTest
             new LaunchScriptExporter(service).Export(
                 instance,
                 java,
-                ["--accessToken", token, "--uuid", "uuid-value"],
+                ["--accessToken", token, "--uuid", "uuid-value", "--gameDir", "Test Pack"],
                 $"echo {token}",
                 string.Empty,
                 target,
                 new LaunchCredential("test", "uuid-value", token, "0", "Legacy"));
 
             var script = File.ReadAllText(target);
+            Assert.Contains("'Test Pack'", script);
             Assert.DoesNotContain(token, script);
             Assert.DoesNotContain(token, service.Script);
             Assert.Contains("abcdefghijklmnop"[..5], script);
@@ -96,7 +97,7 @@ public sealed class LaunchScriptExporterTest
 
         public string QuoteArgument(string argument)
         {
-            return argument;
+            return new PosixLaunchScriptService(".sh").QuoteArgument(argument);
         }
 
         public string CreateScript(LaunchScriptOptions options)

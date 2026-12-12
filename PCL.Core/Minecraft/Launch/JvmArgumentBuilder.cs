@@ -88,41 +88,30 @@ public sealed class JvmArgumentBuilder(
 
     private void _CollectInheritedJvmArguments(List<string> result)
     {
-        var current = instance;
-        while (true)
-        {
-            if (current.Json["arguments"]?["jvm"] is JsonArray array)
-                result.AddRange(
-                    array.SelectMany<JsonNode?, string>(node => node switch
-                    {
-                        JsonValue value when
-                            value.ToString() is { Length: > 0 } text
-                            => [text],
+        if (instance.Json["arguments"]?["jvm"] is JsonArray array)
+            result.AddRange(
+                array.SelectMany<JsonNode?, string>(node => node switch
+                {
+                    JsonValue value
+                        when value.ToString() is { Length: > 0 } text
+                        => [text],
 
-                        JsonObject obj when
-                            _rules.Check(obj["rules"]) => obj["value"] switch
-                            {
-                                JsonArray values
-                                    => values
-                                        .Where(static item => item is not null)
-                                        .Select(static item => item!.ToString()),
+                    JsonObject obj
+                        when _rules.Check(obj["rules"]) => obj["value"] switch
+                        {
+                            JsonArray values
+                                => values
+                                    .Where(static item => item is not null)
+                                    .Select(static item => item!.ToString()),
 
-                                { } singleValue
-                                    => [singleValue.ToString()],
+                            { } singleValue
+                                => [singleValue.ToString()],
 
-                                _ => []
-                            },
+                            _ => []
+                        },
 
-                        _ => []
-                    }));
-
-            if (current.InheritInstanceName is not { Length: > 0 } inheritName)
-                break;
-
-            current = new MinecraftInstance(
-                Path.Combine(current.GameDirectory, "versions", inheritName),
-                current.GameDirectory);
-        }
+                    _ => []
+                }));
     }
 
     private void _ApplySecretJvmArgs(List<string> result)
@@ -309,7 +298,7 @@ public sealed class JvmArgumentBuilder(
 
         if (java.Installation.MajorVersion >= 9)
             result.Add(
-                "--add-exports cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED");
+                "--add-exports=cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED");
         result.Add(
             $"-Doolloo.jlw.tmpdir={LaunchPaths.PureAsciiDirectory.TrimEnd(Path.DirectorySeparatorChar)}");
         result.Add("-jar");
@@ -341,18 +330,14 @@ public sealed class JvmArgumentBuilder(
 
     private static List<string> _Deduplicate(List<string> tokens)
     {
-        var result = new List<string>();
-        foreach (
-            var normalized in
+        return
+        [
+            ..
             from token in tokens
             select token.Trim().Replace("McEmu= ", "McEmu=")
             into normalized
-            where normalized.Length != 0
-                && normalized != "-XX:MaxDirectMemorySize=256M"
-            where !result.Contains(normalized, StringComparer.Ordinal)
-            select normalized)
-            result.Add(normalized);
-
-        return result;
+            where normalized.Length != 0 && normalized != "-XX:MaxDirectMemorySize=256M"
+            select normalized
+        ];
     }
 }

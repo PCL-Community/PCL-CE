@@ -90,7 +90,7 @@ public sealed class DownloadService(HttpClient? client = null) : IDownloadServic
                             true,
                             new FileInfo(request.LocalPath).Length);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     throw;
                 }

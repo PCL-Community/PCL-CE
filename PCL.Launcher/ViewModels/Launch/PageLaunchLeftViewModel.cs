@@ -254,6 +254,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     /// <summary>进入启动中界面，重置进度状态。</summary>
     public void BeginLaunching()
     {
+        _logAttached = false;
         IsShowingLaunching = true;
         ShowProgress = 0d;
         IsLaunched = false;
@@ -353,21 +354,8 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
                     return;
                 }
 
-                _logAttached = false;
-                if (await LaunchRequestFactory.StartAsync(instance) is not { } session)
-                    return;
-
-                RefreshButtonState();
-                _ = session.Completion.ContinueWith(
-                    task => Dispatcher.UIThread.Post(() =>
-                    {
-                        if (task.Result is { Success: false, Cancelled: false, Error: { } error })
-                            HintService.Show(Hints.Error(error.Message));
-
-                        _pageHost.ShowLogin();
-                        RefreshButtonState();
-                    }),
-                    TaskScheduler.Default);
+                if (await LaunchRequestFactory.StartAsync(instance) is not null)
+                    RefreshButtonState();
                 break;
 
             case LaunchButtonAction.Download:
@@ -415,7 +403,6 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             return;
         session.WriteLog("已取消启动");
         session.Cancel();
-        _pageHost.ShowLogin();
     }
 
     private void RefreshLaunchingMethod()

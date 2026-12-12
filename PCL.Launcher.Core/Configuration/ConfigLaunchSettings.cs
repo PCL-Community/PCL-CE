@@ -9,6 +9,8 @@ public sealed class ConfigLaunchSettings : ILaunchSettings
     public ConfigLaunchSettings(MinecraftInstance? instance = null)
     {
         var directory = instance?.Directory ?? string.Empty;
+        DisableFileVerification = instance is not null
+            && InstallerArtifactPlanner.ShouldIgnoreFileCheck(instance);
         var instanceJvmArgs = Config.Instance.JvmArgs[directory];
         JvmArgs = string.IsNullOrEmpty(instanceJvmArgs)
             ? Config.Launch.JvmArgs
@@ -52,7 +54,7 @@ public sealed class ConfigLaunchSettings : ILaunchSettings
         AutoChangeLanguage = Config.Tool.AutoChangeLanguage;
         SelectedJava = Config.Launch.SelectedJava;
         InstanceJava = instance is null ? null : Config.Instance.SelectedJava[directory];
-        MemorySolution = Config.Instance.MemorySolution[directory];
+        MemorySolution = instance is null ? 2 : Config.Instance.MemorySolution[directory];
         CustomMemorySize = Config.Instance.CustomMemorySize[directory];
         CustomInitialMemorySize = Config.Instance.CustomInitialMemorySize[directory];
         MemoryAllocationMode = Config.Launch.MemoryAllocationMode;
@@ -64,6 +66,9 @@ public sealed class ConfigLaunchSettings : ILaunchSettings
         SuppressNonAsciiPathWarning = States.Hint.NonAsciiGamePath;
     }
 
+    public bool DisableFileVerification { get; }
+    public string LauncherVersion => LauncherCommon.VersionBaseName;
+    public string LauncherBranch => LauncherCommon.VersionBranchName;
     public string JvmArgs { get; }
     public string GameArgs { get; }
     public string ClasspathHead { get; }

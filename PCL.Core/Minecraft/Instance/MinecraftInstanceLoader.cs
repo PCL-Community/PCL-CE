@@ -102,7 +102,7 @@ public static class MinecraftInstanceLoader
                 if (!File.Exists(parentPath))
                     throw new MinecraftInstanceException($"找不到父实例 JSON：{parentPath}");
                 var parent = _Load(parentPath, gameDirectory, inheritName, stack);
-                json = (JsonObject)Files.MergeJson(parent.Json, ownJson);
+                json = _MergeVersion(parent.Json, ownJson);
             }
 
             json["id"] ??= instanceName;
@@ -133,6 +133,27 @@ public static class MinecraftInstanceLoader
         }
     }
 
+    private static JsonObject _MergeVersion(JsonObject parent, JsonObject child)
+    {
+        var json = (JsonObject)Files.MergeJson(parent, child);
+        foreach (
+            var key in new[]
+            {
+                "game",
+                "jvm"
+            })
+            if (parent["arguments"]?[key] is JsonArray inherited
+                && child["arguments"]?[key] is JsonArray additions)
+            {
+                var combined = (JsonArray)inherited.DeepClone();
+                foreach (var item in additions)
+                    combined.Add(item?.DeepClone());
+                json["arguments"]![key] = combined;
+            }
+
+        return json;
+    }
+
     private static JsonObject _MergeHmclPatches(JsonObject json)
     {
         var patches = (json["patches"] as JsonArray ?? [])
@@ -143,14 +164,17 @@ public static class MinecraftInstanceLoader
         JsonObject? merged = null;
         foreach (var patch in patches)
         {
-            if (patch["id"] is null) continue;
+            if (patch["id"] is null)
+                continue;
             merged = merged is null
                 ? (JsonObject)patch.DeepClone()
-                : (JsonObject)Files.MergeJson(merged, patch);
+                : _MergeVersion(merged, patch);
         }
 
-        if (merged is null) return json;
-        merged["id"] = json["id"] ?? merged["id"];
+        if (merged is null)
+            return json;
+        if (json["id"] is { } id)
+            merged["id"] = id.DeepClone();
         merged.Remove("inheritsFrom");
         return merged;
     }

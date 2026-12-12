@@ -12,6 +12,7 @@ public sealed class MinecraftInstance
     private readonly InstanceIsolationSettings _isolationSettings;
 
     public MinecraftInstanceState State = MinecraftInstanceState.Error;
+    private bool _hasCachedInfo;
     private MinecraftInstanceInfo _info = new();
     private string _inheritInstanceName = string.Empty;
     private JsonObject? _jarVersionJson;
@@ -91,7 +92,7 @@ public sealed class MinecraftInstance
     {
         get
         {
-            _EnsureLoaded();
+            if (!_hasCachedInfo) _EnsureLoaded();
             return _releaseTime;
         }
     }
@@ -100,7 +101,7 @@ public sealed class MinecraftInstance
     {
         get
         {
-            _EnsureLoaded();
+            if (!_hasCachedInfo) _EnsureLoaded();
             return _info;
         }
     }
@@ -138,8 +139,10 @@ public sealed class MinecraftInstance
     public string AssetsIndexName => _ResolveAssetName("id");
     public string AssetsIndex => _ResolveAssetName("assets");
 
-    public void ApplyCachedInfo(MinecraftInstanceInfo info)
+    public void ApplyCachedInfo(MinecraftInstanceInfo info, DateTime releaseTime)
     {
+        _releaseTime = releaseTime;
+        _hasCachedInfo = true;
         _info = info;
     }
 
@@ -272,6 +275,7 @@ public sealed class MinecraftInstance
         _inheritInstanceName = version.InheritInstanceName;
         IsHmclFormat = version.IsHmclFormat;
         IsLoaded = true;
+        _hasCachedInfo = false;
         _ParseMetadata();
     }
 

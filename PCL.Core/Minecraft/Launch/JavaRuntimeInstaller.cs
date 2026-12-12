@@ -106,20 +106,25 @@ public sealed class JavaRuntimeInstaller(
         ];
 
         var completed = 0;
-        foreach (var request in tasks)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var result = await _download
-                .DownloadAsync(request, null, cancellationToken)
-                .ConfigureAwait(false);
-            if (!result.Success)
-                throw new InvalidOperationException(
-                    $"Java 运行时文件下载失败：{request.LocalPath}",
-                    result.Error);
-
-            progress?.Report((double)++completed / tasks.Count);
-        }
+        await Parallel
+            .ForEachAsync(
+                tasks.DistinctBy(request => request.LocalPath),
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = 8,
+                    CancellationToken = cancellationToken
+                },
+                async (request, token) =>
+                {
+                    var result =
+                        await _download.DownloadAsync(request, null, token).ConfigureAwait(false);
+                    if (!result.Success)
+                        throw new InvalidOperationException(
+                            $"Java 运行时文件下载失败：{request.LocalPath}",
+                            result.Error);
+                    progress?.Report((double)Interlocked.Increment(ref completed) / tasks.Count);
+                })
+            .ConfigureAwait(false);
 
         foreach (var path in executablePaths)
             javaPlatform.MakeExecutable(path);

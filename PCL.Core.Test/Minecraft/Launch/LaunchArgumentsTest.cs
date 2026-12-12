@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Minecraft.Instance;
 using PCL.Core.Minecraft.Launch;
@@ -84,5 +86,45 @@ public sealed class LaunchArgumentsTest
                 ""
             ],
             [.. tokens]);
+    }
+
+    [TestMethod]
+    public void PreservesRepeatedValuesAndStandaloneOptiFine()
+    {
+        var request = new LaunchRequest(_root, _instance.Directory, _instance.Name);
+        var credential = new LaunchCredential("Steve", "same", "same", "same", "Legacy");
+        _instance.Json["arguments"]!["game"] = new JsonArray(
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--width",
+            "900",
+            "--height",
+            "900",
+            "--tweakClass",
+            "optifine.OptiFineTweaker");
+        var builder = new GameArgumentBuilder(
+            _instance,
+            credential,
+            request,
+            [],
+            null,
+            null!,
+            request.Settings);
+        Assert.AreSequenceEqual(
+            [
+                "--uuid",
+                "same",
+                "--accessToken",
+                "same",
+                "--width",
+                "900",
+                "--height",
+                "900",
+                "--tweakClass",
+                "optifine.OptiFineTweaker"
+            ],
+            [.. builder.Build()]);
     }
 }

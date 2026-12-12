@@ -61,7 +61,7 @@ public sealed class AssetIndexReader
             id,
             localPath,
             url,
-            new FileExpectation(size, sha1),
+            new FileExpectation(size, sha1, IsJson: true),
             false,
             false);
     }

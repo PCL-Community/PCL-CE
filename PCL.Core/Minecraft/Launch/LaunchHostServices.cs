@@ -60,18 +60,21 @@ public sealed class LaunchScriptExporter(ILaunchScriptService? service = null)
             throw new InvalidOperationException("启动脚本服务尚未初始化");
 
         var path = targetPath ?? LaunchPaths.LatestScriptPath;
-        var safeArguments = string.Join(
-            ' ',
-            arguments.Select(argument => LaunchLogFilter.FilterAccessToken(
+        var safeArguments = new List<string>();
+        var tokenValue = false;
+        foreach (var argument in arguments)
+        {
+            var filtered = LaunchLogFilter.FilterAccessToken(
                 argument,
                 '*',
                 credential?.AccessToken,
-                credential?.Uuid)));
-        safeArguments = LaunchLogFilter.FilterAccessToken(
-            safeArguments,
-            '*',
-            credential?.AccessToken,
-            credential?.Uuid);
+                credential?.Uuid);
+            if (tokenValue && filtered.Length > 10 && argument != credential?.Uuid)
+                filtered = filtered[..5] + new string('*', filtered.Length - 10) + filtered[^5..];
+            safeArguments.Add(_service.QuoteArgument(filtered));
+            tokenValue = argument == "--accessToken";
+        }
+
         var safeGlobalCommand = LaunchLogFilter.FilterAccessToken(
             customGlobalCommand ?? string.Empty,
             '*',
@@ -87,7 +90,7 @@ public sealed class LaunchScriptExporter(ILaunchScriptService? service = null)
             new LaunchScriptOptions(
                 instance.WorkingDirectory,
                 java.Installation.JavaExePath,
-                safeArguments,
+                string.Join(' ', safeArguments),
                 safeGlobalCommand,
                 safeVersionCommand,
                 java.Installation.MajorVersion,

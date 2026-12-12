@@ -40,6 +40,7 @@ public static class MinecraftInstanceService
         if (instance.State == MinecraftInstanceState.Error)
             return;
 
+        states.ReleaseTime[instance.Directory] = instance.ReleaseTime.ToString("O");
         var info = instance.Info;
         states.FabricVersion[instance.Directory] = info.Fabric ?? "";
         states.LegacyFabricVersion[instance.Directory] = info.LegacyFabric ?? "";

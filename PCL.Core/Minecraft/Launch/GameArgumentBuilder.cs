@@ -52,7 +52,7 @@ public sealed class GameArgumentBuilder(
         result = result.Where(token => token.Length > 0).ToList();
         _ApplyExtraArguments(result);
         _AppendWorldAndServer(result);
-        return result.Distinct(StringComparer.Ordinal).ToList();
+        return result;
     }
 
     public Dictionary<string, string> BuildReplacements()
@@ -88,7 +88,6 @@ public sealed class GameArgumentBuilder(
                 .BuildString()
         };
 
-        _ = request.Overrides.WindowScale <= 0 ? 1d : request.Overrides.WindowScale;
         var size = _GetGameWindowSize();
         _ApplyLegacyWindowSizeFix(ref size, java);
         result["${resolution_width}"] =
@@ -100,52 +99,48 @@ public sealed class GameArgumentBuilder(
 
     private IEnumerable<string> _CollectInheritedGameArguments(MinecraftInstance current)
     {
-        while (true)
-        {
-            if (current.Json["arguments"]?["game"] is JsonArray array)
-                foreach (
-                    var arg in array.SelectMany<JsonNode?, string>(node => node switch
-                    {
-                        JsonValue value when value.ToString() is { Length: > 0 } text
-                            => [text],
+        if (current.Json["arguments"]?["game"] is JsonArray array)
+            foreach (
+                var arg in array.SelectMany<JsonNode?, string>(node => node switch
+                {
+                    JsonValue value when value.ToString() is { Length: > 0 } text
+                        => [text],
 
-                        JsonObject obj when _rules.Check(obj["rules"])
-                            => obj["value"] switch
-                            {
-                                JsonArray values
-                                    => values
-                                        .Where(static item => item is not null)
-                                        .Select(static item => item!.ToString()),
-                                { } singleValue
-                                    => [singleValue.ToString()],
-                                _ => []
-                            },
+                    JsonObject obj when _rules.Check(obj["rules"])
+                        => obj["value"] switch
+                        {
+                            JsonArray values
+                                => values
+                                    .Where(static item => item is not null)
+                                    .Select(static item => item!.ToString()),
+                            { } singleValue
+                                => [singleValue.ToString()],
+                            _ => []
+                        },
 
-                        _ => []
-                    }))
-                    yield return arg;
-
-            if (current.InheritInstanceName is not { Length: > 0 } inheritName)
-                yield break;
-
-            current = new MinecraftInstance(
-                Path.Combine(current.GameDirectory, "versions", inheritName),
-                current.GameDirectory);
-        }
+                    _ => []
+                }))
+                yield return arg;
     }
 
-    private static List<string> _FixOptiFineTweakClass(List<string> tokens)
+    private List<string> _FixOptiFineTweakClass(List<string> tokens)
     {
-        var result = new List<string>(tokens);
-        for (var i = 0; i < result.Count - 1; i++)
-        {
-            if (result[i] != "--tweakClass")
-                continue;
-            if (result[i + 1] == "optifine.OptiFineTweaker")
-                result[i + 1] = "optifine.OptiFineForgeTweaker";
-        }
+        if (!instance.Info.HasOptiFine || !(instance.Info.HasForge || instance.Info.HasLiteLoader))
+            return tokens;
 
-        return result;
+        const string forge = "optifine.OptiFineForgeTweaker";
+        var found = false;
+        for (var i = tokens.Count - 2; i >= 0; i--)
+            if (tokens[i] == "--tweakClass"
+                && tokens[i + 1] is "optifine.OptiFineTweaker" or forge)
+            {
+                tokens.RemoveRange(i, 2);
+                found = true;
+            }
+
+        if (found)
+            tokens.AddRange(["--tweakClass", forge]);
+        return tokens;
     }
 
     private static void _RemoveEmptyClientIdentity(List<string> tokens)
@@ -198,7 +193,8 @@ public sealed class GameArgumentBuilder(
         var server = string.IsNullOrWhiteSpace(request.Overrides.ServerAddress)
             ? settings.ServerToEnter
             : request.Overrides.ServerAddress;
-        if (string.IsNullOrWhiteSpace(server)) return;
+        if (string.IsNullOrWhiteSpace(server))
+            return;
 
         if (instance.ReleaseTime > new DateTime(2023, 4, 4))
         {
@@ -224,12 +220,13 @@ public sealed class GameArgumentBuilder(
 
     private GameWindowSize _GetGameWindowSize()
     {
+        var scale = request.Overrides.WindowScale > 0 ? request.Overrides.WindowScale : 1d;
         return settings.GameWindowMode switch
         {
             GameWindowSizeMode.Launcher
                 => new GameWindowSize(
-                    request.Overrides.LauncherWindowWidth ?? 854d,
-                    (request.Overrides.LauncherWindowHeight ?? 480d) - 29.5d),
+                    (request.Overrides.LauncherWindowWidth ?? 854d) * scale,
+                    ((request.Overrides.LauncherWindowHeight ?? 480d) - 29.5d) * scale),
             GameWindowSizeMode.Custom
                 => new GameWindowSize(
                     Math.Max(100d, settings.GameWindowWidth),

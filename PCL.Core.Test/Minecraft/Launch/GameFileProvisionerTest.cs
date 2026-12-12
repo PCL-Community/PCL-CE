@@ -63,7 +63,7 @@ public sealed class GameFileProvisionerTest
     }
 
     [TestMethod]
-    public async Task ReadsAssetObjectsAfterDownloadingMissingIndex()
+    public async Task ReplacesStaleAssetObjectsAfterDownloadingIndex()
     {
         var root = Path.Combine(Path.GetTempPath(), $"pcl-provision-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
@@ -96,7 +96,13 @@ public sealed class GameFileProvisionerTest
                     new FileExpectation(),
                     false,
                     false),
-                [],
+                [
+                    new AssetObjectPlan(
+                        "old",
+                        Path.Combine(root, "old"),
+                        "https://example.invalid/old",
+                        new FileExpectation())
+                ],
                 []);
             var instance = new MinecraftInstance(instanceDir, root);
             var provisioner = new GameFileProvisioner(new IndexDownloader(indexPath, hash));

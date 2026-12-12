@@ -10,7 +10,7 @@ public static class MemoryAllocator
     private const double BytesPerGigabyte = 1024d * 1024d * 1024d;
 
     public static double GetRam(
-        MinecraftInstance instance,
+        MinecraftInstance? instance,
         bool? is32BitJava,
         ILaunchSettings settings)
     {
@@ -32,7 +32,7 @@ public static class MemoryAllocator
     }
 
     public static double? GetInitialRam(
-        MinecraftInstance instance,
+        MinecraftInstance? instance,
         bool? is32BitJava,
         ILaunchSettings settings)
     {
@@ -61,14 +61,14 @@ public static class MemoryAllocator
         };
     }
 
-    private static double _GetGlobalRam(MinecraftInstance instance, ILaunchSettings settings)
+    private static double _GetGlobalRam(MinecraftInstance? instance, ILaunchSettings settings)
     {
         return settings.MemoryAllocationMode == 0
             ? _GetAutoRam(instance)
             : _GetRamFromTick(settings.GlobalMemorySize);
     }
 
-    private static double _GetAutoRam(MinecraftInstance instance)
+    private static double _GetAutoRam(MinecraftInstance? instance)
     {
         var available = Math.Round(
                 GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / BytesPerGigabyte * 10)
@@ -78,8 +78,9 @@ public static class MemoryAllocator
         double target2;
         double target3;
 
-        var modCount = _GetModCount(instance);
-        if (modCount >= 0
+        var modCount = instance is null ? 0 : _GetModCount(instance);
+        if (instance is not null
+            && modCount >= 0
             && (instance.Info.HasFabric
                 || instance.Info.HasForge
                 || instance.Info.HasNeoForge
@@ -94,7 +95,7 @@ public static class MemoryAllocator
             target2 = 2.7d + modCount / 50d;
             target3 = 4.5d + modCount / 25d;
         }
-        else if (instance.Info.HasOptiFine)
+        else if (instance?.Info.HasOptiFine == true)
         {
             minimum = 0.5d;
             target1 = 1.5d;
@@ -140,7 +141,7 @@ public static class MemoryAllocator
         }
     }
 
-    private static bool _HasCustomXms(MinecraftInstance instance, ILaunchSettings settings)
+    private static bool _HasCustomXms(MinecraftInstance? instance, ILaunchSettings settings)
     {
         return !string.IsNullOrEmpty(settings.JvmArgs)
             && settings.JvmArgs.Contains("-Xms", StringComparison.OrdinalIgnoreCase);

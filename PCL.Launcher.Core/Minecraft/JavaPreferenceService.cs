@@ -24,7 +24,7 @@ public static class JavaPreferenceService
                     var java = manager.AddOrGet(existing.JavaExePath);
                     return java?.Installation.Is64Bit == true;
                 }
-                
+
                 case UseRelativePath relative:
                 {
                     var path = Path.GetFullPath(

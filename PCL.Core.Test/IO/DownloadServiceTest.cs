@@ -75,6 +75,45 @@ public sealed class DownloadServiceTest
         }
     }
 
+    [TestMethod]
+    public async Task FallsBackToMirrorAfterTimeout()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"pcl-timeout-{Guid.NewGuid():N}");
+        try
+        {
+            using var client = new HttpClient(new TimeoutHandler());
+            var result = await new DownloadService(client).DownloadAsync(
+                new DownloadRequest(
+                    path,
+                    ["https://example.invalid/primary", "https://example.invalid/mirror"]),
+                cancellationToken: TestContext.CancellationToken);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(
+                "mirror",
+                await File.ReadAllTextAsync(path, TestContext.CancellationToken));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class TimeoutHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/primary")
+                throw new TaskCanceledException("Timeout", new TimeoutException());
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("mirror")
+                });
+        }
+    }
+
     private sealed class RangeHandler(byte[] content) : HttpMessageHandler
     {
         public bool RangeSeen { get; private set; }
