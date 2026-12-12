@@ -62,6 +62,53 @@ public sealed class LaunchPlanningTest
     }
 
     [TestMethod]
+    [DataRow("org.example:../../outside:1.0")]
+    [DataRow(@"org.example:lib:..\..\outside")]
+    [DataRow("org.example:lib:1.0:../../outside")]
+    [DataRow("org.example:lib:zip:/outside")]
+    [DataRow(".example:lib:1.0")]
+    public void RejectsMavenCoordinatesWithUnsafePaths(string name)
+    {
+        Assert.ThrowsExactly<FormatException>(() => MavenPathResolver.GetLibraryPath(_root, name));
+    }
+
+    [TestMethod]
+    [DataRow("org.example:lib:1.0", "lib-1.0.jar")]
+    [DataRow("org.example:lib:zip:1.0", "lib-1.0.zip")]
+    [DataRow("org.example:lib:1.0:natives-linux", "lib-1.0-natives-linux.jar")]
+    public void ResolvesMavenCoordinatesUnderLibraryRoot(string name, string file)
+    {
+        Assert.AreEqual(
+            Path.Combine(_root, "org", "example", "lib", "1.0", file),
+            MavenPathResolver.GetLibraryPath(_root, name));
+    }
+
+    [TestMethod]
+    public void RejectsUnsafeNativeClassifierAfterExpansion()
+    {
+        var instance = CreateInstance(
+            // language=JSON
+            """
+            {
+              "id": "1.20.1",
+              "type": "release",
+              "releaseTime": "2023-06-12T13:25:51+00:00",
+              "libraries": [
+                {
+                  "name": "org.example:lib:1.0",
+                  "natives": {
+                    "windows": "native/../../outside",
+                    "linux": "native/../../outside",
+                    "osx": "native/../../outside"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.IsEmpty(new LibraryFilePlanner(instance).Create());
+    }
+
+    [TestMethod]
     public void LibraryPlannerHandlesArtifactAndNative()
     {
         var instance = CreateInstance(

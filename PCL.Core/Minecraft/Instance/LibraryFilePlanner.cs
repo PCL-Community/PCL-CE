@@ -107,7 +107,9 @@ public sealed class LibraryFilePlanner(
         var artifact = library["downloads"]?["artifact"];
         var artifactPath = artifact?["path"]?.ToString();
         var localPath = isLocal && artifactPath is null
-            ? Path.Combine(localRoot, "libraries", _LocalMavenPath(mavenId))
+            ? MavenPathResolver.GetArtifactPath(
+                Path.Combine(localRoot, "libraries"),
+                _LocalMavenPath(mavenId))
             : artifactPath is null
                 ? MavenPathResolver.GetLibraryPath(librariesRoot, mavenId)
                 : _SafeArtifactPath(artifactPath);
@@ -154,14 +156,12 @@ public sealed class LibraryFilePlanner(
         var classifier = _GetNativeClassifier(library)
             ?? library["downloads"]?["artifact"];
         var classifierPath = classifier?["path"]?.ToString();
-        var fallbackPath = MavenPathResolver
-            .GetLibraryPath(librariesRoot, mavenId)
-            .Replace(".jar", $"-{nativeName}.jar")
-            .Replace("${arch}", Environment.Is64BitOperatingSystem ? "64" : "32");
-
-        var localPath = classifierPath is null
-            ? fallbackPath
-            : _SafeArtifactPath(classifierPath);
+        var localPath = _SafeArtifactPath(
+            classifierPath
+            ?? MavenPathResolver
+                .GetRelativePath(mavenId)
+                .Replace(".jar", $"-{nativeName}.jar")
+                .Replace("${arch}", Environment.Is64BitOperatingSystem ? "64" : "32"));
         if (localPath is null) return null;
 
         var urls = new List<string>();
