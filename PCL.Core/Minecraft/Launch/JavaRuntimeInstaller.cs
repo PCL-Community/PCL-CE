@@ -59,8 +59,6 @@ public sealed class JavaRuntimeInstaller(
             ?? throw new InvalidOperationException("Java 运行时缺少 manifest 地址");
 
         var targetName = entry["version"]?["name"]?.ToString() ?? matchedKey;
-        var baseDirectory = Path.Combine(_runtimeRoot, targetName);
-        Directory.CreateDirectory(baseDirectory);
 
         var manifest = await FetchMetadataAsync(
                 manifestUrl,
@@ -70,6 +68,33 @@ public sealed class JavaRuntimeInstaller(
             .ConfigureAwait(false);
         if (manifest["files"] is not JsonObject files)
             throw new InvalidOperationException("Java 运行时 manifest 缺少 files");
+
+        return await InstallFilesAsync(
+                targetName,
+                files,
+                javaPlatform.MakeExecutable,
+                progress,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    internal async Task<string> InstallFilesAsync(
+        string targetName,
+        JsonObject files,
+        Action<string> makeExecutable,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken)
+    {
+        if (!Files.IsSafeRelativePath(targetName)
+            || targetName.Contains('/')
+            || targetName.Contains('\\'))
+            throw new InvalidDataException($"无效的 Java 运行时目录名：{targetName}");
+
+        var root = Path.GetFullPath(_runtimeRoot);
+        var baseDirectory = Path.Combine(root, targetName);
+        var staging = Path.Combine(
+            Directory.GetParent(root)!.FullName,
+            $".pcl-runtime-{Guid.NewGuid():N}");
 
         var executablePaths = new List<string>();
         foreach (var (relativePath, node) in files)
@@ -107,32 +132,79 @@ public sealed class JavaRuntimeInstaller(
                 expectation)
         ];
 
-        var completed = 0;
-        await Parallel
-            .ForEachAsync(
-                tasks.DistinctBy(request => request.LocalPath),
-                new ParallelOptions
-                {
-                    MaxDegreeOfParallelism = 8,
-                    CancellationToken = cancellationToken
-                },
-                async (request, token) =>
-                {
-                    var result =
-                        await _download.DownloadAsync(request, null, token).ConfigureAwait(false);
-                    if (!result.Success)
-                        throw new InvalidOperationException(
-                            $"Java 运行时文件下载失败：{request.LocalPath}",
-                            result.Error);
-                    progress?.Report((double)Interlocked.Increment(ref completed) / tasks.Count);
-                })
-            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var completed = 0;
+            await Parallel
+                .ForEachAsync(
+                    tasks.DistinctBy(request => request.LocalPath),
+                    new ParallelOptions
+                    {
+                        MaxDegreeOfParallelism = 8,
+                        CancellationToken = cancellationToken
+                    },
+                    async (request, token) =>
+                    {
+                        var result =
+                            await _download
+                                .DownloadAsync(
+                                    request with
+                                    {
+                                        LocalPath = StagedPath(request.LocalPath)
+                                    },
+                                    null,
+                                    token)
+                                .ConfigureAwait(false);
+                        if (!result.Success)
+                            throw new InvalidOperationException(
+                                $"Java 运行时文件下载失败：{request.LocalPath}",
+                                result.Error);
+                        progress?.Report(
+                            (double)Interlocked.Increment(ref completed) / tasks.Count);
+                    })
+                .ConfigureAwait(false);
 
-        foreach (var path in executablePaths)
-            javaPlatform.MakeExecutable(path);
+            foreach (var path in executablePaths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var staged = StagedPath(path);
+                makeExecutable(File.Exists(staged) ? staged : path);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (tasks.Count > 0)
+            {
+                Directory.CreateDirectory(root);
+                if (!Directory.Exists(baseDirectory))
+                    Directory.Move(staging, baseDirectory);
+                else
+                    foreach (var path in tasks.Select(task => task.LocalPath).Distinct())
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                        File.Move(StagedPath(path), path, true);
+                    }
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(staging)) Directory.Delete(staging, true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogWrapper.Warn(ex, "Java", $"清理 Java 运行时临时目录失败：{staging}");
+            }
+        }
 
         progress?.Report(1d);
         return baseDirectory;
+
+        string StagedPath(string path)
+        {
+            return Path.Combine(staging, Path.GetRelativePath(baseDirectory, path));
+        }
     }
 
     private static Task<JsonObject> _FetchRuntimeIndexAsync(CancellationToken cancellationToken)
