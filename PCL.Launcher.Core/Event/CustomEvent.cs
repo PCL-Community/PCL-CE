@@ -165,7 +165,20 @@ public class CustomEvent
         {
             try
             {
+                var service = GameLaunchService.Resolve();
                 var instance = MinecraftInstanceService.FromName(args[0]);
+                var selected = InstanceList.McMinecraftInstanceSelected;
+                if (!service.IsLaunching
+                    && (selected is null
+                        || !Files.ArePathsEqual(selected.Directory, instance.Directory)))
+                {
+                    if (!instance.Check())
+                        throw new InvalidOperationException(
+                            instance.ErrorMessage ?? instance.Error.ToString());
+                    InstanceList.McMinecraftInstanceSelected = instance;
+                    States.Game.SelectedInstance = instance.Name;
+                }
+
                 var request = new LaunchRequest(
                     instance.GameDirectory,
                     instance.Directory,
@@ -179,8 +192,7 @@ public class CustomEvent
                         MinecraftInstanceService.CreateIsolationSettings(instance.Directory),
                     Settings = new ConfigLaunchSettings(instance)
                 };
-                if (await GameLaunchService
-                        .Resolve()
+                if (await service
                         .StartAsync(request)
                         .ConfigureAwait(true) is null)
                     return;

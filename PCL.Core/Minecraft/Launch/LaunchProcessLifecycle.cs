@@ -30,7 +30,7 @@ public sealed class LaunchProcessStarter
 
         var startInfo = new ProcessStartInfo(fileName)
         {
-            WorkingDirectory = instance.WorkingDirectory,
+            WorkingDirectory = ClassPathBuilder.Shorten(instance.WorkingDirectory),
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,

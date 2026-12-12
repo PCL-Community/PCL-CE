@@ -62,8 +62,10 @@ public sealed class JavaRuntimeInstaller(
         var baseDirectory = Path.Combine(_runtimeRoot, targetName);
         Directory.CreateDirectory(baseDirectory);
 
-        var manifest = await _FetchJsonWithMirrorAsync(
+        var manifest = await FetchMetadataAsync(
                 manifestUrl,
+                "清单",
+                _FetchJsonAsync,
                 cancellationToken)
             .ConfigureAwait(false);
         if (manifest["files"] is not JsonObject files)
@@ -133,31 +135,19 @@ public sealed class JavaRuntimeInstaller(
         return baseDirectory;
     }
 
-    private static async Task<JsonObject> _FetchRuntimeIndexAsync(
-        CancellationToken cancellationToken)
+    private static Task<JsonObject> _FetchRuntimeIndexAsync(CancellationToken cancellationToken)
     {
-        const string official =
-            "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
-        const string mirror =
-            "https://bmclapi2.bangbang93.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
-
-        Exception? last = null;
-        foreach (var url in (string[])[official, mirror])
-            try
-            {
-                return await _FetchJsonAsync(url, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                last = ex;
-                LogWrapper.Warn(ex, "Java", $"获取 Java 运行时索引失败：{url}");
-            }
-
-        throw new InvalidOperationException("无法获取 Java 运行时索引", last);
+        return FetchMetadataAsync(
+            "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json",
+            "索引",
+            _FetchJsonAsync,
+            cancellationToken);
     }
 
-    private static async Task<JsonObject> _FetchJsonWithMirrorAsync(
+    internal static async Task<JsonObject> FetchMetadataAsync(
         string url,
+        string kind,
+        Func<string, CancellationToken, Task<JsonObject>> fetch,
         CancellationToken cancellationToken)
     {
         var mirror = url.Replace("piston-meta.mojang.com", "bmclapi2.bangbang93.com");
@@ -173,17 +163,21 @@ public sealed class JavaRuntimeInstaller(
                     url,
                     mirror
                 })
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return await _FetchJsonAsync(candidate, cancellationToken).ConfigureAwait(false);
+                return await fetch(candidate, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 last = ex;
-                LogWrapper.Warn(ex, "Java", $"获取 Java 运行时清单失败：{candidate}");
+                LogWrapper.Warn(ex, "Java", $"获取 Java 运行时{kind}失败：{candidate}");
             }
+        }
 
-        throw new InvalidOperationException("无法获取 Java 运行时清单", last);
+        throw new InvalidOperationException($"无法获取 Java 运行时{kind}", last);
     }
 
     private static async Task<JsonObject> _FetchJsonAsync(
