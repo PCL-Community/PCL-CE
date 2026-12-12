@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Platform;
 
@@ -53,5 +55,22 @@ public sealed class GameRendererLaunchTest
         Assert.AreEqual(
             GameRenderer.Default,
             GameRendererLaunch.Normalize(99, LinuxRenderers));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void LaunchUsesRendererSnapshotForMatchingInstance()
+    {
+        var instance = new McInstance(
+            Path.Combine(Path.GetTempPath(), $"PCLCE_Renderer_{Guid.NewGuid():N}"));
+        GameRendererLaunch.BeginLaunch(GameRenderer.Zink, instance);
+        try
+        {
+            Assert.AreEqual(GameRenderer.Zink, GameRendererLaunch.Resolve(instance));
+        }
+        finally
+        {
+            GameRendererLaunch.EndLaunch();
+        }
     }
 }

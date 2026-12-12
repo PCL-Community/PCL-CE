@@ -404,7 +404,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
 
     partial void OnSetGpuPreferenceChanged(bool value)
     {
-        if (!_reloading) Config.Launch.SetGpuPreference = value;
+        if (!_reloading) GpuPreferenceSettings.Set(value);
     }
 
     partial void OnNoJavawChanged(bool value)

@@ -9,11 +9,22 @@ namespace PCL.Core.Test.Platform;
 [TestClass]
 public sealed class LaunchEnvironmentTest
 {
+    private static readonly string[] GraphicsEnvironmentKeys =
+    [
+        "DRI_PRIME",
+        "__NV_PRIME_RENDER_OFFLOAD",
+        "__GLX_VENDOR_LIBRARY_NAME",
+        "__VK_LAYER_NV_optimus",
+        "LIBGL_ALWAYS_SOFTWARE",
+        "GALLIUM_DRIVER",
+        "MESA_LOADER_DRIVER_OVERRIDE"
+    ];
+
     [TestMethod]
     [OSCondition(OperatingSystems.Linux)]
     public void LinuxGpuPreferenceSetsPrimeVariables()
     {
-        var startInfo = new ProcessStartInfo();
+        var startInfo = CreateStartInfo();
 
         var service = new LinuxLaunchEnvironmentService();
         Assert.IsTrue(service.IsSupported);
@@ -27,7 +38,7 @@ public sealed class LaunchEnvironmentTest
     [OSCondition(OperatingSystems.Linux)]
     public void LinuxRendererSetsMesaVariables()
     {
-        var startInfo = new ProcessStartInfo();
+        var startInfo = CreateStartInfo();
 
         new LinuxLaunchEnvironmentService().ApplyRenderer(
             startInfo,
@@ -42,7 +53,7 @@ public sealed class LaunchEnvironmentTest
     [OSCondition(OperatingSystems.Linux)]
     public void LinuxRendererIgnoresD3D12()
     {
-        var startInfo = new ProcessStartInfo();
+        var startInfo = CreateStartInfo();
 
         new LinuxLaunchEnvironmentService().ApplyRenderer(
             startInfo,
@@ -57,7 +68,7 @@ public sealed class LaunchEnvironmentTest
     [TestMethod]
     public void UnsupportedLaunchEnvironmentDoesNothing()
     {
-        var startInfo = new ProcessStartInfo();
+        var startInfo = CreateStartInfo();
         var service = new UnsupportedLaunchEnvironmentService();
         var logs = new List<string>();
         Assert.IsFalse(service.IsSupported);
@@ -68,5 +79,13 @@ public sealed class LaunchEnvironmentTest
         Assert.IsFalse(startInfo.Environment.ContainsKey("DRI_PRIME"));
         Assert.IsFalse(startInfo.Environment.ContainsKey("LIBGL_ALWAYS_SOFTWARE"));
         Assert.IsEmpty(logs);
+    }
+
+    private static ProcessStartInfo CreateStartInfo()
+    {
+        var startInfo = new ProcessStartInfo();
+        foreach (var key in GraphicsEnvironmentKeys)
+            startInfo.Environment.Remove(key);
+        return startInfo;
     }
 }

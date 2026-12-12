@@ -11,12 +11,23 @@ internal static class GpuPreferenceSettings
         get
         {
             var capabilities = ApplicationRuntime.Current.Platform.Capabilities;
+            if (!capabilities.SupportsGpuPreference)
+                return false;
+
+            var item = Config.Launch.SetGpuPreferenceConfig;
+            var isDefault = item.IsDefault();
+            var storedValue = !isDefault && item.GetValue();
             return Resolve(
-                Config.Launch.SetGpuPreference,
-                Config.Launch.SetGpuPreferenceConfig.IsDefault(),
+                storedValue,
+                isDefault,
                 capabilities.SupportsGpuPreference,
                 capabilities.GpuPreferenceEnabledByDefault);
         }
+    }
+
+    public static void Set(bool value)
+    {
+        Config.Launch.SetGpuPreferenceConfig.SetValue(value, forceNewValue: true);
     }
 
     internal static bool Resolve(

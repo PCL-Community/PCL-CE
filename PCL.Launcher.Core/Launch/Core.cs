@@ -385,6 +385,7 @@ public static partial class GameLaunch
         LaunchUi.ShowLaunchingPage();
         _RunLaunchPrecheck();
 
+        GameRendererLaunch.BeginLaunch(InstanceList.McMcInstanceSelected);
         try
         {
             var skipClientDownloads = RestrictedFeatures.IsRestricted;
@@ -411,6 +412,10 @@ public static partial class GameLaunch
         {
             _LogLaunchFailure(ex);
             throw;
+        }
+        finally
+        {
+            GameRendererLaunch.EndLaunch();
         }
     }
 
