@@ -1,6 +1,10 @@
+using PCL.Services;
+using PCL.Core.Minecraft;
+using PCL.Core.Minecraft.Launch;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Java;
@@ -9,11 +13,11 @@ using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Views.Pages.Launch;
 using PCL.Core.Utils;
 using PCL.Core.Utils.OS;
 using PCL.Core.ViewModel;
 using PCL.Navigation;
-using PCL.Views.Pages.Launch;
 // ReSharper disable once RedundantUsingDirective
 using PCL.Core.IO.Net;
 // ReSharper disable once RedundantUsingDirective
@@ -135,13 +139,13 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
 
     [ObservableProperty] public partial string? JavaLoadError { get; set; }
 
-    public McInstance? Instance { get; private set; }
+    public MinecraftInstance? Instance { get; private set; }
 
     public bool IsSyncing { get; set; }
 
     public event Action? ReloadRequested;
 
-    public void SetInstance(McInstance? instance)
+    public void SetInstance(MinecraftInstance? instance)
     {
         Instance = instance;
     }
@@ -159,7 +163,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
                 return;
             }
 
-            var path = Instance.PathInstance;
+            var path = Instance.Directory;
             if (Config.Instance.AssetVerifySolutionV1[path] == 2)
             {
                 LauncherCommon.Log("[Setup] 已迁移老版本的关闭文件校验设置", LauncherLogLevel.Debug);
@@ -216,7 +220,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
     {
         if (Instance is null)
             return false;
-        Config.Instance.IndieV2[Instance.PathInstance] = enabled;
+        Config.Instance.IndieV2[Instance.Directory] = enabled;
         IndieEnabled = enabled;
         return true;
     }
@@ -226,7 +230,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         TitleText = title;
-        Config.Instance.Title[Instance.PathInstance] = title;
+        Config.Instance.Title[Instance.Directory] = title;
         RefreshTitleHint();
     }
 
@@ -235,7 +239,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         UseGlobalTitle = value;
-        Config.Instance.UseGlobalTitle[Instance.PathInstance] = value;
+        Config.Instance.UseGlobalTitle[Instance.Directory] = value;
         RefreshTitleHint();
     }
 
@@ -244,7 +248,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         InfoText = info;
-        Config.Instance.TypeInfo[Instance.PathInstance] = info;
+        Config.Instance.TypeInfo[Instance.Directory] = info;
     }
 
     public void SetMemorySolution(int solution)
@@ -252,7 +256,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (IsSyncing || Instance is null)
             return;
         MemorySolution = solution;
-        Config.Instance.MemorySolution[Instance.PathInstance] = solution;
+        Config.Instance.MemorySolution[Instance.Directory] = solution;
         RefreshRam();
     }
 
@@ -260,7 +264,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
     {
         if (Instance is null)
             return;
-        var path = Instance.PathInstance;
+        var path = Instance.Directory;
         CustomMemorySize = Math.Clamp(max, 1, 49);
         CustomInitialMemorySize = Math.Clamp(initial, 0, CustomMemorySize);
         Config.Instance.CustomMemorySize[path] = (int)Math.Round(CustomMemorySize);
@@ -273,7 +277,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         ServerEnterText = text;
-        Config.Instance.ServerToEnter[Instance.PathInstance] = text;
+        Config.Instance.ServerToEnter[Instance.Directory] = text;
     }
 
     public bool SetLoginRequirement(int index)
@@ -284,7 +288,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         RefreshServerLogin(index);
         if (index is 2 or 3 && string.IsNullOrWhiteSpace(AuthServerAddress))
             return false;
-        Config.InstanceAuth.LoginRequirementSolution[Instance.PathInstance] = index;
+        Config.InstanceAuth.LoginRequirementSolution[Instance.Directory] = index;
         return true;
     }
 
@@ -293,7 +297,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         AuthServerAddress = address;
-        Config.InstanceAuth.AuthServerAddress[Instance.PathInstance] = address;
+        Config.InstanceAuth.AuthServerAddress[Instance.Directory] = address;
         RefreshServerLogin(LoginRequirement);
     }
 
@@ -330,7 +334,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         AuthRegisterAddress = address;
-        Config.InstanceAuth.AuthRegisterAddress[Instance.PathInstance] = address;
+        Config.InstanceAuth.AuthRegisterAddress[Instance.Directory] = address;
     }
 
     public void SetAuthDisplayName(string name)
@@ -338,7 +342,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         AuthDisplayName = name;
-        Config.InstanceAuth.AuthServerDisplayName[Instance.PathInstance] = name;
+        Config.InstanceAuth.AuthServerDisplayName[Instance.Directory] = name;
     }
 
     public void SetRenderer(int index)
@@ -346,7 +350,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null || index < 0)
             return;
         RendererIndex = index;
-        Config.Instance.Renderer[Instance.PathInstance] = index;
+        Config.Instance.Renderer[Instance.Directory] = index;
     }
 
     public void SetClasspath(string text)
@@ -354,7 +358,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         ClasspathHead = text;
-        Config.Instance.ClasspathHead[Instance.PathInstance] = text;
+        Config.Instance.ClasspathHead[Instance.Directory] = text;
     }
 
     public void SetJvmArgs(string text)
@@ -362,7 +366,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         JvmArgs = text;
-        Config.Instance.JvmArgs[Instance.PathInstance] = text;
+        Config.Instance.JvmArgs[Instance.Directory] = text;
     }
 
     public void SetGameArgs(string text)
@@ -370,7 +374,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         GameArgs = text;
-        Config.Instance.GameArgs[Instance.PathInstance] = text;
+        Config.Instance.GameArgs[Instance.Directory] = text;
     }
 
     public void SetPreLaunchCommand(string text)
@@ -378,7 +382,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         PreLaunchCommand = text;
-        Config.Instance.PreLaunchCommand[Instance.PathInstance] = text;
+        Config.Instance.PreLaunchCommand[Instance.Directory] = text;
         RefreshRunWait();
     }
 
@@ -387,7 +391,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         PreLaunchCommandWait = value;
-        Config.Instance.PreLaunchCommandWait[Instance.PathInstance] = value;
+        Config.Instance.PreLaunchCommandWait[Instance.Directory] = value;
     }
 
     public void SetDisableLwjglUnsafeAgent(bool value)
@@ -395,7 +399,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         DisableLwjglUnsafeAgent = value;
-        Config.Instance.DisableLwjglUnsafeAgent[Instance.PathInstance] = value;
+        Config.Instance.DisableLwjglUnsafeAgent[Instance.Directory] = value;
     }
 
     public void SetDisableModUpdate(bool value)
@@ -403,7 +407,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         DisableModUpdate = value;
-        Config.Instance.DisableModUpdate[Instance.PathInstance] = value;
+        Config.Instance.DisableModUpdate[Instance.Directory] = value;
     }
 
     public void SetDisableAssetVerify(bool value)
@@ -411,7 +415,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         DisableAssetVerify = value;
-        Config.Instance.DisableAssetVerifyV2[Instance.PathInstance] = value;
+        Config.Instance.DisableAssetVerifyV2[Instance.Directory] = value;
     }
 
     public void SetUseProxy(bool value)
@@ -419,7 +423,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         UseProxy = value;
-        Config.Instance.UseProxy[Instance.PathInstance] = value;
+        Config.Instance.UseProxy[Instance.Directory] = value;
     }
 
     public void SetIgnoreJavaCompatibility(bool value)
@@ -427,7 +431,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         IgnoreJavaCompatibility = value;
-        Config.Instance.IgnoreJavaCompatibility[Instance.PathInstance] = value;
+        Config.Instance.IgnoreJavaCompatibility[Instance.Directory] = value;
     }
 
     public void SetDisableJlw(bool value)
@@ -435,7 +439,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null || !DisableJlwEnabled)
             return;
         DisableJlw = value;
-        Config.Instance.DisableJlw[Instance.PathInstance] = value;
+        Config.Instance.DisableJlw[Instance.Directory] = value;
     }
 
     public void SetDisableLf(bool value)
@@ -443,7 +447,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         if (Instance is null)
             return;
         DisableLf = value;
-        Config.Instance.DisableLF[Instance.PathInstance] = value;
+        Config.Instance.DisableLF[Instance.Directory] = value;
     }
 
     public void SetUseDebugLog4jOnReload(bool value)
@@ -465,7 +469,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
     public void RefreshServerLogin(int type)
     {
         var visible = type is 2 or 3;
-        var editable = Instance is null || !Config.InstanceAuth.AuthLocked[Instance.PathInstance];
+        var editable = Instance is null || !Config.InstanceAuth.AuthLocked[Instance.Directory];
         AuthVisible = visible;
         AuthEditable = editable;
         NewProfileVisible = visible && CanCreateOtherProfile();
@@ -500,7 +504,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
             return;
 
         var instance = Instance;
-        var ramGame = Math.Round(MemorySettings.GetRam(instance), 5);
+        var ramGame = Math.Round(LaunchRequestFactory.GetRam(instance), 5);
         var memory = LauncherCommon.GetMemoryInfo();
         const double bytesPerGigabyte = 1024d * 1024d * 1024d;
         var total = Math.Round(memory.TotalBytes / bytesPerGigabyte, 1);
@@ -520,7 +524,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         RamGameWeight = Math.Max(0.01d, gameActual);
         RamEmptyWeight = Math.Max(0.01d, empty);
 
-        var ramInitial = MemorySettings.GetInitialRam(instance);
+        var ramInitial = LaunchRequestFactory.GetInitialRam(instance);
         string suffixText;
         if (ramInitial.HasValue && ramGame != gameActual)
             suffixText = Lang.Text(
@@ -544,9 +548,9 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
             $"{Lang.Number(ramGame, "N1")} GiB{(suffixText.Length > 0 ? $" ({suffixText})" : string.Empty)}";
 
         Ram32WarningVisible = ramGame == 1d
-            && !JavaRuntime.IsGameSet64BitJava(instance)
+            && !JavaPreferenceService.IsGameSet64BitJava(JavaService.JavaManager, instance)
             && !SystemInfo.Is32BitSystem
-            && JavaRuntime.Javas.ExistAnyJava();
+            && JavaService.JavaManager.ExistAnyJava();
         RamHighWarningVisible = total > 0d && ramGame / total > 0.75d;
         RamCustomEnabled = MemorySolution == 1;
         RamInitialCustomEnabled = MemorySolution == 1 && !Config.Launch.LockMemory;
@@ -559,9 +563,9 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
             return;
         try
         {
-            if (!Config.InstanceAuth.AuthLocked[Instance.PathInstance])
-                Config.InstanceAuth.Reset(Instance.PathInstance);
-            Config.Instance.Reset(Instance.PathInstance);
+            if (!Config.InstanceAuth.AuthLocked[Instance.Directory])
+                Config.InstanceAuth.Reset(Instance.Directory);
+            Config.Instance.Reset(Instance.Directory);
             HintService.Show(Hints.Success(Lang.Text("Instance.Setup.Initialize.Success")));
         }
         catch (Exception ex)
@@ -646,7 +650,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
                 });
             if (!dialog.IsConfirmed)
                 return;
-            Config.InstanceAuth.AuthLocked[Instance.PathInstance] = true;
+            Config.InstanceAuth.AuthLocked[Instance.Directory] = true;
             ReloadRequested?.Invoke();
         }
         catch (Exception ex)
@@ -670,16 +674,13 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
     {
         if (!CanCreateOtherProfile())
             return;
-        PageLoginAuth.PendingAuthServer = AuthServerAddress;
-        PageRouter.Navigate(PageIds.Launch);
         LauncherCommon.RunInNewThread(
             () =>
             {
                 Thread.Sleep(150);
-                LauncherCommon.RunInUi(() =>
-                    PageLaunchLeft.Current?.RefreshPage(
-                        true,
-                        GameLaunch.McLoginType.Auth));
+                PCL.Core.Platform.ApplicationRuntime
+                    .GetService<ILaunchPageHost>()
+                    ?.BeginAuthProfile(AuthServerAddress, ProfileType.Authlib);
             },
             "Instance Auth Profile",
             ThreadPriority.BelowNormal);
@@ -707,7 +708,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
     {
         if (IsSyncing || Instance is null || index < 0)
             return false;
-        var previous = Math.Clamp(Config.Instance.Renderer[Instance.PathInstance], 0, 4);
+        var previous = Math.Clamp(Config.Instance.Renderer[Instance.Directory], 0, 4);
         try
         {
             if (!States.Hint.Renderer && index != 0)
@@ -769,7 +770,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
             }
 
             UseDebugLog4j = enabled;
-            Config.Instance.UseDebugLof4j2Config[Instance.PathInstance] = enabled;
+            Config.Instance.UseDebugLof4j2Config[Instance.Directory] = enabled;
             return true;
         }
         catch (Exception ex)
@@ -788,11 +789,11 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         {
             var preference = Instance is null
                 ? new UseGlobalPreference()
-                : JavaRuntime.GetInstanceJavaPreference(Instance);
+                : JavaPreferenceService.GetInstancePreference(Instance);
             List<JavaEntry>? javas = null;
             try
             {
-                javas = await Task.Run(() => JavaRuntime.Javas.GetSortedJavaList().ToList());
+                javas = await Task.Run(() => JavaService.JavaManager.GetSortedJavaList().ToList());
             }
             catch (Exception ex)
             {
@@ -849,7 +850,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
             foreach (var option in options)
                 option.IsSelected = ReferenceEquals(option, selected);
 
-            if (!JavaRuntime.Javas.ExistAnyJava())
+            if (!JavaService.JavaManager.ExistAnyJava())
                 return
                 [
                     new JavaOption(
@@ -903,7 +904,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
                 break;
         }
 
-        Config.Instance.SelectedJava[Instance.PathInstance] =
+        Config.Instance.SelectedJava[Instance.Directory] =
             JsonSerializer.Serialize(preference, JsonCompat.SerializerOptions);
         RefreshRam();
         return true;

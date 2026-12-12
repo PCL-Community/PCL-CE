@@ -3,13 +3,15 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.Minecraft.Profile.Models;
+using PCL.Core.Platform;
 using PCL.Core.UI.Hints;
 using PCL.Core.Utils.Exts;
 using PCL.Core.ViewModel;
-using PCL.Navigation;
 using PCL.Network;
+using PCL.Services;
 using PCL.Views.Pages.Homepage;
 using PCL.Views.Shell;
 
@@ -29,11 +31,15 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         Offline
     }
 
+    private readonly ILaunchPageHost _pageHost =
+        ApplicationRuntime.GetService<ILaunchPageHost>() ?? new LaunchPageHost();
+
     private bool _isLoadFinished;
 
     private LaunchButtonAction _launchButtonAction = LaunchButtonAction.Loading;
 
-    private Loading.LoaderBase? _launchingStageLoader;
+    private LaunchStage _launchStage = LaunchStage.Preflight;
+    private bool _logAttached;
 
     [ObservableProperty] private bool _shouldShowHint;
 
@@ -92,27 +98,53 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         }
     }
 
-    public string LaunchingNameText => InstanceList.McMcInstanceSelected?.Name ?? "";
+    public string LaunchingNameText => InstanceList.McMinecraftInstanceSelected?.Name ?? "";
 
     public string LaunchingProgressText => Lang.Number(ShowProgress, "P2");
 
     public string LaunchingStageText =>
-        _launchingStageLoader?.DisplayName
-        ?? Lang.Text("Common.Action.Initialize");
+        _launchStage switch
+        {
+            LaunchStage.Preflight
+                => Lang.Text("Minecraft.Launch.Stage.Root"),
+            LaunchStage.Authenticating
+                => Lang.Text("Minecraft.Launch.Stage.Login"),
+            LaunchStage.ResolvingJava
+                => Lang.Text("Minecraft.Launch.Stage.GetJava"),
+            LaunchStage.PlanningFiles
+                or LaunchStage.DownloadingLibraries
+                or LaunchStage.DownloadingAssets
+                => Lang.Text("Minecraft.Launch.Stage.CompleteFiles"),
+            LaunchStage.BuildingArguments
+                => Lang.Text("Minecraft.Launch.Stage.GetArguments"),
+            LaunchStage.ExtractingNatives
+                => Lang.Text("Minecraft.Launch.Stage.ExtractNatives"),
+            LaunchStage.PreparingEnvironment
+                => Lang.Text("Minecraft.Launch.Stage.PreLaunch"),
+            LaunchStage.RunningPreLaunch
+                => Lang.Text("Minecraft.Launch.Stage.CustomCommand"),
+            LaunchStage.StartingProcess
+                => Lang.Text("Minecraft.Launch.Stage.StartProcess"),
+            LaunchStage.WaitingForWindow
+                => Lang.Text("Minecraft.Launch.Stage.WaitWindow"),
+            LaunchStage.Completed
+                => Lang.Text("Minecraft.Launch.Stage.End"),
+            _ => Lang.Text("Common.Action.Initialize")
+        };
 
     public string LaunchingTitleText =>
         IsShowingLaunching && ShowProgress >= 1d
             ? Lang.Text("Launch.Status.Title.Launched")
-            : GameLaunch.currentLaunchOptions?.SaveBatch is null
+            : GameLaunchService.Resolve().Current?.Request.ExportScriptPath is null
                 ? Lang.Text("Launch.Status.Title.Launching")
                 : Lang.Text("Launch.Status.Title.ExportingScript");
 
     public string VersionNameText =>
         !_isLoadFinished
             ? Lang.Text("Launch.Home.Instance.Loading")
-            : InstanceList.McMcInstanceSelected is null
+            : InstanceList.McMinecraftInstanceSelected is null
                 ? Lang.Text("Launch.Home.Instance.NotFound")
-                : InstanceList.McMcInstanceSelected.Name;
+                : InstanceList.McMinecraftInstanceSelected.Name;
 
     public bool IsFirstLoadStarted { get; private set; }
 
@@ -162,7 +194,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         int currentState;
         if (!_isLoadFinished)
             currentState = 0;
-        else if (InstanceList.McMcInstanceSelected is null)
+        else if (InstanceList.McMinecraftInstanceSelected is null)
             currentState = Config.Preference.Hide.PageDownload ? 1 : 2;
         else
             currentState = 3;
@@ -187,7 +219,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         {
             0 or 1 => false,
             2 => true,
-            _ => ProfileService.Current is not null
+            _ => ProfileService.Current is not null && !GameLaunchService.Resolve().IsLaunching
         };
         var instanceButtonVisible =
             !Config.Preference.Hide.FunctionSelect || HiddenFeatureState.ForceShow;
@@ -196,14 +228,14 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     }
 
     /// <summary>根据当前账号与目标登录类型决定登录子视图。</summary>
-    public LaunchPageKind ResolveLoginPageKind(GameLaunch.McLoginType targetLoginType = default)
+    public LaunchPageKind ResolveLoginPageKind(ProfileType? targetLoginType = null)
     {
-        if (targetLoginType != default)
-            return targetLoginType switch
+        if (targetLoginType is { } requested)
+            return requested switch
             {
-                GameLaunch.McLoginType.Ms => LaunchPageKind.Ms,
-                GameLaunch.McLoginType.Auth => LaunchPageKind.Auth,
-                GameLaunch.McLoginType.Legacy => LaunchPageKind.Offline,
+                ProfileType.Microsoft => LaunchPageKind.Ms,
+                ProfileType.Authlib => LaunchPageKind.Auth,
+                ProfileType.Offline => LaunchPageKind.Offline,
                 _ => LaunchPageKind.Profile
             };
 
@@ -228,7 +260,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         HasLaunchDownloader = false;
         ShouldShowHint = false;
         IsLaunchingProgressVisible = true;
-        _launchingStageLoader = null;
+        _launchStage = LaunchStage.Preflight;
         OnPropertyChanged(nameof(LaunchingNameText));
         OnPropertyChanged(nameof(LaunchingStageText));
         LaunchingHintText = Config.Preference.ShowLaunchingHint
@@ -236,8 +268,6 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             : "";
         RefreshLaunchingMethod();
         RefreshLaunchingTitle();
-        GameLaunch.mcLaunchProcess = null;
-        GameLaunch.mcLaunchWatcher = null;
     }
 
     /// <summary>退出启动中界面。</summary>
@@ -251,31 +281,23 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     {
         if (!IsShowingLaunching)
             return false;
-        var launchLoader = GameLaunch.mcLaunchLoaderReal;
-        if (launchLoader is null || launchLoader.State == LoadState.Aborted)
+        var session = GameLaunchService.Resolve().Current;
+        if (session is null || session.State == LaunchState.Cancelled)
             return false;
 
         try
         {
-            var isLaunched = false;
-            foreach (var loader in launchLoader.GetLoaderList(false))
-                if (loader.State is LoadState.Loading or LoadState.Waiting)
-                {
-                    if (!ReferenceEquals(_launchingStageLoader, loader))
-                    {
-                        _launchingStageLoader = loader;
-                        OnPropertyChanged(nameof(LaunchingStageText));
-                    }
-
-                    isLaunched = loader.Identifier is
-                        GameLaunch.LaunchStageWaitWindowId or GameLaunch.LaunchStageEndId;
-                    break;
-                }
-
+            var isLaunched = session.Stage is LaunchStage.WaitingForWindow or LaunchStage.Completed;
             if (animationRunning)
                 isLaunched = false;
 
-            var actualProgress = launchLoader.Progress;
+            if (session.Stage != _launchStage)
+            {
+                _launchStage = session.Stage;
+                OnPropertyChanged(nameof(LaunchingStageText));
+            }
+
+            var actualProgress = session.Progress;
             if (actualProgress >= ShowProgress)
                 ShowProgress += (actualProgress - ShowProgress) * 0.2d + 0.005d;
             if (actualProgress <= ShowProgress)
@@ -285,22 +307,15 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
             IsLaunched = isLaunched;
             IsLaunchingProgressVisible = !isLaunched;
-
-            var hasLaunchDownloader = false;
-            try
-            {
-                foreach (var task in NetFacade.NetManager.Tasks)
-                    if (task.RealParent?.Identifier == GameLaunch.LaunchStageRootId
-                        && task.State == LoadState.Loading)
-                        hasLaunchDownloader = true;
-            }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, "获取 Minecraft 启动下载器失败，可能是因为启动被取消");
-            }
-
-            HasLaunchDownloader = hasLaunchDownloader;
+            HasLaunchDownloader = session.Stage is LaunchStage.DownloadingLibraries
+                or LaunchStage.DownloadingAssets;
             OnPropertyChanged(nameof(LaunchingDownloadText));
+
+            if (session.Request.CaptureLiveLog && session.Watcher is { } watcher && !_logAttached)
+            {
+                _logAttached = true;
+                _pageHost.AttachLog(watcher);
+            }
 
             var shouldShowHint = isLaunched && Config.Preference.ShowLaunchingHint;
             if (shouldShowHint && !ShouldShowHint)
@@ -320,82 +335,87 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Launch()
+    private async Task Launch()
     {
-        if (GameLaunch.mcLaunchLoader.State == LoadState.Loading || !IsLaunchButtonEnabled)
+        if (GameLaunchService.Resolve() is { IsLaunching: true } || !IsLaunchButtonEnabled)
             return;
 
         switch (_launchButtonAction)
         {
             case LaunchButtonAction.Launch:
-                if (InstanceList.McMcInstanceSelected is null)
+                if (InstanceList.McMinecraftInstanceSelected is not { } instance)
                     return;
-                if (File.Exists(InstanceList.McMcInstanceSelected.PathInstance + ".pclignore"))
+
+                if (File.Exists($"{instance.Directory}.pclignore"))
                 {
                     HintService.Show(
                         Hints.Error(Lang.Text("Launch.Home.Instance.InstallingCannotLaunch")));
                     return;
                 }
 
-                GameLaunch.McLaunchStart();
+                _logAttached = false;
+                if (await LaunchRequestFactory.StartAsync(instance) is not { } session)
+                    return;
+
+                RefreshButtonState();
+                _ = session.Completion.ContinueWith(
+                    task => Dispatcher.UIThread.Post(() =>
+                    {
+                        if (task.Result is { Success: false, Cancelled: false, Error: { } error })
+                            HintService.Show(Hints.Error(error.Message));
+
+                        _pageHost.ShowLogin();
+                        RefreshButtonState();
+                    }),
+                    TaskScheduler.Default);
                 break;
+
             case LaunchButtonAction.Download:
-                PageRouter.Navigate(PageIds.Download, SubPageIds.DownloadInstall);
+                _pageHost.NavigateToDownloadInstall();
                 break;
-            case LaunchButtonAction.Loading:
-            case LaunchButtonAction.Disabled:
+
+            case LaunchButtonAction.Loading or LaunchButtonAction.Disabled:
                 break;
+
             default:
                 throw new ArgumentOutOfRangeException();
         }
     }
 
     [RelayCommand]
-    private static void SelectInstance()
+    private void SelectInstance()
     {
-        if (GameLaunch.mcLaunchLoader.State == LoadState.Loading)
+        if (GameLaunchService.Resolve().IsLaunching)
             return;
-        PageRouter.Navigate(PageIds.InstanceSelect);
+        _pageHost.NavigateToInstanceSelect();
     }
 
     [RelayCommand]
-    private static void OpenInstanceSettings()
+    private void OpenInstanceSettings()
     {
-        if (GameLaunch.mcLaunchLoader.State == LoadState.Loading)
+        if (GameLaunchService.Resolve().IsLaunching)
             return;
-        var instance = InstanceList.McMcInstanceSelected;
+        var instance = InstanceList.McMinecraftInstanceSelected;
         if (instance is null)
             return;
-        if (File.Exists(instance.PathInstance + ".pclignore"))
+        if (File.Exists(instance.Directory + ".pclignore"))
         {
             HintService.Show(Hints.Error(Lang.Text("Launch.Home.Instance.InstallingCannotSetup")));
             return;
         }
 
-        PageRouter.Navigate(PageIds.InstanceSetup, null, instance);
+        _pageHost.NavigateToInstanceSetup(instance);
     }
 
     [RelayCommand]
-    private static void CancelLaunch()
+    private void CancelLaunch()
     {
-        if (GameLaunch.mcLaunchLoaderReal is null)
+        var session = GameLaunchService.Resolve().Current;
+        if (session is null)
             return;
-        GameLaunch.mcLaunchLoaderReal.Abort();
-        GameLaunch.McLaunchLog("已取消启动");
-        try
-        {
-            GameLaunch.mcLaunchWatcher?.Kill();
-            if (GameLaunch.mcLaunchProcess is { HasExited: false } process)
-                process.Kill();
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(
-                ex,
-                Lang.Text("Minecraft.Launch.Error.CancelProcess"),
-                LauncherLogLevel.Hint,
-                userSummary: Lang.Text("Minecraft.Launch.Error.CancelProcess"));
-        }
+        session.WriteLog("已取消启动");
+        session.Cancel();
+        _pageHost.ShowLogin();
     }
 
     private void RefreshLaunchingMethod()
@@ -420,7 +440,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
     private async Task LoadInstanceAsync()
     {
-        McInstance? instance = null;
+        MinecraftInstance? instance = null;
         try
         {
             // 自动整合包安装：先切换到启动器目录下的 .minecraft，再在确认文件夹后执行安装。
@@ -436,8 +456,8 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             var selection = States.Game.SelectedInstance;
             if (!string.IsNullOrEmpty(selection))
             {
-                var candidate = new McInstance(selection);
-                if (candidate.PathInstance.StartsWithF(folderPath) && candidate.Check())
+                var candidate = MinecraftInstanceService.FromName(selection);
+                if (candidate.Directory.StartsWithF(folderPath) && candidate.Check())
                     instance = candidate;
             }
 
@@ -454,7 +474,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
         LauncherCommon.RunInUi(() =>
         {
-            InstanceList.McMcInstanceSelected = instance;
+            InstanceList.McMinecraftInstanceSelected = instance;
             States.Game.SelectedInstance = instance?.Name ?? "";
             _isLoadFinished = true;
             RefreshButtonState();
@@ -583,10 +603,13 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             true);
     }
 
-    private static McInstance? PickFirstUsableInstance()
+    private static MinecraftInstance? PickFirstUsableInstance()
     {
         var first = InstanceList.Instances.FirstOrDefault();
-        return first is null || first.Logo.Contains("RedstoneBlock") ? null : first;
+        return first is null
+            || InstancePresentationService.Describe(first).Logo.Contains("RedstoneBlock")
+                ? null
+                : first;
     }
 
     #endregion

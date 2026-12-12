@@ -1,5 +1,6 @@
 ﻿using System.IO.Compression;
 using PCL.Core.App.Localization;
+using PCL.Core.UI.Dialogs;
 using PCL.Core.IO;
 using PCL.Core.Utils;
 using PCL.Network;
@@ -218,10 +219,15 @@ public static partial class Modpack
                     targetPath,
                     Path.Combine(GameFolders.mcFolderSelected!, "versions", instanceName)))
             {
-                LaunchUi.ShowMessageBox(
-                    Lang.Text("Minecraft.Download.Modpack.PathOutsideInstance.Message", targetPath),
-                    Lang.Text("Minecraft.Download.Modpack.PathOutsideInstance.Title"),
-                    isWarn: true);
+                DialogService.Instance.ShowBlockingOnWorkerThread(new TextDialogRequest
+                {
+                    Title = Lang.Text("Minecraft.Download.Modpack.PathOutsideInstance.Title"),
+                    Content = Lang.Text(
+                        "Minecraft.Download.Modpack.PathOutsideInstance.Message",
+                        targetPath),
+                    Buttons = DialogButtons.Ok,
+                    IsWarn = true
+                });
                 throw new CancelledException();
             }
 
@@ -252,16 +258,16 @@ public static partial class Modpack
 
         return env["client"]!.ToString() switch
         {
-            "optional" => LaunchUi.ShowMessageBox(
-                    Lang.Text(
-                        "Minecraft.Download.Modpack.OptionalFile.Message",
-                        Files.GetFileNameFromPath(file["path"]!.ToString())
-                    ),
-                    Lang.Text("Minecraft.Download.Modpack.OptionalFile.Title"),
-                    Lang.Text("Minecraft.Download.Modpack.OptionalFile.Download"),
-                    Lang.Text("Minecraft.Download.Modpack.OptionalFile.Skip")
-                )
-                != 2,
+            "optional" => DialogService.Instance.ShowBlockingOnWorkerThread(new TextDialogRequest
+            {
+                Title = Lang.Text("Minecraft.Download.Modpack.OptionalFile.Title"),
+                Content = Lang.Text(
+                    "Minecraft.Download.Modpack.OptionalFile.Message",
+                    Files.GetFileNameFromPath(file["path"]!.ToString())),
+                Buttons = DialogButtons.From(
+                    DialogButton.Create(Lang.Text("Minecraft.Download.Modpack.OptionalFile.Download")),
+                    DialogButton.Create(Lang.Text("Minecraft.Download.Modpack.OptionalFile.Skip")))
+            }).Button != 2,
             "unsupported" => false,
             _ => true
         };

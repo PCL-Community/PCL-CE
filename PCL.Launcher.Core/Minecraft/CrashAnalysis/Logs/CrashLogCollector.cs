@@ -1,4 +1,5 @@
 using PCL.Core.App;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Logging;
 
 namespace PCL;
@@ -6,7 +7,7 @@ namespace PCL;
 internal sealed class CrashLogCollector(CrashAnalysisContext context)
 {
     internal Func<bool> CollectDebugLog { get; set; } = static () =>
-        CrashFileIo.ReadText(GameLaunch.LatestLaunchScriptPath)
+        CrashFileIo.ReadText(LaunchPaths.LatestScriptPath)
             .Contains("-Dlog4j2.formatMsgNoLookups=false", StringComparison.OrdinalIgnoreCase);
 
     public void Collect(string versionPathIndie, IList<string>? latestLog)

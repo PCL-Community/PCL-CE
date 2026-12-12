@@ -5,6 +5,8 @@ public interface ILaunchScriptService
 {
     string FileExtension { get; }
 
+    string QuoteArgument(string argument);
+
     string CreateScript(LaunchScriptOptions options);
 
     void MakeExecutable(string path);

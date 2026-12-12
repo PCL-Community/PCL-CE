@@ -73,11 +73,13 @@ public static partial class GameDownload
     }
 
     /// <summary>返回某 Minecraft 版本对应的原版主 Jar 文件的下载信息，要求对应依赖实例已存在。 失败则抛出异常，不需要下载则返回 Nothing。</summary>
-    public static DownloadFile? DlClientJarGet(McInstance version, bool returnNothingOnFileUseable)
+    public static DownloadFile? DlClientJarGet(
+        MinecraftInstance version,
+        bool returnNothingOnFileUseable)
     {
         version = _ResolveBaseInstance(version);
 
-        var versionJson = version.JsonObject;
+        var versionJson = version.Json;
         var clientDownload = versionJson["downloads"]?["client"];
         var clientUrlNode = clientDownload?["url"];
         if (clientUrlNode is null)
@@ -91,7 +93,7 @@ public static partial class GameDownload
             clientDownload?["size"]?.ToObject<long>() ?? -1L,
             clientDownload?["sha1"]?.ToString() ?? "");
 
-        var jarPath = $"{version.PathInstance}{version.Name}.jar";
+        var jarPath = $"{version.Directory}{version.Name}.jar";
         if (returnNothingOnFileUseable && checker.Check(jarPath) is null)
             return null;
 
@@ -102,12 +104,12 @@ public static partial class GameDownload
             checker);
     }
 
-    private static McInstance _ResolveBaseInstance(McInstance version)
+    private static MinecraftInstance _ResolveBaseInstance(MinecraftInstance version)
     {
         try
         {
             while (!string.IsNullOrEmpty(version.InheritInstanceName))
-                version = new McInstance(version.InheritInstanceName);
+                version = MinecraftInstanceService.FromName(version.InheritInstanceName);
         }
         catch (Exception ex)
         {
@@ -121,39 +123,32 @@ public static partial class GameDownload
     /// 返回某 Minecraft 版本对应的原版主 AssetIndex 文件的下载信息，要求对应依赖实例已存在。 若未找到，则会返回 Legacy 资源文件或
     /// Nothing。
     /// </summary>
-    public static DownloadFile? DlClientAssetIndexGet(McInstance version)
+    public static DownloadFile? DlClientAssetIndexGet(MinecraftInstance version)
     {
         while (!string.IsNullOrEmpty(version.InheritInstanceName))
-            version = new McInstance(version.InheritInstanceName);
+            version = MinecraftInstanceService.FromName(version.InheritInstanceName);
 
-        var indexInfo = GameAssets.McAssetsGetIndex(
-            version,
-            true,
-            true);
-        if (string.IsNullOrEmpty(GameFolders.mcFolderSelected))
-            return null;
-        var indexId = $"{indexInfo["id"]}";
-        var indexAddress = Path.Combine(
-            GameFolders.mcFolderSelected,
-            "assets",
-            "indexes",
-            $"{indexId}.json");
-
-        LauncherCommon.Log($"[Download] 实例 {version.Name} 对应的资源文件索引为 {indexId}");
-        var indexUrl = indexInfo["url"]?.ToString() ?? "";
-        if (string.IsNullOrEmpty(indexUrl))
+        var coreInstance = new MinecraftInstance(
+            version.Directory,
+            version.GameDirectory,
+            MinecraftInstanceService.CreateIsolationSettings(version.Directory));
+        var indexPlan = AssetIndexReader.ReadIndexPlan(coreInstance);
+        if (indexPlan is null || string.IsNullOrEmpty(indexPlan.Url))
             return null;
 
-        var indexSize = indexInfo["size"]?.ToObject<long>() ?? -1L;
+        LauncherCommon.Log($"[Download] 实例 {version.Name} 对应的资源文件索引为 {indexPlan.Id}");
         return new DownloadFile(
-            DlSourceLauncherOrMetaGet(indexUrl),
-            indexAddress,
-            new FileChecker(actualSize: indexSize, canUseExistsFile: false));
+            DlSourceLauncherOrMetaGet(indexPlan.Url),
+            indexPlan.LocalPath,
+            new FileChecker(
+                actualSize: indexPlan.Expectation.ActualSize,
+                hash: indexPlan.Expectation.Hash,
+                canUseExistsFile: false));
     }
 
     /// <summary>构造补全某 Minecraft 版本的所有文件的加载器列表。失败会抛出异常。</summary>
     public static List<Loading.LoaderBase> DlClientFix(
-        McInstance version,
+        MinecraftInstance version,
         bool checkAssetsHash,
         AssetsIndexExistsBehaviour assetsIndexBehaviour)
     {
@@ -165,9 +160,9 @@ public static partial class GameDownload
 
     private static void _AddLibraryLoaders(
         List<Loading.LoaderBase> loaders,
-        McInstance version)
+        MinecraftInstance version)
     {
-        if (Libraries.ShouldIgnoreFileCheck(version))
+        if (InstallerArtifactPlanner.ShouldIgnoreFileCheck(version))
         {
             LauncherCommon.Log("[Download] 已跳过所有 Libraries 检查");
             return;
@@ -177,7 +172,7 @@ public static partial class GameDownload
         {
             new Loading.LoaderTask<string, List<DownloadFile>>(
                 Lang.Text("Minecraft.Download.Stage.AnalyzeMissingLibraries"),
-                task => task.output = Libraries.McLibNetFilesFromInstance(version))
+                task => task.output = LibraryDownloadPlanner.BuildInstanceFiles(version))
             {
                 ProgressWeight = 1d
             },
@@ -202,11 +197,11 @@ public static partial class GameDownload
 
     private static void _AddAssetsLoaders(
         List<Loading.LoaderBase> loaders,
-        McInstance version,
+        MinecraftInstance version,
         bool checkAssetsHash,
         AssetsIndexExistsBehaviour assetsIndexBehaviour)
     {
-        if (Libraries.ShouldIgnoreFileCheck(version))
+        if (InstallerArtifactPlanner.ShouldIgnoreFileCheck(version))
         {
             LauncherCommon.Log("[Download] 已跳过所有 Assets 检查");
             return;
@@ -260,7 +255,7 @@ public static partial class GameDownload
     }
 
     private static List<DownloadFile> _GetClientAssetIndexFiles(
-        McInstance version,
+        MinecraftInstance version,
         AssetsIndexExistsBehaviour assetsIndexBehaviour)
     {
         try
@@ -282,18 +277,37 @@ public static partial class GameDownload
     }
 
     private static List<DownloadFile> _GetMissingAssets(
-        McInstance version,
+        MinecraftInstance version,
         bool checkAssetsHash,
         Loading.LoaderTask<string, List<DownloadFile>> task)
     {
-        Loading.LoaderBase progressFeed = task;
-        return GameAssets.McAssetsFixList(
-            version,
-            checkAssetsHash,
-            ref progressFeed);
+        var coreInstance = new MinecraftInstance(
+            version.Directory,
+            version.GameDirectory,
+            MinecraftInstanceService.CreateIsolationSettings(version.Directory));
+        _ = new AssetIndexReader();
+        var indexPlan = AssetIndexReader.ReadIndexPlan(coreInstance);
+
+        List<DownloadFile> result =
+        [
+            ..
+            from asset in AssetIndexReader.ReadObjects(coreInstance, indexPlan)
+            where checkAssetsHash
+                || new FileInfo(asset.LocalPath) is not { Exists: true } file
+                || (asset.Expectation.ActualSize > 0 && file.Length != asset.Expectation.ActualSize)
+            select new DownloadFile(
+                DownloadSources.AssetsGet(asset.Url),
+                asset.LocalPath,
+                new FileChecker(
+                    actualSize: asset.Expectation.ActualSize,
+                    hash: checkAssetsHash ? asset.Expectation.Hash : string.Empty))
+        ];
+
+        task.Progress = 0.99d;
+        return result;
     }
 
-    private static void _StartAssetsIndexBackgroundUpdate(McInstance version)
+    private static void _StartAssetsIndexBackgroundUpdate(MinecraftInstance version)
     {
         var loadersAssetsUpdate = new List<Loading.LoaderBase>();
         string? tempAddress = null;
@@ -348,13 +362,13 @@ public static partial class GameDownload
     }
 
     /// <summary>只读取本地文件，判断实例是否可以在不下载 Minecraft 文件的情况下启动。</summary>
-    public static bool McClientFilesAvailableLocally(McInstance instance)
+    public static bool McClientFilesAvailableLocally(MinecraftInstance instance)
     {
         try
         {
             if (!instance.IsLoaded)
                 instance.Load();
-            return File.Exists(Path.Combine(instance.PathInstance, $"{instance.Name}.json"))
+            return File.Exists(Path.Combine(instance.Directory, $"{instance.Name}.json"))
                 && _HasAllLocalLibraries(instance)
                 && _HasAllLocalAssets(instance);
         }
@@ -365,36 +379,37 @@ public static partial class GameDownload
         }
     }
 
-    private static bool _HasAllLocalLibraries(McInstance instance)
+    private static bool _HasAllLocalLibraries(MinecraftInstance instance)
     {
-        foreach (var library in Libraries.McLibListGet(instance, true))
+        foreach (var library in new LibraryFilePlanner(instance).Create())
         {
             if (library.IsLocal)
                 continue;
-
-            var checker = new FileChecker(
-                1,
-                library.size > 0 ? library.size : -1,
-                library.Sha1);
-            if (checker.Check(library.LocalPath) is not null)
+            if (library.Expectation.Check(library.LocalPath) is not null)
                 return false;
         }
 
         return true;
     }
 
-    private static bool _HasAllLocalAssets(McInstance instance)
+    private static bool _HasAllLocalAssets(MinecraftInstance instance)
     {
-        return GameAssets
-            .McAssetsListGet(instance)
-            .All(asset =>
-            {
-                if (!File.Exists(asset.localPath))
-                    return false;
+        var coreInstance = new MinecraftInstance(
+            instance.Directory,
+            instance.GameDirectory,
+            MinecraftInstanceService.CreateIsolationSettings(instance.Directory));
+        _ = new AssetIndexReader();
+        var indexPlan = AssetIndexReader.ReadIndexPlan(coreInstance);
 
-                var length = new FileInfo(asset.localPath).Length;
-                return length > 0 && (asset.size <= 0 || length == asset.size);
-            });
+        return AssetIndexReader
+            .ReadObjects(coreInstance, indexPlan)
+            .All(static asset =>
+                (asset.Expectation.ActualSize, new FileInfo(asset.LocalPath)) switch
+                {
+                    (_, { Exists: false } or { Length: <= 0 }) => false,
+                    (> 0 and var expected, { Length: var actual }) => actual == expected,
+                    _ => true
+                });
     }
 
     private static void DlClientListMain(Loading.LoaderTask<string, DlClientListResult> loader)
@@ -406,7 +421,7 @@ public static partial class GameDownload
 
         var drops = (loader.output.Value["versions"]?.AsArray() ?? [])
             .OfType<JsonObject>()
-            .Select(version => McInstanceInfo.VersionToDrop(version["id"]?.ToString() ?? ""))
+            .Select(version => MinecraftInstanceInfo.VersionToDrop(version["id"]?.ToString() ?? ""))
             .ToList();
         AllDrops = [.. drops.Distinct().OrderByDescending(d => d)];
     }

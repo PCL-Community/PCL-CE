@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using PCL.Core.App;
+using PCL.Core.Minecraft;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.IO.Net.Http;
@@ -107,12 +109,12 @@ internal static class LoaderSpecialInstall
         }
 
         var isNewVersion = entry.Inherit is { } inherit
-            && (inherit.Contains('w') || McVersionComparer.CompareVersionGe(inherit, "1.14"));
+            && (inherit.Contains('w') || MinecraftVersionComparer.CompareVersionGe(inherit, "1.14"));
         var target = isNewVersion
             ? Path.Combine(tempFolder, "OptiFine.jar")
             : GetLegacyOptiFineTarget(instanceFolder, entry);
         var javaVersion = entry.Inherit is { } inheritVersion
-            && McVersionComparer.CompareVersionGe(inheritVersion, "26.1.2")
+            && MinecraftVersionComparer.CompareVersionGe(inheritVersion, "26.1.2")
                 ? new Version(21, 0, 0, 0)
                 : new Version(1, 8, 0, 0);
 
@@ -189,7 +191,7 @@ internal static class LoaderSpecialInstall
     {
         var fileName = entry.NameFile
             ?? throw new InvalidOperationException("OptiFine 版本缺少文件名");
-        var modsFolder = Path.Combine(new McInstance(instanceFolder).PathIndie, "mods");
+        var modsFolder = Path.Combine(MinecraftInstanceService.FromName(instanceFolder).WorkingDirectory, "mods");
         // LiteLoader 要求 OptiFine 位于 mods/<MC 版本> 下，其余加载器直接放在 mods 下。
         if (request.liteLoaderEntry is not null)
             modsFolder = Path.Combine(modsFolder, minecraftName);
@@ -278,7 +280,7 @@ internal static class LoaderSpecialInstall
                 .ToHashSet(StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        RunOptiFineInstaller(task, baseHome, target, javaVersion);
+        RunOptiFineInstaller(task, baseHome, target, javaVersion, new ConfigLaunchSettings());
         task.Progress = 0.9d;
 
         var generated = Directory.Exists(versionRoot)
@@ -313,7 +315,8 @@ internal static class LoaderSpecialInstall
         Loading.LoaderTask<int, int> task,
         string baseHome,
         string target,
-        Version javaVersion)
+        Version javaVersion,
+        ILaunchSettings settings)
     {
         var supportsWrapper =
             ApplicationRuntime.Current.Platform.Java.SupportsJavaLaunchWrapper;
@@ -323,7 +326,7 @@ internal static class LoaderSpecialInstall
         while (true)
             try
             {
-                RunOptiFineInstallerOnce(task, baseHome, target, javaVersion, useWrapper);
+                RunOptiFineInstallerOnce(task, baseHome, target, javaVersion, useWrapper, settings);
                 return;
             }
             catch (Exception ex) when (ex is not CancelledException)
@@ -342,9 +345,10 @@ internal static class LoaderSpecialInstall
         string baseHome,
         string target,
         Version javaVersion,
-        bool useWrapper)
+        bool useWrapper,
+        ILaunchSettings settings)
     {
-        var java = SelectJava(task, javaVersion, true);
+        var java = SelectJava(task, javaVersion, true, settings);
         var args = new StringBuilder();
         if (useWrapper)
             args.Append(
@@ -352,7 +356,7 @@ internal static class LoaderSpecialInstall
         args.Append($"-Duser.home=\"{baseHome.TrimEnd(Path.DirectorySeparatorChar)}\" ");
         if (useWrapper)
             args.Append(
-                $"-cp \"{target}\" -jar \"{GameLaunch.ExtractJavaWrapper()}\" optifine.Installer");
+                $"-cp \"{target}\" -jar \"{new LaunchResourceProvisioner().Extract("Resources/java-wrapper.jar", "JavaWrapper.jar")}\" optifine.Installer");
         else
             args.Append($"-cp \"{target}\" optifine.Installer");
         if (java.Installation.MajorVersion >= 9)
@@ -655,43 +659,64 @@ internal static class LoaderSpecialInstall
     internal static JavaEntry SelectJava(
         Loading.LoaderBase task,
         Version javaVersion,
-        bool enforceVersionRange)
+        bool enforceVersionRange,
+        ILaunchSettings settings)
     {
-        lock (JavaRuntime.JavaLock)
+        var manager = JavaService.JavaManager;
+        var requirement = new JavaRequirement(
+            javaVersion,
+            new Version(999, 999, 999, 999));
+        var selector = new JavaSelector(manager);
+
+        if (TrySelect() is { } existing)
+            return existing;
+
+        EnsureNotAborted();
+
+        if (LauncherUi.Interaction?.ShowConfirm(
+                Lang.Text("Minecraft.Download.Error.JavaVersionRequired"),
+                Lang.Text("Minecraft.Launch.Java.AutoDownload.Title"),
+                Lang.Text("Minecraft.Launch.Java.AutoDownload.Action"),
+                Lang.Text("Common.Action.Cancel")) is not true)
+            throw CreateCanceledException();
+
+        try
         {
-            var java = JavaRuntime.JavaSelect(
-                javaVersion,
-                enforceVersionRange: enforceVersionRange);
-            if (java is not null)
-                return java;
+            new JavaRuntimeInstaller()
+                .InstallAsync(JavaSelector.GetDownloadCode(requirement))
+                .GetAwaiter()
+                .GetResult();
+            manager.ScanJavaAsync(true).GetAwaiter().GetResult();
+            manager.CheckAllAvailability();
+        }
+        catch (Exception ex)
+        {
+            throw CreateCanceledException(ex);
+        }
 
-            if (!JavaRuntime.JavaDownloadConfirm(
-                    Lang.Text("Minecraft.Download.Error.JavaVersionRequired")))
-                throw new Exception(
-                    Lang.Text("Minecraft.Download.Error.JavaNotFoundInstallCanceled"));
+        EnsureNotAborted();
+        return TrySelect()
+            ?? throw CreateCanceledException();
 
-            var downloadMajor = javaVersion.Major >= 9 ? javaVersion.Major : 8;
-            var javaLoader = JavaRuntime.GetJavaDownloadLoader();
-            try
-            {
-                javaLoader.Start(downloadMajor, true);
-                while (javaLoader.State == LoadState.Loading
-                       && task.State != LoadState.Aborted)
-                    Thread.Sleep(10);
-            }
-            finally
-            {
-                javaLoader.Abort();
-            }
+        JavaEntry? TrySelect()
+        {
+            return selector
+                .SelectAsync(null, requirement, settings, enforceVersionRange)
+                .GetAwaiter()
+                .GetResult();
+        }
 
-            if (task.State == LoadState.Aborted)
+        void EnsureNotAborted()
+        {
+            if (task is { State: LoadState.Aborted })
                 throw new CancelledException();
-            java = JavaRuntime.JavaSelect(
-                javaVersion,
-                enforceVersionRange: enforceVersionRange);
-            return java
-                ?? throw new Exception(
-                    Lang.Text("Minecraft.Download.Error.JavaNotFoundInstallCanceled"));
+        }
+
+        static Exception CreateCanceledException(Exception? inner = null)
+        {
+            return new Exception(
+                Lang.Text("Minecraft.Download.Error.JavaNotFoundInstallCanceled"),
+                inner);
         }
     }
 

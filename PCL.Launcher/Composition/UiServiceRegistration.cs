@@ -1,7 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App.Media;
 using PCL.Core.Minecraft.IdentityModel.OAuth;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
+using PCL.Core.UI.Game.Launch;
+using PCL.Core.UI.Profile;
+using PCL.Services;
 using PCL.UI;
 using PCL.UI.Bridges;
 
@@ -30,11 +34,7 @@ public static class UiServiceRegistration
         typeof(ICompNavigationService),
         typeof(ICompUi),
         typeof(ICompLocalUi),
-        typeof(IMemorySettings),
-        typeof(ILaunchUi),
-        typeof(IProfileUi),
         typeof(IAuthorizationPrompt),
-        typeof(ILogFilter),
         typeof(IRestrictedFeatures),
         typeof(IModpackUi),
         typeof(IEventUi)
@@ -64,14 +64,21 @@ public static class UiServiceRegistration
         services.AddSingleton<ICompNavigationService, CompNavigationBridge>();
         services.AddSingleton<ICompUi, CompUiBridge>();
         services.AddSingleton<ICompLocalUi, CompLocalUiBridge>();
-        services.AddSingleton<IMemorySettings, MemorySettingsBridge>();
-        services.AddSingleton<ILaunchUi, LaunchUiBridge>();
-        services.AddSingleton<IProfileUi, ProfileUiBridge>();
-        services.AddSingleton<IAuthorizationPrompt, BrowserAuthorizationPromptBridge>();
-        services.AddSingleton<ILogFilter, LogFilterBridge>();
+        services.AddSingleton<IProfileUi, ProfileUiService>();
         services.AddSingleton<IRestrictedFeatures, RestrictedFeaturesBridge>();
+        services.AddSingleton<IAuthorizationPrompt, BrowserAuthorizationPromptService>();
         services.AddSingleton<IModpackUi, ModpackUiBridge>();
         services.AddSingleton<IEventUi, EventUiBridge>();
+        var launchInteraction = new LaunchInteractionService();
+        services.AddSingleton<ILaunchInteraction>(launchInteraction);
+        services.AddSingleton<ILaunchCrashHandler, LaunchCrashHandler>();
+        services.AddSingleton<ILaunchGate, LaunchGate>();
+        services.AddSingleton<IGameLaunchService>(provider =>
+            new GameLaunchService(
+                provider.GetRequiredService<ILaunchInteraction>(),
+                new LaunchHookService(),
+                provider.GetRequiredService<ILaunchGate>(),
+                provider.GetRequiredService<ILaunchCrashHandler>()));
 
         return services;
     }

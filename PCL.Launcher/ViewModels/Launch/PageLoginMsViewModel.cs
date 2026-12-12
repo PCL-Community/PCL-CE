@@ -2,7 +2,11 @@ using System.Security.Authentication;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.IdentityModel;
 using PCL.Core.Minecraft.Profile;
+using PCL.Core.Minecraft.Profile.Authentication;
+using PCL.Core.Minecraft.Profile.Models;
+using PCL.Core.UI.Profile;
 using PCL.Core.UI.Hints;
 using PCL.Core.ViewModel;
 using PCL.Views.Pages.Launch;
@@ -77,25 +81,35 @@ public partial class PageLoginMsViewModel : ViewModelBase
         var loginSucceeded = false;
         try
         {
-            void OnProgress(double value, double _) =>
-                LauncherCommon.RunInUi(() => UpdateLoginProgress(value));
-
+            ProfileService.Select(null);
+            UpdateLoginProgress(0.05d);
             try
             {
-                ProfileService.Select(null);
-                GameLaunch.mcLoginMsLoader.ProgressChanged += OnProgress;
-                try
-                {
-                    await GameLaunch.mcLoginMsLoader
-                        .WaitForExitAsync(
-                            LaunchLoginHelper.GetLoginData(GameLaunch.McLoginType.Ms),
-                            isForceRestart: true);
-                    loginSucceeded = true;
-                }
-                finally
-                {
-                    GameLaunch.mcLoginMsLoader.ProgressChanged -= OnProgress;
-                }
+                var profile = await ProfileService.AuthenticateAsync(
+                    ProfileType.Microsoft,
+                    new AuthenticationRequest
+                    {
+                        ForceRefresh = true,
+                        AuthorizationPrompt = ProfileUi.AuthorizationPrompt,
+                        DeviceCodeHandler = ProfileUi.ShowDeviceCodeLoginAsync,
+                        RefreshFailureHandler = (exception, token) =>
+                        {
+                            token.ThrowIfCancellationRequested();
+                            return Task.FromResult(false);
+                        }
+                    },
+                    null,
+                    true,
+                    CancellationToken.None);
+                UpdateLoginProgress(0.95d);
+                loginSucceeded = profile is not null;
+            }
+            catch (IdentityModelAuthenticationException ex)
+                when (ProfileUi.HandleMicrosoftXstsError(ex)
+                      || ProfileUi.HandleMicrosoftNotOwnedError(ex)
+                      || ProfileUi.HandleMicrosoftCreateProfileError(ex))
+            {
+                return;
             }
             finally
             {

@@ -25,7 +25,7 @@ internal sealed class CrashModIndex
 {
     private readonly List<CrashModInfo> _mods = [];
 
-    public static CrashModIndex Create(CrashLogSet logs, McInstance? instance)
+    public static CrashModIndex Create(CrashLogSet logs, MinecraftInstance? instance)
     {
         var index = new CrashModIndex();
         index._ReadCrashReport(logs.CrashReport?.Text);
@@ -187,7 +187,7 @@ internal sealed class CrashModIndex
                 });
     }
 
-    private void _ReadInstanceModFiles(McInstance instance)
+    private void _ReadInstanceModFiles(MinecraftInstance instance)
     {
         foreach (var directory in _GetCandidateModDirectories(instance))
             try
@@ -211,13 +211,13 @@ internal sealed class CrashModIndex
             }
     }
 
-    private static IEnumerable<string> _GetCandidateModDirectories(McInstance instance)
+    private static IEnumerable<string> _GetCandidateModDirectories(MinecraftInstance instance)
     {
-        yield return Path.Combine(instance.PathInstance, "mods");
+        yield return Path.Combine(instance.Directory, "mods");
         string? pathIndie = null;
         try
         {
-            pathIndie = instance.PathIndie;
+            pathIndie = instance.WorkingDirectory;
         }
         catch (Exception ex)
         {

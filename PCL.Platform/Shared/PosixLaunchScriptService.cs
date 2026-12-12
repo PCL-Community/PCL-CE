@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.Versioning;
 using PCL.Core.Platform;
 
@@ -7,6 +8,21 @@ namespace PCL.Platform;
 public sealed class PosixLaunchScriptService(string fileExtension) : ILaunchScriptService
 {
     public string FileExtension { get; } = fileExtension;
+
+    public string QuoteArgument(string argument)
+    {
+        return argument switch
+        {
+            "" => "''",
+            _ when !argument
+                    .AsSpan()
+                    .ContainsAnyExcept(
+                        SearchValues.Create(
+                            "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-./:=+@%"))
+                => argument,
+            _ => $"'{argument.Replace("'", "'\\''")}'"
+        };
+    }
 
     public string CreateScript(LaunchScriptOptions options)
     {

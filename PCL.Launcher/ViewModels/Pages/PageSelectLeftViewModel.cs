@@ -603,16 +603,16 @@ public partial class PageSelectLeftViewModel : ViewModelBase
                     return;
                 foreach (var versionPath in versionFolder.EnumerateDirectories())
                 {
-                    var version = new McInstance(versionPath.FullName);
+                    var version = MinecraftInstanceService.FromName(versionPath.FullName);
                     version.Load();
-                    if (!version.Modable)
+                    if (!version.Moddable)
                         continue;
                     var modIndieFolder = new DirectoryInfo(
-                        Path.Combine(version.PathInstance, "mods"));
+                        Path.Combine(version.Directory, "mods"));
                     if (modIndieFolder.Exists && modIndieFolder.EnumerateFiles().Any())
                         return;
-                    Config.Instance.IndieV1[version.PathInstance] = 2;
-                    Config.Instance.IndieV2[version.PathInstance] = false;
+                    Config.Instance.IndieV1[version.Directory] = 2;
+                    Config.Instance.IndieV2[version.Directory] = false;
                     LauncherCommon.Log(
                         "[Setup] 已自动关闭单版本隔离：" + version.Name,
                         LauncherLogLevel.Debug);

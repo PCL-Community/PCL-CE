@@ -33,7 +33,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
     private LocalComp.LocalCompFile? _currentOptiFabricLocal;
     private string? _currentOptiFabricPath;
     private Loading.LoaderCombo<string>? _installCombo;
-    private McInstance? _instance;
+    private MinecraftInstance? _instance;
     private string _instanceFolder = "";
     private string _versionIcon = $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
 
@@ -137,7 +137,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         EnterCurrentSelection(false);
     }
 
-    private void UpdateSummary(McInstance? instance, bool resetVersion = true)
+    private void UpdateSummary(MinecraftInstance? instance, bool resetVersion = true)
     {
         if (instance is null)
         {
@@ -154,7 +154,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (resetVersion)
         {
             _vm.VersionName = info.VanillaName;
-            _vm.VersionUrl = instance.JsonObject?["url"]?.ToString();
+            _vm.VersionUrl = instance.Json?["url"]?.ToString();
         }
 
         _vm.CurrentInfo = FormatLoaders(instance);
@@ -162,7 +162,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             _vm.RefreshSelectedInfo();
     }
 
-    private static string FormatLoaders(McInstance instance)
+    private static string FormatLoaders(MinecraftInstance instance)
     {
         var info = instance.Info;
         var loaders = new List<string>();
@@ -195,7 +195,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             : string.Join(", ", loaders);
     }
 
-    private static string FormatOptiFine(McInstanceInfo info)
+    private static string FormatOptiFine(MinecraftInstanceInfo info)
     {
         var version = info.OptiFine ?? string.Empty;
         if (!version.StartsWith("HD_U", StringComparison.OrdinalIgnoreCase))
@@ -212,15 +212,15 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         BeginSelection(
             false,
             info.VanillaName,
-            _instance.JsonObject?["url"]?.ToString(),
+            _instance.Json?["url"]?.ToString(),
             $"{LauncherPaths.ImageRoot}Blocks/Grass.png",
             forceRestartLoaders,
             true);
     }
 
-    private void ReloadInstance(McInstance? resolved)
+    private void ReloadInstance(MinecraftInstance? resolved)
     {
-        _instance = resolved is null ? null : new McInstance(resolved.PathInstance);
+        _instance = resolved is null ? null : MinecraftInstanceService.FromName(resolved.Directory);
     }
 
     private static void RestartVersionCatalogs()
@@ -263,7 +263,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         _vm.InstanceName = _instance.Name;
         var selectedName = string.IsNullOrEmpty(versionName) ? info.VanillaName : versionName;
         _vm.VersionName = selectedName;
-        _vm.VersionUrl = versionUrl ?? _instance.JsonObject?["url"]?.ToString();
+        _vm.VersionUrl = versionUrl ?? _instance.Json?["url"]?.ToString();
         _versionIcon = versionIcon ?? $"{LauncherPaths.ImageRoot}Blocks/Grass.png";
         _vm.MinecraftIcon = _versionIcon;
 
@@ -553,7 +553,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         });
     }
 
-    private void LoadCurrentApiInfo(McInstance instance)
+    private void LoadCurrentApiInfo(MinecraftInstance instance)
     {
         _currentFabricApiLocal = TryGetLocalComp(
             instance,
@@ -585,7 +585,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
     }
 
     private static LocalComp.LocalCompFile? TryGetLocalComp(
-        McInstance instance,
+        MinecraftInstance instance,
         string[] modIds,
         string mainKeyword,
         params string[] keywords)
@@ -846,8 +846,8 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         var request = new McInstallRequest
         {
             targetInstanceName = instance.Name,
-            targetInstanceFolder = instance.PathInstance,
-            minecraftJson = _vm.VersionUrl ?? instance.JsonObject?["url"]?.ToString(),
+            targetInstanceFolder = instance.Directory,
+            minecraftJson = _vm.VersionUrl ?? instance.Json?["url"]?.ToString(),
             minecraftName = _vm.VersionName
         };
         selection.ApplyTo(request);
@@ -861,12 +861,12 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (IsSameApi(selection.OptiFabric, _currentOptiFabric, _currentOptiFabricPath))
             request.optiFabric = null;
 
-        _instanceFolder = instance.PathInstance;
+        _instanceFolder = instance.Directory;
         _installCombo = McInstallFlow.TryStart(
             request,
             true,
             () => $"{instance.Name} {Lang.Text(isReset ? "Common.Action.Reset" : "Common.Action.Modify")}",
-            instance.PathInstance,
+            instance.Directory,
             "开始实例修改失败",
             (loader, newState) => OnInstallStateChanged(loader, newState, isReset));
         if (_installCombo is null)
@@ -878,16 +878,16 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         PageRouter.Navigate(PageIds.Launch);
     }
 
-    private static void DeleteNonIsolatedLabyModFolder(McInstance instance)
+    private static void DeleteNonIsolatedLabyModFolder(MinecraftInstance instance)
     {
         if (!instance.Info.HasLabyMod
             || string.Equals(
-                instance.PathIndie,
-                instance.PathInstance,
+                instance.WorkingDirectory,
+                instance.Directory,
                 StringComparison.OrdinalIgnoreCase))
             return;
 
-        var folder = Path.Combine(instance.PathIndie, "labymod-neo");
+        var folder = Path.Combine(instance.WorkingDirectory, "labymod-neo");
         try
         {
             if (Directory.Exists(folder))
@@ -941,7 +941,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
         try
         {
-            _instance = new McInstance(_instanceFolder);
+            _instance = MinecraftInstanceService.FromName(_instanceFolder);
             EnterCurrentSelection(false);
         }
         catch (Exception ex)

@@ -1,3 +1,4 @@
+using PCL.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
@@ -6,6 +7,7 @@ using PCL.Core.App.Configuration.Storage;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.Minecraft;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.Platform;
@@ -17,6 +19,7 @@ using PCL.Core.ViewModel;
 using PCL.InstanceCategories;
 using PCL.Navigation;
 using PCL.Views.Pages.Instance;
+using PCL.Views.Pages.Launch;
 
 namespace PCL;
 
@@ -69,7 +72,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool DeleteButtonEnabled { get; set; } = true;
 
-    public McInstance? Instance { get; private set; }
+    public MinecraftInstance? Instance { get; private set; }
 
     public Comp.CompProject? ModpackProject { get; private set; }
 
@@ -77,7 +80,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
 
     public event Action? InstanceChanged;
 
-    public void SetInstance(McInstance? instance)
+    public void SetInstance(MinecraftInstance? instance)
     {
         Instance = instance;
     }
@@ -86,9 +89,9 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
     {
         if (Instance is null)
             return;
-        var path = Instance.PathInstance;
+        var path = Instance.Directory;
         RefreshCategory();
-        ModsFolderVisible = Instance.Modable;
+        ModsFolderVisible = Instance.Moddable;
         LogoTag = States.Instance.LogoPath[path] ?? string.Empty;
         IsCustomLogo = States.Instance.IsLogoCustom[path];
     }
@@ -108,7 +111,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         Comp.CompProject? modpackProject = null;
         try
         {
-            var modpackId = States.Instance.ModpackId[instance.PathInstance];
+            var modpackId = States.Instance.ModpackId[instance.Directory];
             if (!string.IsNullOrWhiteSpace(modpackId))
                 modpackProject = await Task.Run(() =>
                 {
@@ -138,11 +141,11 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         }
     }
 
-    public static IReadOnlyList<InstanceInfoRow> BuildInfoRows(McInstance instance)
+    public static IReadOnlyList<InstanceInfoRow> BuildInfoRows(MinecraftInstance instance)
     {
         var rows = new List<InstanceInfoRow>();
         var instanceInfo = instance.Info;
-        var launchCount = States.Instance.LaunchCount[instance.PathInstance];
+        var launchCount = States.Instance.LaunchCount[instance.Directory];
         rows.Add(
             new InstanceInfoRow(
                 () => Lang.Text("Instance.Overall.Info.LaunchCount.Title"),
@@ -151,16 +154,16 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                     : Lang.Text("Instance.Overall.Info.LaunchCount.Count", launchCount),
                 $"{LauncherPaths.ImageRoot}Blocks/{(launchCount == 0 ? "RedstoneLampOff" : "RedstoneLampOn")}.png"));
 
-        if (!string.IsNullOrWhiteSpace(States.Instance.ModpackVersion[instance.PathInstance]))
+        if (!string.IsNullOrWhiteSpace(States.Instance.ModpackVersion[instance.Directory]))
             rows.Add(
                 new InstanceInfoRow(
                     () => Lang.Text("Instance.Overall.Info.ModpackVersion"),
-                    () => States.Instance.ModpackVersion[instance.PathInstance],
+                    () => States.Instance.ModpackVersion[instance.Directory],
                     $"{LauncherPaths.ImageRoot}Blocks/CommandBlock.png"));
         rows.Add(
             new InstanceInfoRow(
                 () => "Minecraft",
-                () => McInstanceInfo.GetVanillaNameDisplay(instanceInfo.VanillaName),
+                () => InstancePresentationService.GetVanillaNameDisplay(instanceInfo.VanillaName),
                 $"{LauncherPaths.ImageRoot}Blocks/Grass.png"));
         if (instanceInfo.HasForge)
             rows.Add(CreateLoaderRow("Forge", instanceInfo.Forge, "Anvil"));
@@ -201,7 +204,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
     private void OpenInstanceFolder()
     {
         if (Instance is not null)
-            InstancePageHelper.OpenFolder(Instance.PathInstance);
+            InstancePageHelper.OpenFolder(Instance.Directory);
     }
 
     [RelayCommand]
@@ -250,7 +253,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
             _ = ApplyPlacementAsync(Instance, value.Placement);
     }
 
-    private async Task ApplyPlacementAsync(McInstance instance, string placement)
+    private async Task ApplyPlacementAsync(MinecraftInstance instance, string placement)
     {
         if (placement == _categories.GetPlacement(instance))
             return;
@@ -262,9 +265,9 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                 RefreshCategory();
                 return;
             }
-            _categories.Execute(new MoveInstanceCommand(instance.PathInstance, placement));
-            ModsFolderVisible = instance.Modable;
-            PageInstanceLeft.Current?.RefreshForInstanceChange();
+            _categories.Execute(new MoveInstanceCommand(instance.Directory, placement));
+            ModsFolderVisible = instance.Moddable;
+            PCL.Core.Platform.ApplicationRuntime.GetService<ILaunchPageHost>()?.RefreshInstanceList();
         }
         catch (Exception ex)
         {
@@ -282,7 +285,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         if (Instance is null)
             return false;
         var instance = Instance;
-        var path = instance.PathInstance;
+        var path = instance.Directory;
         var customLogoFile = Path.Combine(path, "PCL", "Logo.png");
         string? newLogo;
         try
@@ -396,7 +399,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         try
         {
             var instance = Instance;
-            var oldInfo = States.Instance.CustomInfo[instance.PathInstance];
+            var oldInfo = States.Instance.CustomInfo[instance.Directory];
             var dialog = await DialogService.Instance.ShowAsync(
                 new InputDialogRequest
                 {
@@ -413,7 +416,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
             if ((oldInfo ?? string.Empty) == newInfo)
                 return;
 
-            States.Instance.CustomInfo[instance.PathInstance] = newInfo;
+            States.Instance.CustomInfo[instance.Directory] = newInfo;
             ReloadInstance(instance.Name);
             RefreshInstanceList();
             InstanceChanged?.Invoke();
@@ -435,7 +438,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
             return;
         try
         {
-            _categories.Execute(new SetFavoriteCommand(Instance.PathInstance, !_categories.IsFavorite(Instance)));
+            _categories.Execute(new SetFavoriteCommand(Instance.Directory, !_categories.IsFavorite(Instance)));
         }
         catch (Exception ex)
         {
@@ -452,29 +455,23 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         {
             var savePath = await SystemDialogs.SelectSaveFileAsync(
                 Lang.Text("Instance.Overall.Script.SelectSaveTitle"),
-                $"启动 {Instance.Name}{GameLaunch.LaunchScriptExtension}",
-                Lang.Text("Instance.Overall.Script.FileFilter", GameLaunch.LaunchScriptExtension));
+                $"启动 {Instance.Name}{LaunchPaths.ScriptExtension}",
+                Lang.Text("Instance.Overall.Script.FileFilter", LaunchPaths.ScriptExtension));
             if (string.IsNullOrEmpty(savePath))
                 return;
-            if (GameLaunch.mcLaunchLoader.State == LoadState.Loading)
+            if (GameLaunchService.Resolve().IsLaunching)
             {
                 HintService.Show(
                     Hints.Error(Lang.Text("Instance.Overall.Script.WaitForLaunchTask")));
                 return;
             }
 
-            if (GameLaunch.McLaunchStart(
-                    new GameLaunch.McLaunchOptions
-                    {
-                        SaveBatch = savePath,
-                        instance = Instance
-                    }))
-                HintService.Show(
-                    ProfileService.Current?.ProfileType == ProfileType.Offline
-                        ? Hints.Info(Lang.Text("Instance.Overall.Script.Exporting"))
-                        : Hints.Info(Lang.Text("Instance.Overall.Script.ExportingWarning")));
-            else
-                HintService.Show(Hints.Error(Lang.Text("Instance.Overall.Script.ExportFailed")));
+            if (await LaunchRequestFactory.StartAsync(Instance, exportScriptPath: savePath) is null)
+                return;
+            HintService.Show(
+                ProfileService.Current?.ProfileType == ProfileType.Offline
+                    ? Hints.Info(Lang.Text("Instance.Overall.Script.Exporting"))
+                    : Hints.Info(Lang.Text("Instance.Overall.Script.ExportingWarning")));
         }
         catch (Exception ex)
         {
@@ -483,19 +480,15 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public void TestGame()
+    public async Task TestGame()
     {
         if (Instance is null)
             return;
         try
         {
-            if (GameLaunch.McLaunchStart(
-                    new GameLaunch.McLaunchOptions
-                    {
-                        instance = Instance,
-                        IsTest = true
-                    }))
-                PageRouter.Navigate(PageIds.Launch);
+            if (await LaunchRequestFactory.StartAsync(Instance, captureLiveLog: true) is null)
+                return;
+            PageRouter.Navigate(PageIds.Launch);
         }
         catch (Exception ex)
         {
@@ -511,7 +504,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         try
         {
             var instance = Instance;
-            if (Libraries.ShouldIgnoreFileCheck(instance))
+            if (InstallerArtifactPlanner.ShouldIgnoreFileCheck(instance))
             {
                 HintService.Show(
                     Hints.Info(Lang.Text("Instance.Overall.Repair.DisableVerificationHint")));
@@ -591,7 +584,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
             var instance = Instance;
             var currentVersion = instance.Info;
             if (currentVersion.Drop != 99
-                && McVersionComparer.CompareVersion(currentVersion.VanillaName, "1.5.2") == -1
+                && MinecraftVersionComparer.CompareVersion(currentVersion.VanillaName, "1.5.2") == -1
                 && currentVersion.HasForge)
             {
                 HintService.Show(Hints.Info(Lang.Text("Instance.Overall.Reset.NotSupported")));
@@ -617,10 +610,10 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
 
             try
             {
-                var backupFolder = Path.Combine(instance.PathInstance, "PCLInstallBackups");
+                var backupFolder = Path.Combine(instance.Directory, "PCLInstallBackups");
                 InstancePageHelper.EnsureDirectory(backupFolder);
-                var json = Path.Combine(instance.PathInstance, $"{instance.Name}.json");
-                var jar = Path.Combine(instance.PathInstance, $"{instance.Name}.jar");
+                var json = Path.Combine(instance.Directory, $"{instance.Name}.json");
+                var jar = Path.Combine(instance.Directory, $"{instance.Name}.jar");
                 if (File.Exists(json))
                     File.Copy(json, Path.Combine(backupFolder, $"{instance.Name}.json"), true);
                 if (File.Exists(jar))
@@ -634,7 +627,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
             var request = new McInstallRequest
             {
                 targetInstanceName = instance.Name,
-                targetInstanceFolder = instance.PathInstance,
+                targetInstanceFolder = instance.Directory,
                 minecraftName = currentVersion.VanillaName,
                 optiFineEntry = currentVersion.HasOptiFine
                     ? new GameDownload.DlOptiFineListEntry
@@ -669,10 +662,10 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                 legacyFabricVersion =
                     currentVersion.HasLegacyFabric ? currentVersion.LegacyFabric : null,
                 labyModChannel = currentVersion.HasLabyMod
-                    ? instance.JsonObject?["labymod_data"]?["channelType"]?.ToString()
+                    ? instance.Json?["labymod_data"]?["channelType"]?.ToString()
                     : null,
                 labyModCommitRef = currentVersion.HasLabyMod
-                    ? instance.JsonObject?["labymod_data"]?["commitReference"]?.ToString()
+                    ? instance.Json?["labymod_data"]?["commitReference"]?.ToString()
                     : null
             };
 
@@ -691,7 +684,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                 return;
             }
 
-            var identifier = McInstallPipeline.GetIdentifier(instance.PathInstance);
+            var identifier = McInstallPipeline.GetIdentifier(instance.Directory);
             if (Loading.loaderTaskbar.Any(loader => loader.Identifier == identifier))
             {
                 HintService.Show(
@@ -711,7 +704,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                 Identifier = identifier,
                 OnStateChanged = OnInstallLoaderStateChanged(instance)
             };
-            combo.Start(instance.PathInstance);
+            combo.Start(instance.Directory);
             Loading.LoaderTaskbarAdd(combo);
             LoadingUi.Current?.RefreshDownloadButton();
             PageRouter.Navigate(PageIds.Launch);
@@ -738,12 +731,12 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         try
         {
             var instance = Instance;
-            var instancePath = instance.PathInstance;
+            var instancePath = instance.Directory;
             var instanceName = instance.Name;
             var isIsolatedInstance =
-                instance.state != McInstanceState.Error
+                instance.State != MinecraftInstanceState.Error
                 && !string.Equals(
-                    instance.PathIndie,
+                    instance.WorkingDirectory,
                     GameFolders.mcFolderSelected,
                     StringComparison.OrdinalIgnoreCase);
             var recycleSupported =
@@ -864,8 +857,8 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
                 return;
 
             HintService.Show(Hints.Info(Lang.Text("Instance.Overall.Patch.Patching")));
-            var corePath = Path.Combine(instance.PathInstance, $"{instance.Name}.jar");
-            var path = instance.PathInstance;
+            var corePath = Path.Combine(instance.Directory, $"{instance.Name}.jar");
+            var path = instance.Directory;
             LauncherCommon.RunInNewThread(
                 () =>
                 {
@@ -899,20 +892,20 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
 
     private void ReloadInstance(string name)
     {
-        var reloaded = new McInstance(name).Load();
+        var reloaded = MinecraftInstanceService.FromName(name).Load();
         Instance = reloaded;
         PageInstanceLeft.SetCurrentInstance(reloaded);
-        if (InstanceList.McMcInstanceSelected is not null
-            && InstanceList.McMcInstanceSelected.PathInstance == reloaded.PathInstance)
-            InstanceList.McMcInstanceSelected = reloaded;
+        if (InstanceList.McMinecraftInstanceSelected is not null
+            && InstanceList.McMinecraftInstanceSelected.Directory == reloaded.Directory)
+            InstanceList.McMinecraftInstanceSelected = reloaded;
     }
 
-    private static Action<Loading.LoaderBase> OnInstallLoaderStateChanged(McInstance instance)
+    private static Action<Loading.LoaderBase> OnInstallLoaderStateChanged(MinecraftInstance instance)
     {
         return loader =>
         {
             if (loader.State is LoadState.Finished or LoadState.Failed or LoadState.Aborted)
-                McInstallRecovery.HandleTerminalState(loader, instance.PathInstance);
+                McInstallRecovery.HandleTerminalState(loader, instance.Directory);
             switch (loader.State)
             {
                 case LoadState.Finished:

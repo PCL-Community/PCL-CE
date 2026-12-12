@@ -3,6 +3,7 @@ using PCL.Core.App;
 using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Network;
@@ -155,20 +156,44 @@ public class CustomEvent
         var args = SplitArgs(arg);
         if (args[0] == "\\current")
         {
-            if (InstanceList.McMcInstanceSelected is null)
+            if (InstanceList.McMinecraftInstanceSelected is null)
                 throw new InvalidOperationException(Lang.Text("Event.LaunchGame.SelectVersion"));
-            args[0] = InstanceList.McMcInstanceSelected.Name;
+            args[0] = InstanceList.McMinecraftInstanceSelected.Name;
         }
 
-        LauncherCommon.RunInUi(() =>
+        LauncherCommon.RunInUi(async void () =>
         {
-            var launchOptions = new GameLaunch.McLaunchOptions
+            try
             {
-                ServerIp = args.Length >= 2 ? args[1] : null,
-                instance = new McInstance(args[0])
-            };
-            if (GameLaunch.McLaunchStart(launchOptions))
+                var instance = MinecraftInstanceService.FromName(args[0]);
+                var request = new LaunchRequest(
+                    instance.GameDirectory,
+                    instance.Directory,
+                    instance.Name)
+                {
+                    Overrides = new LaunchOverrides
+                    {
+                        ServerAddress = args.Length >= 2 ? args[1] : null
+                    },
+                    Isolation =
+                        MinecraftInstanceService.CreateIsolationSettings(instance.Directory),
+                    Settings = new ConfigLaunchSettings(instance)
+                };
+                if (await GameLaunchService
+                        .Resolve()
+                        .StartAsync(request)
+                        .ConfigureAwait(true) is null)
+                    return;
                 LauncherUi.Interaction?.ShowHint(Lang.Text("Event.LaunchGame.Starting", args[0]));
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(
+                    ex,
+                    Lang.Text("Event.Error.ExecutionFailed", type, arg),
+                    LauncherLogLevel.Msgbox,
+                    userSummary: Lang.Text("Event.Error.ExecutionFailed", type, arg));
+            }
         });
     }
 
@@ -329,7 +354,7 @@ public class CustomEvent
         {
             if (!CanWriteSettingFromCustomEvent(args[0]))
                 return;
-            item.SetValueNoType(args[1], InstanceList.McMcInstanceSelected?.PathInstance);
+            item.SetValueNoType(args[1], InstanceList.McMinecraftInstanceSelected?.Directory);
         }
 
         if (args.Length == 2)

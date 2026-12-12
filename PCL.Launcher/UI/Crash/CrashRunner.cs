@@ -46,7 +46,7 @@ internal sealed class CrashRunner
         if (!Prepare())
             return;
 
-        Analyze(InstanceList.McMcInstanceSelected);
+        Analyze(InstanceList.McMinecraftInstanceSelected);
         _ = OutputAsync(true, null);
     }
 
@@ -55,7 +55,7 @@ internal sealed class CrashRunner
         return _preparer.Prepare();
     }
 
-    public void Analyze(McInstance? version)
+    public void Analyze(MinecraftInstance? version)
     {
         _context.Instance = version;
         var logs = _context.PreparedLogs
@@ -134,7 +134,7 @@ internal static class CrashPresenter
             : Lang.Text("Crash.Dialog.Button.OpenLog");
     }
 
-    private static void OpenModLoaderInstallPage(McInstance instance)
+    private static void OpenModLoaderInstallPage(MinecraftInstance instance)
     {
         PageRouter.Navigate(PageIds.InstanceSetup, SubPageIds.VersionInstall, instance);
     }

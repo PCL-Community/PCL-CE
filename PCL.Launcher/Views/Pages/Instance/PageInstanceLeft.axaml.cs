@@ -23,7 +23,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
         DetachedFromVisualTree += (_, _) => ViewModel.InvalidateRefresh();
     }
 
-    public static McInstance? CurrentInstance => PageInstanceLeftViewModel.CurrentInstance;
+    public static MinecraftInstance? CurrentInstance => PageInstanceLeftViewModel.CurrentInstance;
 
     public static PageInstanceLeft? Current { get; private set; }
 
@@ -35,7 +35,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
         RefreshOnNavigate();
     }
 
-    public static void SetCurrentInstance(McInstance? instance)
+    public static void SetCurrentInstance(MinecraftInstance? instance)
     {
         PageInstanceLeftViewModel.SetCurrentInstance(instance);
     }
@@ -180,7 +180,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
         }
     }
 
-    public static McInstance? ResolveInstance()
+    public static MinecraftInstance? ResolveInstance()
     {
         return PageInstanceLeftViewModel.ResolveInstance();
     }
