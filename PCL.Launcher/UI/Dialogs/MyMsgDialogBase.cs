@@ -237,7 +237,7 @@ public abstract class MyMsgDialogBase : UserControl
 
     private bool _CanAnimateDialog()
     {
-        return AnimationService.Speed > 0d
+        return AnimationService.IsEnabled
             && IsLoaded
             && TopLevel.GetTopLevel(this) is not null
             && !AnimationService.IsSuspended;

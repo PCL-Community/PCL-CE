@@ -451,9 +451,7 @@ public sealed class DialogPresenter : IDialogPresenter
                 ? new NColor(80d, 0d, 0d, 140d)
                 : new NColor(0d, 0d, 0d, 90d)
             : new NColor(0d, 0d, 0d, 0d);
-        var duration = _GetFadeDuration(200);
-
-        if (duration <= 0 || !_CanAnimate(mask))
+        if (!_CanAnimate(mask))
         {
             _SetMaskColor(
                 (byte)Math.Round(target.A),
@@ -462,6 +460,8 @@ public sealed class DialogPresenter : IDialogPresenter
                 (byte)Math.Round(target.B));
             return;
         }
+
+        const int duration = 200;
 
         List<IAnimation> animations = [
             new ColorAnimation(

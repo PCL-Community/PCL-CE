@@ -161,7 +161,7 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
             return Easing.Ease(1d);
         }
 
-        var span = Duration.TotalSeconds * speed;
+        var span = Duration.TotalSeconds / speed;
         var elapsed = (Stopwatch.GetTimestamp() - _clockStartStamp)
             / (double)Stopwatch.Frequency;
         if (elapsed >= span)
@@ -245,9 +245,10 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
                 ? ValueProcessorManager.DefaultValue<T>()
                 : _startValue;
 
+        var scaledDuration = AnimationService.ScaleDuration(Duration);
         TotalFrames = Math.Max(
             1,
-            (int)Math.Round(Duration.TotalSeconds * AnimationService.Fps * AnimationService.Speed));
+            (int)Math.Round(scaledDuration.TotalSeconds * AnimationService.Fps));
 
         Status = AnimationStatus.Running;
     }

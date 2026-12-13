@@ -132,7 +132,7 @@ public class MyMenuItem : MenuItem
         var animate = animateTheme
             && IsLoaded
             && !AnimationService.IsSuspended
-            && AnimationService.Speed > 0d
+            && AnimationService.IsEnabled
             && ResourceExists(backKey)
             && ResourceExists(foreKey);
 
