@@ -361,4 +361,32 @@ public sealed class MinecraftInstanceTest
         Assert.AreEqual(Path.Combine(parent.FullName, "base.jar"), plan.LocalPath);
         Assert.AreEqual("https://example.invalid/base.jar", plan.Url);
     }
+
+    [TestMethod]
+    public void FoolUsesIsolatedDirectory()
+    {
+        var foolDir = Path.Combine(_root, "versions", "fool");
+        Directory.CreateDirectory(foolDir);
+        File.WriteAllText(
+            Path.Combine(foolDir, "fool.json"),
+            // language=JSON
+            """
+            {
+              "id": "1.20.1",
+              "type": "fool",
+              "releaseTime": "2023-06-12T13:25:51+00:00",
+              "libraries": []
+            }
+            """);
+
+        var instance = new MinecraftInstance(
+            foolDir,
+            _root,
+            new InstanceIsolationSettings(IndieSolutionV2: 2));
+
+        Assert.AreEqual(MinecraftInstanceState.Fool, instance.Load().State);
+        Assert.AreEqual(
+            MinecraftInstancePaths.EnsureTrailingSeparator(foolDir),
+            instance.WorkingDirectory);
+    }
 }

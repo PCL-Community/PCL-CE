@@ -139,7 +139,8 @@ public static class MinecraftLoaderDetector
             _ => state
         };
 
-        var isRelease = !isSnapshot
+        var isRelease = state != MinecraftInstanceState.Fool
+            && !isSnapshot
             && info.VanillaName is not ("Old" or "pending" or "Unknown");
         var workingDirectory = MinecraftInstancePaths.ResolveWorkingDirectory(
             directory,
