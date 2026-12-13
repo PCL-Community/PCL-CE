@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using PCL.Core.Minecraft.Java.Parser;
 using PCL.Core.Minecraft.Java.Scanner;
@@ -13,9 +14,11 @@ public sealed class LinuxJavaPlatformInfo : IJavaPlatformInfo
     public string JstackExecutableName => "jstack";
 
     public string JavaRuntimePlatformKey =>
-        Environment.Is64BitOperatingSystem
-            ? "linux"
-            : "linux-i386";
+        RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+            ? "linux-arm64"
+            : Environment.Is64BitOperatingSystem
+                ? "linux"
+                : "linux-i386";
 
     public bool SupportsJavaw => false;
     public bool SupportsJavaLaunchWrapper => false;

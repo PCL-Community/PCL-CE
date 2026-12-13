@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.App;
 using PCL.Core.Logging;
@@ -138,12 +139,24 @@ public sealed class LaunchWatcherService(
                 session.WriteLog("检测到游戏崩溃");
                 _crashHandler.Handle(session, instance, args);
             });
-        watcher.StateChanged += (__, args) =>
+        var readyHookStarted = 0;
+
+        watcher.StateChanged += (_, args) =>
         {
             if (args.NewState == GameSessionState.Running)
-                _ = _InvokeWindowReadyHookAsync(session);
+                OnWatcherRunning();
         };
+
+        if (watcher.State == GameSessionState.Running)
+            OnWatcherRunning();
         return watcher;
+
+        void OnWatcherRunning()
+        {
+            if (Interlocked.Exchange(ref readyHookStarted, 1) != 0)
+                return;
+            _ = _InvokeWindowReadyHookAsync(session);
+        }
     }
 
     public static async Task WaitAsync(LaunchSession session, GameSession watcher)
