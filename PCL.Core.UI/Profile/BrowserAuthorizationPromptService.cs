@@ -3,6 +3,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.IdentityModel.OAuth;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
+using PCL.Core.UI.Threading;
 
 namespace PCL.Core.UI.Profile;
 
@@ -29,10 +30,14 @@ public sealed class BrowserAuthorizationPromptService : IAuthorizationPrompt
                 token)
             .ConfigureAwait(false);
 
-        var window = Lifecycle.CurrentApplication.MainWindow;
-        if (window is null)
-            return;
-        if (window.IsMinimized) window.Restore();
-        window.Activate();
+        UiDispatcher.Post(static () =>
+        {
+            var window = Lifecycle.CurrentApplication?.MainWindow;
+            if (window is null)
+                return;
+            if (window.IsMinimized)
+                window.Restore();
+            window.Activate();
+        });
     }
 }
