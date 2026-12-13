@@ -53,12 +53,12 @@ public sealed class LaunchProcessStarter
                 settings.SetGpuPreference,
                 message =>
                     LogWrapper.Info("Launch", message));
-            launchEnvironment.ApplyRenderer(
-                startInfo,
-                settings.InstanceRenderer != 0
-                    ? settings.InstanceRenderer - 1
-                    : settings.Renderer,
-                message => LogWrapper.Info("Launch", message));
+            if (GameRendererSelection.Capabilities.RendererBackend
+                == RendererBackend.MesaEnvironment)
+                launchEnvironment.ApplyRenderer(
+                    startInfo,
+                    GameRendererSelection.Resolve(settings),
+                    message => LogWrapper.Info("Launch", message));
         }
 
         var process = new Process

@@ -25,6 +25,12 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
 
     private bool _reloading;
 
+    public bool SupportsGpuPreference =>
+        ApplicationRuntime.Current.Platform.Capabilities.SupportsGpuPreference;
+
+    public bool SupportsRenderer =>
+        ApplicationRuntime.Current.Platform.Capabilities.SupportedRenderers.Count > 0;
+
     [ObservableProperty] private int _visibilityIndex = Math.Max(
         0,
         (int)Config.Launch.LauncherVisibility);
@@ -116,7 +122,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
     public partial int RendererIndex { get; set; } = Math.Max(0, Config.Launch.Renderer);
 
     [ObservableProperty]
-    public partial bool SetGpuPreference { get; set; } = Config.Launch.SetGpuPreference;
+    public partial bool SetGpuPreference { get; set; } = GpuPreferenceSettings.IsEnabled;
 
     [ObservableProperty] public partial bool ShowSwitchButton { get; set; }
 
@@ -189,7 +195,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             DisableJlwEnabled = SupportsJlw;
             DisableJlw = !DisableJlwEnabled || Config.Launch.DisableJlw;
             DisableLF = Config.Launch.DisableLF;
-            SetGpuPreference = Config.Launch.SetGpuPreference;
+            SetGpuPreference = GpuPreferenceSettings.IsEnabled;
             NoJavaw = Config.Launch.NoJavaw;
             DisableLwjglUnsafeAgent = Config.Launch.DisableLwjglUnsafeAgent;
             DisableCrashAnalysis = Config.Launch.DisableCrashAnalysis;
@@ -204,7 +210,6 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             OnPropertyChanged(nameof(WindowTypeIndex));
             OnPropertyChanged(nameof(MsAuthTypeIndex));
             OnPropertyChanged(nameof(PreferredIpStackIndex));
-            OnPropertyChanged(nameof(RendererIndex));
             OnPropertyChanged(nameof(PriorityIndex));
         }
         finally
@@ -417,7 +422,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
 
     partial void OnSetGpuPreferenceChanged(bool value)
     {
-        if (!_reloading) Config.Launch.SetGpuPreference = value;
+        if (!_reloading) GpuPreferenceSettings.Set(value);
     }
 
     partial void OnNoJavawChanged(bool value)

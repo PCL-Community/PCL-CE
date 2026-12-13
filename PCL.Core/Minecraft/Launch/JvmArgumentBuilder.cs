@@ -228,25 +228,25 @@ public sealed class JvmArgumentBuilder(
             : instanceRenderer - 1;
     }
 
-    internal static int GetMesaRenderer(ILaunchSettings settings)
-    {
-        return GetMesaRenderer(
-            settings.InstanceRenderer,
-            settings.Renderer,
-            ApplicationRuntime.GetService<IJavaPlatformInfo>()?.SupportsJavaw == true);
-    }
+    internal static int GetMesaRenderer(ILaunchSettings settings) =>
+        (int)GameRendererSelection.Resolve(settings);
 
     private void _AddRenderer(List<string> result)
     {
-        var renderer = GetMesaRenderer(settings);
-        if (renderer == 0)
+        if (GameRendererSelection.Capabilities.RendererBackend
+            != RendererBackend.MesaLoaderWindows)
+            return;
+
+        var renderer = GameRendererSelection.Resolve(settings);
+        if (renderer == GameRenderer.Default || !File.Exists(LaunchPaths.MesaLoader))
             return;
 
         var name = renderer switch
         {
-            1 => "llvmpipe",
-            2 => "d3d12",
-            _ => "zink"
+            GameRenderer.Llvmpipe => "llvmpipe",
+            GameRenderer.D3D12 => "d3d12",
+            GameRenderer.Zink => "zink",
+            _ => throw new ArgumentOutOfRangeException(nameof(renderer), renderer, null)
         };
         result.Insert(0, $"-javaagent:{LaunchPaths.MesaLoader}={name}");
     }

@@ -63,8 +63,17 @@ public static class EncryptHelper
     public static string SecretDecrypt(string? data)
     {
         if (data.IsNullOrEmpty()) return string.Empty;
-        var rawData = Convert.FromBase64String(data);
-        Exception? decryptError;
+
+        byte[] rawData;
+        try
+        {
+            rawData = Convert.FromBase64String(data);
+        }
+        catch (FormatException ex)
+        {
+            throw new SecretDecryptException(false, "Encryption data is not valid Base64", ex);
+        }
+
         if (EncryptionData.IsValid(rawData))
             try
             {
@@ -79,28 +88,37 @@ public static class EncryptHelper
                 var decryptedData = provider.Decrypt(encryptionData.Data, EncryptionKey);
                 return Encoding.UTF8.GetString(decryptedData);
             }
-            catch (Exception ex)
+            catch (CryptographicException ex)
             {
-                decryptError = ex;
+                throw new SecretDecryptException(true, "Failed to decrypt data with user key", ex);
             }
-        else
-            try
+            catch (ArgumentException ex)
             {
-#pragma warning disable CS0612,CS0618
-                // Type or member is obsolete
-                var decryptedData = AesCbcProvider.Instance.Decrypt(
-                    rawData,
-                    Encoding.UTF8.GetBytes(IdentifyOld.EncryptKey));
-#pragma warning restore CS0612,CS0618
-                // Type or member is obsolete
-                return Encoding.UTF8.GetString(decryptedData);
+                throw new SecretDecryptException(false, "Encryption envelope is malformed", ex);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (
+                ex is not IOException and not UnauthorizedAccessException
+                and not SecretDecryptException)
             {
-                decryptError = ex;
+                throw new SecretDecryptException(false, "Unknown Encryption data, the data may broken", ex);
             }
 
-        throw new Exception("Unknown Encryption data, the data may broken", decryptError);
+        try
+        {
+#pragma warning disable CS0612,CS0618
+            // Type or member is obsolete
+            var decryptedData = AesCbcProvider.Instance.Decrypt(
+                rawData,
+                Encoding.UTF8.GetBytes(IdentifyOld.EncryptKey));
+#pragma warning restore CS0612,CS0618
+            // Type or member is obsolete
+            return Encoding.UTF8.GetString(decryptedData);
+        }
+        catch (Exception ex) when (
+            ex is not IOException and not UnauthorizedAccessException)
+        {
+            throw new SecretDecryptException(false, "Unknown Encryption data, the data may broken", ex);
+        }
     }
 
     #region "加密存储信息数据"
@@ -240,7 +258,9 @@ public static class EncryptHelper
     {
         var data = EncryptionData.FromBytes(File.ReadAllBytes(keyFile));
         var rawKey = KeyProtector.Unprotect(data.Version, data.Data);
-        if (data.Version == KeyProtector.Version) return rawKey;
+        if (data.Version == KeyProtector.Version
+            && KeyProtector is not IKeyProtectorMigration { RequiresMigration: true })
+            return rawKey;
         if (KeyProtector.TryProtect(rawKey, out var migrated) && _WriteKeyFile(keyFile, migrated))
             LogWrapper.Info(
                 "Encryption",
@@ -338,4 +358,11 @@ public static class EncryptHelper
     }
 
     #endregion
+}
+
+/// <summary>加密数据无法解密时抛出；<see cref="IsKeyRelated"/> 指示是否与用户密钥有关。</summary>
+public sealed class SecretDecryptException(bool isKeyRelated, string message, Exception? innerException = null)
+    : Exception(message, innerException)
+{
+    public bool IsKeyRelated { get; } = isKeyRelated;
 }

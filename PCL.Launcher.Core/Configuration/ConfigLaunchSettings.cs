@@ -44,7 +44,7 @@ public sealed class ConfigLaunchSettings : ILaunchSettings
         InstancePreLaunchCommand = Config.Instance.PreLaunchCommand[directory];
         InstancePreLaunchCommandWait = Config.Instance.PreLaunchCommandWait[directory];
         NoJavaw = Config.Launch.NoJavaw;
-        SetGpuPreference = Config.Launch.SetGpuPreference;
+        SetGpuPreference = GpuPreferenceSettings.IsEnabled;
         ProcessPriority = Config.Launch.ProcessPriority;
         var instanceTitle = Config.Instance.Title[directory];
         Title = string.IsNullOrEmpty(instanceTitle) && !Config.Instance.UseGlobalTitle[directory]

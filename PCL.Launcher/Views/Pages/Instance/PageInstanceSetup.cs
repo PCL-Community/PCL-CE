@@ -123,6 +123,7 @@ public partial class PageInstanceSetup : MyPageRight
         _comboJava = ComboArgumentJava;
         _comboLoginRequire = ComboServerLoginRequire;
         _comboRenderer = ComboAdvanceRenderer;
+        RendererComboBoxHelper.Populate(_comboRenderer, true);
         _comboTitle = ComboArgumentTitle;
         _hintHttp = LabServerAuthServerSecurity;
         _hintLoginLock = HintServerLoginLock;
@@ -326,7 +327,7 @@ public partial class PageInstanceSetup : MyPageRight
         _textAuthRegister.Text = ViewModel.AuthRegisterAddress;
         ApplyServerLoginState();
 
-        _comboRenderer.SelectedIndex = ViewModel.RendererIndex;
+        RendererComboBoxHelper.SelectValue(_comboRenderer, ViewModel.RendererIndex, true);
         _textClasspath.Text = ViewModel.ClasspathHead;
         _textJvm.Text = ViewModel.JvmArgs;
         _textGame.Text = ViewModel.GameArgs;
@@ -657,16 +658,25 @@ public partial class PageInstanceSetup : MyPageRight
     {
         if (_syncing)
             return;
-        var index = _comboRenderer.SelectedIndex;
-        if (index < 0)
+        if (_comboRenderer.SelectedIndex < 0)
             return;
+        var renderer = RendererComboBoxHelper.GetValue(_comboRenderer);
         _comboRenderer.IsEnabled = false;
         try
         {
-            await ViewModel.ApplyRendererAsync(index);
+            await ViewModel.ApplyRendererAsync(renderer);
             _syncing = true;
-            _comboRenderer.SelectedIndex = ViewModel.RendererIndex;
-            _syncing = false;
+            try
+            {
+                RendererComboBoxHelper.SelectValue(
+                    _comboRenderer,
+                    ViewModel.RendererIndex,
+                    true);
+            }
+            finally
+            {
+                _syncing = false;
+            }
         }
         finally
         {

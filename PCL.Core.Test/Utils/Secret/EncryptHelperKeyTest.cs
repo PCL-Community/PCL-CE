@@ -88,6 +88,251 @@ public class EncryptHelperKeyTest
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public void UnixKeyProtector_MigratesLegacyMachineId()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var rawKey = RandomKey();
+        var legacy = new UnixKeyProtector(Entropy, "legacy-machine-id", null);
+        Assert.IsTrue(legacy.TryProtect(rawKey, out var protectedKey));
+        var data = EncryptHelper.EncryptionData.FromBytes(protectedKey);
+
+        var current = new UnixKeyProtector(
+            Entropy,
+            "platform-uuid",
+            "legacy-machine-id");
+        Assert.AreSequenceEqual(rawKey, current.Unprotect(data.Version, data.Data));
+        Assert.IsTrue(current.RequiresMigration);
+
+        Assert.IsTrue(current.TryProtect(rawKey, out var migrated));
+        Assert.IsFalse(current.RequiresMigration);
+        var migratedData = EncryptHelper.EncryptionData.FromBytes(migrated);
+        Assert.AreSequenceEqual(
+            rawKey,
+            current.Unprotect(migratedData.Version, migratedData.Data));
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public void MacOsPlatformUuid_IsAvailable()
+    {
+        Assert.IsTrue(MacOsMachineId.TryGetIoPlatformUuid(out var uuid));
+        Assert.IsFalse(string.IsNullOrWhiteSpace(uuid));
+        Assert.IsTrue(MacOsMachineId.TryGetIoPlatformUuid(out var again));
+        Assert.AreEqual(uuid, again);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    public void UnixKeyProtector_TriesAllMachineIds()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var rawKey = RandomKey();
+        var original = new UnixKeyProtector(Entropy, "platform-uuid", null);
+        Assert.IsTrue(original.TryProtect(rawKey, out var protectedKey));
+        var data = EncryptHelper.EncryptionData.FromBytes(protectedKey);
+
+        var current = new UnixKeyProtector(
+            Entropy,
+            "legacy-machine-id",
+            "platform-uuid");
+        Assert.AreSequenceEqual(rawKey, current.Unprotect(data.Version, data.Data));
+        Assert.IsTrue(current.RequiresMigration);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public void UnixKeyProtector_PinnedSourceUnavailable_ThrowsRetryable()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_Pinned_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var sourceFile = Path.Combine(directory, "machine-id.source");
+        File.WriteAllText(sourceFile, "Uuid"); // Linux 上不存在 IOPlatformUUID
+        try
+        {
+            var protector = new UnixKeyProtector(
+                Entropy,
+                null,
+                null,
+                sourceFile);
+            {
+                Exception? error = null;
+                try
+                {
+                    protector.Unprotect(3, new byte[32]);
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                Assert.IsInstanceOfType<IOException>(error);
+            }
+            Assert.AreEqual("Uuid", File.ReadAllText(sourceFile), "固定来源不应被覆盖");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void UnixKeyProtector_PinnedMachineIdFileUnavailable_ThrowsRetryable()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_PinnedFile_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var sourceFile = Path.Combine(directory, "machine-id.source");
+        const string marker = "MachineIdFile:/nonexistent/machine-id";
+        File.WriteAllText(sourceFile, marker);
+        try
+        {
+            var protector = new UnixKeyProtector(Entropy, null, null, sourceFile);
+            {
+                Exception? error = null;
+                try
+                {
+                    protector.Unprotect(3, new byte[32]);
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                Assert.IsInstanceOfType<IOException>(error);
+            }
+            Assert.AreEqual(marker, File.ReadAllText(sourceFile), "固定来源不应被覆盖");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void MachineIdSource_CanonicalizesMachineIdFile()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_MachineIdFile_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "machine-id.source");
+        try
+        {
+            File.WriteAllText(path, "MachineIdFile:/etc/machine-id");
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out var read));
+            Assert.AreEqual("MachineIdFile:/etc/machine-id", read);
+
+            File.WriteAllText(path, "MachineIdFile");
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out read));
+            Assert.AreEqual("MachineIdFile:/etc/machine-id", read, "旧格式应固定到首选文件");
+
+            File.WriteAllText(path, "MachineIdFile:/tmp/not-a-machine-id");
+            Assert.IsFalse(
+                UnixKeyProtector.TryReadMachineIdSource(path, out _),
+                "白名单外的路径应被拒绝");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void UnixKeyProtector_UnreadableSourceMarker_ThrowsRetryable()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_Marker_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var sourceFile = Path.Combine(directory, "machine-id.source");
+        try
+        {
+            File.WriteAllText(sourceFile, "Fallback");
+            using (new FileStream(
+                       sourceFile,
+                       FileMode.Open,
+                       FileAccess.Read,
+                       FileShare.None))
+            {
+                var protector = new UnixKeyProtector(Entropy, null, null, sourceFile);
+                {
+                    Exception? error = null;
+                    try
+                    {
+                        protector.Unprotect(3, new byte[32]);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex;
+                    }
+                    Assert.IsInstanceOfType<IOException>(error);
+                }
+            }
+
+            Assert.AreEqual("Fallback", File.ReadAllText(sourceFile), "标记不应被覆盖");
+
+            File.WriteAllText(sourceFile, "garbage");
+            var invalid = new UnixKeyProtector(Entropy, null, null, sourceFile);
+            {
+                Exception? error = null;
+                try
+                {
+                    invalid.Unprotect(3, new byte[32]);
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                Assert.IsInstanceOfType<IOException>(error);
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void MachineIdSource_IsPersistedOnce()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"PCLCE_MachineId_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "machine-id.source");
+        try
+        {
+            Assert.IsFalse(UnixKeyProtector.TryReadMachineIdSource(path, out _));
+            Assert.AreEqual(
+                "Uuid",
+                UnixKeyProtector.ReadOrPersistMachineIdSource(path, "Uuid"));
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out var read));
+            Assert.AreEqual("Uuid", read);
+
+            Assert.AreEqual(
+                "Uuid",
+                UnixKeyProtector.ReadOrPersistMachineIdSource(path, "Fallback"));
+            Assert.IsTrue(UnixKeyProtector.TryReadMachineIdSource(path, out read));
+            Assert.AreEqual("Uuid", read, "并发创建不应覆盖已有来源");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
     public void LockedKeyFileIsNotRotated()
     {
         Write(1, new byte[64]);

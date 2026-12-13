@@ -57,7 +57,8 @@ public sealed class PlatformArchitectureTest
             "Utils/OS/XdgPaths.cs",
             "Utils/Secret/EncryptHelper.cs",
             "Utils/Secret/Identify.cs",
-            "Utils/Secret/IdentifyOld.cs"
+            "Utils/Secret/IdentifyOld.cs",
+            "Utils/Secret/MacOsMachineId.cs"
         };
 
         var violations = (

@@ -13,6 +13,7 @@ using PCL.Core.IO.Download;
 using PCL.Core.IO.Net;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Instance;
+using PCL.Core.Platform;
 using PCL.Core.Utils;
 
 namespace PCL.Core.Minecraft.Launch;
@@ -278,9 +279,7 @@ public sealed class GameFileProvisioner(
         {
             if (plan.ExtraFiles.FirstOrDefault(static f => f.Name == "mesa-loader")
                     is not { LocalPath: var localPath }
-                || IsRendererAvailableLocally(
-                    JvmArgumentBuilder.GetMesaRenderer(settings),
-                    localPath))
+                || IsRendererAvailableLocally(settings, localPath))
                 return null;
 
             var arch = RuntimeInformation.ProcessArchitecture switch
@@ -381,14 +380,20 @@ public sealed class GameFileProvisioner(
 
     public static bool IsRendererAvailableLocally(ILaunchSettings settings)
     {
-        return IsRendererAvailableLocally(
-            JvmArgumentBuilder.GetMesaRenderer(settings),
-            LaunchPaths.MesaLoader);
+        return IsRendererAvailableLocally(settings, LaunchPaths.MesaLoader);
     }
 
-    internal static bool IsRendererAvailableLocally(int renderer, string loaderPath)
+    internal static bool IsRendererAvailableLocally(int renderer, string loaderPath) =>
+        renderer == 0 || File.Exists(loaderPath);
+
+    internal static bool IsRendererAvailableLocally(ILaunchSettings settings, string loaderPath)
     {
-        return renderer == 0 || File.Exists(loaderPath);
+        if (GameRendererSelection.Capabilities.RendererBackend
+            != RendererBackend.MesaLoaderWindows)
+            return true;
+
+        return GameRendererSelection.Resolve(settings) == GameRenderer.Default
+               || File.Exists(loaderPath);
     }
 
     private static async Task<JsonObject> _FetchJsonAsync(string url, CancellationToken token)

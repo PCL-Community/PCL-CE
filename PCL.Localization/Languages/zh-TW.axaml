@@ -2787,6 +2787,7 @@
     <sys:String x:Key="Setup.Launch.Advanced.GameTail.ToolTip">文字方塊中的內容將會被直接拼合在啟動參數的末尾。&#xA;例如，輸入 --demo 則會以試玩模式啟動遊戲。&#xA;支援 Minecraft 實例 JSON 中的字串取代標記，例如 ${library_directory}。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference">要求 Java 使用高效能顯示卡</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip">自動在 Windows 設定 → 系統 → 螢幕 → 顯示卡 中將 Java 改為使用高效能顯示卡。&#xA;如果電腦同時有集顯和獨顯，這能確保 Minecraft 使用獨顯進行繪製，以大幅提高效能。</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip.Posix">透過 Mesa PRIME 環境變數要求 Java 使用高效能顯示卡。&#xA;如果電腦同時有集顯和獨顯，這能確保 Minecraft 嘗試使用獨顯進行繪製。如果系統不支援 PRIME，此選項不會生效。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead">JVM 參數頭部</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.Restore">還原</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.ToolTip">啟動 Minecraft 時使用的額外 JVM 參數，除非有確定把握，否則請不要修改。&#xA;支援 Minecraft 實例 JSON 中的字串取代標記，例如 ${library_directory}。</sys:String>
