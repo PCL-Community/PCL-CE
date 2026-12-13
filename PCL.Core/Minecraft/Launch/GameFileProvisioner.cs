@@ -314,7 +314,7 @@ public sealed class GameFileProvisioner(
                 .ConfigureAwait(false);
 
             if (manifest["assets"] is not JsonObject assets)
-                return [];
+                throw new LaunchException("LabyMod 资源清单缺少 assets");
 
             var commit = manifest["commitReference"]?.ToString() ?? string.Empty;
             var assetsDir = Path.Combine(instance.GameDirectory, "labymod-neo", "assets");
@@ -335,10 +335,14 @@ public sealed class GameFileProvisioner(
                     new FileExpectation(Hash: sha1))
             ];
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            LogWrapper.Warn(ex, "Launch", "获取 LabyMod 资源清单失败，跳过");
-            return [];
+            LogWrapper.Warn(ex, "Launch", "获取 LabyMod 资源清单失败");
+            throw new LaunchException("获取 LabyMod 资源清单失败，无法确认资源完整性", ex);
         }
     }
 
