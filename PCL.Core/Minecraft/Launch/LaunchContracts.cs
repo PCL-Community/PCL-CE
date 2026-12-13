@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using PCL.Core.Minecraft.IdentityModel;
 using PCL.Core.Minecraft.IdentityModel.OAuth;
 using PCL.Core.Minecraft.Instance;
 using PCL.Core.Minecraft.Java;
@@ -153,6 +154,8 @@ public interface ILaunchInteraction
         Exception error,
         CancellationToken cancellationToken);
 
+    bool HandleMicrosoftAuthenticationError(IdentityModelAuthenticationException exception);
+
     Task<int?> SelectProfileAsync(
         IReadOnlyList<string> candidates,
         CancellationToken cancellationToken);
@@ -198,6 +201,11 @@ public sealed class NullLaunchInteraction : ILaunchInteraction
         CancellationToken cancellationToken)
     {
         return Task.FromResult(false);
+    }
+
+    public bool HandleMicrosoftAuthenticationError(IdentityModelAuthenticationException exception)
+    {
+        return false;
     }
 
     public Task<int?> SelectProfileAsync(

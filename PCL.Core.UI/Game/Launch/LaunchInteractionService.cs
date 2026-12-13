@@ -1,5 +1,6 @@
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.IdentityModel;
 using PCL.Core.Minecraft.Launch;
 using PCL.Core.Minecraft.Profile.Authentication;
 using PCL.Core.Platform;
@@ -65,6 +66,13 @@ public sealed class LaunchInteractionService : ILaunchInteraction
     public AuthenticationRequest CreateMicrosoftLoginRequest()
     {
         return ProfileUi.CreateMicrosoftLoginRequest(Config.Launch.MsLoginMethod);
+    }
+
+    public bool HandleMicrosoftAuthenticationError(IdentityModelAuthenticationException exception)
+    {
+        return ProfileUi.HandleMicrosoftXstsError(exception)
+            || ProfileUi.HandleMicrosoftNotOwnedError(exception)
+            || ProfileUi.HandleMicrosoftCreateProfileError(exception);
     }
 
     public async Task<bool> ConfirmMicrosoftRefreshFailureAsync(

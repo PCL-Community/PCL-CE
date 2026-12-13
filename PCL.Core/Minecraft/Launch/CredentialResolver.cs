@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using PCL.Core.Minecraft.IdentityModel;
 using PCL.Core.Minecraft.Instance;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.Minecraft.Profile.Authentication;
@@ -39,18 +40,27 @@ public sealed class CredentialResolver(ILaunchInteraction? interaction = null) :
         if (validation is not null)
             throw new InvalidOperationException(validation.Message);
 
-        var stored = profile.ProfileType switch
+        McProfile stored;
+        try
         {
-            ProfileType.Microsoft
-                => await _AuthenticateMicrosoftAsync(profile, cancellationToken)
-                    .ConfigureAwait(false),
+            stored = profile.ProfileType switch
+            {
+                ProfileType.Microsoft
+                    => await _AuthenticateMicrosoftAsync(profile, cancellationToken)
+                        .ConfigureAwait(false),
 
-            ProfileType.Authlib or ProfileType.YggdrasilConnect
-                => await _AuthenticateThirdPartyAsync(profile, cancellationToken)
-                    .ConfigureAwait(false),
+                ProfileType.Authlib or ProfileType.YggdrasilConnect
+                    => await _AuthenticateThirdPartyAsync(profile, cancellationToken)
+                        .ConfigureAwait(false),
 
-            _ => profile
-        };
+                _ => profile
+            };
+        }
+        catch (IdentityModelAuthenticationException ex)
+            when (_interaction.HandleMicrosoftAuthenticationError(ex))
+        {
+            throw new OperationCanceledException("Microsoft 登录未完成。", ex);
+        }
 
         return stored.ProfileType switch
         {
