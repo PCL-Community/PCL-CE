@@ -452,19 +452,20 @@ public sealed class AnimationEngineTest
             From = 0d,
             HasFrom = true,
             To = 10d,
-            Duration = TimeSpan.FromMilliseconds(200),
+            Duration = TimeSpan.FromSeconds(10),
             Easing = new LinearEasing()
         };
 
         AnimationService.Speed = 0.5d;
         slow.PrepareForTest(slowTarget);
-        Assert.AreEqual(TimeSpan.FromMilliseconds(400), AnimationService.ScaleDuration(slow.Duration));
-        Assert.AreEqual((int)Math.Round(0.4d * AnimationService.Fps), slow.TotalFrames);
+        Assert.AreEqual(TimeSpan.FromSeconds(20), AnimationService.ScaleDuration(slow.Duration));
+        Assert.AreEqual((int)Math.Round(20d * AnimationService.Fps), slow.TotalFrames);
 
-        // At 0.5x speed, a 200ms animation takes 400ms (250ms elapsed < 400ms).
-        slow.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency / 4);
+        // At 0.5x speed, a 10s animation takes 20s (5s elapsed -> ~25% progress, plenty of CI headroom).
+        slow.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 5);
         slow.ComputeNextFrame(slowTarget)!.GetAction()();
         Assert.IsFalse(slow.IsClockFinished);
+        Assert.IsGreaterThan(0d, slowOwner.Value);
         Assert.IsLessThan(10d, slowOwner.Value);
     }
 
@@ -482,6 +483,32 @@ public sealed class AnimationEngineTest
         AnimationService.Speed = 1d;
         Assert.IsTrue(AnimationService.IsEnabled);
         Assert.IsFalse(AnimationService.IsInstant);
+    }
+
+    [TestMethod]
+    public void ChangingSpeedMidAnimationKeepsStartedSpan()
+    {
+        var owner = new NumberOwner { Value = 0d };
+        var target = CreateTarget(owner);
+        var animation = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromSeconds(10),
+            Easing = new LinearEasing()
+        };
+
+        AnimationService.Speed = 1d;
+        animation.PrepareForTest(target);
+
+        // Switch speed mid-flight; started 10s span must remain stable at 2s elapsed (~20% progress).
+        AnimationService.Speed = 3d;
+        animation.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 2);
+        animation.ComputeNextFrame(target)!.GetAction()();
+        Assert.IsFalse(animation.IsClockFinished);
+        Assert.IsGreaterThan(0d, owner.Value);
+        Assert.IsLessThan(10d, owner.Value);
     }
 
     private sealed class SynchronousUiAccessProvider : IUiAccessProvider

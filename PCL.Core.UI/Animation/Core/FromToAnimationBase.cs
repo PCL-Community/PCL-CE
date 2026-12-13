@@ -15,6 +15,7 @@ internal interface IClockSampledAnimation
 public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSampledAnimation
 {
     private bool _clockArmed;
+    private double _clockSpanSeconds;
     private long _clockStartStamp;
     private int _currentFrame;
     private bool _hasPreviousValue;
@@ -154,23 +155,21 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         if (IsClockFinished)
             return Easing.Ease(1d);
 
-        var speed = AnimationService.Speed;
-        if (speed is <= 0d or >= 200d || Duration <= TimeSpan.Zero)
+        if (_clockSpanSeconds <= 0d)
         {
             IsClockFinished = true;
             return Easing.Ease(1d);
         }
 
-        var span = Duration.TotalSeconds / speed;
         var elapsed = (Stopwatch.GetTimestamp() - _clockStartStamp)
             / (double)Stopwatch.Frequency;
-        if (elapsed >= span)
+        if (elapsed >= _clockSpanSeconds)
         {
             IsClockFinished = true;
             return Easing.Ease(1d);
         }
 
-        return Easing.Ease(elapsed / span);
+        return Easing.Ease(elapsed / _clockSpanSeconds);
     }
 
     private static async Task<IAnimation> RunDelayedAsync(
@@ -228,6 +227,7 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         _previousValue = default;
         _clockArmed = false;
         IsClockFinished = false;
+        _clockSpanSeconds = 0d;
         _clockStartStamp = 0;
 
         ArgumentNullException.ThrowIfNull(target);
@@ -246,9 +246,10 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
                 : _startValue;
 
         var scaledDuration = AnimationService.ScaleDuration(Duration);
+        _clockSpanSeconds = scaledDuration.TotalSeconds;
         TotalFrames = Math.Max(
             1,
-            (int)Math.Round(scaledDuration.TotalSeconds * AnimationService.Fps));
+            (int)Math.Round(_clockSpanSeconds * AnimationService.Fps));
 
         Status = AnimationStatus.Running;
     }

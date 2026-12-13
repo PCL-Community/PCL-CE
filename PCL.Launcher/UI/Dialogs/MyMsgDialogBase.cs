@@ -210,6 +210,9 @@ public abstract class MyMsgDialogBase : UserControl
 
         if (!_CanAnimateDialog())
         {
+            Opacity = 0d;
+            _translate.Y = ExitOffsetY;
+            _rotate.Angle = ExitAngle;
             completed?.Invoke();
             return;
         }

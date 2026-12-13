@@ -299,11 +299,16 @@ public sealed class DialogPresenter : IDialogPresenter
         if (!DialogService.Instance.HasPending)
             _AnimateMask(false, false);
 
-        if (_layer is null)
+        if (_layer is null || !AnimationService.IsEnabled)
             _FinishClosing();
 
         if (_closing is not null)
-            _StartReleaseTimer(FadeOutMilliseconds + 100);
+        {
+            var baseDuration = DialogService.Instance.HasPending
+                ? FadeOutMilliseconds
+                : Math.Max(FadeOutMilliseconds, 200);
+            _StartReleaseTimer(_GetFadeDuration(baseDuration) + 100);
+        }
     }
 
     private void _StartReleaseTimer(int milliseconds)
@@ -458,6 +463,10 @@ public sealed class DialogPresenter : IDialogPresenter
                 (byte)Math.Round(target.R),
                 (byte)Math.Round(target.G),
                 (byte)Math.Round(target.B));
+            if (Config.Preference.Blur.IsEnabled)
+                mask.SetValue(
+                    BlurBorder.BlurRadiusProperty,
+                    show ? Config.Preference.Blur.Radius : 0d);
             return;
         }
 
