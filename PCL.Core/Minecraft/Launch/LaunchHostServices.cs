@@ -95,7 +95,7 @@ public sealed class LaunchScriptExporter(ILaunchScriptService? service = null)
 
         var script = _service.CreateScript(
             new LaunchScriptOptions(
-                instance.WorkingDirectory,
+                ClassPathBuilder.Shorten(instance.WorkingDirectory),
                 java.Installation.JavaExePath,
                 string.Join(' ', safeArguments),
                 safeGlobalCommand,
