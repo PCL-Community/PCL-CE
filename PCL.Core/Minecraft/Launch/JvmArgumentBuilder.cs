@@ -55,6 +55,7 @@ public sealed class JvmArgumentBuilder(
             $"-Djava.library.path={ClassPathBuilder.Shorten(NativesExtractor.GetNativesDirectory(instance))}");
         result.Add("-cp");
         result.Add("${classpath}");
+        _ApplyEncodingArgs(result);
         _AddAuthlibInjector(result);
         _AddDebugLog4j(result);
         _AddRenderer(result);
