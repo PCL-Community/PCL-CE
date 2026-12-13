@@ -50,6 +50,9 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
 
     [ObservableProperty] public partial string AuthDisplayName { get; set; } = string.Empty;
 
+    public bool SupportsRenderer =>
+        ApplicationRuntime.Current.Platform.Capabilities.SupportedRenderers.Count > 0;
+
     [ObservableProperty] public partial int RendererIndex { get; set; }
 
     [ObservableProperty] public partial string ClasspathHead { get; set; } = string.Empty;
@@ -710,7 +713,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         var previous = Math.Clamp(Config.Instance.Renderer[Instance.PathInstance], 0, 4);
         try
         {
-            if (!States.Hint.Renderer && index != 0)
+            if (!States.Hint.Renderer && index > 1)
             {
                 var dialog = await DialogService.Instance.ShowAsync(
                     new TextDialogRequest

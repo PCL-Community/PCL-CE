@@ -84,9 +84,15 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
     private static bool SupportsJlw =>
         ApplicationRuntime.Current.Platform.Java.SupportsJavaLaunchWrapper;
 
+    public bool SupportsGpuPreference =>
+        ApplicationRuntime.Current.Platform.Capabilities.SupportsGpuPreference;
+
+    public bool SupportsRenderer =>
+        ApplicationRuntime.Current.Platform.Capabilities.SupportedRenderers.Count > 0;
+
     [ObservableProperty] private int _rendererIndex = Math.Max(0, Config.Launch.Renderer);
 
-    [ObservableProperty] private bool _setGpuPreference = Config.Launch.SetGpuPreference;
+    [ObservableProperty] private bool _setGpuPreference = GpuPreferenceSettings.IsEnabled;
 
     [ObservableProperty] private bool _showSwitchButton;
 
@@ -171,7 +177,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             DisableJlwEnabled = SupportsJlw;
             DisableJlw = !DisableJlwEnabled || Config.Launch.DisableJlw;
             DisableLF = Config.Launch.DisableLF;
-            SetGpuPreference = Config.Launch.SetGpuPreference;
+            SetGpuPreference = GpuPreferenceSettings.IsEnabled;
             NoJavaw = Config.Launch.NoJavaw;
             DisableLwjglUnsafeAgent = Config.Launch.DisableLwjglUnsafeAgent;
             DisableCrashAnalysis = Config.Launch.DisableCrashAnalysis;
@@ -186,7 +192,6 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             OnPropertyChanged(nameof(WindowTypeIndex));
             OnPropertyChanged(nameof(MsAuthTypeIndex));
             OnPropertyChanged(nameof(PreferredIpStackIndex));
-            OnPropertyChanged(nameof(RendererIndex));
             OnPropertyChanged(nameof(PriorityIndex));
         }
         finally
@@ -399,7 +404,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
 
     partial void OnSetGpuPreferenceChanged(bool value)
     {
-        if (!_reloading) Config.Launch.SetGpuPreference = value;
+        if (!_reloading) GpuPreferenceSettings.Set(value);
     }
 
     partial void OnNoJavawChanged(bool value)

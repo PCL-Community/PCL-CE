@@ -545,9 +545,9 @@ public static partial class Config
         [ConfigItem<bool>("LaunchAdvanceDisableLF", false, ConfigSource.Local)] public partial bool DisableLF { get; set; }
 
         /// <summary>
-        /// 强制使用高性能显卡。
+        /// 优先使用高性能显卡。未显式设置时按平台默认值生效。
         /// </summary>
-        [ConfigItem<bool>("LaunchAdvanceGraphicCard", true)] public partial bool SetGpuPreference { get; set; }
+        [ConfigItem<bool>("LaunchAdvanceGraphicCard", false)] public partial bool SetGpuPreference { get; set; }
 
         /// <summary>
         /// 使用 java 而不是 javaw。

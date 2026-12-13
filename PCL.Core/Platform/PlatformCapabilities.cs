@@ -13,7 +13,17 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SuppressAltMenu = true,
         SupportsDisplayProtocolSelection = false,
         SupportsTitleBarStyleSelection = false,
-        SupportsCustomThemes = false
+        SupportsCustomThemes = false,
+        SupportsGpuPreference = true,
+        GpuPreferenceEnabledByDefault = true,
+        RendererBackend = RendererBackend.MesaLoaderWindows,
+        SupportedRenderers =
+        [
+            GameRenderer.Default,
+            GameRenderer.Llvmpipe,
+            GameRenderer.D3D12,
+            GameRenderer.Zink
+        ]
     };
 
     public static PlatformCapabilities Linux { get; } = new()
@@ -24,7 +34,16 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SuppressAltMenu = false,
         SupportsDisplayProtocolSelection = true,
         SupportsTitleBarStyleSelection = false,
-        SupportsCustomThemes = true
+        SupportsCustomThemes = true,
+        SupportsGpuPreference = true,
+        GpuPreferenceEnabledByDefault = false,
+        RendererBackend = RendererBackend.MesaEnvironment,
+        SupportedRenderers =
+        [
+            GameRenderer.Default,
+            GameRenderer.Llvmpipe,
+            GameRenderer.Zink
+        ]
     };
 
     public static PlatformCapabilities MacOs { get; } = new()
@@ -35,7 +54,11 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SuppressAltMenu = false,
         SupportsDisplayProtocolSelection = false,
         SupportsTitleBarStyleSelection = true,
-        SupportsCustomThemes = true
+        SupportsCustomThemes = true,
+        SupportsGpuPreference = false,
+        GpuPreferenceEnabledByDefault = false,
+        RendererBackend = RendererBackend.None,
+        SupportedRenderers = []
     };
 
     public required bool SupportsShortcutIcon { get; init; }
@@ -45,4 +68,8 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
     public required bool SupportsDisplayProtocolSelection { get; init; }
     public required bool SupportsTitleBarStyleSelection { get; init; }
     public required bool SupportsCustomThemes { get; init; }
+    public required bool SupportsGpuPreference { get; init; }
+    public required bool GpuPreferenceEnabledByDefault { get; init; }
+    public required RendererBackend RendererBackend { get; init; }
+    public required IReadOnlyList<GameRenderer> SupportedRenderers { get; init; }
 }

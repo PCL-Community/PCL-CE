@@ -341,145 +341,143 @@
                        CanSwap="True"
                        IsSwapped="True">
                 <ui:MyCard.SwapContentTemplate>
-                <DataTemplate x:DataType="vm:PageSetupLaunchViewModel">
-                <Grid Margin="25,40,25,15"
-                      Loaded="Advanced_OnLoaded"
-                      ColumnDefinitions="Auto,*"
-                      RowDefinitions="28,9,Auto,9,28,9,28,Auto,Auto,Auto">
-                    <TextBlock Grid.Row="0"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Left"
-                               Margin="0,0,25,0"
-                               Text="{loc:Loc Setup.Launch.Advanced.Renderer.Label}" />
-                    <ui:MyComboBox x:Name="ComboAdvanceRenderer"
-                                   Grid.Row="0"
-                                   Grid.Column="1"
-                                   HorizontalAlignment="Stretch"
-                                   SelectedIndex="{Binding RendererIndex, Mode=OneWay}"
-                                   SelectionChanged="ComboAdvanceRenderer_OnSelectionChanged">
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.GameDefault}" />
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.Software}" />
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.DirectX12}" />
-                        <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Advanced.Renderer.Vulkan}" />
-                    </ui:MyComboBox>
+                    <DataTemplate x:DataType="vm:PageSetupLaunchViewModel">
+                        <Grid Margin="25,40,25,15"
+                              Loaded="Advanced_OnLoaded"
+                              ColumnDefinitions="Auto,*"
+                              RowDefinitions="Auto,9,Auto,9,28,9,28,Auto,Auto,Auto">
+                            <TextBlock Grid.Row="0"
+                                       VerticalAlignment="Center"
+                                       HorizontalAlignment="Left"
+                                       Margin="0,0,25,0"
+                                       IsVisible="{Binding SupportsRenderer}"
+                                       Text="{loc:Loc Setup.Launch.Advanced.Renderer.Label}" />
+                            <ui:MyComboBox x:Name="ComboAdvanceRenderer"
+                                           Grid.Row="0"
+                                           Grid.Column="1"
+                                           Height="28"
+                                           HorizontalAlignment="Stretch"
+                                           IsVisible="{Binding SupportsRenderer}"
+                                           SelectionChanged="ComboAdvanceRenderer_OnSelectionChanged" />
 
-                    <StackPanel Grid.Row="2"
-                                Margin="0,0,25,0"
-                                HorizontalAlignment="Left"
-                                Orientation="Horizontal">
-                        <TextBlock VerticalAlignment="Center"
-                                   Text="{loc:Loc Setup.Launch.Advanced.JvmHead}" />
-                        <ui:MyIconButton x:Name="BtnAdvanceJvmReset"
-                                         Click="ResetJvmArgs"
-                                         Height="23"
-                                         Margin="0,1,0,0"
-                                         VerticalAlignment="Center"
-                                         LogoScale="0.9"
-                                         SvgIcon="lucide/rotate-ccw"
-                                         IsVisible="{Binding JvmResetVisible}"
-                                         ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.JvmHead.Restore}"
-                                         ToolTip.Placement="Left"
-                                         ToolTip.ShowDelay="200"
-                                         ToolTip.VerticalOffset="-1" />
-                    </StackPanel>
-                    <ui:MyTextBox x:Name="TextAdvanceJvm"
-                                  Grid.Row="2"
-                                  Grid.Column="1"
-                                  Height="100"
-                                  Padding="0,5"
-                                  MaxLength="4000"
-                                  AcceptsReturn="True"
-                                  TextWrapping="Wrap"
-                                  VerticalContentAlignment="Top"
-                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                  Text="{Binding JvmArgsText, Mode=TwoWay}"
-                                  ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.JvmHead.ToolTip}" />
+                            <StackPanel Grid.Row="2"
+                                        Margin="0,0,25,0"
+                                        HorizontalAlignment="Left"
+                                        Orientation="Horizontal">
+                                <TextBlock VerticalAlignment="Center"
+                                           Text="{loc:Loc Setup.Launch.Advanced.JvmHead}" />
+                                <ui:MyIconButton x:Name="BtnAdvanceJvmReset"
+                                                 Click="ResetJvmArgs"
+                                                 Height="23"
+                                                 Margin="0,1,0,0"
+                                                 VerticalAlignment="Center"
+                                                 LogoScale="0.9"
+                                                 SvgIcon="lucide/rotate-ccw"
+                                                 IsVisible="{Binding JvmResetVisible}"
+                                                 ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.JvmHead.Restore}"
+                                                 ToolTip.Placement="Left"
+                                                 ToolTip.ShowDelay="200"
+                                                 ToolTip.VerticalOffset="-1" />
+                            </StackPanel>
+                            <ui:MyTextBox x:Name="TextAdvanceJvm"
+                                          Grid.Row="2"
+                                          Grid.Column="1"
+                                          Height="100"
+                                          Padding="0,5"
+                                          MaxLength="4000"
+                                          AcceptsReturn="True"
+                                          TextWrapping="Wrap"
+                                          VerticalContentAlignment="Top"
+                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                          Text="{Binding JvmArgsText, Mode=TwoWay}"
+                                          ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.JvmHead.ToolTip}" />
 
-                    <TextBlock Grid.Row="4"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Left"
-                               Margin="0,0,25,0"
-                               Text="{loc:Loc Setup.Launch.Advanced.GameTail}" />
-                    <ui:MyTextBox x:Name="TextAdvanceGame"
-                                  Grid.Row="4"
-                                  Grid.Column="1"
-                                  Text="{Binding GameArgsText, Mode=TwoWay}"
-                                  ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.GameTail.ToolTip}" />
+                            <TextBlock Grid.Row="4"
+                                       VerticalAlignment="Center"
+                                       HorizontalAlignment="Left"
+                                       Margin="0,0,25,0"
+                                       Text="{loc:Loc Setup.Launch.Advanced.GameTail}" />
+                            <ui:MyTextBox x:Name="TextAdvanceGame"
+                                          Grid.Row="4"
+                                          Grid.Column="1"
+                                          Text="{Binding GameArgsText, Mode=TwoWay}"
+                                          ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.GameTail.ToolTip}" />
 
-                    <TextBlock Grid.Row="6"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Left"
-                               Margin="0,0,25,0"
-                               Text="{loc:Loc Setup.Launch.Advanced.PreLaunchCommand}" />
-                    <ui:MyTextBox x:Name="TextAdvanceRun"
-                                  Grid.Row="6"
-                                  Grid.Column="1"
-                                  HintText=""
-                                  Text="{Binding PreLaunchText, Mode=TwoWay}"
-                                  ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.PreLaunchCommand.ToolTip}" />
+                            <TextBlock Grid.Row="6"
+                                       VerticalAlignment="Center"
+                                       HorizontalAlignment="Left"
+                                       Margin="0,0,25,0"
+                                       Text="{loc:Loc Setup.Launch.Advanced.PreLaunchCommand}" />
+                            <ui:MyTextBox x:Name="TextAdvanceRun"
+                                          Grid.Row="6"
+                                          Grid.Column="1"
+                                          HintText=""
+                                          Text="{Binding PreLaunchText, Mode=TwoWay}"
+                                          ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.PreLaunchCommand.ToolTip}" />
 
-                    <ui:MyCheckBox x:Name="CheckAdvanceRunWait"
-                                   Grid.Row="7"
-                                   Grid.Column="1"
-                                   Margin="0,8,0,7"
-                                   IsVisible="{Binding CheckAdvanceRunWaitVisible}"
-                                   Checked="{Binding PreLaunchCommandWait, Mode=TwoWay}"
-                                   Text="{loc:Loc Setup.Launch.Advanced.PreLaunchCommand.Wait}" />
+                            <ui:MyCheckBox x:Name="CheckAdvanceRunWait"
+                                           Grid.Row="7"
+                                           Grid.Column="1"
+                                           Margin="0,8,0,7"
+                                           IsVisible="{Binding CheckAdvanceRunWaitVisible}"
+                                           Checked="{Binding PreLaunchCommandWait, Mode=TwoWay}"
+                                           Text="{loc:Loc Setup.Launch.Advanced.PreLaunchCommand.Wait}" />
 
-                    <StackPanel Grid.Row="8"
-                                Grid.ColumnSpan="2"
-                                Margin="0,12,0,4"
-                                HorizontalAlignment="Left">
-                        <ui:MyCheckBox x:Name="CheckAdvanceDisableJLW"
-                                       Height="28"
-                                       Text="{loc:Loc Setup.Launch.Advanced.DisableJlw}"
-                                       IsEnabled="{Binding DisableJlwEnabled}"
-                                       Checked="{Binding DisableJlw, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableJlw.ToolTip}"
-                                       ToolTip.ShowOnDisabled="True" />
-                        <ui:MyCheckBox x:Name="CheckAdvanceDisableLF"
-                                       Height="28"
-                                       Text="{loc:Loc Setup.Launch.Advanced.DisableLF}"
-                                       Checked="{Binding DisableLF, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableLF.ToolTip}" />
-                        <ui:MyCheckBox x:Name="CheckAdvanceGraphicCard"
-                                       Height="28"
-                                       Text="{loc:Loc Setup.Launch.Advanced.GpuPreference}"
-                                       Checked="{Binding SetGpuPreference, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.GpuPreference.ToolTip}" />
-                        <ui:MyCheckBox x:Name="CheckAdvanceNoJavaw"
-                                       Height="28"
-                                       Text="{loc:Loc Setup.Launch.Advanced.UseJavaExe}"
-                                       Checked="{Binding NoJavaw, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.UseJavaExe.ToolTip}"
-                                       ToolTip.ShowOnDisabled="True" />
-                        <ui:MyCheckBox x:Name="CheckAdvanceDisableLwjglUnsafeAgent"
-                                       Height="28"
-                                       Text="{loc:Loc Setup.Launch.Advanced.DisableLwjglUnsafeAgent}"
-                                       Checked="{Binding DisableLwjglUnsafeAgent, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableLwjglUnsafeAgent.ToolTip}" />
-                        <ui:MyCheckBox x:Name="CheckAdvanceDisableCrashAnalysis"
-                                       Height="28"
-                                       Text="{loc:Loc Setup.Launch.Advanced.DisableCrashAnalysis}"
-                                       Checked="{Binding DisableCrashAnalysis, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableCrashAnalysis.ToolTip}" />
-                        <ui:MyCheckBox x:Name="CheckAdvanceLockMemory"
-                                       Height="28"
-                                       Text="{loc:Loc Setup.Launch.Advanced.LockMemory}"
-                                       Checked="{Binding LockMemory, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.LockMemory.ToolTip}" />
-                    </StackPanel>
+                            <StackPanel Grid.Row="8"
+                                        Grid.ColumnSpan="2"
+                                        Margin="0,12,0,4"
+                                        HorizontalAlignment="Left">
+                                <ui:MyCheckBox x:Name="CheckAdvanceDisableJLW"
+                                               Height="28"
+                                               Text="{loc:Loc Setup.Launch.Advanced.DisableJlw}"
+                                               IsEnabled="{Binding DisableJlwEnabled}"
+                                               Checked="{Binding DisableJlw, Mode=TwoWay}"
+                                               ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableJlw.ToolTip}"
+                                               ToolTip.ShowOnDisabled="True" />
+                                <ui:MyCheckBox x:Name="CheckAdvanceDisableLF"
+                                               Height="28"
+                                               Text="{loc:Loc Setup.Launch.Advanced.DisableLF}"
+                                               Checked="{Binding DisableLF, Mode=TwoWay}"
+                                               ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableLF.ToolTip}" />
+                                <ui:MyCheckBox x:Name="CheckAdvanceGraphicCard"
+                                               Height="28"
+                                               IsVisible="{Binding SupportsGpuPreference}"
+                                               Text="{loc:Loc Setup.Launch.Advanced.GpuPreference}"
+                                               Checked="{Binding SetGpuPreference, Mode=TwoWay}"
+                                               ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.GpuPreference.ToolTip}" />
+                                <ui:MyCheckBox x:Name="CheckAdvanceNoJavaw"
+                                               Height="28"
+                                               Text="{loc:Loc Setup.Launch.Advanced.UseJavaExe}"
+                                               Checked="{Binding NoJavaw, Mode=TwoWay}"
+                                               ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.UseJavaExe.ToolTip}"
+                                               ToolTip.ShowOnDisabled="True" />
+                                <ui:MyCheckBox x:Name="CheckAdvanceDisableLwjglUnsafeAgent"
+                                               Height="28"
+                                               Text="{loc:Loc Setup.Launch.Advanced.DisableLwjglUnsafeAgent}"
+                                               Checked="{Binding DisableLwjglUnsafeAgent, Mode=TwoWay}"
+                                               ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableLwjglUnsafeAgent.ToolTip}" />
+                                <ui:MyCheckBox x:Name="CheckAdvanceDisableCrashAnalysis"
+                                               Height="28"
+                                               Text="{loc:Loc Setup.Launch.Advanced.DisableCrashAnalysis}"
+                                               Checked="{Binding DisableCrashAnalysis, Mode=TwoWay}"
+                                               ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.DisableCrashAnalysis.ToolTip}" />
+                                <ui:MyCheckBox x:Name="CheckAdvanceLockMemory"
+                                               Height="28"
+                                               Text="{loc:Loc Setup.Launch.Advanced.LockMemory}"
+                                               Checked="{Binding LockMemory, Mode=TwoWay}"
+                                               ToolTip.Tip="{loc:Loc Setup.Launch.Advanced.LockMemory.ToolTip}" />
+                            </StackPanel>
 
-                    <ui:MyHint x:Name="HintMoreAdvancedSetup"
-                               Grid.Row="9"
-                               Grid.ColumnSpan="2"
-                               Margin="0,5,0,10"
-                               Theme="Blue"
-                               CanClose="True"
-                               RelativeSetup="HintMoreAdvancedSetup"
-                                Text="{loc:Loc Setup.Launch.Advanced.MoreInInstanceSetup}" />
-                </Grid>
-                </DataTemplate>
+                            <ui:MyHint x:Name="HintMoreAdvancedSetup"
+                                       Grid.Row="9"
+                                       Grid.ColumnSpan="2"
+                                       Margin="0,5,0,10"
+                                       Theme="Blue"
+                                       CanClose="True"
+                                       RelativeSetup="HintMoreAdvancedSetup"
+                                       Text="{loc:Loc Setup.Launch.Advanced.MoreInInstanceSetup}" />
+                        </Grid>
+                    </DataTemplate>
                 </ui:MyCard.SwapContentTemplate>
             </ui:MyCard>
 
