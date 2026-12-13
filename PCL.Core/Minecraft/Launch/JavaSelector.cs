@@ -99,7 +99,7 @@ public sealed class JavaSelector(JavaManager? manager = null) : IJavaSelector
         return result;
     }
 
-    public static string GetDownloadCode(JavaRequirement requirement)
+    public static string? GetDownloadCode(JavaRequirement requirement)
     {
         if (requirement.CompatibleMajors is { Count: > 0 } majors)
         {
@@ -109,9 +109,12 @@ public sealed class JavaSelector(JavaManager? manager = null) : IJavaSelector
                     && _ToRange(major).Min <= requirement.Max)
                 .OrderBy(major => major)
                 .FirstOrDefault();
-            if (candidate > 0)
+            if (candidate >= 8)
                 return candidate.ToString();
         }
+
+        if (requirement.Max < new Version(1, 8, 0, 0))
+            return null;
 
         return requirement.Min >= new Version(1, 9)
             ? requirement.Min.Major.ToString()

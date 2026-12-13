@@ -318,7 +318,8 @@ public sealed class GameLauncher(
         if (java is not null)
             return java;
 
-        var code = JavaSelector.GetDownloadCode(requirement);
+        var code = JavaSelector.GetDownloadCode(requirement)
+            ?? throw new LaunchException("该实例需要手动安装兼容的 Java 运行时");
         if (!await _interaction
                 .ConfirmJavaDownloadAsync(code, session.CancellationToken)
                 .ConfigureAwait(false))

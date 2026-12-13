@@ -39,11 +39,11 @@ public sealed class LaunchProcessStarter
         };
         foreach (var argument in arguments)
             startInfo.ArgumentList.Add(argument);
-        startInfo.EnvironmentVariables["appdata"] = instance.GameDirectory;
+        startInfo.EnvironmentVariables["appdata"] = ClassPathBuilder.Shorten(instance.GameDirectory);
 
         ApplicationRuntime
             .GetService<IProcessEnvironmentService>()
-            ?.PrependPathVariable(startInfo, java.Installation.JavaFolder);
+            ?.PrependPathVariable(startInfo, ClassPathBuilder.Shorten(java.Installation.JavaFolder));
 
         var launchEnvironment = ApplicationRuntime.GetService<ILaunchEnvironmentService>();
         if (launchEnvironment is { IsSupported: true })

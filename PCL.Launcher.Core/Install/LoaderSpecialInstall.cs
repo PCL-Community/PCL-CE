@@ -674,6 +674,8 @@ internal static class LoaderSpecialInstall
                 return existing;
 
             cancellationToken.ThrowIfCancellationRequested();
+            var code = JavaSelector.GetDownloadCode(requirement)
+                ?? throw new Exception("该实例需要手动安装兼容的 Java 运行时");
             if (LauncherUi.Interaction?.ShowConfirm(
                     Lang.Text("Minecraft.Download.Error.JavaVersionRequired"),
                     Lang.Text("Minecraft.Launch.Java.AutoDownload.Title"),
@@ -686,7 +688,7 @@ internal static class LoaderSpecialInstall
             {
                 new JavaRuntimeInstaller()
                     .InstallAsync(
-                        JavaSelector.GetDownloadCode(requirement),
+                        code,
                         cancellationToken: cancellationToken)
                     .GetAwaiter()
                     .GetResult();
