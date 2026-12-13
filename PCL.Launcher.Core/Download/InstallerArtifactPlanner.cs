@@ -63,11 +63,7 @@ public static class InstallerArtifactPlanner
 
     private static DownloadFile? GetMesaLoaderFile(MinecraftInstance instance)
     {
-        var target = Path.Combine(
-            LaunchPaths.PureAsciiDirectory,
-            "mesa-loader-windows",
-            JvmArgumentBuilder.MesaLoaderWindowsVersion,
-            "Loader.jar");
+        var target = LaunchPaths.MesaLoader;
         var renderer = Config.Instance.Renderer[instance.Directory] - 1;
         if (renderer == -1) renderer = Config.Launch.Renderer;
         if (renderer == 0 || File.Exists(target)) return null;

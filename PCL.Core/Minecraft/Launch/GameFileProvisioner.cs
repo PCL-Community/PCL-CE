@@ -278,8 +278,9 @@ public sealed class GameFileProvisioner(
         {
             if (plan.ExtraFiles.FirstOrDefault(static f => f.Name == "mesa-loader")
                     is not { LocalPath: var localPath }
-                || !_RendererEnabled(settings)
-                || File.Exists(localPath))
+                || IsRendererAvailableLocally(
+                    JvmArgumentBuilder.GetMesaRenderer(settings),
+                    localPath))
                 return null;
 
             var arch = RuntimeInformation.ProcessArchitecture switch
@@ -378,9 +379,16 @@ public sealed class GameFileProvisioner(
         }
     }
 
-    private static bool _RendererEnabled(ILaunchSettings settings)
+    public static bool IsRendererAvailableLocally(ILaunchSettings settings)
     {
-        return settings is not { InstanceRenderer: 0, Renderer: 0 };
+        return IsRendererAvailableLocally(
+            JvmArgumentBuilder.GetMesaRenderer(settings),
+            LaunchPaths.MesaLoader);
+    }
+
+    internal static bool IsRendererAvailableLocally(int renderer, string loaderPath)
+    {
+        return renderer == 0 || File.Exists(loaderPath);
     }
 
     private static async Task<JsonObject> _FetchJsonAsync(string url, CancellationToken token)

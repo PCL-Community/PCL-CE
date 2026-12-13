@@ -16,6 +16,38 @@ public sealed class GameFileProvisionerTest
     public TestContext TestContext { get; set; }
 
     [TestMethod]
+    [DataRow(0, 1, true, true)]
+    [DataRow(2, 0, true, true)]
+    [DataRow(1, 2, true, false)]
+    [DataRow(0, 0, true, false)]
+    [DataRow(2, 1, false, false)]
+    public void RestrictedLaunchRequiresOnlyActiveMesaLoader(
+        int instanceRenderer,
+        int globalRenderer,
+        bool supportsJavaw,
+        bool requiresLoader)
+    {
+        var renderer = JvmArgumentBuilder.GetMesaRenderer(
+            instanceRenderer,
+            globalRenderer,
+            supportsJavaw);
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(root.FullName, "Loader.jar");
+            Assert.AreEqual(
+                !requiresLoader,
+                GameFileProvisioner.IsRendererAvailableLocally(renderer, path));
+            File.WriteAllBytes(path, [1]);
+            Assert.IsTrue(GameFileProvisioner.IsRendererAvailableLocally(renderer, path));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
     public void LabyModAssetsKeepDistinctManifestDirectories()
     {
         var root = Path.Combine(Path.GetTempPath(), "assets");

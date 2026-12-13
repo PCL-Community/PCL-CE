@@ -46,7 +46,8 @@ public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
             request.GameDirectory,
             request.Isolation);
 
-        if (!GameDownload.McClientFilesAvailableLocally(
+        if (!GameFileProvisioner.IsRendererAvailableLocally(request.Settings)
+            || !GameDownload.McClientFilesAvailableLocally(
                 instance,
                 request.Settings.DisableFileVerification))
         {

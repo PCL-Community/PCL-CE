@@ -218,29 +218,37 @@ public sealed class JvmArgumentBuilder(
             result.Insert(0, $"-Dlog4j.configurationFile={path}");
     }
 
+    internal static int GetMesaRenderer(
+        int instanceRenderer,
+        int globalRenderer,
+        bool supportsJavaw)
+    {
+        return !supportsJavaw ? 0
+            : instanceRenderer == 0 ? globalRenderer
+            : instanceRenderer - 1;
+    }
+
+    internal static int GetMesaRenderer(ILaunchSettings settings)
+    {
+        return GetMesaRenderer(
+            settings.InstanceRenderer,
+            settings.Renderer,
+            ApplicationRuntime.GetService<IJavaPlatformInfo>()?.SupportsJavaw == true);
+    }
+
     private void _AddRenderer(List<string> result)
     {
-        if (!ApplicationRuntime.Current.Platform.Java.SupportsJavaw)
-            return;
-
-        var renderer = settings.InstanceRenderer != 0
-            ? settings.InstanceRenderer - 1
-            : settings.Renderer;
+        var renderer = GetMesaRenderer(settings);
         if (renderer == 0)
             return;
 
-        var path = Path.Combine(
-            LaunchPaths.PureAsciiDirectory,
-            "mesa-loader-windows",
-            MesaLoaderWindowsVersion,
-            "Loader.jar");
         var name = renderer switch
         {
             1 => "llvmpipe",
             2 => "d3d12",
             _ => "zink"
         };
-        result.Insert(0, $"-javaagent:{path}={name}");
+        result.Insert(0, $"-javaagent:{LaunchPaths.MesaLoader}={name}");
     }
 
     private void _AddProxy(List<string> result)

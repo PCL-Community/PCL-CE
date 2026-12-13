@@ -32,6 +32,13 @@ public static class LaunchPaths
         }
     }
 
+    public static string MesaLoader =>
+        Path.Combine(
+            PureAsciiDirectory,
+            "mesa-loader-windows",
+            JvmArgumentBuilder.MesaLoaderWindowsVersion,
+            "Loader.jar");
+
     public static string LogDirectory => Path.Combine(Paths.Data, "Log");
 
     public static string ScriptExtension =>

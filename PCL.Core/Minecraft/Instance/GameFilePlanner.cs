@@ -60,11 +60,7 @@ public sealed class GameFilePlanner(
                 [],
                 new FileExpectation()));
 
-        var mesaPath = Path.Combine(
-            LaunchPaths.PureAsciiDirectory,
-            "mesa-loader-windows",
-            JvmArgumentBuilder.MesaLoaderWindowsVersion,
-            "Loader.jar");
+        var mesaPath = LaunchPaths.MesaLoader;
         result.Add(
             new ExtraFilePlan(
                 "mesa-loader",
