@@ -1,8 +1,11 @@
+using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Launch;
+using PCL.Core.Minecraft.Profile.Authentication;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Core.UI.Profile;
 
 namespace PCL.Core.UI.Game.Launch;
 
@@ -57,6 +60,11 @@ public sealed class LaunchInteractionService : ILaunchInteraction
                 cancellationToken)
             .ConfigureAwait(false);
         return result.Button == 1;
+    }
+
+    public AuthenticationRequest CreateMicrosoftLoginRequest()
+    {
+        return ProfileUi.CreateMicrosoftLoginRequest(Config.Launch.MsLoginMethod);
     }
 
     public async Task<bool> ConfirmMicrosoftRefreshFailureAsync(

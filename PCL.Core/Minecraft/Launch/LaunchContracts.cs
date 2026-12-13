@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using PCL.Core.Minecraft.IdentityModel.OAuth;
 using PCL.Core.Minecraft.Instance;
 using PCL.Core.Minecraft.Java;
+using PCL.Core.Minecraft.Profile.Authentication;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Minecraft.Launch;
 
@@ -137,6 +140,14 @@ public interface ILaunchInteraction
     Task<bool> ConfirmJavaDownloadAsync(
         string javaVersion,
         CancellationToken cancellationToken);
+
+    AuthenticationRequest CreateMicrosoftLoginRequest()
+    {
+        return new AuthenticationRequest
+        {
+            AuthorizationPrompt = ApplicationRuntime.GetService<IAuthorizationPrompt>()
+        };
+    }
 
     Task<bool> ConfirmMicrosoftRefreshFailureAsync(
         Exception error,

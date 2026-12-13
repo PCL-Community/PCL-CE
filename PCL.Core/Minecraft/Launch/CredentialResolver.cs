@@ -5,12 +5,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using PCL.Core.Minecraft.IdentityModel.OAuth;
 using PCL.Core.Minecraft.Instance;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.Minecraft.Profile.Authentication;
 using PCL.Core.Minecraft.Profile.Models;
-using PCL.Core.Platform;
 
 namespace PCL.Core.Minecraft.Launch;
 
@@ -87,11 +85,10 @@ public sealed class CredentialResolver(ILaunchInteraction? interaction = null) :
     {
         return ProfileService.AuthenticateAsync(
             ProfileType.Microsoft,
-            new AuthenticationRequest
+            _interaction.CreateMicrosoftLoginRequest() with
             {
                 ExistingProfile = profile,
                 ForceRefresh = false,
-                AuthorizationPrompt = ApplicationRuntime.GetService<IAuthorizationPrompt>(),
                 RefreshFailureHandler = _interaction.ConfirmMicrosoftRefreshFailureAsync
             },
             profile,

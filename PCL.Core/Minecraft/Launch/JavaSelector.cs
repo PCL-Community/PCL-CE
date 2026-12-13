@@ -62,7 +62,8 @@ public sealed class JavaSelector(JavaManager? manager = null) : IJavaSelector
         if (!string.IsNullOrWhiteSpace(globalPath))
         {
             var global = javaManager.AddOrGet(globalPath.Trim());
-            if (global is { IsEnabled: true } && _IsSuitable(global, requirement, true))
+            if (global is { IsEnabled: true }
+                && _IsSuitable(global, requirement, enforceVersionRange))
                 return global;
         }
 

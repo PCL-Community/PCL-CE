@@ -1,15 +1,14 @@
 using System.Security.Authentication;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.IdentityModel;
 using PCL.Core.Minecraft.Profile;
-using PCL.Core.Minecraft.Profile.Authentication;
 using PCL.Core.Minecraft.Profile.Models;
-using PCL.Core.UI.Profile;
 using PCL.Core.UI.Hints;
+using PCL.Core.UI.Profile;
 using PCL.Core.ViewModel;
-using PCL.Views.Pages.Launch;
 
 namespace PCL;
 
@@ -87,11 +86,9 @@ public partial class PageLoginMsViewModel : ViewModelBase
             {
                 var profile = await ProfileService.AuthenticateAsync(
                     ProfileType.Microsoft,
-                    new AuthenticationRequest
+                    ProfileUi.CreateMicrosoftLoginRequest(Config.Launch.MsLoginMethod) with
                     {
                         ForceRefresh = true,
-                        AuthorizationPrompt = ProfileUi.AuthorizationPrompt,
-                        DeviceCodeHandler = ProfileUi.ShowDeviceCodeLoginAsync,
                         RefreshFailureHandler = (exception, token) =>
                         {
                             token.ThrowIfCancellationRequested();

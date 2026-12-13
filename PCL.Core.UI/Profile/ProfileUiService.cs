@@ -1,7 +1,9 @@
 using System.Text.Json;
+using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.IdentityModel;
 using PCL.Core.Minecraft.IdentityModel.OAuth;
+using PCL.Core.Minecraft.Profile.Authentication;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.Utils;
@@ -26,6 +28,19 @@ public static class ProfileUi
 
     public static IAuthorizationPrompt? AuthorizationPrompt =>
         ApplicationRuntime.GetService<IAuthorizationPrompt>();
+
+    public static AuthenticationRequest CreateMicrosoftLoginRequest(MicrosoftLoginMethod method)
+    {
+        return method == MicrosoftLoginMethod.DeviceCode
+            ? new AuthenticationRequest
+            {
+                DeviceCodeHandler = ShowDeviceCodeLoginAsync
+            }
+            : new AuthenticationRequest
+            {
+                AuthorizationPrompt = AuthorizationPrompt
+            };
+    }
 
     public static Task<AuthorizeResult?> ShowDeviceCodeLoginAsync(
         DeviceCodeAuthenticationContext context,

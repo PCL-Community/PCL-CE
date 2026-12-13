@@ -85,7 +85,7 @@ public sealed class DefaultLaunchSettings : ILaunchSettings
     public string Title => string.Empty;
     public LauncherVisibility LauncherVisibility => LauncherVisibility.DoNothing;
     public bool AutoChangeLanguage => false;
-    public string? SelectedJava => null;
+    public string? SelectedJava { get; init; }
     public string? InstanceJava => null;
     public int MemorySolution => 0;
     public int CustomMemorySize => 0;
