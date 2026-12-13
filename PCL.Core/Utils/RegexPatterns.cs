@@ -236,11 +236,4 @@ public static partial class RegexPatterns
     private static partial Regex _DlNeoForgeVersion();
 
     #endregion
-    
-    #region 外部组件
-
-    public static readonly Regex ModIdMatch = _ModIdMatch();
-    [GeneratedRegex(@"[0-9a-zA-Z_-]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex _ModIdMatch();
-    #endregion
 }

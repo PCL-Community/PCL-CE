@@ -327,8 +327,26 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             };
             if (!string.IsNullOrWhiteSpace(entry.Version))
                 sources.Add(new SearchService.SearchSource(entry.Version, 0.2d));
+            if (!string.IsNullOrWhiteSpace(entry.ModId))
+                sources.Add(new SearchService.SearchSource(entry.ModId, 0.3d));
             if (!string.IsNullOrWhiteSpace(entry.Description))
                 sources.Add(new SearchService.SearchSource(entry.Description, 0.4d));
+            if (entry.JarTree is { NestedJars.Count: > 0 } jarTree)
+            {
+                foreach (var nested in jarTree.Descendants())
+                {
+                    foreach (var nestedMod in nested.Mods)
+                    {
+                        if (!string.IsNullOrWhiteSpace(nestedMod.Name))
+                            sources.Add(new SearchService.SearchSource(nestedMod.Name, 0.25d));
+                        if (!string.IsNullOrWhiteSpace(nestedMod.Id))
+                            sources.Add(new SearchService.SearchSource(nestedMod.Id, 0.25d));
+                    }
+
+                    if (nested.Artifact is { } artifact)
+                        sources.Add(new SearchService.SearchSource(artifact.Name, 0.2d));
+                }
+            }
             if (entry.Comp is not null)
             {
                 if (!string.Equals(entry.Comp.RawName, entry.Name, StringComparison.Ordinal))
@@ -1184,6 +1202,11 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
         if (!string.IsNullOrWhiteSpace(entry.Authors))
             lines.Add(Lang.Text("Instance.Resource.Item.Info.Author", entry.Authors));
+        if (entry.DetectedLoaders.Count > 0)
+            lines.Add(
+                Lang.Text(
+                    "Instance.Resource.Item.Info.Loader",
+                    string.Join(" / ", entry.DetectedLoaders.Select(LocalModParser.ToDisplayName))));
         lines.Add(
             Lang.Text(
                 "Instance.Resource.Item.Info.File",
@@ -1193,8 +1216,13 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             lines.Add(Lang.Text("Instance.Resource.Item.Info.Version", entry.Version));
         if (!string.IsNullOrWhiteSpace(entry.Description))
             lines.Add(entry.Description);
-        if (!string.IsNullOrWhiteSpace(entry.ModId))
+
+        var rootModIds = entry.Mods.Select(static m => m.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (rootModIds.Count > 1)
+            lines.Add(Lang.Text("Instance.Resource.Item.Info.ModId", string.Join(", ", rootModIds)));
+        else if (!string.IsNullOrWhiteSpace(entry.ModId))
             lines.Add(Lang.Text("Instance.Resource.Item.Info.ModId", entry.ModId));
+
         var dependencies = entry
             .Dependencies
             .Where(pair => !DependencyIds.IsPlatform(pair.Key))
@@ -1211,9 +1239,57 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                         dependency.Value))}"));
         }
 
+        if (entry.JarTree is { NestedJars.Count: > 0 } jarTree)
+        {
+            const int maxDisplayNested = 40;
+            var allNested = jarTree.Descendants().ToList();
+            lines.Add(Lang.Text("Instance.Resource.Item.Info.EmbeddedJars", allNested.Count));
+
+            foreach (var nested in allNested.Take(maxDisplayNested))
+                lines.Add(FormatNestedJarLine(nested));
+
+            if (allNested.Count > maxDisplayNested)
+                lines.Add(
+                    $" {Lang.Text("Instance.Resource.Item.Info.EmbeddedJarsMore", allNested.Count - maxDisplayNested)}");
+        }
+
+        if (entry.JarProblems.Count > 0)
+            lines.Add(Lang.Text("Instance.Resource.Item.Info.Problems", entry.JarProblems.Count));
+
         if (lines.Count == 0)
             lines.Add(entry.Name);
         return lines;
+    }
+
+    private static string FormatNestedJarLine(McModInfo.Parser.JarNode nested)
+    {
+        var indent = new string(' ', Math.Max(0, nested.Depth - 1) * 2);
+        string label;
+        if (nested.Mods.Count > 0)
+        {
+            label = string.Join(
+                ", ",
+                nested.Mods.Select(static mod =>
+                {
+                    var title = string.IsNullOrWhiteSpace(mod.Name) ? mod.Id : $"{mod.Name} ({mod.Id})";
+                    return string.IsNullOrWhiteSpace(mod.Version) ? title : $"{title} {mod.Version}";
+                }));
+        }
+        else if (nested.Artifact is { } artifact)
+        {
+            label = artifact.ToString();
+        }
+        else
+        {
+            label = Path.GetFileName(nested.Path);
+        }
+
+        var source = LocalModParser.FormatJarInJarSource(nested.Source);
+        var suffix = string.IsNullOrEmpty(source) ? string.Empty : $" [{source}]";
+        if (nested.Problems.Count > 0)
+            suffix += $" [! {nested.Problems[0].Kind}]";
+
+        return $" {indent}- {label}{suffix}";
     }
 
     [RelayCommand]
