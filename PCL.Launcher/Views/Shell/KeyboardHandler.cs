@@ -54,7 +54,7 @@ public sealed class KeyboardHandler
         _leftHost = leftHost;
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         window.AddHandler(InputElement.KeyUpEvent, (_, e) => _pressedKeys.Remove(e.Key), RoutingStrategies.Tunnel);
-        window.AddHandler(InputElement.LostFocusEvent, (_, _) => _pressedKeys.Clear(), RoutingStrategies.Tunnel);
+        window.Deactivated += (_, _) => _pressedKeys.Clear();
         window.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
     }
 
@@ -63,15 +63,16 @@ public sealed class KeyboardHandler
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!_pressedKeys.Add(e.Key)) return;
-
         // Alt 在 Windows 会激活系统菜单；macOS/Linux 的 Option/Alt 是正常输入修饰键。
+        // 必须在重复判断前处理，否则长按 Alt 的重复按下会放行到系统菜单。
         if (ApplicationRuntime.Current.Platform.Capabilities.SuppressAltMenu
             && e.Key is Key.LeftAlt or Key.RightAlt)
         {
             e.Handled = true;
             return;
         }
+
+        if (!_pressedKeys.Add(e.Key)) return;
 
         if (DialogService.Instance.IsShowing
             || DialogService.Instance.HasPending
