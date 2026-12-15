@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
@@ -91,6 +90,8 @@ public partial class PageToolsTestViewModel : ViewModelBase
     [ObservableProperty] public partial bool SkinPreviewVisible { get; set; }
 
     [ObservableProperty] public partial bool SkinSaveEnabled { get; set; } = true;
+    
+    public bool ShortcutButtonVisible => ApplicationRuntime.IsInitialized && ApplicationRuntime.Current.Platform.Capabilities.SupportsShortcut;
 
     partial void OnDownloadUrlChanged(string value)
     {
@@ -171,35 +172,13 @@ public partial class PageToolsTestViewModel : ViewModelBase
         }
     }
 
-    private static string? EnsureShortcutIcon()
-    {
-        try
-        {
-            var iconPath = Path.Combine(
-                Paths.Data,
-                "icons",
-                "pcl-community-edition.png");
-            Directory.CreateDirectory(Path.GetDirectoryName(iconPath)!);
-            if (!File.Exists(iconPath))
-            {
-                using var source = AssetLoader.Open(
-                    new Uri("avares://PCL.Launcher/Assets/Images/icon.png"));
-                using var target = File.Create(iconPath);
-                source.CopyTo(target);
-            }
-
-            return iconPath;
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Warn(ex, "Tools", "导出快捷方式图标失败");
-            return null;
-        }
-    }
-
     [RelayCommand]
     public async Task CreateShortcutAsync()
     {
+        if (!ShortcutButtonVisible)
+            return;
+
+        var shortcuts = ApplicationRuntime.Current.Platform.Shortcuts;
         ShortcutEnabled = false;
         try
         {
@@ -210,7 +189,6 @@ public partial class PageToolsTestViewModel : ViewModelBase
                 return;
             }
 
-            var shortcuts = ApplicationRuntime.Current.Platform.Shortcuts;
             var extension = shortcuts.GetPreferredExtension(target);
             var shortcutName = Lang.Text("Tools.Test.Shortcut.FileName", extension);
             var desktopPath = shortcuts.GetDesktopPath(shortcutName);
@@ -242,10 +220,7 @@ public partial class PageToolsTestViewModel : ViewModelBase
                 shortcutPath,
                 target,
                 workingDirectory: AppContext.BaseDirectory,
-                description: "PCL CE",
-                icon: ApplicationRuntime.Current.Platform.Capabilities.SupportsShortcutIcon
-                    ? EnsureShortcutIcon()
-                    : null);
+                description: "PCL CE");
             HintService.Show(Hints.Success(Lang.Text("Tools.Test.Shortcut.Created", locationName)));
         }
         catch (Exception ex)
