@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
@@ -90,8 +91,6 @@ public partial class PageToolsTestViewModel : ViewModelBase
     [ObservableProperty] public partial bool SkinPreviewVisible { get; set; }
 
     [ObservableProperty] public partial bool SkinSaveEnabled { get; set; } = true;
-    
-    public bool ShortcutButtonVisible => ApplicationRuntime.IsInitialized && ApplicationRuntime.Current.Platform.Capabilities.SupportsShortcut;
 
     partial void OnDownloadUrlChanged(string value)
     {
@@ -172,13 +171,35 @@ public partial class PageToolsTestViewModel : ViewModelBase
         }
     }
 
+    private static string? EnsureShortcutIcon()
+    {
+        try
+        {
+            var iconPath = Path.Combine(
+                Paths.Data,
+                "icons",
+                "pcl-community-edition.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(iconPath)!);
+            if (!File.Exists(iconPath))
+            {
+                using var source = AssetLoader.Open(
+                    new Uri("avares://PCL.Launcher/Assets/Images/icon.png"));
+                using var target = File.Create(iconPath);
+                source.CopyTo(target);
+            }
+
+            return iconPath;
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "Tools", "导出快捷方式图标失败");
+            return null;
+        }
+    }
+
     [RelayCommand]
     public async Task CreateShortcutAsync()
     {
-        if (!ShortcutButtonVisible)
-            return;
-
-        var shortcuts = ApplicationRuntime.Current.Platform.Shortcuts;
         ShortcutEnabled = false;
         try
         {
@@ -189,38 +210,53 @@ public partial class PageToolsTestViewModel : ViewModelBase
                 return;
             }
 
+            var shortcuts = ApplicationRuntime.Current.Platform.Shortcuts;
             var extension = shortcuts.GetPreferredExtension(target);
             var shortcutName = Lang.Text("Tools.Test.Shortcut.FileName", extension);
             var desktopPath = shortcuts.GetDesktopPath(shortcutName);
             var startMenuPath = shortcuts.GetStartMenuPath(shortcutName);
             var desktopName = Lang.Text("Tools.Test.Shortcut.Desktop");
             var startName = Lang.Text("Tools.Test.Shortcut.StartMenu");
+            var hasStartMenu = !string.IsNullOrWhiteSpace(startMenuPath);
+
+            var content = Lang.Text(
+                "Tools.Test.Shortcut.ConfirmMessage",
+                desktopName,
+                desktopPath,
+                startName,
+                startMenuPath ?? string.Empty);
+            if (!hasStartMenu && content.LastIndexOf('\n') is var lastBreak and > 0)
+                content = content[..lastBreak].TrimEnd('\r');
 
             var choice = (await Dialog.ShowAsync(
                 new TextDialogRequest
                 {
-                    Title = Lang.Text("Tools.Test.Shortcut.SelectLocation"),
-                    Content = Lang.Text(
-                        "Tools.Test.Shortcut.ConfirmMessage",
-                        desktopName,
-                        desktopPath,
-                        startName,
-                        startMenuPath),
-                    Buttons = DialogButtons.From(
-                        DialogButton.Create(Lang.Text("Common.Action.Cancel")),
-                        DialogButton.Create(desktopName),
-                        DialogButton.Create(startName))
+                    Title = Lang.Text(hasStartMenu
+                        ? "Tools.Test.Shortcut.SelectLocation"
+                        : "Tools.Test.Shortcut.Title"),
+                    Content = content,
+                    Buttons = hasStartMenu
+                        ? DialogButtons.From(
+                            DialogButton.Create(desktopName),
+                            DialogButton.Create(startName),
+                            DialogButton.Create(Lang.Text("Common.Action.Cancel")))
+                        : DialogButtons.From(
+                            DialogButton.Create(desktopName),
+                            DialogButton.Create(Lang.Text("Common.Action.Cancel")))
                 })).Button;
-            if (choice == 1)
+            if (choice != 1 && !(hasStartMenu && choice == 2))
                 return;
 
-            var shortcutPath = choice == 2 ? desktopPath : startMenuPath;
-            var locationName = choice == 2 ? desktopName : startName;
+            var shortcutPath = choice == 1 ? desktopPath : startMenuPath!;
+            var locationName = choice == 1 ? desktopName : startName;
             shortcuts.Create(
                 shortcutPath,
                 target,
                 workingDirectory: AppContext.BaseDirectory,
-                description: "PCL CE");
+                description: "PCL CE",
+                icon: ApplicationRuntime.Current.Platform.Capabilities.SupportsShortcutIcon
+                    ? EnsureShortcutIcon()
+                    : null);
             HintService.Show(Hints.Success(Lang.Text("Tools.Test.Shortcut.Created", locationName)));
         }
         catch (Exception ex)

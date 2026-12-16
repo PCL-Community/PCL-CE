@@ -39,7 +39,6 @@
                                  Margin="0,0,15,15"
                                  Command="{Binding CreateShortcutCommand}"
                                  IsEnabled="{Binding ShortcutEnabled}"
-                                 IsVisible="{Binding ShortcutButtonVisible}"
                                  Text="{loc:Loc Tools.Test.Shortcut.Title}"
                                  ToolTip.Tip="{loc:Loc Tools.Test.Shortcut.ToolTip}" />
                     <ui:MyButton x:Name="BtnLaunchCount"
