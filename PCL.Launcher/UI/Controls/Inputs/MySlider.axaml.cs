@@ -242,7 +242,7 @@ public partial class MySlider : UserControl
             (1d - Math.Pow(1d - deltaProcess, 3d)) * 300d + (_changeByKey ? 100d : 0d));
 
         IEasing ease = time > 50
-            ? new FluentEaseOut()
+            ? CubicBezierEasings.SelectionIndicator
             : new LinearEasing();
 
         var foreWidth = Math.Max(0d, newWidth + (newWidth < 0.5d ? 0d : 0.5d));

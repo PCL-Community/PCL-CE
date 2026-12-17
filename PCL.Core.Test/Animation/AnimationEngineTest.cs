@@ -261,6 +261,17 @@ public sealed class AnimationEngineTest
     }
 
     [TestMethod]
+    public void CubicBezierEasingReturnsExactEndpointsWhenY1IsNonZero()
+    {
+        var ease = new CubicBezierEasing(0.2d, 0.4d, 0.8d, 1d);
+
+        Assert.AreEqual(0d, ease.Ease(0d), 0d);
+        Assert.AreEqual(1d, ease.Ease(1d), 0d);
+        Assert.AreEqual(0d, ease.Ease(-0.1d), 0d);
+        Assert.AreEqual(1d, ease.Ease(1.1d), 0d);
+    }
+
+    [TestMethod]
     public void AnimationGroupPreservesAfterOrderingWhenDisabled()
     {
         AnimationService.Speed = 0d;

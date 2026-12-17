@@ -27,6 +27,11 @@ public sealed class CubicBezierEasing : Avalonia.Animation.Easings.Easing, IEasi
     public override double Ease(double progress)
     {
         var value = Math.Clamp(progress, 0d, 1d);
+        if (value <= 0d)
+            return 0d;
+        if (value >= 1d)
+            return 1d;
+
         var lower = 0d;
         var upper = 1d;
         for (var i = 0; i < 16; i++)
