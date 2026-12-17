@@ -665,15 +665,13 @@ internal static class LoaderInstallerInstall
 
     private static void ExtractLegacyLibraries(ZipArchive archive, string instanceFolder)
     {
-        var mcFolder = LoaderSpecialInstall.GetMcFolder(instanceFolder);
+        var libraries = Path.Combine(LoaderSpecialInstall.GetMcFolder(instanceFolder), "libraries");
         foreach (var entry in archive.Entries)
         {
             if (!entry.FullName.StartsWith("maven/", StringComparison.OrdinalIgnoreCase)
                 || string.IsNullOrEmpty(entry.Name))
                 continue;
-            var relative =
-                entry.FullName["maven/".Length..].Replace('/', Path.DirectorySeparatorChar);
-            var target = Path.Combine(mcFolder, "libraries", relative);
+            var target = Files.GetExtractionPath(libraries, entry.FullName["maven/".Length..]);
             using var stream = entry.Open();
             Files.WriteAllStream(target, stream);
         }

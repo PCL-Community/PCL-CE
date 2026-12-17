@@ -15,7 +15,7 @@ public static partial class GameLaunch
 
     private static void McLaunchNatives(Loading.LoaderTask<List<Libraries.McLibToken>, int> loader)
     {
-        var target = $"{GetNativesFolder()}{Path.DirectorySeparatorChar}";
+        var target = Path.GetFullPath(GetNativesFolder());
         Directory.CreateDirectory(target);
 
         McLaunchLog("正在解压 Natives 文件");
@@ -52,7 +52,7 @@ public static partial class GameLaunch
                 if (!NativeLibraryExtensions.Any(extension => fileName.EndsWithF(extension, true)))
                     continue;
 
-                var filePath = target + fileName;
+                var filePath = Files.GetExtractionPath(target, fileName);
                 existFiles.Add(filePath);
                 var originalFile = new FileInfo(filePath);
                 if (originalFile.Exists)
@@ -77,7 +77,8 @@ public static partial class GameLaunch
                     }
                 }
 
-                Files.WriteAllStream(filePath, entry.Open());
+                using var stream = entry.Open();
+                Files.WriteAllStream(filePath, stream);
                 McLaunchLog($"已解压：{filePath}");
             }
         }

@@ -188,10 +188,6 @@ public static partial class Files
         Action<double>? progressIncrementHandler = null)
     {
         Directory.CreateDirectory(destDirectory);
-        var fullDestDirectory = Path.GetFullPath(destDirectory);
-        if (!fullDestDirectory.EndsWith(Path.DirectorySeparatorChar.ToString()))
-            fullDestDirectory += Path.DirectorySeparatorChar;
-
         if (compressFilePath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
         {
             using var compressedFile = new FileStream(
@@ -205,7 +201,7 @@ public static partial class Files
             if (fileName.EndsWith(".tar", StringComparison.OrdinalIgnoreCase))
                 fileName = fileName[..^4];
             using var extractFileStream = new FileStream(
-                Path.Combine(fullDestDirectory, fileName.ToLowerInvariant()),
+                GetExtractionPath(destDirectory, fileName.ToLowerInvariant()),
                 FileMode.OpenOrCreate,
                 FileAccess.Write);
             decompressStream.CopyTo(extractFileStream);
@@ -222,11 +218,7 @@ public static partial class Files
         {
             if (total > 0) progressIncrementHandler?.Invoke(1d / total);
 
-            var path = Path.GetFullPath(Path.Combine(fullDestDirectory, entry.FullName));
-            if (!IsPathWithinDirectory(path, fullDestDirectory))
-                throw new Exception(
-                    $"解压文件 {entry.FullName} 错误：解压路径 {path} 不在目标目录 {fullDestDirectory} 内");
-
+            var path = GetExtractionPath(destDirectory, entry.FullName);
             if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')) continue;
 
             var directory = Path.GetDirectoryName(path);

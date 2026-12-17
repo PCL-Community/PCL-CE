@@ -21,7 +21,23 @@ on:
         type: string
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 11.0.x
+      - name: Validate release version
+        env:
+          VERSION: ${{ inputs.version }}
+          CONFIGURATION: ${{ inputs.configuration }}
+        run: bash scripts/verify-release-version.sh "$VERSION" "$CONFIGURATION"
+
   build:
+    needs: validate
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +80,7 @@ jobs:
     secrets: inherit
 
   changelog:
+    needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout all
@@ -77,7 +94,9 @@ jobs:
           tool: git-cliff
 
       - name: Create local release tag
-        run: git tag -f "v${{ inputs.version }}"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: git tag -f "v$VERSION"
 
       - name: Generate changelog
         run: git-cliff --latest -o CHANGELOG.md
@@ -110,10 +129,21 @@ jobs:
           path: ./release
           merge-multiple: true
 
-      - name: Sign release archives
+      - name: Generate checksums
+        working-directory: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat {linux,osx,win}-{arm64,x64}.sha256 > SHA256SUMS.launcher
+          rm -- {linux,osx,win}-{arm64,x64}.sha256
+          sha256sum *.zip *.dmg *.AppImage *.deb *.rpm > SHA256SUMS
+
+      - name: Sign release archives and checksums
         uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
         with:
           inputs: |
+            release/SHA256SUMS
+            release/SHA256SUMS.launcher
             release/*.zip
             release/*.dmg
             release/*.AppImage

@@ -187,7 +187,7 @@ public static partial class Files
         else if (outputFileName.EndsWithF(".gz"))
             outputFileName = outputFileName.Replace(".gz", "");
 
-        var outputPath = _GetSafePath(destDirectory, outputFileName);
+        var outputPath = GetExtractionPath(destDirectory, outputFileName);
 
         await using FileStream compressedFile = new(
             compressFilePath,
@@ -235,7 +235,7 @@ public static partial class Files
             .ToLower()
             .Replace(".bz2", "");
 
-        var outputPath = _GetSafePath(destDirectory, outputFileName);
+        var outputPath = GetExtractionPath(destDirectory, outputFileName);
 
         await using FileStream compressedFile = new(
             compressFilePath,
@@ -308,7 +308,7 @@ public static partial class Files
 
             try
             {
-                var destinationPath = _GetSafePath(destDirectory, entry.Name);
+                var destinationPath = GetExtractionPath(destDirectory, entry.Name);
 
                 if (entry.IsDirectory)
                 {
@@ -367,21 +367,24 @@ public static partial class Files
         throw new TimeoutException("Operation timed out while reading next Tar entry.");
     }
 
-    private static string _GetSafePath(
-        string destDirectory,
-        string entryName)
+    public static string GetExtractionPath(string destDirectory, string entryName)
     {
-        var destinationRoot =
-            Path
-                .GetFullPath(destDirectory)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
+        var relative = entryName.Replace('\\', '/');
+        if (Path.IsPathRooted(relative) || relative.Contains(':'))
+            throw new InvalidDataException($"无效的解压路径：{entryName}");
 
-        var fullPath = Path.GetFullPath(Path.Combine(destinationRoot, entryName));
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destDirectory));
+        var path = Path.GetFullPath(relative, root);
+        if (!IsPathWithinDirectory(path, root))
+            throw new InvalidDataException($"解压路径超出目标目录：{entryName}");
 
-        return IsPathWithinDirectory(fullPath, destinationRoot)
-            ? fullPath
-            : throw new InvalidOperationException($"Invalid path detected: {entryName}");
+        for (var current = Path.TrimEndingDirectorySeparator(path);
+             current.Length > root.Length;
+             current = Path.GetDirectoryName(current)!)
+            if (new FileInfo(current).LinkTarget is not null)
+                throw new InvalidDataException($"解压路径包含符号链接：{entryName}");
+
+        return path;
     }
 
     private static async Task _CreateDirectoryAsync(
@@ -407,7 +410,7 @@ public static partial class Files
 
         foreach (ZipEntry entry in zipFile)
         {
-            var destinationPath = _GetSafePath(destDirectory, entry.Name);
+            var destinationPath = GetExtractionPath(destDirectory, entry.Name);
 
             if (entry.IsDirectory)
             {

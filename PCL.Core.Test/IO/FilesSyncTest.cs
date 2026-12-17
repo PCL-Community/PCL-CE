@@ -151,6 +151,27 @@ public sealed class FilesSyncTest
     }
 
     [TestMethod]
+    [DataRow("../other/file.dll")]
+    [DataRow(@"..\other\file.dll")]
+    [DataRow("/tmp/file.dll")]
+    [DataRow(@"C:\file.dll")]
+    public void ExtractionRejectsEscapingOrRootedPaths(string entry)
+    {
+        Assert.ThrowsExactly<InvalidDataException>(() => Files.GetExtractionPath(_root, entry));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void ExtractionRejectsSymlinkToSibling()
+    {
+        var dest = Directory.CreateDirectory(Path.Combine(_root, "dest"));
+        Directory.CreateSymbolicLink(Path.Combine(dest.FullName, "link"), _root);
+
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            Files.GetExtractionPath(dest.FullName, "link/file.so"));
+    }
+
+    [TestMethod]
     public void ExtractZipRejectsEntryOutsideDestination()
     {
         var zipPath = Path.Combine(_root, "evil.zip");
@@ -158,7 +179,10 @@ public sealed class FilesSyncTest
             archive.CreateEntry("../dest2/evil.txt");
         var dest = Path.Combine(_root, "dest");
 
-        Assert.ThrowsExactly<Exception>(() => Files.ExtractFile(zipPath, dest, Encoding.UTF8));
+        Assert.ThrowsExactly<InvalidDataException>(() => Files.ExtractFile(
+            zipPath,
+            dest,
+            Encoding.UTF8));
         Assert.IsFalse(File.Exists(Path.Combine(_root, "dest2", "evil.txt")));
     }
 }
