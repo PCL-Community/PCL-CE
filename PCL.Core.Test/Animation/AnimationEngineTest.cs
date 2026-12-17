@@ -250,6 +250,17 @@ public sealed class AnimationEngineTest
     }
 
     [TestMethod]
+    public void SelectionIndicatorBezierEasingStartsSmoothlyAndPreservesEndpoints()
+    {
+        var ease = CubicBezierEasings.SelectionIndicator;
+
+        Assert.AreEqual(0d, ease.Ease(0d), 1e-6d);
+        Assert.AreEqual(1d, ease.Ease(1d), 1e-6d);
+        Assert.IsTrue(ease.Ease(0.1d) < 0.05d);
+        Assert.IsTrue(ease.Ease(0.5d) > 0.5d);
+    }
+
+    [TestMethod]
     public void AnimationGroupPreservesAfterOrderingWhenDisabled()
     {
         AnimationService.Speed = 0d;

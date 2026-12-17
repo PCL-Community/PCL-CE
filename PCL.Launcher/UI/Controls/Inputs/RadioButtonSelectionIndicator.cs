@@ -64,7 +64,7 @@ internal sealed class RadioButtonSelectionIndicator
             {
                 var slide = visual.Compositor.CreateVector3DKeyFrameAnimation();
                 slide.InsertExpressionKeyFrame(0f, "this.StartingValue");
-                slide.InsertKeyFrame(1f, destination, new Avalonia.Animation.Easings.QuadraticEaseOut());
+                slide.InsertKeyFrame(1f, destination, CubicBezierEasings.SelectionIndicator);
                 slide.Duration = duration;
                 slide.StopBehavior = AnimationStopBehavior.SetToFinalValue;
                 visual.StartAnimation(nameof(CompositionVisual.Translation), slide);
@@ -96,8 +96,16 @@ internal sealed class RadioButtonSelectionIndicator
             AnimationService.Run(
                 new List<IAnimation>
                 {
-                    new TranslateXAnimation(indicator, deltaX, time, ease: new FluentEaseOut(EasePower.Weak)),
-                    new TranslateYAnimation(indicator, deltaY, time, ease: new FluentEaseOut(EasePower.Weak))
+                    new TranslateXAnimation(
+                        indicator,
+                        deltaX,
+                        time,
+                        ease: CubicBezierEasings.SelectionIndicator),
+                    new TranslateYAnimation(
+                        indicator,
+                        deltaY,
+                        time,
+                        ease: CubicBezierEasings.SelectionIndicator)
                 },
                 animationKey);
         else

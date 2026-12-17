@@ -241,12 +241,12 @@ public sealed class SegmentedControl : UserControl
                     _panSelect,
                     width - currentWidth,
                     180,
-                    ease: new FluentEaseOut(EasePower.Weak)),
+                    ease: CubicBezierEasings.SelectionIndicator),
                 new TranslateXAnimation(
                     _panSelect,
                     targetX - currentX,
                     180,
-                    ease: new FluentEaseOut(EasePower.Weak))
+                    ease: CubicBezierEasings.SelectionIndicator)
             },
             _indicatorKey);
     }
