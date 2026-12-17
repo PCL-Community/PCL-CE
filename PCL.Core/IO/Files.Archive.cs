@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -201,6 +202,8 @@ public static partial class Files
 
             await _ExtractTarStreamAsync(
                     tarStream,
+                    compressedFile,
+                    true,
                     destination,
                     progressIncrementHandler,
                     cancellationToken)
@@ -260,36 +263,57 @@ public static partial class Files
 
         await _ExtractTarStreamAsync(
                 tarStream,
+                compressedFile,
+                false,
                 destination,
                 progressIncrementHandler,
                 cancellationToken)
             .ConfigureAwait(false);
     }
 
-    /// <summary>异步解压 Tar 流中的内容到指定目录。</summary>
-    /// <param name="tarStream">要解压的 Tar 输入流。</param>
-    /// <param name="destination">目标解压目录。</param>
-    /// <param name="progressIncrementHandler">进度更新回调，接收 0.0 到 1.0 的进度值。</param>
-    /// <param name="cancellationToken">用于取消操作的令牌。</param>
-    /// <exception cref="InvalidDataException">如果路径不合法。</exception>
-    /// <exception cref="IOException">如果发生 IO 相关错误。</exception>
+    private static long _GetTarLength(FileStream source, bool isGZip)
+    {
+        if (!isGZip) return source.Length;
+
+        // GZip 尾部的 ISIZE 只记录解压长度的低 32 位。
+        Span<byte> size = stackalloc byte[sizeof(uint)];
+        if (source.Length < size.Length
+            || RandomAccess.Read(source.SafeFileHandle, size, source.Length - size.Length)
+            != size.Length)
+            return 0;
+        return BinaryPrimitives.ReadUInt32LittleEndian(size);
+    }
+
     private static async Task _ExtractTarStreamAsync(
         TarInputStream tarStream,
+        FileStream source,
+        bool isGZip,
         ExtractionDirectory destination,
         Action<double>? progressIncrementHandler,
         CancellationToken cancellationToken)
     {
+        var length = progressIncrementHandler is null ? 0 : _GetTarLength(source, isGZip);
+        long processed = 0;
         while (await tarStream.GetNextEntryAsync(cancellationToken).ConfigureAwait(false) is
                { } entry)
         {
             if (entry.IsDirectory)
-            {
                 destination.CreateDirectory(entry.Name);
-                continue;
+            else
+            {
+                await using var output = destination.CreateFile(entry.Name);
+                await tarStream
+                    .CopyEntryContentsAsync(output, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
-            await using var output = destination.CreateFile(entry.Name);
-            await tarStream.CopyEntryContentsAsync(output, cancellationToken).ConfigureAwait(false);
+            if (progressIncrementHandler is null) continue;
+            const int block = TarBuffer.BlockSize;
+            processed += block + (entry.Size + block - 1) / block * block;
+            var progress = Math.Min(0.99d, (double)source.Position / source.Length);
+            if (processed < length)
+                progress = Math.Min(progress, (double)processed / length);
+            progressIncrementHandler(progress);
         }
 
         progressIncrementHandler?.Invoke(1d);

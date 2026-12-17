@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
@@ -15,10 +16,12 @@ public sealed class FilesSyncTest
 {
     private string _root = string.Empty;
 
+    public TestContext TestContext { get; set; }
+
     [TestInitialize]
     public void Initialize()
     {
-        _root = Path.Combine(Path.GetTempPath(), "pcl-files-sync-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(Path.GetTempPath(), $"pcl-files-sync-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
     }
 
@@ -37,7 +40,7 @@ public sealed class FilesSyncTest
         Files.WriteAllText(path, "hello", new UTF8Encoding(false));
 
         Assert.AreEqual("hello", Files.ReadAllTextOrEmpty(path));
-        CollectionAssert.AreEqual("hello"u8.ToArray(), Files.ReadAllBytesOrEmpty(path));
+        Assert.AreSequenceEqual([.. "hello"u8], Files.ReadAllBytesOrEmpty(path));
     }
 
     [TestMethod]
@@ -89,7 +92,7 @@ public sealed class FilesSyncTest
     public void FileHashUsesLowercaseHex()
     {
         var path = Path.Combine(_root, "hash.txt");
-        Files.WriteAllBytes(path, "abc"u8.ToArray());
+        Files.WriteAllBytes(path, [.. "abc"u8]);
 
         Assert.AreEqual(
             "900150983cd24fb0d6963f7d28e17f72",
@@ -197,8 +200,11 @@ public sealed class FilesSyncTest
     {
         var path = Path.Combine(_root, "dest");
         var moved = Path.Combine(_root, "moved");
-        using (var destination = new ExtractionDirectory(path))
+        using (new ExtractionDirectory(path))
+        {
             Assert.Throws<IOException>(() => Directory.Move(path, moved));
+        }
+
         Directory.Move(path, moved);
         Assert.IsTrue(Directory.Exists(moved));
     }
@@ -215,7 +221,10 @@ public sealed class FilesSyncTest
         File.WriteAllText(Path.Combine(root, "old"), "keep");
 
         using (var file = destination.CreateFile("nested/file"))
+        {
             file.WriteByte(42);
+        }
+
         destination.DeleteFile("old");
 
         Assert.AreEqual(42, File.ReadAllBytes(Path.Combine(original, "nested/file"))[0]);
@@ -250,7 +259,10 @@ public sealed class FilesSyncTest
         }
 
         using (var file = destination.CreateFile(entry))
+        {
             file.WriteByte(42);
+        }
+
         Assert.IsTrue(File.Exists(Path.Combine(_root, entry)));
     }
 
@@ -259,40 +271,87 @@ public sealed class FilesSyncTest
     {
         var zip = Path.Combine(_root, "archive.zip");
         var root = Path.Combine(_root, "dest");
-        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        await using (
+            var archive = await ZipFile.OpenAsync(
+                zip,
+                ZipArchiveMode.Create,
+                TestContext.CancellationToken))
         {
             archive.CreateEntry("empty/");
-            using var file = archive.CreateEntry("nested/file").Open();
+            await using var file = await archive
+                .CreateEntry("nested/file")
+                .OpenAsync(TestContext.CancellationToken);
             file.Write("new"u8);
         }
 
         var path = Path.Combine(root, "nested/file");
         Files.WriteAllText(path, "old contents");
         Files.ExtractFile(zip, root, Encoding.UTF8);
-        Assert.AreEqual("new", File.ReadAllText(path));
+        Assert.AreEqual("new", await File.ReadAllTextAsync(path, TestContext.CancellationToken));
         Assert.IsTrue(Directory.Exists(Path.Combine(root, "empty")));
-        File.WriteAllText(path, "old contents");
-        await Files.ExtractFileAsync(zip, root);
-        Assert.AreEqual("new", File.ReadAllText(path));
+        await File.WriteAllTextAsync(path, "old contents", TestContext.CancellationToken);
+        await Files.ExtractFileAsync(zip, root, cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual("new", await File.ReadAllTextAsync(path, TestContext.CancellationToken));
     }
 
     [TestMethod]
-    public async Task TarExtractionPreservesEachFile()
+    [DataRow(".tar")]
+    [DataRow(".tar.gz")]
+    [DataRow(".tgz")]
+    public async Task TarExtractionReportsProgressBetweenFiles(string extension)
     {
-        var tar = Path.Combine(_root, "archive.tar");
+        var tar = Path.Combine(_root, $"archive{extension}");
         var root = Path.Combine(_root, "dest");
-        using (var writer = new TarWriter(File.Create(tar)))
+        await using (var file = File.Create(tar))
+        await using (var writer = new TarWriter(
+                         extension == ".tar"
+                             ? file
+                             : new GZipStream(file, CompressionLevel.Fastest)))
         {
-            foreach (var name in new[] { "first", "nested/second" })
+            foreach (var name in new[]
+                     {
+                         "first",
+                         "nested/second"
+                     })
             {
                 using var data = new MemoryStream(Encoding.UTF8.GetBytes(name));
-                writer.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = data });
+                await writer.WriteEntryAsync(
+                    new PaxTarEntry(TarEntryType.RegularFile, name)
+                    {
+                        DataStream = data
+                    },
+                    TestContext.CancellationToken);
             }
         }
 
-        await Files.ExtractFileAsync(tar, root);
-        Assert.AreEqual("first", File.ReadAllText(Path.Combine(root, "first")));
-        Assert.AreEqual("nested/second", File.ReadAllText(Path.Combine(root, "nested/second")));
+        var progress = new List<double>();
+        var reportedBetweenFiles = false;
+        await Files.ExtractFileAsync(
+            tar,
+            root,
+            value =>
+            {
+                if (value is > 0 and < 1
+                    && File.Exists(Path.Combine(root, "first"))
+                    && !File.Exists(Path.Combine(root, "nested/second")))
+                    reportedBetweenFiles = true;
+                progress.Add(value);
+            },
+            TestContext.CancellationToken);
+        Assert.IsTrue(reportedBetweenFiles);
+        Assert.AreEqual(1d, progress[^1]);
+        for (var i = 1; i < progress.Count; i++)
+            Assert.IsTrue(progress[i] >= progress[i - 1] && progress[i - 1] < 1d);
+        Assert.AreEqual(
+            "first",
+            await File.ReadAllTextAsync(
+                Path.Combine(root, "first"),
+                TestContext.CancellationToken));
+        Assert.AreEqual(
+            "nested/second",
+            await File.ReadAllTextAsync(
+                Path.Combine(root, "nested/second"),
+                TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -300,7 +359,10 @@ public sealed class FilesSyncTest
     {
         var zipPath = Path.Combine(_root, "evil.zip");
         using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
             archive.CreateEntry("../dest2/evil.txt");
+        }
+
         var dest = Path.Combine(_root, "dest");
 
         Assert.ThrowsExactly<InvalidDataException>(() => Files.ExtractFile(
