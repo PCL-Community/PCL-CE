@@ -28,6 +28,7 @@ internal static class BuildProvenance
         if (!Enabled) return true;
 #pragma warning restore CS0162
         if (Basics.Metadata.Version.BranchCode != 0) return true;
+        string manifest;
         try
         {
             var version = Uri.EscapeDataString(Basics.VersionName);
@@ -37,18 +38,18 @@ internal static class BuildProvenance
                 .SendAsync(retryTimes: 1, cancellationToken: source.Token)
                 .ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            var manifest = await response.AsStringAsync(source.Token).ConfigureAwait(false);
-            var os = EnvironmentInterop.GetCurrentOsName();
-            if (os == "windows") os = "win";
-            var rid =
-                $"{os}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
-            return await MatchesManifestAsync(manifest, rid, Basics.ExecutablePath)
-                .ConfigureAwait(false);
+            manifest = await response.AsStringAsync(source.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
             return true;
         }
+
+        var os = EnvironmentInterop.GetCurrentOsName();
+        if (os == "windows") os = "win";
+        var rid = $"{os}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
+        return await MatchesManifestAsync(manifest, rid, Basics.ExecutablePath)
+            .ConfigureAwait(false);
     }
 
     internal static async Task<bool> MatchesManifestAsync(
@@ -73,10 +74,17 @@ internal static class BuildProvenance
             if (line is null) return false;
 
             var path = file == host ? executable : Path.Combine(directory, file);
-            await using var stream = File.OpenRead(path);
-            var hash = await SHA256.HashDataAsync(stream).ConfigureAwait(false);
-            if (!line.StartsWith(Convert.ToHexString(hash), StringComparison.OrdinalIgnoreCase))
+            try
+            {
+                await using var stream = File.OpenRead(path);
+                var hash = await SHA256.HashDataAsync(stream).ConfigureAwait(false);
+                if (!line.StartsWith(Convert.ToHexString(hash), StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
                 return false;
+            }
         }
 
         return true;

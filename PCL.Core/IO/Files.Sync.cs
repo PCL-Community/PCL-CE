@@ -187,7 +187,7 @@ public static partial class Files
         Encoding? encoding = null,
         Action<double>? progressIncrementHandler = null)
     {
-        Directory.CreateDirectory(destDirectory);
+        using var destination = new ExtractionDirectory(destDirectory);
         if (compressFilePath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
         {
             using var compressedFile = new FileStream(
@@ -200,10 +200,7 @@ public static partial class Files
                 fileName = fileName[..^3];
             if (fileName.EndsWith(".tar", StringComparison.OrdinalIgnoreCase))
                 fileName = fileName[..^4];
-            using var extractFileStream = new FileStream(
-                GetExtractionPath(destDirectory, fileName.ToLowerInvariant()),
-                FileMode.OpenOrCreate,
-                FileAccess.Write);
+            using var extractFileStream = destination.CreateFile(fileName.ToLowerInvariant());
             decompressStream.CopyTo(extractFileStream);
             progressIncrementHandler?.Invoke(1d);
             return;
@@ -218,12 +215,17 @@ public static partial class Files
         {
             if (total > 0) progressIncrementHandler?.Invoke(1d / total);
 
-            var path = GetExtractionPath(destDirectory, entry.FullName);
-            if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')) continue;
+            if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+            {
+                destination.CreateDirectory(entry.FullName);
+                continue;
+            }
 
-            var directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            entry.ExtractToFile(path, true);
+            using var input = entry.Open();
+            using var output = destination.CreateFile(entry.FullName);
+            input.CopyTo(output);
+            output.Flush();
+            File.SetLastWriteTime(output.SafeFileHandle, entry.LastWriteTime.LocalDateTime);
         }
     }
 }

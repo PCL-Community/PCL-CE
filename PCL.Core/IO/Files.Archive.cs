@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -130,33 +131,33 @@ public static partial class Files
 
         try
         {
-            Directory.CreateDirectory(destDirectory); // 创建目标目录（同步操作，因为通常很快且无异步版本）
+            using var destination = new ExtractionDirectory(destDirectory);
 
             if (compressFilePath.EndsWithF(".gz") || compressFilePath.EndsWithF(".tgz"))
                 await _ExtractGZipAsync(
                         compressFilePath,
-                        destDirectory,
+                        destination,
                         progressIncrementHandler,
                         cancellationToken)
                     .ConfigureAwait(false);
             else if (compressFilePath.EndsWithF(".bz2"))
                 await _ExtractBZip2Async(
                         compressFilePath,
-                        destDirectory,
+                        destination,
                         progressIncrementHandler,
                         cancellationToken)
                     .ConfigureAwait(false);
             else if (compressFilePath.EndsWithF(".tar"))
                 await _ExtractTarAsync(
                         compressFilePath,
-                        destDirectory,
+                        destination,
                         progressIncrementHandler,
                         cancellationToken)
                     .ConfigureAwait(false);
             else if (compressFilePath.EndsWithF(".zip") || compressFilePath.EndsWithF(".jar"))
                 await _ExtractZipAsync(
                         compressFilePath,
-                        destDirectory,
+                        destination,
                         progressIncrementHandler,
                         cancellationToken)
                     .ConfigureAwait(false);
@@ -173,7 +174,7 @@ public static partial class Files
     /// <summary>异步解压 GZip 文件（包括 .gz、.tgz 和 .tar.gz）。</summary>
     private static async Task _ExtractGZipAsync(
         string compressFilePath,
-        string destDirectory,
+        ExtractionDirectory destination,
         Action<double>? progressIncrementHandler,
         CancellationToken cancellationToken)
     {
@@ -186,8 +187,6 @@ public static partial class Files
                 .Replace(".tgz", "");
         else if (outputFileName.EndsWithF(".gz"))
             outputFileName = outputFileName.Replace(".gz", "");
-
-        var outputPath = GetExtractionPath(destDirectory, outputFileName);
 
         await using FileStream compressedFile = new(
             compressFilePath,
@@ -202,7 +201,7 @@ public static partial class Files
 
             await _ExtractTarStreamAsync(
                     tarStream,
-                    destDirectory,
+                    destination,
                     progressIncrementHandler,
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -210,10 +209,7 @@ public static partial class Files
         else
         {
             // 处理普通 .gz 文件
-            await using FileStream outputStream = new(
-                outputPath,
-                FileMode.Create,
-                FileAccess.Write);
+            await using var outputStream = destination.CreateFile(outputFileName);
 
             await gzipStream
                 .CopyToAsync(outputStream, cancellationToken)
@@ -226,7 +222,7 @@ public static partial class Files
     /// <summary>异步解压 BZip2 文件。</summary>
     private static async Task _ExtractBZip2Async(
         string compressFilePath,
-        string destDirectory,
+        ExtractionDirectory destination,
         Action<double>? progressIncrementHandler,
         CancellationToken cancellationToken)
     {
@@ -235,14 +231,12 @@ public static partial class Files
             .ToLower()
             .Replace(".bz2", "");
 
-        var outputPath = GetExtractionPath(destDirectory, outputFileName);
-
         await using FileStream compressedFile = new(
             compressFilePath,
             FileMode.Open,
             FileAccess.Read);
         await using BZip2InputStream bzip2Stream = new(compressedFile);
-        await using FileStream outputStream = new(outputPath, FileMode.Create, FileAccess.Write);
+        await using var outputStream = destination.CreateFile(outputFileName);
 
         await bzip2Stream
             .CopyToAsync(outputStream, cancellationToken)
@@ -254,7 +248,7 @@ public static partial class Files
     /// <summary>异步解压 Tar 文件。</summary>
     private static async Task _ExtractTarAsync(
         string compressFilePath,
-        string destDirectory,
+        ExtractionDirectory destination,
         Action<double>? progressIncrementHandler,
         CancellationToken cancellationToken)
     {
@@ -266,7 +260,7 @@ public static partial class Files
 
         await _ExtractTarStreamAsync(
                 tarStream,
-                destDirectory,
+                destination,
                 progressIncrementHandler,
                 cancellationToken)
             .ConfigureAwait(false);
@@ -274,132 +268,67 @@ public static partial class Files
 
     /// <summary>异步解压 Tar 流中的内容到指定目录。</summary>
     /// <param name="tarStream">要解压的 Tar 输入流。</param>
-    /// <param name="destDirectory">目标解压目录。</param>
-    /// <param name="progressIncrementHandler">进度更新回调，接收 0.0 到 1.0 的进度值（基于条目计数）。</param>
+    /// <param name="destination">目标解压目录。</param>
+    /// <param name="progressIncrementHandler">进度更新回调，接收 0.0 到 1.0 的进度值。</param>
     /// <param name="cancellationToken">用于取消操作的令牌。</param>
-    /// <exception cref="OperationCanceledException">如果操作被取消。</exception>
-    /// <exception cref="InvalidOperationException">如果路径不合法或解压失败。</exception>
+    /// <exception cref="InvalidDataException">如果路径不合法。</exception>
     /// <exception cref="IOException">如果发生 IO 相关错误。</exception>
     private static async Task _ExtractTarStreamAsync(
         TarInputStream tarStream,
-        string destDirectory,
+        ExtractionDirectory destination,
         Action<double>? progressIncrementHandler,
         CancellationToken cancellationToken)
     {
-        var entries = new List<TarEntry>();
-        long totalBytes = 0;
-
-        while (await _GetNextEntryAsync(tarStream, cancellationToken).ConfigureAwait(false) is
+        while (await tarStream.GetNextEntryAsync(cancellationToken).ConfigureAwait(false) is
                { } entry)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.IsDirectory)
+            {
+                destination.CreateDirectory(entry.Name);
+                continue;
+            }
 
-            entries.Add(entry);
-            totalBytes += entry.Size;
+            await using var output = destination.CreateFile(entry.Name);
+            await tarStream.CopyEntryContentsAsync(output, cancellationToken).ConfigureAwait(false);
         }
 
-        long processedBytes = 0;
-
-        tarStream.Reset(); // 重置流以重新读取条目
-
-        foreach (var entry in entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            try
-            {
-                var destinationPath = GetExtractionPath(destDirectory, entry.Name);
-
-                if (entry.IsDirectory)
-                {
-                    await _CreateDirectoryAsync(destinationPath, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    continue;
-                }
-
-                await _CreateDirectoryAsync(
-                        Path.GetDirectoryName(destinationPath)!,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (entry.Size == 0)
-                {
-                    await File.Create(destinationPath).DisposeAsync();
-                    continue;
-                }
-
-                await using FileStream outputStream = new(
-                    destinationPath,
-                    FileMode.Create,
-                    FileAccess.Write);
-
-                await tarStream
-                    .CopyEntryContentsAsync(outputStream, cancellationToken)
-                    .ConfigureAwait(false);
-
-                processedBytes += entry.Size;
-                progressIncrementHandler?.Invoke((double)processedBytes / totalBytes);
-            }
-            catch (IOException ex)
-            {
-                throw new InvalidOperationException(
-                    $"Failed to extract entry {entry.Name}: {ex.Message}",
-                    ex);
-            }
-        }
-    }
-
-    private static async Task<TarEntry?> _GetNextEntryAsync(
-        TarInputStream tarStream,
-        CancellationToken cancellationToken)
-    {
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
-        var task = Task.Run(tarStream.GetNextEntry, cts.Token);
-
-        if (await Task
-                .WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10), cts.Token))
-                .ConfigureAwait(false)
-            == task)
-            return await task.ConfigureAwait(false);
-
-        throw new TimeoutException("Operation timed out while reading next Tar entry.");
+        progressIncrementHandler?.Invoke(1d);
     }
 
     public static string GetExtractionPath(string destDirectory, string entryName)
     {
         var relative = entryName.Replace('\\', '/');
-        if (Path.IsPathRooted(relative) || relative.Contains(':'))
+        var windows = Path.DirectorySeparatorChar == '\\';
+        if (relative.Length == 0
+            || relative.Contains('\0')
+            || Path.IsPathRooted(relative)
+            || (relative is [var drive, ':', '/', ..] && char.IsAsciiLetter(drive))
+            || (windows && relative.Contains(':'))
+            || relative
+                .Split('/')
+                .Any(part =>
+                    part == ".."
+                    || (windows && part != "." && (part.EndsWith(' ') || part.EndsWith('.')))))
             throw new InvalidDataException($"无效的解压路径：{entryName}");
 
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destDirectory));
+        var root = ExtractionDirectory.NormalizeRoot(destDirectory);
         var path = Path.GetFullPath(relative, root);
         if (!IsPathWithinDirectory(path, root))
             throw new InvalidDataException($"解压路径超出目标目录：{entryName}");
 
         for (var current = Path.TrimEndingDirectorySeparator(path);
-             current.Length > root.Length;
-             current = Path.GetDirectoryName(current)!)
+             current != null;
+             current = Path.GetDirectoryName(current))
             if (new FileInfo(current).LinkTarget is not null)
                 throw new InvalidDataException($"解压路径包含符号链接：{entryName}");
 
         return path;
     }
 
-    private static async Task _CreateDirectoryAsync(
-        string path,
-        CancellationToken cancellationToken)
-    {
-        await Task
-            .Run(() => Directory.CreateDirectory(path), cancellationToken)
-            .ConfigureAwait(false);
-    }
-
     /// <summary>异步解压 Zip 文件（包括 .zip 和 .jar）。</summary>
     private static async Task _ExtractZipAsync(
         string compressFilePath,
-        string destDirectory,
+        ExtractionDirectory destination,
         Action<double>? progressIncrementHandler,
         CancellationToken cancellationToken)
     {
@@ -410,21 +339,14 @@ public static partial class Files
 
         foreach (ZipEntry entry in zipFile)
         {
-            var destinationPath = GetExtractionPath(destDirectory, entry.Name);
-
             if (entry.IsDirectory)
             {
-                Directory.CreateDirectory(destinationPath);
+                destination.CreateDirectory(entry.Name);
                 continue;
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
-
             await using var zipStream = zipFile.GetInputStream(entry);
-            await using FileStream outputStream = new(
-                destinationPath,
-                FileMode.Create,
-                FileAccess.Write);
+            await using var outputStream = destination.CreateFile(entry.Name);
 
             await zipStream
                 .CopyToAsync(outputStream, cancellationToken)

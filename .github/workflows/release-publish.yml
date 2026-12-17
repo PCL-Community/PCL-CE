@@ -20,6 +20,10 @@ on:
         required: true
         type: string
 
+concurrency:
+  group: release-v${{ inputs.version }}
+  cancel-in-progress: false
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -35,6 +39,17 @@ jobs:
           VERSION: ${{ inputs.version }}
           CONFIGURATION: ${{ inputs.configuration }}
         run: bash scripts/verify-release-version.sh "$VERSION" "$CONFIGURATION"
+      - name: Reject already published versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ inputs.version }}
+        run: |
+          published="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name')"
+          if grep -Fxq -- "$TAG" <<< "$published"; then
+            echo "::error::Release $TAG has already been published"
+            exit 1
+          fi
 
   build:
     needs: validate

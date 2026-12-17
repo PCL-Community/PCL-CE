@@ -1,8 +1,10 @@
 using System;
+using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.IO;
 
@@ -155,6 +157,7 @@ public sealed class FilesSyncTest
     [DataRow(@"..\other\file.dll")]
     [DataRow("/tmp/file.dll")]
     [DataRow(@"C:\file.dll")]
+    [DataRow("C:/file.dll")]
     public void ExtractionRejectsEscapingOrRootedPaths(string entry)
     {
         Assert.ThrowsExactly<InvalidDataException>(() => Files.GetExtractionPath(_root, entry));
@@ -169,6 +172,127 @@ public sealed class FilesSyncTest
 
         Assert.ThrowsExactly<InvalidDataException>(() =>
             Files.GetExtractionPath(dest.FullName, "link/file.so"));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [DataRow("")]
+    [DataRow("nested")]
+    public void ExtractionRejectsLinkedRootOrAncestorBeforeCreatingDirectories(string child)
+    {
+        var outside = Directory.CreateDirectory(Path.Combine(_root, "outside"));
+        var link = Directory.CreateSymbolicLink(Path.Combine(_root, "link"), outside.FullName);
+        var root = Path.Combine(link.FullName, child);
+        Assert.ThrowsExactly<InvalidDataException>(() => Files.GetExtractionPath(root, "file"));
+        Assert.Throws<IOException>(() =>
+        {
+            using var destination = new ExtractionDirectory(root);
+        });
+        Assert.IsEmpty(outside.GetFileSystemInfos());
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Include, OperatingSystems.Windows)]
+    public void WindowsLocksRootUntilExtractionCompletes()
+    {
+        var path = Path.Combine(_root, "dest");
+        var moved = Path.Combine(_root, "moved");
+        using (var destination = new ExtractionDirectory(path))
+            Assert.Throws<IOException>(() => Directory.Move(path, moved));
+        Directory.Move(path, moved);
+        Assert.IsTrue(Directory.Exists(moved));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void ReplacingRootCannotRedirectWritesOrDeletes()
+    {
+        var root = Path.Combine(_root, "dest");
+        var original = Path.Combine(_root, "original");
+        using var destination = new ExtractionDirectory(root);
+        Directory.Move(root, original);
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "old"), "keep");
+
+        using (var file = destination.CreateFile("nested/file"))
+            file.WriteByte(42);
+        destination.DeleteFile("old");
+
+        Assert.AreEqual(42, File.ReadAllBytes(Path.Combine(original, "nested/file"))[0]);
+        Assert.IsFalse(Directory.Exists(Path.Combine(root, "nested")));
+        Assert.AreEqual("keep", File.ReadAllText(Path.Combine(root, "old")));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void ReplacingCheckedDirectoryWithSymlinkCannotRedirectExtraction()
+    {
+        using var destination = new ExtractionDirectory(Path.Combine(_root, "dest"));
+        destination.CreateDirectory("nested");
+        var path = destination.GetPath("nested/file");
+        var parent = Path.GetDirectoryName(path)!;
+        Directory.Delete(parent);
+        Directory.CreateSymbolicLink(parent, _root);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => destination.CreateFile("nested/file"));
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "file")));
+    }
+
+    [TestMethod]
+    public void ColonInEntryFollowsPlatformRules()
+    {
+        using var destination = new ExtractionDirectory(_root);
+        const string entry = "logs/12:30.txt";
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.ThrowsExactly<InvalidDataException>(() => destination.CreateFile(entry));
+            return;
+        }
+
+        using (var file = destination.CreateFile(entry))
+            file.WriteByte(42);
+        Assert.IsTrue(File.Exists(Path.Combine(_root, entry)));
+    }
+
+    [TestMethod]
+    public async Task ZipExtractionReplacesFileAndPreservesEmptyDirectory()
+    {
+        var zip = Path.Combine(_root, "archive.zip");
+        var root = Path.Combine(_root, "dest");
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        {
+            archive.CreateEntry("empty/");
+            using var file = archive.CreateEntry("nested/file").Open();
+            file.Write("new"u8);
+        }
+
+        var path = Path.Combine(root, "nested/file");
+        Files.WriteAllText(path, "old contents");
+        Files.ExtractFile(zip, root, Encoding.UTF8);
+        Assert.AreEqual("new", File.ReadAllText(path));
+        Assert.IsTrue(Directory.Exists(Path.Combine(root, "empty")));
+        File.WriteAllText(path, "old contents");
+        await Files.ExtractFileAsync(zip, root);
+        Assert.AreEqual("new", File.ReadAllText(path));
+    }
+
+    [TestMethod]
+    public async Task TarExtractionPreservesEachFile()
+    {
+        var tar = Path.Combine(_root, "archive.tar");
+        var root = Path.Combine(_root, "dest");
+        using (var writer = new TarWriter(File.Create(tar)))
+        {
+            foreach (var name in new[] { "first", "nested/second" })
+            {
+                using var data = new MemoryStream(Encoding.UTF8.GetBytes(name));
+                writer.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = data });
+            }
+        }
+
+        await Files.ExtractFileAsync(tar, root);
+        Assert.AreEqual("first", File.ReadAllText(Path.Combine(root, "first")));
+        Assert.AreEqual("nested/second", File.ReadAllText(Path.Combine(root, "nested/second")));
     }
 
     [TestMethod]

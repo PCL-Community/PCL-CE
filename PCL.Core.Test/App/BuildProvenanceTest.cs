@@ -1,4 +1,7 @@
+using System;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Essentials;
@@ -9,40 +12,54 @@ namespace PCL.Core.Test.App;
 public sealed class BuildProvenanceTest
 {
     [TestMethod]
-    public async Task ManifestMatchesOnlyTheSelectedRuntimeAndUnmodifiedFiles()
+    [DataRow("PCL.Launcher")]
+    [DataRow("PCL.Launcher.dll")]
+    [DataRow("PCL.Launcher.Core.dll")]
+    [DataRow("PCL.Core.dll")]
+    public async Task ManifestRequiresEveryFileToBeReadableAndUnmodified(string file)
     {
-        const string hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         var directory = Directory.CreateTempSubdirectory();
         try
         {
             var executable = Path.Combine(directory.FullName, "renamed");
-            var manifest = $"{hash}  release.zip\n";
-            foreach (
-                var file in new[]
-                {
-                    "PCL.Launcher",
-                    "PCL.Launcher.dll",
-                    "PCL.Launcher.Core.dll",
-                    "PCL.Core.dll"
-                })
+
+            string LocalPath(string name)
             {
-                await File.WriteAllTextAsync(
-                    file == "PCL.Launcher" ? executable : Path.Combine(directory.FullName, file),
-                    "abc",
-                    TestContext.CancellationToken);
-                manifest += $"{hash}  linux-x64/{file}\n";
+                return name == "PCL.Launcher" ? executable : Path.Combine(directory.FullName, name);
             }
 
-            Assert.IsTrue(
-                await BuildProvenance.MatchesManifestAsync(manifest, "linux-x64", executable));
+            var manifest = new StringBuilder();
+            string[] files =
+                ["PCL.Launcher", "PCL.Launcher.dll", "PCL.Launcher.Core.dll", "PCL.Core.dll"];
+            foreach (var name in files)
+            {
+                var bytes = Encoding.UTF8.GetBytes(name);
+                await File.WriteAllBytesAsync(
+                    LocalPath(name),
+                    bytes,
+                    TestContext.CancellationToken);
+                var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+                manifest.AppendLine($"{hash}  linux-x64/{name}");
+            }
+
+            var checksums = manifest.ToString();
+
+            Task<bool> Matches()
+            {
+                return BuildProvenance.MatchesManifestAsync(checksums, "linux-x64", executable);
+            }
+
+            Assert.IsTrue(await Matches());
             Assert.IsFalse(
-                await BuildProvenance.MatchesManifestAsync(manifest, "linux-arm64", executable));
-            await File.WriteAllTextAsync(
-                Path.Combine(directory.FullName, "PCL.Launcher.dll"),
-                "xyz",
-                TestContext.CancellationToken);
-            Assert.IsFalse(
-                await BuildProvenance.MatchesManifestAsync(manifest, "linux-x64", executable));
+                await BuildProvenance.MatchesManifestAsync(checksums, "linux-arm64", executable));
+
+            var path = LocalPath(file);
+            await File.WriteAllTextAsync(path, "modified", TestContext.CancellationToken);
+            Assert.IsFalse(await Matches());
+            File.Delete(path);
+            Assert.IsFalse(await Matches());
+            Directory.CreateDirectory(path);
+            Assert.IsFalse(await Matches());
         }
         finally
         {
