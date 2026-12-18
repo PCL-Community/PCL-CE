@@ -219,6 +219,55 @@ public sealed class AssetIndexReaderTest
     }
 
     [TestMethod]
+    public void RestrictedLaunchRequiresInheritedClientJarEvenWhenVerificationIsDisabled()
+    {
+        var parentDir = Path.Combine(_root, "versions", "1.20.1");
+        Directory.CreateDirectory(parentDir);
+        File.WriteAllText(
+            Path.Combine(parentDir, "1.20.1.json"),
+            // language=JSON
+            """
+            {
+              "id": "1.20.1",
+              "type": "release",
+              "releaseTime": "2023-06-12T13:25:51+00:00",
+              "libraries": [],
+              "downloads": {
+                "client": {
+                  "url": "https://example.invalid/client.jar"
+                }
+              }
+            }
+            """);
+        var instanceDir = Path.Combine(_root, "versions", "test");
+        File.WriteAllText(
+            Path.Combine(instanceDir, "test.json"),
+            // language=JSON
+            """
+            {
+              "id": "test",
+              "inheritsFrom": "1.20.1",
+              "type": "release",
+              "releaseTime": "2023-06-12T13:25:51+00:00",
+              "assetIndex": {
+                "id": "17",
+                "url": "https://example.invalid/17.json"
+              }
+            }
+            """);
+        var indexPath = Path.Combine(_root, "assets", "indexes", "17.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
+        File.WriteAllText(indexPath, """{"objects":{}}""");
+
+        var instance = new MinecraftInstance(instanceDir, _root);
+        Assert.IsFalse(GameDownload.McClientFilesAvailableLocally(instance, true));
+
+        var parentJar = Path.Combine(parentDir, "1.20.1.jar");
+        File.WriteAllBytes(parentJar, []);
+        Assert.IsTrue(GameDownload.McClientFilesAvailableLocally(instance, true));
+    }
+
+    [TestMethod]
     public void RestrictedLaunchRequiresIndexEvenWhenVerificationIsDisabled()
     {
         var instance = new MinecraftInstance(Path.Combine(_root, "versions", "test"), _root);

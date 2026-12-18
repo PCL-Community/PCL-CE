@@ -145,14 +145,7 @@ public static class MinecraftLoaderDetector
         var workingDirectory = MinecraftInstancePaths.ResolveWorkingDirectory(
             directory,
             gameDirectory,
-            info.HasFabric
-            || info.HasLegacyFabric
-            || info.HasQuilt
-            || info.HasForge
-            || info.HasLiteLoader
-            || info.HasNeoForge
-            || info.HasCleanroom
-            || info.HasLabyMod,
+            info.Moddable,
             isRelease,
             isolationSettings);
 

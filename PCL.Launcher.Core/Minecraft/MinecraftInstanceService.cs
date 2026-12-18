@@ -1,5 +1,6 @@
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
+using PCL.InstanceCategories;
 
 namespace PCL;
 
@@ -90,6 +91,17 @@ public static class MinecraftInstanceService
             // 配置未初始化时使用默认隔离策略。
         }
 
-        return new InstanceIsolationSettings(legacy, explicitV2, solution);
+        var manuallyModable = false;
+        try
+        {
+            manuallyModable = StatesInstanceCategoryStore.ReadPlacement(key)
+                == BuiltInInstanceGroup.Modable.Key;
+        }
+        catch
+        {
+            // 状态服务未初始化时忽略手动归属。
+        }
+
+        return new InstanceIsolationSettings(legacy, explicitV2, solution, manuallyModable);
     }
 }

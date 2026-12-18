@@ -371,6 +371,7 @@ public static partial class GameDownload
             if (!instance.IsLoaded)
                 instance.Load();
             return File.Exists(Path.Combine(instance.Directory, $"{instance.Name}.json"))
+                && _HasLocalClientJar(instance, skipVerification)
                 && _HasAllLocalLibraries(instance, skipVerification)
                 && _HasAllLocalAssets(instance, skipVerification);
         }
@@ -381,18 +382,23 @@ public static partial class GameDownload
         }
     }
 
-    private static bool _HasAllLocalLibraries(MinecraftInstance instance, bool skipVerification)
+    private static bool _HasLocalClientJar(MinecraftInstance instance, bool skipVerification)
     {
         var client = new GameFilePlanner(instance).CreateClientJarPlan();
         return client is not null
-            && File.Exists(client.LocalPath)
-            && (skipVerification || client.Expectation.IsSatisfied(client.LocalPath))
-            && new LibraryFilePlanner(instance)
-                .Create()
-                .Where(library => !library.IsLocal)
-                .All(library => skipVerification
-                    ? File.Exists(library.LocalPath)
-                    : library.Expectation.IsSatisfied(library.LocalPath));
+            && (skipVerification
+                ? File.Exists(client.LocalPath)
+                : client.Expectation.IsSatisfied(client.LocalPath));
+    }
+
+    private static bool _HasAllLocalLibraries(MinecraftInstance instance, bool skipVerification)
+    {
+        return new LibraryFilePlanner(instance)
+            .Create()
+            .Where(library => !library.IsLocal)
+            .All(library => skipVerification
+                ? File.Exists(library.LocalPath)
+                : library.Expectation.IsSatisfied(library.LocalPath));
     }
 
     private static bool _HasAllLocalAssets(MinecraftInstance instance, bool skipVerification)
@@ -571,8 +577,7 @@ public static partial class GameDownload
             && !_dlClientListMojangMainIsHinted;
     }
 
-    private static void DlClientListBmclapiMain(
-        Loading.LoaderTask<string, DlClientListResult> loader)
+    private static void DlClientListBmclapiMain(Loading.LoaderTask<string, DlClientListResult> loader)
     {
         var json = (JsonObject)Requester.FetchJson(
             "https://bmclapi2.bangbang93.com/mc/game/version_manifest.json");

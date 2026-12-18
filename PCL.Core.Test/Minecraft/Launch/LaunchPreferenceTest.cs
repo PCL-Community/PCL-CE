@@ -93,6 +93,36 @@ public sealed class LaunchPreferenceTest
         }
     }
 
+    [TestMethod]
+    public void AppliesGpuPreferenceEvenWhenDisabled()
+    {
+        foreach (
+            var enabled in new[]
+            {
+                true,
+                false
+            })
+        {
+            var service = new FakeGpuPreferenceService();
+            GameLauncher.ApplyGpuPreference("java.exe", enabled, service);
+            Assert.AreEqual("java.exe", service.LastPath);
+            Assert.AreEqual(enabled, service.LastPreference);
+        }
+    }
+
+    private sealed class FakeGpuPreferenceService : IGpuPreferenceService
+    {
+        public bool IsSupported => true;
+        public string? LastPath { get; private set; }
+        public bool? LastPreference { get; private set; }
+
+        public void Set(string javaExecutablePath, bool preferHighPerformance)
+        {
+            LastPath = javaExecutablePath;
+            LastPreference = preferHighPerformance;
+        }
+    }
+
     private sealed class TestParser : IJavaParser
     {
         public Result<JavaInstallation, Exception> Parse(string javaExePath)

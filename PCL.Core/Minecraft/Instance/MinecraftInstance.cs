@@ -63,21 +63,7 @@ public sealed class MinecraftInstance
     public bool IsHmclFormat { get; set; }
     public bool IsOldJson => Json["minecraftArguments"]?.ToString() is { Length: > 0 };
 
-    public bool Moddable
-    {
-        get
-        {
-            var info = Info;
-            return info.HasFabric
-                || info.HasLegacyFabric
-                || info.HasQuilt
-                || info.HasForge
-                || info.HasLiteLoader
-                || info.HasNeoForge
-                || info.HasCleanroom
-                || info.HasLabyMod;
-        }
-    }
+    public bool Moddable => _isolationSettings.ManuallyModable || Info.Moddable;
 
     public string InheritInstanceName
     {

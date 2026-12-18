@@ -7,7 +7,8 @@ namespace PCL.Core.Minecraft.Instance;
 public sealed record InstanceIsolationSettings(
     int? VersionArgumentIndie = null,
     bool? VersionArgumentIndieV2 = null,
-    int IndieSolutionV2 = 4)
+    int IndieSolutionV2 = 4,
+    bool ManuallyModable = false)
 {
     public static InstanceIsolationSettings Default { get; } = new();
 }
@@ -47,9 +48,9 @@ public static class MinecraftInstancePaths
             || settings.IndieSolutionV2 switch
             {
                 0 => false,
-                1 => modable,
+                1 => modable || settings.ManuallyModable,
                 2 => !isRelease,
-                3 => modable || !isRelease,
+                3 => modable || settings.ManuallyModable || !isRelease,
                 _ => true
             };
 

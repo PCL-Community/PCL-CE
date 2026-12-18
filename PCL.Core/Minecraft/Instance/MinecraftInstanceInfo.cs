@@ -38,6 +38,16 @@ public sealed partial class MinecraftInstanceInfo
     public bool HasForgelike => HasForge || HasNeoForge || HasCleanroom;
     public bool HasFabriclike => HasFabric || HasQuilt || HasLegacyFabric;
 
+    public bool Moddable =>
+        HasFabric
+        || HasLegacyFabric
+        || HasQuilt
+        || HasForge
+        || HasLiteLoader
+        || HasNeoForge
+        || HasCleanroom
+        || HasLabyMod;
+
     public int OptiFineCode
     {
         get

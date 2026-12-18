@@ -351,21 +351,26 @@ public sealed class GameLauncher(
 
     private static void _ApplyGpuPreference(JavaEntry java, ILaunchSettings settings)
     {
-        if (!settings.SetGpuPreference)
-            return;
-
         var service = ApplicationRuntime.GetService<IGpuPreferenceService>();
         if (service is not { IsSupported: true })
             return;
 
+        ApplyGpuPreference(java.Installation.JavaExePath, settings.SetGpuPreference, service);
+    }
+
+    internal static void ApplyGpuPreference(
+        string javaExePath,
+        bool enabled,
+        IGpuPreferenceService service)
+    {
         try
         {
-            service.Set(java.Installation.JavaExePath, true);
+            service.Set(javaExePath, enabled);
         }
         catch (Exception ex)
         {
             var elevation = ApplicationRuntime.GetService<IElevationService>();
-            if (elevation is null || elevation.IsElevated)
+            if (elevation is null || elevation.IsElevated || !enabled)
             {
                 LogWrapper.Warn(ex, "Launch", "设置 GPU 偏好失败");
                 return;
@@ -375,7 +380,7 @@ public sealed class GameLauncher(
             {
                 using var process = elevation.StartElevated(
                     Basics.ExecutablePath,
-                    $"--gpu \"{java.Installation.JavaExePath}\" 1");
+                    $"--gpu \"{javaExePath}\" 1");
                 if (process is null || !process.WaitForExit(30_000))
                 {
                     process?.Kill(true);

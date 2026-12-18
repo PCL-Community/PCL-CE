@@ -231,6 +231,34 @@ public sealed class MinecraftInstanceTest
     }
 
     [TestMethod]
+    public void ManuallyModableInstanceIsIsolated()
+    {
+        var dir = Path.Combine(_root, "versions", "vanilla");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(
+            Path.Combine(dir, "vanilla.json"),
+            // language=JSON
+            """
+            {
+              "id": "1.20.1",
+              "type": "release",
+              "releaseTime": "2023-06-12T13:25:51+00:00",
+              "libraries": []
+            }
+            """);
+
+        var instance = new MinecraftInstance(
+            dir,
+            _root,
+            new InstanceIsolationSettings(IndieSolutionV2: 1, ManuallyModable: true));
+
+        Assert.IsTrue(instance.Moddable);
+        Assert.AreEqual(
+            MinecraftInstancePaths.EnsureTrailingSeparator(dir),
+            instance.WorkingDirectory);
+    }
+
+    [TestMethod]
     public void InfersLiteLoaderParentFromJar()
     {
         var parentDir = Path.Combine(_root, "versions", "1.20.1");
