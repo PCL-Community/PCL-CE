@@ -70,6 +70,7 @@ public sealed class LaunchSession : IAsyncDisposable
     public GameSession? Watcher { get; internal set; }
     public MinecraftInstance? Instance { get; internal set; }
     public JavaEntry? Java { get; internal set; }
+    public string? MaxHeapArgument { get; internal set; }
     public LaunchCredential? Credential { get; internal set; }
     public Task<LaunchResult> Completion => _completion.Task;
     public CancellationToken CancellationToken => _cancellation.Token;
@@ -201,7 +202,7 @@ public sealed class LaunchSession : IAsyncDisposable
         var result = new LaunchResult(
             false,
             error is OperationCanceledException,
-            null,
+            Watcher?.ExitCode,
             error,
             DateTime.UtcNow - StartedAt);
         Report(LaunchStage.Failed, Progress);

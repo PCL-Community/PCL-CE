@@ -34,9 +34,10 @@ internal sealed class CrashRunner
         LogWrapper.Info("Crash", $"崩溃分析暂存文件夹：{tempFolder}");
     }
 
-    public void Collect(string versionPathIndie, IList<string>? latestLog)
+    public void Collect(string versionPathIndie, IList<string>? latestLog, CrashLaunchInfo launch)
     {
-        _collector.Collect(versionPathIndie, latestLog);
+        _context.Launch = launch;
+        _collector.Collect(versionPathIndie, latestLog, launch.StartedAt);
     }
 
     public void Import(string filePath)
@@ -170,7 +171,7 @@ internal static class CrashPresenter
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, "Crash", "导出错误报告失败");
+            LogWrapper.Debug(ex, "Crash", "导出错误报告失败");
             var message = CreateExportFailureMessage(fileAddress, ex);
             var copyPressed = false;
             await UiInteraction.MessageAsync(

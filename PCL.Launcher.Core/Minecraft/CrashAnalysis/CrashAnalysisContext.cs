@@ -12,6 +12,8 @@ internal sealed class CrashAnalysisContext(
 
     public List<string> OutputFiles { get; } = [];
 
+    public CrashLaunchInfo? Launch { get; set; }
+
     public MinecraftInstance? Instance { get; set; }
 
     public CrashLogEntry? DirectOpenFile { get; set; }

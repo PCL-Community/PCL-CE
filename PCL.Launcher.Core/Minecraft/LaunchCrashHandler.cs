@@ -14,39 +14,47 @@ public sealed class LaunchCrashHandler : ILaunchCrashHandler
         MinecraftInstance instance,
         GameSessionCrashedEventArgs args)
     {
-        if (Config.Launch.DisableCrashAnalysis) return;
-
-        LauncherCommon.RunInNewThread(
-            () =>
+        var pid = args.Session.ProcessId;
+        _ = Task.Run(async () =>
+        {
+            try
             {
-                try
+                await args.Session.WaitForCrashOutputAsync().ConfigureAwait(false);
+                if (Config.Launch.DisableCrashAnalysis)
                 {
-                    var launcherLog = LogWrapper.CurrentLogger.CurrentLogFiles.LastOrDefault()
-                        ?? Path.Combine(Paths.Data, "Log", "latest.log");
-                    var outputPaths = new List<string>
-                    {
+                    if (!(await session.Completion.ConfigureAwait(false)).Success)
+                        LogWrapper.Error("Launch", "Minecraft 启动失败或崩溃");
+                    return;
+                }
+
+                var analysis = CrashAnalysisService.Current
+                    ?? throw new InvalidOperationException("崩溃分析服务不可用");
+                var launcherLog = LogWrapper.CurrentLogger.CurrentLogFiles.LastOrDefault()
+                    ?? Path.Combine(Paths.Data, "Log", "latest.log");
+                var launch = new CrashLaunchInfo(
+                    args.Session.StartedAt,
+                    session.Credential?.Type ?? "",
+                    session.Java?.Installation.ToDetailedString() ?? "",
+                    instance.GameDirectory,
+                    session.MaxHeapArgument ?? "",
+                    args.Session.ExitCode ?? args.ExitCode);
+
+                LauncherCommon.Log($"[{pid}] {Lang.Text("Watcher.Crash.AnalysisStart")}");
+                analysis.Analyze(
+                    pid,
+                    instance,
+                    launch,
+                    args.Session.RecentLog,
+                    [
                         Path.Combine(instance.Directory, $"{instance.Name}.json"),
                         launcherLog,
                         LaunchPaths.LatestScriptPath
-                    };
-
-                    LauncherCommon.Log(
-                        $"[{args.Session.ProcessId}] {Lang.Text("Watcher.Crash.AnalysisStart")}");
-                    CrashAnalysisService.Current?.Analyze(
-                        args.Session.ProcessId,
-                        instance,
-                        instance.WorkingDirectory,
-                        [.. args.RecentLog],
-                        outputPaths);
-                }
-                catch (Exception ex)
-                {
-                    LauncherCommon.Log(
-                        ex,
-                        "启动 Minecraft 崩溃分析失败",
-                        LauncherLogLevel.Hint);
-                }
-            },
-            "Crash Analyzer");
+                    ]);
+            }
+            catch (Exception ex)
+            {
+                LogWrapper.Error(ex, "Launch", "Minecraft 崩溃，自动分析失败");
+            }
+        });
     }
 }

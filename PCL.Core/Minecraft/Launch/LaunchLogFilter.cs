@@ -9,16 +9,35 @@ public static class LaunchLogFilter
     public static string FilterUserName(string raw, char filterChar)
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (string.IsNullOrEmpty(profile) || !raw.Contains(profile, StringComparison.Ordinal))
-            return raw;
+        if (!string.IsNullOrEmpty(profile))
+        {
+            var name = Path.GetFileName(profile);
+            if (name.Length > 0)
+                raw = raw.Replace(
+                    profile,
+                    profile[..^name.Length] + new string(filterChar, name.Length),
+                    StringComparison.OrdinalIgnoreCase);
+        }
 
-        var userName = Path.GetFileName(profile);
-        return string.IsNullOrEmpty(userName)
-            ? raw
-            : raw.Replace(
-                profile,
-                profile.Replace(userName, new string(filterChar, userName.Length)),
-                StringComparison.Ordinal);
+        var user = Environment.UserName;
+        if (string.IsNullOrEmpty(user)) return raw;
+        var mask = new string(filterChar, user.Length);
+        foreach (
+            var prefix in new[]
+            {
+                "/home/",
+                "/Users/",
+                @"\Users\"
+            })
+        {
+            var suffix = prefix[^1];
+            raw = raw.Replace(
+                prefix + user + suffix,
+                prefix + mask + suffix,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        return raw;
     }
 
     public static string FilterAccessToken(

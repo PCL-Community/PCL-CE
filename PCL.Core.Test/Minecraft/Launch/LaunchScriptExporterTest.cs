@@ -16,6 +16,17 @@ namespace PCL.Core.Test.Minecraft.Launch;
 public sealed class LaunchScriptExporterTest
 {
     [TestMethod]
+    [DataRow("/home/")]
+    [DataRow("/Users/")]
+    public void ReportMasksJavaPathOutsideTemporaryHome(string prefix)
+    {
+        var path = $"{prefix}{Environment.UserName}/.sdkman/candidates/java";
+        Assert.AreEqual(
+            $"{prefix}{new string('*', Environment.UserName.Length)}/.sdkman/candidates/java",
+            LaunchLogFilter.FilterUserName(path, '*'));
+    }
+
+    [TestMethod]
     public void RedactsAccessTokenFromExportedScript()
     {
         var root = Path.Combine(Path.GetTempPath(), $"pcl-script-{Guid.NewGuid():N}");

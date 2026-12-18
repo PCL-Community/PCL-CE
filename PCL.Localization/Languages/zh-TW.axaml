@@ -186,6 +186,9 @@
     <sys:String x:Key="Crash.Reason.OpenGl1282">光影或資源包可能觸發了 OpenGL 1282 錯誤。</sys:String>
     <sys:String x:Key="Crash.Reason.OptiFineForgeIncompatible">OptiFine 與目前 Forge 或 Minecraft 版本可能不相容。</sys:String>
     <sys:String x:Key="Crash.Reason.OptiFineWorldLoadCrash">目前 OptiFine 版本可能導致世界載入失敗。</sys:String>
+    <sys:String x:Key="Crash.Reason.MissingMainClass">Java 找不到或無法載入主要類別 {0}。</sys:String>
+    <sys:String x:Key="Crash.Reason.MissingJavaClass">Java 找不到類別 {0}。</sys:String>
+    <sys:String x:Key="Crash.Suggestion.MissingJavaClass">請檢查遊戲檔案是否完整，並確認模組載入器及所需的相依套件已正確安裝。</sys:String>
     <sys:String x:Key="Crash.Reason.OutOfMemory">Minecraft 記憶體不足，無法繼續執行。</sys:String>
     <sys:String x:Key="Crash.Reason.ResourcePackTooLarge">資源包解析度可能過高，或顯示卡效能不足。</sys:String>
     <sys:String x:Key="Crash.Reason.ShadersModWithOptiFine">同時安裝了 Shaders 模組與 OptiFine。</sys:String>

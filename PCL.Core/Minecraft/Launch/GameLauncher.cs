@@ -107,7 +107,7 @@ public sealed class GameLauncher(
             _ApplyGpuPreference(java, settings);
 
             session.Report(LaunchStage.BuildingArguments, 0.65d, "正在生成启动参数");
-            var (_, _, allArguments, replacements) = _argumentAssembler.Build(
+            var (jvmArguments, _, allArguments, replacements) = _argumentAssembler.Build(
                 instance,
                 credential,
                 request,
@@ -115,6 +115,9 @@ public sealed class GameLauncher(
                 java,
                 settings);
 
+            session.MaxHeapArgument = allArguments
+                .Take(jvmArguments.Count)
+                .LastOrDefault(argument => argument.StartsWith("-Xmx", StringComparison.Ordinal));
             var title = request.Overrides.WindowTitle ?? settings.Title;
             var now = DateTime.Now;
             var templates = BuildTemplates(
@@ -228,7 +231,7 @@ public sealed class GameLauncher(
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, "Launch", "Minecraft 启动失败");
+            LogWrapper.Debug(ex, "Launch", "Minecraft 启动失败");
             session.WriteLog($"启动失败：{ex}");
             session.Fail(ex);
         }

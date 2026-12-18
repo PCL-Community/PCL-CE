@@ -169,6 +169,7 @@ public sealed class LaunchWatcherService(
         switch (watcher.State)
         {
             case GameSessionState.Crashed:
+                await watcher.WaitForCrashOutputAsync().ConfigureAwait(false);
                 throw new LaunchException("Minecraft 启动失败或崩溃");
             case GameSessionState.Canceled:
                 throw new OperationCanceledException(token);

@@ -1,8 +1,9 @@
 using Avalonia.Threading;
 using PCL.Core.App;
+using PCL.Core.Logging;
 using PCL.Core.Minecraft.Launch;
+using PCL.Core.Minecraft.Watcher;
 using PCL.Core.Platform;
-using PCL.Core.UI.Hints;
 using PCL.UI;
 
 namespace PCL.Services;
@@ -80,7 +81,8 @@ public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
             return;
 
         pageHost.ShowLogin();
-        if (result is { Success: false, Cancelled: false, Error: { } error })
-            Dispatcher.UIThread.Post(() => HintService.Show(Hints.Error(error.Message)));
+        if (result is { Success: false, Cancelled: false, Error: { } error }
+            && session.Watcher?.State != GameSessionState.Crashed)
+            LogWrapper.Error(error, "Launch", "Minecraft 启动失败");
     }
 }

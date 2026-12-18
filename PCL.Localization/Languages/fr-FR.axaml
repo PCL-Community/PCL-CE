@@ -170,6 +170,9 @@
     <sys:String x:Key="Crash.Reason.OpenGl1282">Un pack de shaders ou de ressources peut avoir déclenché l'erreur OpenGL 1282.</sys:String>
     <sys:String x:Key="Crash.Reason.OptiFineForgeIncompatible">OptiFine peut être incompatible avec la version actuelle de Forge ou de Minecraft.</sys:String>
     <sys:String x:Key="Crash.Reason.OptiFineWorldLoadCrash">La version d'OptiFine sélectionnée a pu causer l'échec du chargement du monde.</sys:String>
+    <sys:String x:Key="Crash.Reason.MissingMainClass">Java ne trouve pas ou ne peut pas charger la classe principale {0}.</sys:String>
+    <sys:String x:Key="Crash.Reason.MissingJavaClass">Java ne trouve pas la classe {0}.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.MissingJavaClass">Vérifiez les fichiers du jeu ainsi que l’installation du chargeur de mods et des dépendances requises.</sys:String>
     <sys:String x:Key="Crash.Reason.OutOfMemory">Minecraft a manqué de mémoire.</sys:String>
     <sys:String x:Key="Crash.Reason.ResourcePackTooLarge">La résolution du pack de ressources est peut-être trop élevée, ou la carte graphique n'est pas assez puissante.</sys:String>
     <sys:String x:Key="Crash.Reason.ShadersModWithOptiFine">Shaders Mod et OptiFine sont tous deux installés.</sys:String>
