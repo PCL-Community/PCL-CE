@@ -74,6 +74,10 @@ jobs:
           PCL_NAID_CLIENT_SECRET: ${{ inputs.include_secrets && secrets.NAID_CLIENT_SECRET || '' }}
           PCL_LINK_SERVER_ROOT: ${{ inputs.include_secrets && secrets.LINK_SERVER_ROOTS || '' }}
           PCL_LOBBY_DEFAULT_SECRET: ${{ inputs.include_secrets && secrets.LOBBY_DEFAULT_SECRET || '' }}
+          PCL_APIV3_BASE_URL: ${{ inputs.include_secrets && secrets.APIV3_BASE_URL || '' }}
+          PCL_APIV3_ORG: ${{ inputs.include_secrets && secrets.APIV3_ORG || '' }}
+          PCL_APIV3_PROJECT: ${{ inputs.include_secrets && secrets.APIV3_PROJECT || '' }}
+          PCL_APIV3_TRUST_STORE: ${{ inputs.include_secrets && secrets.APIV3_TRUST_STORE || '' }}
           PCL_GITHUB_SHA: ${{ github.sha }}
           CODESIGN_IDENTITY: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_CODESIGN_IDENTITY || '' }}
           APPLE_ID: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
@@ -93,16 +97,13 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
           case "$(uname -m)" in
-            x86_64) NFPM_ARCH=x86_64; APPIMAGE_ARCH=x86_64 ;;
-            aarch64|arm64) NFPM_ARCH=arm64; APPIMAGE_ARCH=aarch64 ;;
+            x86_64) NFPM_ARCH=x86_64 ;;
+            aarch64|arm64) NFPM_ARCH=arm64 ;;
             *) echo "unsupported runner architecture: $(uname -m)" >&2; exit 2 ;;
           esac
           curl -sSfL \
             "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_${NFPM_ARCH}.tar.gz" \
             | tar -xz -C "$HOME/.local/bin" nfpm
-          curl -sSfL -o "$HOME/.local/bin/appimagetool" \
-            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage"
-          chmod 0755 "$HOME/.local/bin/appimagetool"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Package Windows
@@ -139,7 +140,7 @@ jobs:
           path: |
             dist/*.zip
             dist/*.dmg
-            dist/*.AppImage
+            dist/*.tar.gz
             dist/*.deb
             dist/*.rpm
           if-no-files-found: error

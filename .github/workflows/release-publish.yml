@@ -116,7 +116,7 @@ jobs:
           inputs: |
             release/*.zip
             release/*.dmg
-            release/*.AppImage
+            release/*.tar.gz
             release/*.deb
             release/*.rpm
           verify: true

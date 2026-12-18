@@ -25,10 +25,7 @@ public sealed record HomepagePreset(
     HomepageSourceKind Kind,
     string? Url);
 
-/// <summary>
-///     主页预设表：把配置中的预设索引解释为可展示的内容来源。
-///     索引顺序与设置页“主页预设”下拉的选项顺序一致，包含被隐藏的“回声洞”占位项。
-/// </summary>
+/// <summary>主页预设表：把配置中的预设索引解释为可展示的内容来源。 索引顺序与设置页“主页预设”下拉的选项顺序一致，包含被隐藏的“回声洞”占位项。</summary>
 public static class HomepagePresetTable
 {
     public const int TriviaIndex = 0;
@@ -101,11 +98,7 @@ public static class HomepagePresetTable
             "Setup.Ui.Homepage.Preset.Bangumi",
             HomepageSourceKind.CustomXaml,
             "https://bangumi.p.kaphia.qzz.io"),
-        new(
-            14,
-            "Setup.Ui.Homepage.Preset.PclAnnouncement",
-            HomepageSourceKind.CustomXaml,
-            "https://s3.pysio.online/pcl2-ce/apiv2/pages/announce.xaml"),
+        new(14, "Setup.Ui.Homepage.Preset.PclAnnouncement", HomepageSourceKind.Removed, null),
         new(15, "Setup.Ui.Homepage.Preset.McOfficialFeed", HomepageSourceKind.NewsFeed, null)
     ];
 

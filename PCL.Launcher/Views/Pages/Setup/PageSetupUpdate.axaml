@@ -12,13 +12,11 @@
         <StackPanel Margin="25,25,25,10">
             <ui:MyCard>
                 <StackPanel Margin="20,15,20,15">
-                    <Grid RowDefinitions="28,7,28,7,28">
+                    <Grid RowDefinitions="28,7,28">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"
                                               SharedSizeGroup="Name" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="75" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Row="0"
                                    VerticalAlignment="Center"
@@ -28,7 +26,6 @@
                         <ui:MyComboBox x:Name="ComboSystemUpdateChannel"
                                        Grid.Row="0"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="3"
                                        HorizontalAlignment="Stretch"
                                        IsEnabled="{Binding ChannelEnabled}">
                             <ui:MyComboBoxItem Content="{loc:Loc Setup.Update.Channel.Release}"
@@ -48,7 +45,6 @@
                         <ui:MyComboBox x:Name="ComboSystemUpdateMode"
                                        Grid.Row="2"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="3"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding UpdateModeIndex, Mode=TwoWay}">
                             <ui:MyComboBoxItem Content="{loc:Loc Setup.Update.Auto.DownloadAndInstall}"
@@ -60,27 +56,12 @@
                             <ui:MyComboBoxItem Content="{loc:Loc Setup.Update.Auto.Disabled}"
                                                ToolTip.Tip="{loc:Loc Setup.Update.Auto.Disabled.ToolTip}" />
                         </ui:MyComboBox>
-
-                        <TextBlock Grid.Row="4"
-                                   VerticalAlignment="Center"
-                                   HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
-                                   Text="{loc:Loc Setup.Update.MirrorChyanCdk.Label}" />
-                        <ui:MyPasswordBox x:Name="TextMirrorCDK"
-                                          Grid.Row="4"
-                                          Grid.Column="1"
-                                          ToolTip.Tip="{loc:Loc Setup.Update.MirrorChyanCdk.ToolTip}"
-                                          Text="{Binding MirrorChyanKey, Mode=TwoWay}" />
-                        <ui:MyButton x:Name="BtnGetMirrorCDK"
-                                     Grid.Row="4"
-                                     Grid.Column="3"
-                                     ColorType="Highlight"
-                                     Text="{loc:Loc Setup.Update.MirrorChyanCdk.Get}" />
                     </Grid>
                 </StackPanel>
             </ui:MyCard>
 
-            <ui:MyCard x:Name="CardUpdate" Margin="0,15">
+            <ui:MyCard x:Name="CardUpdate"
+                       Margin="0,15">
                 <StackPanel Margin="20,20,20,20"
                             IsVisible="{Binding ShowUpdateCard}">
                     <Grid ColumnDefinitions="50,10,*,Auto"

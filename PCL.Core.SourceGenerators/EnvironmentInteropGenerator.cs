@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -20,7 +21,11 @@ public class EnvironmentInteropGenerator : IIncrementalGenerator
         "PCL_NAID_CLIENT_SECRET",
         "PCL_LINK_SERVER_ROOT",
         "PCL_LOBBY_DEFAULT_SECRET",
-        "PCL_GITHUB_SHA"
+        "PCL_GITHUB_SHA",
+        "PCL_APIV3_BASE_URL",
+        "PCL_APIV3_ORG",
+        "PCL_APIV3_PROJECT",
+        "PCL_APIV3_TRUST_STORE"
     ];
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -83,6 +88,6 @@ public class EnvironmentInteropGenerator : IIncrementalGenerator
 
     private static string _ToVerbatimString(string text)
     {
-        return "@\"" + text.Replace("\"", "\"\"") + "\"";
+        return $"@\"{text.Replace("\"", "\"\"")}\"";
     }
 }
