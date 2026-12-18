@@ -317,7 +317,7 @@ internal sealed class InstallLoaderSelector : IDisposable
         NotifyChanged();
     }
 
-    public void ApplyExisting(McInstance instance)
+    public void ApplyExisting(MinecraftInstance instance)
     {
         var info = instance.Info;
         Selection.Clear();
@@ -426,7 +426,7 @@ internal sealed class InstallLoaderSelector : IDisposable
             && Selection.OptiFine is not null
             && Selection.OptiFabric is null)
         {
-            var drop = McInstanceInfo.VersionToDrop(MinecraftName, true);
+            var drop = MinecraftInstanceInfo.VersionToDrop(MinecraftName, true);
             if (drop is >= 140 and <= 150)
                 flags.OptiFabricOld = true;
             else if (Selection.LegacyFabricVersion is not null)
@@ -435,7 +435,7 @@ internal sealed class InstallLoaderSelector : IDisposable
                 flags.OptiFabric = true;
         }
 
-        flags.ModOptiFine = McInstanceInfo.VersionToDrop(MinecraftName, true) >= 160
+        flags.ModOptiFine = MinecraftInstanceInfo.VersionToDrop(MinecraftName, true) >= 160
             && Selection.OptiFine is not null
             && (Selection.Forge is not null || Selection.FabricVersion is not null);
         return flags;
@@ -598,28 +598,28 @@ internal sealed class InstallLoaderSelector : IDisposable
     {
         if (MinecraftName is null)
             return false;
-        var drop = McInstanceInfo.VersionToDrop(MinecraftName, true);
-        var formatFit = McInstanceInfo.IsFormatFit(MinecraftName);
+        var drop = MinecraftInstanceInfo.VersionToDrop(MinecraftName, true);
+        var formatFit = MinecraftInstanceInfo.IsFormatFit(MinecraftName);
         return kind switch
         {
             InstallLoaderKind.OptiFine =>
-                McVersionComparer.CompareVersionGe(MinecraftName, "1.7.2"),
+                MinecraftVersionComparer.CompareVersionGe(MinecraftName, "1.7.2"),
             InstallLoaderKind.LiteLoader => formatFit
-                && McVersionComparer.CompareVersionGe(MinecraftName, "1.5.2")
-                && McVersionComparer.CompareVersionGe("1.12.2", MinecraftName),
+                && MinecraftVersionComparer.CompareVersionGe(MinecraftName, "1.5.2")
+                && MinecraftVersionComparer.CompareVersionGe("1.12.2", MinecraftName),
             InstallLoaderKind.Forge => formatFit
-                && McVersionComparer.CompareVersionGe(MinecraftName, "1.1"),
+                && MinecraftVersionComparer.CompareVersionGe(MinecraftName, "1.1"),
             InstallLoaderKind.Cleanroom => MinecraftName == "1.12.2",
-            InstallLoaderKind.NeoForge => McVersionComparer.CompareVersionGe(
+            InstallLoaderKind.NeoForge => MinecraftVersionComparer.CompareVersionGe(
                 MinecraftName,
                 "1.20.1"),
             InstallLoaderKind.Fabric => drop >= 130
-                && (drop > 130 || McVersionComparer.CompareVersionGe(MinecraftName, "18w43b")),
+                && (drop > 130 || MinecraftVersionComparer.CompareVersionGe(MinecraftName, "18w43b")),
             InstallLoaderKind.LegacyFabric => drop is >= 30 and <= 130,
             InstallLoaderKind.FabricApi => Selection.FabricVersion is not null,
             InstallLoaderKind.LegacyFabricApi => Selection.LegacyFabricVersion is not null,
             InstallLoaderKind.LabyMod => formatFit
-                && McVersionComparer.CompareVersionGe(MinecraftName, "1.8.9"),
+                && MinecraftVersionComparer.CompareVersionGe(MinecraftName, "1.8.9"),
             InstallLoaderKind.OptiFabric => Selection.FabricVersion is not null
                 && Selection.OptiFine is not null,
             _ => true
@@ -738,7 +738,7 @@ internal sealed class InstallLoaderSelector : IDisposable
     private string? GetFabricError()
     {
         if (Selection.OptiFine is not null
-            && McVersionComparer.CompareVersionGe(MinecraftName ?? "", "1.20.5"))
+            && MinecraftVersionComparer.CompareVersionGe(MinecraftName ?? "", "1.20.5"))
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
         var loaderError = GetListError(InstallLoaderKind.Fabric);
         if (loaderError is not null)
@@ -840,11 +840,11 @@ internal sealed class InstallLoaderSelector : IDisposable
         }
 
         if (Selection.Forge is not null
-            && McVersionComparer.CompareVersionGe(MinecraftName ?? "", "1.13")
-            && McVersionComparer.CompareVersionGe("1.14.3", MinecraftName ?? ""))
+            && MinecraftVersionComparer.CompareVersionGe(MinecraftName ?? "", "1.13")
+            && MinecraftVersionComparer.CompareVersionGe("1.14.3", MinecraftName ?? ""))
             return Lang.Text("Download.Install.Compat.IncompatibleWithLoader", "Forge");
         if (Selection.FabricVersion is not null
-            && McVersionComparer.CompareVersionGe(MinecraftName ?? "", "1.20.5")
+            && MinecraftVersionComparer.CompareVersionGe(MinecraftName ?? "", "1.20.5")
             && Selection.OptiFabric is null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
         var hasAny = false;
@@ -870,7 +870,7 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     private string? GetOptiFabricError()
     {
-        var drop = McInstanceInfo.VersionToDrop(MinecraftName, true);
+        var drop = MinecraftInstanceInfo.VersionToDrop(MinecraftName, true);
         if (drop is >= 140 and <= 150)
             return Lang.Text("Download.Install.Compat.OptiFabricOriginsRequired");
         if (Selection.FabricVersion is null && Selection.OptiFine is null)
@@ -963,7 +963,7 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     private void StartForgeLoader(bool forceRestart = false)
     {
-        if (MinecraftName is null || !McInstanceInfo.IsFormatFit(MinecraftName))
+        if (MinecraftName is null || !MinecraftInstanceInfo.IsFormatFit(MinecraftName))
         {
             UnsubscribeForgeLoader();
             _forgeLoader = null;
@@ -1816,7 +1816,7 @@ internal sealed class InstallLoaderSelector : IDisposable
                 && Selection.OptiFine is not null
                 && Selection.OptiFabric is null
                 && !_autoOptiFabric
-                && McInstanceInfo.VersionToDrop(MinecraftName, true) is not (>= 140 and <= 150))
+                && MinecraftInstanceInfo.VersionToDrop(MinecraftName, true) is not (>= 140 and <= 150))
             {
                 var file = GetCompatibleCompFiles(
                         CompDownloadLoaders.DlOptiFabricLoader.output,
@@ -1943,7 +1943,7 @@ internal sealed class InstallLoaderSelector : IDisposable
                 .OrderBy(version => version.IsPreview)
                 .ThenByDescending(
                     version => version.DisplayName ?? version.NameVersion ?? "",
-                    new McVersionComparer.VersionComparer())
+                    new MinecraftVersionComparer.VersionComparer())
         ];
     }
 
@@ -2068,7 +2068,7 @@ internal sealed class InstallLoaderSelector : IDisposable
         if (string.IsNullOrWhiteSpace(optiFine.RequiredForgeVersion))
             return true;
         if (optiFine.RequiredForgeVersion.Contains('.'))
-            return McVersionComparer.CompareVersion(
+            return MinecraftVersionComparer.CompareVersion(
                     forge.version.ToString(),
                     optiFine.RequiredForgeVersion)
                 == 0;
@@ -2086,7 +2086,7 @@ internal sealed class InstallLoaderSelector : IDisposable
         if (neoVersion is null)
             return false;
         if (neoVersion.Contains('.'))
-            return McVersionComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
+            return MinecraftVersionComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
         return int.TryParse(neoVersion, out var revision)
             && int.TryParse(neoForge.version.ToString().Split('.').Last(), out var last)
             && last == revision;

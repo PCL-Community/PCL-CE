@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Profile;
+using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.UI.Theme;
 using PCL.Navigation;
 using PCL.UI.Controls;
@@ -22,6 +23,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     private readonly MyButton _btnLaunch;
     private readonly Grid _gridProgress;
     private readonly TextBlock _labVersion;
+    private readonly DispatcherTimer _launchingTimer;
     private readonly MyLoading _loadLaunching;
     private readonly List<KeyValuePair<LaunchPageKind, Control>> _loginPages = [];
     private readonly Grid _panInput;
@@ -75,6 +77,12 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
         _panLaunchingInfo.SizeChanged += OnLaunchingInfoSizeChanged;
 
+        _launchingTimer = new DispatcherTimer(
+            TimeSpan.FromMilliseconds(50),
+            DispatcherPriority.Background,
+            (_, _) => LaunchingRefresh());
+        _launchingTimer.Stop();
+
         ViewModel.RefreshPageRequested += OnRefreshPageRequested;
 
         ExtraButtonsPanel.AprilGiveupResetAction = ResetAprilState;
@@ -102,10 +110,12 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     {
         InitializePage();
         RefreshButtonsUI();
+        if (ViewModel.IsShowingLaunching) _launchingTimer.Start();
     }
 
     public override void OnNavigatedFrom()
     {
+        _launchingTimer.Stop();
     }
 
     #region 初始化
@@ -258,6 +268,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     public void PageChangeToLaunching()
     {
         ViewModel.BeginLaunching();
+        _launchingTimer.Start();
         _gridProgress.ColumnDefinitions[0].Width = new GridLength(0d, GridUnitType.Star);
         _gridProgress.ColumnDefinitions[1].Width = new GridLength(1d, GridUnitType.Star);
         _panLaunchingHint.IsVisible = false;
@@ -290,6 +301,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     public void PageChangeToLogin()
     {
+        _launchingTimer.Stop();
         ViewModel.EndLaunching();
         if (FindLoginPage(_loginPageCurrent) is null)
             RefreshPage(false);
@@ -395,7 +407,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     #region 登录页面切换
 
-    public void RefreshPage(bool anim, GameLaunch.McLoginType targetLoginType = default)
+    public void RefreshPage(bool anim, ProfileType? targetLoginType = null)
     {
         var kind = ViewModel.ResolveLoginPageKind(targetLoginType);
 
@@ -581,7 +593,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
         ProfileService.IsCreatingProfile = true;
         PageLoginAuth.PendingAuthServer = server;
         _loginPageCurrent = LaunchPageKind.None;
-        RefreshPage(true, GameLaunch.McLoginType.Auth);
+        RefreshPage(true, ProfileType.Authlib);
     }
 
     #endregion

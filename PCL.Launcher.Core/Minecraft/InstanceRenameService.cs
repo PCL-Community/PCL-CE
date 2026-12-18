@@ -10,19 +10,19 @@ public sealed record InstanceRenameResult(
     string NewName,
     string OldPath,
     string NewPath,
-    McInstance Instance);
+    MinecraftInstance Instance);
 
 public static class InstanceRenameService
 {
     public static InstanceRenameResult Rename(
-        McInstance instance,
+        MinecraftInstance instance,
         string newName,
         string minecraftFolder,
-        Func<string, McInstance>? loadInstance = null,
+        Func<string, MinecraftInstance>? loadInstance = null,
         Action<string>? invalidateCache = null)
     {
         var oldName = instance.Name;
-        var oldPath = instance.PathInstance;
+        var oldPath = instance.Directory;
         var versionsFolder = Path.Combine(minecraftFolder, "versions");
         var newPath = Path.Combine(versionsFolder, newName);
         var tempPath = Path.Combine(versionsFolder, $"{newName}_temp");
@@ -39,12 +39,12 @@ public static class InstanceRenameService
         {
             var jsonPath = Path.Combine(oldPath, $"{oldName}.json");
             jsonObject = JsonNode.Parse(Files.ReadAllTextOrEmpty(jsonPath)) as JsonObject
-                ?? (JsonObject)instance.JsonObject.DeepClone();
+                ?? (JsonObject)instance.Json.DeepClone();
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(ex, "重命名读取 Json 时失败", LauncherLogLevel.Developer);
-            jsonObject = (JsonObject)instance.JsonObject.DeepClone();
+            jsonObject = (JsonObject)instance.Json.DeepClone();
         }
 
         var invalidate = invalidateCache ?? InvalidateConfigCache;
@@ -135,11 +135,12 @@ public static class InstanceRenameService
         _Invalidate(invalidate, oldPath);
         _Invalidate(invalidate, newPath);
 
-        var reloaded = loadInstance?.Invoke(newPath) ?? new McInstance(newPath).Load();
-        if (InstanceList.McMcInstanceSelected is { } selected
-            && selected.PathInstance == oldPath)
+        var reloaded = loadInstance?.Invoke(newPath)
+            ?? MinecraftInstanceService.FromName(newPath).Load();
+        if (InstanceList.McMinecraftInstanceSelected is { } selected
+            && selected.Directory == oldPath)
         {
-            InstanceList.McMcInstanceSelected = reloaded;
+            InstanceList.McMinecraftInstanceSelected = reloaded;
             States.Game.SelectedInstance = newName;
         }
 

@@ -114,7 +114,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
     [ObservableProperty] public partial int ToastVersion { get; set; }
 
-    public McInstance? Instance { get; private set; }
+    public MinecraftInstance? Instance { get; private set; }
 
     public string LastInstancePath { get; private set; } = string.Empty;
 
@@ -128,11 +128,11 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
     public ObservableCollection<ExportOption> Options { get; } = [];
 
-    public bool AttachInstance(McInstance? instance)
+    public bool AttachInstance(MinecraftInstance? instance)
     {
         var changed = !string.Equals(
-            Instance?.PathInstance,
-            instance?.PathInstance,
+            Instance?.Directory,
+            instance?.Directory,
             StringComparison.OrdinalIgnoreCase);
         Instance = instance;
         return changed;
@@ -143,7 +143,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     {
         if (Instance is null)
             return;
-        LastInstancePath = Instance.PathInstance ?? string.Empty;
+        LastInstancePath = Instance.Directory ?? string.Empty;
         _lastConfigPath = States.System.ExportConfigPath ?? string.Empty;
         _rulesOverrides.Clear();
         _extraFiles.Clear();
@@ -674,7 +674,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         parent.Children.Clear();
         foreach (var folder in folders)
         {
-            var targetFolder = new DirectoryInfo(Path.Combine(Instance.PathIndie, folder));
+            var targetFolder = new DirectoryInfo(Path.Combine(Instance.WorkingDirectory, folder));
             if (!targetFolder.Exists)
                 continue;
             if (acceptCompressedFile)
@@ -838,7 +838,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             "-natives"
         };
 
-        var rootDir = new DirectoryInfo(Instance.PathIndie);
+        var rootDir = new DirectoryInfo(Instance.WorkingDirectory);
         if (!rootDir.Exists)
             return;
 
@@ -878,7 +878,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             return;
 
         var allEntries = new List<string>();
-        var pathIndie = Instance.PathIndie;
+        var pathIndie = Instance.WorkingDirectory;
         try
         {
             var pathInfo = new DirectoryInfo(pathIndie);
@@ -938,11 +938,11 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             return false;
         if (option.RequireOptiFine && !Instance.Info.HasOptiFine)
             return false;
-        if (option.RequireModLoader && !Instance.Modable)
+        if (option.RequireModLoader && !Instance.Moddable)
             return false;
         if (option.RequireModLoaderOrOptiFine
             && !Instance.Info.HasOptiFine
-            && !Instance.Modable)
+            && !Instance.Moddable)
             return false;
 
         var rules = string.IsNullOrEmpty(option.Rules) ? option.ShowRules : option.Rules;
@@ -1135,7 +1135,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private void CopyContent(
-        McInstance instance,
+        MinecraftInstance instance,
         string cacheFolder,
         List<(Regex Regex, bool Include)> rules,
         List<string> extraFiles,
@@ -1143,7 +1143,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     {
         var overridesFolder = Path.Combine(cacheFolder, "modpack", "overrides");
         Directory.CreateDirectory(overridesFolder);
-        var pathIndie = instance.PathIndie;
+        var pathIndie = instance.WorkingDirectory;
 
         SearchFolder(new DirectoryInfo(pathIndie), true);
 
@@ -1181,7 +1181,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             }
         }
 
-        var pclFolder = Path.Combine(instance.PathInstance, "PCL");
+        var pclFolder = Path.Combine(instance.Directory, "PCL");
         if (Directory.Exists(pclFolder))
             CopyDirectory(pclFolder, Path.Combine(overridesFolder, "PCL"));
 
@@ -1227,7 +1227,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private static void CreateArchive(
-        McInstance instance,
+        MinecraftInstance instance,
         string cacheFolder,
         string packPath,
         string packName,
@@ -1281,7 +1281,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 "name", packName
             },
             {
-                "summary", instance.Desc
+                "summary", InstancePresentationService.Describe(instance).Description
             },
             {
                 "files", files

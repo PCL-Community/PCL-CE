@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PCL.Core.App;
+using PCL.Core.Minecraft.Instance;
 using PCL.Core.Platform;
 using PCL.Core.Utils.OS;
 using PCL.Network;
@@ -13,25 +14,25 @@ internal static class GameRendererLaunch
     private static string? _launchInstancePath;
 
     /// <summary>解析当前实例实际使用的渲染器。</summary>
-    public static GameRenderer Resolve(McInstance? instance)
+    public static GameRenderer Resolve(MinecraftInstance? instance)
     {
         return _launchRenderer is { } renderer
             && instance is not null
-            && string.Equals(instance.PathInstance, _launchInstancePath, StringComparison.Ordinal)
+            && string.Equals(instance.Directory, _launchInstancePath, StringComparison.Ordinal)
                 ? renderer
                 : ResolveConfigured(instance);
     }
 
     /// <summary>固定本次启动使用的渲染器，避免文件下载与 JVM 参数构建阶段解析出不同结果。</summary>
-    public static void BeginLaunch(McInstance? instance)
+    public static void BeginLaunch(MinecraftInstance? instance)
     {
         BeginLaunch(ResolveConfigured(instance), instance);
     }
 
-    internal static void BeginLaunch(GameRenderer renderer, McInstance? instance)
+    internal static void BeginLaunch(GameRenderer renderer, MinecraftInstance? instance)
     {
         _launchRenderer = renderer;
-        _launchInstancePath = instance?.PathInstance;
+        _launchInstancePath = instance?.Directory;
     }
 
     /// <summary>结束本次启动的渲染器快照。</summary>
@@ -41,11 +42,11 @@ internal static class GameRendererLaunch
         _launchInstancePath = null;
     }
 
-    private static GameRenderer ResolveConfigured(McInstance? instance)
+    private static GameRenderer ResolveConfigured(MinecraftInstance? instance)
     {
         var instanceValue = instance is null
             ? 0
-            : Config.Instance.Renderer[instance.PathInstance];
+            : Config.Instance.Renderer[instance.Directory];
         return Resolve(Config.Launch.Renderer, instanceValue);
     }
 
@@ -77,7 +78,7 @@ internal static class GameRendererLaunch
     }
 
     /// <summary>按平台要求向 JVM 参数中加入渲染器支持。</summary>
-    public static void AddJvmArguments(List<string> jvmArguments, McInstance? instance)
+    public static void AddJvmArguments(List<string> jvmArguments, MinecraftInstance? instance)
     {
         if (ApplicationRuntime.Current.Platform.Capabilities.RendererBackend
             != RendererBackend.MesaLoaderWindows)
@@ -109,7 +110,7 @@ internal static class GameRendererLaunch
     /// <summary>按平台要求向游戏进程注入渲染器环境变量。</summary>
     public static void ApplyEnvironment(
         ProcessStartInfo startInfo,
-        McInstance? instance,
+        MinecraftInstance? instance,
         Action<string> log)
     {
         if (ApplicationRuntime.Current.Platform.Capabilities.RendererBackend
@@ -124,7 +125,7 @@ internal static class GameRendererLaunch
     }
 
     /// <summary>获取当前平台与渲染器选择所需的支持文件下载项。</summary>
-    public static DownloadFile? CreateDownload(McInstance? instance)
+    public static DownloadFile? CreateDownload(MinecraftInstance? instance)
     {
         if (ApplicationRuntime.Current.Platform.Capabilities.RendererBackend
             != RendererBackend.MesaLoaderWindows)

@@ -1250,7 +1250,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         if (CompType == Comp.CompType.Mod)
         {
             var instance = PageInstanceLeft.ResolveInstance();
-            if (instance is not { Modable: true })
+            if (instance is not { Moddable: true })
             {
                 HintService.Show(
                     Hints.Info(Lang.Text("Instance.Resource.Install.SelectModableInstance")));

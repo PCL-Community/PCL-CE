@@ -8,26 +8,26 @@ namespace PCL.Views.Pages.Instance;
 /// <summary>实例设置各子页共用的取值、布局与提示辅助。</summary>
 internal static class InstancePageHelper
 {
-    public static McInstance? ResolveInstance(PageParameter? parameter)
+    public static MinecraftInstance? ResolveInstance(PageParameter? parameter)
     {
-        return parameter is McInstance instance
+        return parameter is MinecraftInstance instance
             ? instance
             : PageInstanceLeft.ResolveInstance();
     }
 
-    public static string SavesPath(McInstance instance)
+    public static string SavesPath(MinecraftInstance instance)
     {
-        return Path.Combine(instance.PathIndie, "saves");
+        return Path.Combine(instance.WorkingDirectory, "saves");
     }
 
-    public static string ModsPath(McInstance instance)
+    public static string ModsPath(MinecraftInstance instance)
     {
-        return Path.Combine(instance.PathIndie, "mods");
+        return Path.Combine(instance.WorkingDirectory, "mods");
     }
 
-    public static string ScreenshotsPath(McInstance instance)
+    public static string ScreenshotsPath(MinecraftInstance instance)
     {
-        return Path.Combine(instance.PathIndie, "screenshots");
+        return Path.Combine(instance.WorkingDirectory, "screenshots");
     }
 
     public static string DatapacksPath(string saveFolder)

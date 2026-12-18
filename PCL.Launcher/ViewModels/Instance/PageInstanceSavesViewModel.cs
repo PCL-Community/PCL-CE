@@ -1,9 +1,12 @@
+using PCL.Services;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Instance;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
@@ -11,6 +14,7 @@ using PCL.Core.ViewModel;
 using PCL.Navigation;
 using PCL.Views.Pages.Download;
 using PCL.Views.Pages.Instance;
+using PCL.Views.Pages.Launch;
 
 namespace PCL;
 
@@ -38,16 +42,16 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
 
     [ObservableProperty] public partial string? DeletingFolder { get; set; }
 
-    public McInstance? Instance { get; private set; }
+    public MinecraftInstance? Instance { get; private set; }
 
     public ObservableCollection<SaveEntry> Saves { get; } = [];
 
     public IReadOnlyList<SaveEntry> VisibleSaves => Saves;
 
     public string WorldPath =>
-        string.IsNullOrEmpty(Instance?.PathIndie)
+        string.IsNullOrEmpty(Instance?.WorkingDirectory)
             ? string.Empty
-            : Path.Combine(Instance.PathIndie, "saves");
+            : Path.Combine(Instance.WorkingDirectory, "saves");
 
     public SaveSortMethod SortMethod { get; private set; } = SaveSortMethod.FileName;
 
@@ -63,7 +67,7 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
 
     public event Action? Updated;
 
-    public void SetInstance(McInstance? instance)
+    public void SetInstance(MinecraftInstance? instance)
     {
         Instance = instance;
         CheckQuickPlay();
@@ -75,7 +79,7 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
         {
             QuickPlayEnabled = Instance is not null
                 && Equals(
-                    new GameLaunch.LaunchArgument(Instance).HasArguments(
+                    new LaunchArgumentFeatures(new MinecraftInstance(Instance.Directory, Instance.GameDirectory, MinecraftInstanceService.CreateIsolationSettings(Instance.Directory))).Has(
                         "--quickPlaySingleplayer"),
                     true);
         }
@@ -245,7 +249,7 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
             return $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
         try
         {
-            var instancePath = Instance?.PathInstance;
+            var instancePath = Instance?.Directory;
             if (string.IsNullOrEmpty(instancePath))
                 return $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
             var cacheFolder = Path.Combine(instancePath, "PCL", "ImgCache");
@@ -304,18 +308,18 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void LaunchSave(string? folder)
+    private async Task LaunchSave(string? folder)
     {
         if (string.IsNullOrEmpty(folder) || Instance is null)
             return;
         try
         {
-            if (!GameLaunch.McLaunchStart(
-                    new GameLaunch.McLaunchOptions
+            if (await LaunchRequestFactory.StartAsync(
+                    Instance,
+                    new LaunchOverrides
                     {
-                        WorldName = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)),
-                        instance = Instance
-                    }))
+                        WorldName = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))
+                    }) is null)
                 return;
             PageRouter.Navigate(PageIds.Launch);
         }

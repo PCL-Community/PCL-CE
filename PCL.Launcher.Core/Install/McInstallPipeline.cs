@@ -93,7 +93,7 @@ public static class McInstallPipeline
 
         if (hasOptiFine
             && request.fabricVersion is not null
-            && McVersionComparer.CompareVersionGe(minecraftName, "1.20.5"))
+            && MinecraftVersionComparer.CompareVersionGe(minecraftName, "1.20.5"))
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
 
         return null;
@@ -107,7 +107,7 @@ public static class McInstallPipeline
     private static bool IsOptiFineNeoRequirementMatched(string required, string selected)
     {
         if (required.Contains('.'))
-            return McVersionComparer.CompareVersion(selected, required) == 0;
+            return MinecraftVersionComparer.CompareVersion(selected, required) == 0;
         return int.TryParse(required, out var revision)
             && int.TryParse(selected.BeforeFirst("-").Split('.').Last(), out var last)
             && last == revision;
@@ -236,7 +236,7 @@ public static class McInstallPipeline
                 block = true
             });
         var fixLoaders = GameDownload.DlClientFix(
-            new McInstance(instanceFolder),
+            MinecraftInstanceService.FromName(instanceFolder),
             false,
             GameDownload.AssetsIndexExistsBehaviour.DontDownload);
         loaders.AddRange(fixLoaders);
@@ -404,7 +404,7 @@ public static class McInstallPipeline
             new Loading.LoaderTask<int, List<DownloadFile>>(
                 Lang.Text("Minecraft.Download.Stage.AnalyzeCoreJarUrl"),
                 task => task.output =
-                    GameDownload.DlClientJarGet(new McInstance(instanceFolder), false) is { } jar
+                    GameDownload.DlClientJarGet(MinecraftInstanceService.FromName(instanceFolder), false) is { } jar
                         ? [jar]
                         : [])
             {
@@ -567,8 +567,8 @@ public static class McInstallPipeline
 
     private static void CreateInstanceFolders(string instanceFolder, McInstallRequest request)
     {
-        var instance = new McInstance(instanceFolder);
-        var resourcepacksFolder = Path.Combine(instance.PathIndie, "resourcepacks");
+        var instance = MinecraftInstanceService.FromName(instanceFolder);
+        var resourcepacksFolder = Path.Combine(instance.WorkingDirectory, "resourcepacks");
         Directory.CreateDirectory(resourcepacksFolder);
         LauncherCommon.Log($"[Install] 已创建资源包文件夹：{resourcepacksFolder}");
 
@@ -582,7 +582,7 @@ public static class McInstallPipeline
             || request.OptiFineAsMod;
         if (!modable)
             return;
-        var modsFolder = Path.Combine(instance.PathIndie, "mods");
+        var modsFolder = Path.Combine(instance.WorkingDirectory, "mods");
         Directory.CreateDirectory(modsFolder);
         LauncherCommon.Log($"[Install] 已创建模组文件夹：{modsFolder}");
     }
@@ -634,7 +634,7 @@ public static class McInstallPipeline
                 Lang.Text("Minecraft.Download.Stage.DownloadLoaderLibraries", displayName),
                 task =>
                 {
-                    var modsFolder = Path.Combine(new McInstance(instanceFolder).PathIndie, "mods")
+                    var modsFolder = Path.Combine(MinecraftInstanceService.FromName(instanceFolder).WorkingDirectory, "mods")
                         + Path.DirectorySeparatorChar;
                     Directory.CreateDirectory(modsFolder);
                     var downloadFile = file.ToNetFile(

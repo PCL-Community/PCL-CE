@@ -1,6 +1,7 @@
 ﻿using System.IO.Compression;
 using System.Text.RegularExpressions;
 using PCL.Core.App.Localization;
+using PCL.Core.UI.Dialogs;
 using PCL.Core.IO;
 using PCL.Core.UI;
 using static PCL.Loading;
@@ -51,11 +52,13 @@ public static partial class Modpack
 
     private static string _SelectCompressTargetFolder()
     {
-        LaunchUi.ShowMessageBox(
-            Lang.Text("Minecraft.Download.Modpack.SelectEmptyFolder.Message"),
-            Lang.Text("Common.Action.Install"),
-            Lang.Text("Common.Action.Continue"),
-            forceWait: true);
+        DialogService.Instance.ShowBlockingOnWorkerThread(new TextDialogRequest
+        {
+            Title = Lang.Text("Common.Action.Install"),
+            Content = Lang.Text("Minecraft.Download.Modpack.SelectEmptyFolder.Message"),
+            Buttons = DialogButtons.From(
+                DialogButton.Create(Lang.Text("Common.Action.Continue")))
+        });
         var targetFolder = SystemDialogs.SelectFolderBlockingOnWorkerThread(
             Lang.Text("Minecraft.Download.Modpack.SelectTargetFolder.Title"));
         if (string.IsNullOrEmpty(targetFolder))

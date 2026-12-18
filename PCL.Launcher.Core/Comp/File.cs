@@ -325,7 +325,7 @@ public static partial class Comp
             CompType type)
         {
             var gameVersions = rawGameVersions
-                .Where(McInstanceInfo.IsFormatFit)
+                .Where(MinecraftInstanceInfo.IsFormatFit)
                 .Select(NormalizeGameVersion)
                 .Distinct()
                 .ToList();
@@ -338,7 +338,7 @@ public static partial class Comp
                     [
                         .. LauncherText.SortByPredicate(
                             gameVersions,
-                            McVersionComparer.CompareVersionGe)
+                            MinecraftVersionComparer.CompareVersionGe)
                     ];
                     if (type == CompType.ModPack)
                         gameVersions = [gameVersions[0]];
@@ -511,7 +511,7 @@ public static partial class Comp
                     [
                         .. LauncherText.SortByPredicate(
                             gameVersions,
-                            McVersionComparer.CompareVersionGe)
+                            MinecraftVersionComparer.CompareVersionGe)
                     ];
                     if (type == CompType.ModPack)
                         gameVersions = [gameVersions[0]];

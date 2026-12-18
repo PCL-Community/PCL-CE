@@ -1,3 +1,4 @@
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft;
@@ -72,7 +73,7 @@ public class PageSetupJavaViewModel : ViewModelBase
     {
         try
         {
-            var target = JavaRuntime.Javas.AddOrGet(entry.Installation.JavaExePath);
+            var target = JavaService.JavaManager.AddOrGet(entry.Installation.JavaExePath);
             if (target is null)
             {
                 HintService.Show(Hints.Info(Lang.Text("Setup.Java.Unavailable")));
@@ -86,7 +87,7 @@ public class PageSetupJavaViewModel : ViewModelBase
             }
 
             target.IsEnabled = !target.IsEnabled;
-            JavaRuntime.Javas.SaveConfig();
+            JavaService.JavaManager.SaveConfig();
             return target.IsEnabled;
         }
         catch (Exception ex)
@@ -116,10 +117,10 @@ public class PageSetupJavaViewModel : ViewModelBase
         await RunAsync(ct => Task.Run(
             () =>
             {
-                JavaRuntime.Javas.AddOrGet(javaExePath);
-                JavaRuntime.Javas.SaveConfig();
+                JavaService.JavaManager.AddOrGet(javaExePath);
+                JavaService.JavaManager.SaveConfig();
             },
             ct));
-        return JavaRuntime.Javas.Exist(javaExePath);
+        return JavaService.JavaManager.Exist(javaExePath);
     }
 }

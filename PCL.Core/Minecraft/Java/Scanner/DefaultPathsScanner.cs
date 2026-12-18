@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using PCL.Core.App;
 using PCL.Core.Logging;
 
@@ -14,15 +15,21 @@ public class DefaultPathsScanner : IJavaScanner
 
     public void Scan(ICollection<string> results)
     {
+        Scan(results, CancellationToken.None);
+    }
+
+    public void Scan(ICollection<string> results, CancellationToken cancellationToken)
+    {
         try
         {
             var searchRoots = _GetSearchRoots();
             LogWrapper.Info(
                 $"[Java] 对下列目录进行广度关键词搜索:{Environment.NewLine}{string.Join(Environment.NewLine, searchRoots)}");
 
-            foreach (var root in searchRoots) _BfsSearch(root, results);
+            foreach (var root in searchRoots)
+                _BfsSearch(root, results, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogWrapper.Error(ex, "Java", "默认路径扫描失败");
         }
@@ -93,7 +100,10 @@ public class DefaultPathsScanner : IJavaScanner
         return roots;
     }
 
-    private static void _BfsSearch(string rootPath, ICollection<string> results)
+    private static void _BfsSearch(
+        string rootPath,
+        ICollection<string> results,
+        CancellationToken cancellationToken)
     {
         if (!Directory.Exists(rootPath)) return;
 
@@ -102,6 +112,7 @@ public class DefaultPathsScanner : IJavaScanner
 
         while (queue.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var (current, depth) = queue.Dequeue();
             if (depth > MaxSearchDepth || !Directory.Exists(current)) continue;
 
@@ -109,6 +120,7 @@ public class DefaultPathsScanner : IJavaScanner
             {
                 foreach (var subDir in Directory.EnumerateDirectories(current))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var javaExe = JavaExecutableLayout.GetJavaExePath(subDir);
                     if (File.Exists(javaExe))
                     {
@@ -126,7 +138,7 @@ public class DefaultPathsScanner : IJavaScanner
             {
                 LogWrapper.Debug($"跳过目录 {current}: {ex.Message}");
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 LogWrapper.Error(ex, "Java", $"搜索目录 {current} 时出错");
             }

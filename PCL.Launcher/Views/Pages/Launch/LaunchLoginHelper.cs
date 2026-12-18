@@ -38,62 +38,6 @@ public static class LaunchLoginHelper
             : $"{info}，{profile.Description}";
     }
 
-    public static GameLaunch.McLoginData GetLoginData(GameLaunch.McLoginType targetAuthType = default)
-    {
-        var profile = ProfileService.Current;
-        if (profile is null)
-            return targetAuthType switch
-            {
-                GameLaunch.McLoginType.Ms => new GameLaunch.McLoginMs(),
-                GameLaunch.McLoginType.Auth => new GameLaunch.McLoginServer(GameLaunch.McLoginType.Auth)
-                {
-                    Description = "Authlib-Injector",
-                    IsExist = false
-                },
-                _ => new GameLaunch.McLoginLegacy()
-            };
-
-        return profile.ProfileType switch
-        {
-            ProfileType.Microsoft => new GameLaunch.McLoginMs(),
-            ProfileType.Authlib => new GameLaunch.McLoginServer(GameLaunch.McLoginType.Auth)
-            {
-                BaseUrl = profile.Server,
-                UserName = profile.LoginName,
-                Password = profile.Password,
-                Description = profile.ServerName ?? "Authlib-Injector",
-                IsExist = true
-            },
-            ProfileType.YggdrasilConnect => new GameLaunch.McLoginServer(GameLaunch.McLoginType.Auth)
-            {
-                BaseUrl = profile.Server,
-                Description = profile.ServerName ?? "Yggdrasil Connect",
-                IsExist = true,
-                ProviderType = ProfileType.YggdrasilConnect,
-                DiscoveryAddress = profile.DiscoveryAddress
-            },
-            _ => new GameLaunch.McLoginLegacy { UserName = profile.UserName, Uuid = profile.Uuid }
-        };
-    }
-
-    public static string IsProfileValid()
-    {
-        var profile = ProfileService.Current;
-        if (profile is null)
-            return Lang.Text("Minecraft.Launch.Precheck.NoProfile");
-        if (profile.ProfileType != ProfileType.Offline)
-            return string.Empty;
-        if (string.IsNullOrWhiteSpace(profile.UserName))
-            return Lang.Text("Launch.Account.Profile.Validation.EmptyUsername");
-        if (profile.UserName.Contains('"'))
-            return Lang.Text("Launch.Account.Profile.Validation.QuoteInUsername");
-        if (InstanceList.McMcInstanceSelected is not null
-            && InstanceList.McMcInstanceSelected.Info.Drop >= 203
-            && profile.UserName.Trim().Length > 16)
-            return Lang.Text("Launch.Account.Profile.Validation.UsernameTooLong");
-        return string.Empty;
-    }
-
     public static string GetOfflineUuid(string userName, bool isSplited = false, bool isLegacy = false)
     {
         if (isLegacy)

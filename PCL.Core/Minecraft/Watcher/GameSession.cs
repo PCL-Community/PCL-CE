@@ -40,6 +40,11 @@ public sealed class GameSession : IDisposable
     private int _started;
     private GameSessionState _state = GameSessionState.Loading;
     private Task? _waitForExitTask;
+    private bool _closeRequested;
+
+    private readonly TaskCompletionSource<int?> _outputDrained =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    
     private nint _windowHandle;
     private int _windowProbeFailures;
     private bool _windowResolved;
@@ -105,6 +110,22 @@ public sealed class GameSession : IDisposable
     public DateTime StartedAt { get; }
 
     public bool IsLiveLogEnabled => _options.CaptureLiveLog;
+
+    public int? ExitCode =>
+        _outputDrained.Task.IsCompletedSuccessfully
+            ? _outputDrained.Task.Result
+            : _process.ExitCode;
+
+    public async Task WaitForCrashOutputAsync()
+    {
+        try
+        {
+            await _outputDrained.Task.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+        }
+    }
 
     public bool HasExited => _process.HasExited;
 
@@ -356,7 +377,7 @@ public sealed class GameSession : IDisposable
                 LogWrapper.Info(
                     Module,
                     $"[{ProcessId}] {Lang.Text("Watcher.Log.CloseDetected", line)}");
-                _TransitionTo(GameSessionState.Ended);
+                _closeRequested = true;
                 break;
 
             case GameLogSignal.Crash:
@@ -681,6 +702,7 @@ public sealed class GameSession : IDisposable
             return;
 
         var exitCode = _process.ExitCode;
+        _outputDrained.TrySetResult(exitCode);
         var exitCodeText = exitCode?.ToString() ?? "-1";
         LogWrapper.Info(
             Module,
@@ -692,6 +714,12 @@ public sealed class GameSession : IDisposable
         var state = State;
         switch (state)
         {
+            case GameSessionState.Loading when _closeRequested && exitCode == 0:
+            {
+                _TransitionTo(GameSessionState.Ended);
+                break;
+            }
+
             case GameSessionState.Loading:
             {
                 LogWrapper.Info(Module, $"[{ProcessId}] {Lang.Text("Watcher.Crash.Suspected")}");

@@ -42,7 +42,7 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
     public static PageInstanceLeftViewModel? Current { get; private set; }
 
     /// <summary>当前实例；页面导航与实例重载后同步到这里。</summary>
-    public static McInstance? CurrentInstance { get; private set; }
+    public static MinecraftInstance? CurrentInstance { get; private set; }
 
     public bool IsRefreshed { get; private set; }
 
@@ -53,17 +53,17 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
             ? PageRouter.Current.SubPage ?? SubPageIds.VersionOverall
             : SubPageIds.VersionOverall;
 
-    public static void SetCurrentInstance(McInstance? instance)
+    public static void SetCurrentInstance(MinecraftInstance? instance)
     {
         CurrentInstance = instance;
     }
 
-    public static McInstance? ResolveInstance()
+    public static MinecraftInstance? ResolveInstance()
     {
         return PageRouter.Current.Page == PageIds.InstanceSetup
-            && PageRouter.Current.Parameter is McInstance routed
+            && PageRouter.Current.Parameter is MinecraftInstance routed
                 ? routed
-                : CurrentInstance ?? InstanceList.McMcInstanceSelected;
+                : CurrentInstance ?? InstanceList.McMinecraftInstanceSelected;
     }
 
     /// <summary>页面构造时登记当前视图模型。</summary>
@@ -81,7 +81,7 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
     /// <summary>处理导航参数并决定是否需要重建左栏。</summary>
     public bool NavigateTo(PageParameter? parameter)
     {
-        if (parameter is McInstance instance)
+        if (parameter is MinecraftInstance instance)
         {
             if (!ReferenceEquals(CurrentInstance, instance))
                 IsRefreshed = false;
@@ -89,7 +89,7 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
         }
         else if (CurrentInstance is null)
         {
-            CurrentInstance = InstanceList.McMcInstanceSelected
+            CurrentInstance = InstanceList.McMinecraftInstanceSelected
                 ?? InstanceList.Instances.FirstOrDefault();
         }
 
@@ -112,11 +112,11 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
     }
 
     /// <summary>按实例能力与隐藏开关计算所有条目的可见性。</summary>
-    public void UpdateVisibility(McInstance? instance)
+    public void UpdateVisibility(MinecraftInstance? instance)
     {
         var hide = Config.Preference.Hide;
 
-        if (instance?.Modable == true)
+        if (instance?.Moddable == true)
         {
             ItemModVisible = HiddenFeatureState.ForceShow || !hide.InstanceMod;
             ItemModDisabledVisible = false;
@@ -232,7 +232,7 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
             return;
         if (PageRouter.Current.Page == PageIds.InstanceSetup
             && PageRouter.Current.SubPage == subPage
-            && PageRouter.Current.Parameter is McInstance routed
+            && PageRouter.Current.Parameter is MinecraftInstance routed
             && ReferenceEquals(routed, instance))
             return;
         PageRouter.Navigate(new PageRoute(PageIds.InstanceSetup, subPage, instance));

@@ -113,7 +113,7 @@ public partial class PageInstanceSavesInfoViewModel : ViewModelBase
     public bool SupportsDifficulty =>
         Save?.VersionName is null
             ? Save?.VersionId is not null
-            : McVersionComparer.CompareVersion(Save.VersionName, "1.8") >= 0;
+            : MinecraftVersionComparer.CompareVersion(Save.VersionName, "1.8") >= 0;
 
     partial void OnLevelNameChanged(string value)
     {
@@ -418,7 +418,7 @@ public partial class PageInstanceSavesInfoViewModel : ViewModelBase
             return;
         }
 
-        if (McVersionComparer.CompareVersion(save.VersionName, "1.3") < 0)
+        if (MinecraftVersionComparer.CompareVersion(save.VersionName, "1.3") < 0)
         {
             _versionHint13Key = "Instance.Saves.Info.VersionHint.1_3";
             _versionHint18Key = "Instance.Saves.Info.VersionHint.1_8";
@@ -427,14 +427,14 @@ public partial class PageInstanceSavesInfoViewModel : ViewModelBase
             ShowVersionHint18 = true;
             ShowVersionHint19 = true;
         }
-        else if (McVersionComparer.CompareVersion(save.VersionName, "1.8") < 0)
+        else if (MinecraftVersionComparer.CompareVersion(save.VersionName, "1.8") < 0)
         {
             _versionHint18Key = "Instance.Saves.Info.VersionHint.1_8";
             _versionHint19Key = "Instance.Saves.Info.VersionHint.1_9";
             ShowVersionHint18 = true;
             ShowVersionHint19 = true;
         }
-        else if (McVersionComparer.CompareVersion(save.VersionName, "1.9") < 0)
+        else if (MinecraftVersionComparer.CompareVersion(save.VersionName, "1.9") < 0)
         {
             _versionHint19Key = "Instance.Saves.Info.VersionHint.1_9";
             ShowVersionHint19 = true;

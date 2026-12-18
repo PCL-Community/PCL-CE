@@ -248,7 +248,7 @@ public static partial class Comp
                 result.ModLoaders.AddRange(newFile.ModLoaders);
 
                 var gameVersions = fileJson["gameVersions"]?.ToObject<List<string>>() ?? [];
-                if (!gameVersions.Any(McInstanceInfo.IsFormatFit))
+                if (!gameVersions.Any(MinecraftInstanceInfo.IsFormatFit))
                     continue;
 
                 files.Add(
@@ -260,7 +260,7 @@ public static partial class Comp
             files.AddRange(
                 from File in data["latestFilesIndexes"] as JsonArray ?? []
                 let GameVersion = File?["gameVersion"]?.ToString() ?? ""
-                where McInstanceInfo.IsFormatFit(GameVersion)
+                where MinecraftInstanceInfo.IsFormatFit(GameVersion)
                 select new KeyValuePair<int, List<string>>(
                     File?["fileId"]?.ToObject<int>() ?? 0,
                     [GameVersion])
@@ -277,7 +277,7 @@ public static partial class Comp
             [
                 .. files
                     .SelectMany(f => f.Value)
-                    .Select(v => McInstanceInfo.VersionToDrop(v))
+                    .Select(v => MinecraftInstanceInfo.VersionToDrop(v))
                     .Where(v => v > 0)
                     .Distinct()
                     .OrderByDescending(v => v)
@@ -338,7 +338,7 @@ public static partial class Comp
             result.Drops =
             [
                 .. ((data["game_versions"] ?? data["versions"]) as JsonArray ?? [])
-                .Select(v => McInstanceInfo.VersionToDrop((string?)v ?? ""))
+                .Select(v => MinecraftInstanceInfo.VersionToDrop((string?)v ?? ""))
                 .Where(v => v > 0)
                 .Distinct()
                 .OrderByDescending(v => v)

@@ -279,7 +279,7 @@ public partial class PageCompViewModel : ViewModelBase
             var drops = GameDownload.AllDrops;
             if (drops is null || drops.Count == 0 || drops.First() <= 250)
                 return null;
-            var highestVersion = McInstanceInfo.DropToVersion(drops.First());
+            var highestVersion = MinecraftInstanceInfo.DropToVersion(drops.First());
             return string.IsNullOrEmpty(highestVersion) ? null : highestVersion;
         }
         catch (Exception ex)

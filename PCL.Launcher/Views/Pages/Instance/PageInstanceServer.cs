@@ -83,7 +83,7 @@ public partial class PageInstanceServer : MyPageRight, IRefreshable
     private ServerCard CreateCard(ServerCardViewModel item)
     {
         var card = new ServerCard(item);
-        card.ConnectRequested += server => ViewModel.ConnectServer(server.ViewModel);
+        card.ConnectRequested += server => _ = ViewModel.ConnectServer(server.ViewModel);
         card.CopyRequested += server =>
             _ = ViewModel.CopyAddressAsync(
                 server.ViewModel,

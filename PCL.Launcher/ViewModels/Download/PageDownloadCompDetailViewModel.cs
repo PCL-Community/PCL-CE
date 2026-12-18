@@ -485,13 +485,13 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
             return OtherGroupKey;
         if (name.Contains('w'))
             return SnapshotGroupKey;
-        if (foldOld && McInstanceInfo.VersionToDrop(name, true) < 120)
+        if (foldOld && MinecraftInstanceInfo.VersionToDrop(name, true) < 120)
             return OldGroupKey;
         if (groupedByDrop)
         {
-            var drop = McInstanceInfo.VersionToDrop(name, true);
+            var drop = MinecraftInstanceInfo.VersionToDrop(name, true);
             if (drop >= 0)
-                return McInstanceInfo.DropToVersion(drop);
+                return MinecraftInstanceInfo.DropToVersion(drop);
         }
 
         return name;
@@ -549,12 +549,12 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
             if (isXSpecial) return 1;
             if (isYSpecial) return -1;
 
-            var versionCodeSort = -McVersionComparer.CompareVersion(
+            var versionCodeSort = -MinecraftVersionComparer.CompareVersion(
                 StripLoaderPrefix(sx),
                 StripLoaderPrefix(sy));
             return versionCodeSort != 0
                 ? versionCodeSort
-                : -McVersionComparer.CompareVersion(sx, sy);
+                : -MinecraftVersionComparer.CompareVersion(sx, sy);
         }
 
         private static string StripLoaderPrefix(string value)
@@ -580,7 +580,7 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
                 return string.Compare(sx, sy, StringComparison.Ordinal);
             if (isXSpecial) return 1;
             if (isYSpecial) return -1;
-            return -McVersionComparer.CompareVersion(sx, sy);
+            return -MinecraftVersionComparer.CompareVersion(sx, sy);
         }
     }
 
@@ -618,7 +618,7 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
                     var prefixes = new List<string>();
                     if (hasMultipleLoaders
                         && file.Type == Comp.CompType.Mod
-                        && McInstanceInfo.IsFormatFit(exactVersion))
+                        && MinecraftInstanceInfo.IsFormatFit(exactVersion))
                     {
                         prefixes.AddRange(
                             from loader in file.ModLoaders

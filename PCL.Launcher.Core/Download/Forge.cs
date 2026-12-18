@@ -531,7 +531,7 @@ public static partial class GameDownload
             if (other is null) return 1;
             return version != other.version
                 ? version.CompareTo(other.version)
-                : McVersionComparer.CompareVersion(VersionName, other.VersionName);
+                : MinecraftVersionComparer.CompareVersion(VersionName, other.VersionName);
         }
     }
 

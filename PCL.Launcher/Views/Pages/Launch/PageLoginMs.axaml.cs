@@ -1,3 +1,4 @@
+using PCL.Core.Minecraft.Profile.Models;
 using Avalonia.Controls;
 using PCL.UI.Controls;
 
@@ -35,7 +36,7 @@ public partial class PageLoginMs : StackPanel, ILoginPage, ILoginPage_Bindable
     public event Action? BackRequested;
 
 #pragma warning disable CS0067
-    public event Action<GameLaunch.McLoginType>? LoginTypeRequested;
+    public event Action<ProfileType>? LoginTypeRequested;
 #pragma warning restore CS0067
 
     public event Action? RefreshRequested;

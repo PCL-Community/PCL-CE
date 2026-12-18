@@ -90,6 +90,15 @@ internal sealed class CrashResultFormatter
                     "Crash.Reason.ExtractedModFile",
                     "Crash.Suggestion.ExtractedModFile");
 
+            case CrashCause.MissingMainClass:
+            case CrashCause.MissingJavaClass:
+                return _Spec(
+                    finding.Cause == CrashCause.MissingMainClass
+                        ? "Crash.Reason.MissingMainClass"
+                        : "Crash.Reason.MissingJavaClass",
+                    "Crash.Suggestion.MissingJavaClass",
+                    [additional.FirstOrDefault()]);
+
             case CrashCause.OutOfMemory:
                 return _Spec(
                     "Crash.Reason.OutOfMemory",

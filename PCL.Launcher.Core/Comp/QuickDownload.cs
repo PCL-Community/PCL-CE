@@ -63,7 +63,7 @@ public static partial class Comp
                             _QuickDownloadToInstance(
                                 project,
                                 files,
-                                InstanceList.McMcInstanceSelected);
+                                InstanceList.McMinecraftInstanceSelected);
                             break;
                         case 2:
                         {
@@ -96,7 +96,7 @@ public static partial class Comp
     private static void _QuickDownloadToInstance(
         CompProject project,
         List<CompFile> files,
-        McInstance? instance,
+        MinecraftInstance? instance,
         ISet<string>? startedTargets = null)
     {
         if (instance is null)
@@ -118,7 +118,7 @@ public static partial class Comp
             return;
         }
 
-        var folder = instance.PathIndie + _GetSubFolder(project.Type);
+        var folder = instance.WorkingDirectory + _GetSubFolder(project.Type);
         Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, CompFileNameGet(project, file));
         if (startedTargets is not null && !startedTargets.Add(target))
@@ -130,7 +130,7 @@ public static partial class Comp
     }
 
     /// <summary>弹实例列表让用户选择，返回选中的实例（兼容者优先、当前选中实例居首）；取消或无兼容实例返回 null。</summary>
-    private static List<McInstance>? _QuickDownloadPickInstances(
+    private static List<MinecraftInstance>? _QuickDownloadPickInstances(
         CompProject project,
         List<CompFile> files)
     {
@@ -164,7 +164,7 @@ public static partial class Comp
             return null;
         }
 
-        var current = InstanceList.McMcInstanceSelected;
+        var current = InstanceList.McMinecraftInstanceSelected;
         if (current is not null)
             compatible =
             [
@@ -302,7 +302,7 @@ public static partial class Comp
 
     /// <summary>判断某实例是否兼容该文件（基于 Save_Click 的 isVersionSuitable，补全了 Quilt 判定）。</summary>
     public static bool IsInstanceSuitableForFile(
-        McInstance? version,
+        MinecraftInstance? version,
         CompFile file,
         List<CompLoaderType> allowedLoaders)
     {

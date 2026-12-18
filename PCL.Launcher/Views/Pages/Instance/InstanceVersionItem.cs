@@ -9,7 +9,7 @@ namespace PCL.Views.Pages.Instance;
 /// </summary>
 internal static class InstanceVersionItem
 {
-    public static MyListItem Create(McInstance instance)
+    public static MyListItem Create(MinecraftInstance instance)
     {
         var item = new MyListItem
         {
@@ -18,36 +18,37 @@ internal static class InstanceVersionItem
             Tag = instance,
             Type = MyListItem.CheckType.Clickable
         };
-        LocalizedText.TryBind(item, "Info", () => instance.Desc);
+        var presentation = InstancePresentationService.Describe(instance);
+        LocalizedText.TryBind(item, "Info", () => presentation.Description);
 
         var info = instance.Info;
         var tags = new List<string>
         {
-            McInstanceInfo.GetVanillaNameDisplay(info.VanillaName)
+            InstancePresentationService.GetVanillaNameDisplay(info.VanillaName)
         };
         if (info.HasForge)
-            tags.Add($"Forge{McInstanceInfo.FormatVersion(info.Forge)}");
+            tags.Add($"Forge{MinecraftInstanceInfo.FormatVersion(info.Forge)}");
         else if (info.HasNeoForge)
-            tags.Add($"NeoForge{McInstanceInfo.FormatVersion(info.NeoForge)}");
+            tags.Add($"NeoForge{MinecraftInstanceInfo.FormatVersion(info.NeoForge)}");
         else if (info.HasCleanroom)
-            tags.Add($"Cleanroom{McInstanceInfo.FormatVersion(info.Cleanroom)}");
+            tags.Add($"Cleanroom{MinecraftInstanceInfo.FormatVersion(info.Cleanroom)}");
         else if (info.HasLabyMod)
-            tags.Add($"LabyMod{McInstanceInfo.FormatVersion(info.LabyMod)}");
+            tags.Add($"LabyMod{MinecraftInstanceInfo.FormatVersion(info.LabyMod)}");
         else if (info.HasQuilt)
-            tags.Add($"Quilt{McInstanceInfo.FormatVersion(info.Quilt)}");
+            tags.Add($"Quilt{MinecraftInstanceInfo.FormatVersion(info.Quilt)}");
         else if (info.HasFabric)
-            tags.Add($"Fabric{McInstanceInfo.FormatVersion(info.Fabric)}");
+            tags.Add($"Fabric{MinecraftInstanceInfo.FormatVersion(info.Fabric)}");
         if (info.HasLiteLoader)
             tags.Add("LiteLoader");
         if (info.HasOptiFine)
-            tags.Add($"OptiFine{McInstanceInfo.FormatVersion(info.OptiFine)}");
+            tags.Add($"OptiFine{MinecraftInstanceInfo.FormatVersion(info.OptiFine)}");
         item.PlainTags = tags;
 
         try
         {
-            item.Logo = instance.Logo.EndsWith(Path.Combine("PCL", "Logo.png"))
-                ? Path.Combine(instance.PathInstance, "PCL", "Logo.png")
-                : instance.Logo;
+            item.Logo = presentation.Logo.EndsWith(Path.Combine("PCL", "Logo.png"))
+                ? Path.Combine(instance.Directory, "PCL", "Logo.png")
+                : presentation.Logo;
         }
         catch (Exception ex)
         {

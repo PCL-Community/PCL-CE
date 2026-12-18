@@ -1,3 +1,5 @@
+using PCL.Core.Minecraft;
+using PCL.Core.Minecraft.Launch;
 using Avalonia.Controls;
 using Avalonia.Media;
 using PCL.Core.App;
@@ -74,7 +76,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
             _ = ScanThenRefreshAsync();
         }
 
-        task.output = JavaRuntime.Javas.GetSortedJavaList();
+        task.output = JavaService.JavaManager.GetSortedJavaList();
     }
 
     private async Task ScanThenRefreshAsync()
@@ -112,7 +114,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         PanContent.Children.Add(autoItem);
 
         var currentSetJava = Config.Launch.SelectedJava;
-        foreach (var entry in JavaRuntime.Javas.GetSortedJavaList())
+        foreach (var entry in JavaService.JavaManager.GetSortedJavaList())
         {
             var item = BuildItem(entry);
             PanContent.Children.Add(item);
@@ -231,7 +233,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
                     JavaExecutableLayout.JavaExecutableName),
                 Lang.Text("Setup.Java.SelectFile.Title"));
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-            if (JavaRuntime.Javas.Exist(path))
+            if (JavaService.JavaManager.Exist(path))
             {
                 HintService.Show(Hints.Info(Lang.Text("Setup.Java.AlreadyExists")));
                 return;

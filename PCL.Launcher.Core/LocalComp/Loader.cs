@@ -299,7 +299,7 @@ public static partial class LocalComp
 
         public KeyValuePair<List<LocalCompFile>, JsonObject> detailInfo;
         public object? frm;
-        public McInstance gameVersion = null!;
+        public MinecraftInstance gameVersion = null!;
         public List<CompLoaderType> loaders = [];
     }
 }

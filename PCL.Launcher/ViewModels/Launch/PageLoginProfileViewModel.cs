@@ -33,7 +33,7 @@ public partial class PageLoginProfileViewModel : ViewModelBase
     public event Action? RefreshRequested;
 
     /// <summary>新建档案时请求切换到指定的验证方式。</summary>
-    public event Action<GameLaunch.McLoginType>? LoginTypeRequested;
+    public event Action<ProfileType>? LoginTypeRequested;
 
     [RelayCommand]
     public async Task ReloadAsync()
@@ -123,12 +123,12 @@ public partial class PageLoginProfileViewModel : ViewModelBase
 
             var type = result.SelectedIndex switch
             {
-                0 => GameLaunch.McLoginType.Ms,
-                1 => GameLaunch.McLoginType.Auth,
-                _ => GameLaunch.McLoginType.Legacy
+                0 => ProfileType.Microsoft,
+                1 => ProfileType.Authlib,
+                _ => ProfileType.Offline
             };
             ProfileService.IsCreatingProfile = true;
-            if (type == GameLaunch.McLoginType.Auth && !await TrySelectAuthServerAsync())
+            if (type == ProfileType.Authlib && !await TrySelectAuthServerAsync())
             {
                 ProfileService.IsCreatingProfile = false;
                 return;
@@ -242,9 +242,6 @@ public partial class PageLoginProfileViewModel : ViewModelBase
         ProfileService.IsCreatingProfile = false;
         LauncherCommon.Log(
             $"[Profile] 选定档案: {item.Profile.UserName}, 以 {item.Profile.ProfileType} 方式验证");
-        GameLaunch.mcLoginMsLoader.State = LoadState.Waiting;
-        GameLaunch.mcLoginAuthLoader.State = LoadState.Waiting;
-        GameLaunch.mcLoginLegacyLoader.State = LoadState.Waiting;
         RefreshRequested?.Invoke();
     }
 }

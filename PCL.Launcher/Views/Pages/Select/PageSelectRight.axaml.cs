@@ -314,61 +314,71 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         return item;
     }
 
-    private MyListItem CreateInstanceItem(McInstance instance)
+    private MyListItem CreateInstanceItem(MinecraftInstance instance)
     {
+        var presentation = InstancePresentationService.Describe(instance);
+        var info = instance.Info;
+
         var newItem = new MyListItem
         {
             Title = instance.Name,
             Height = 42d,
             Tag = instance,
-            Type = MyListItem.CheckType.Clickable
+            Type = MyListItem.CheckType.Clickable,
+            PlainTags =
+            [
+                InstancePresentationService.GetVanillaNameDisplay(info.VanillaName),
+                .. info switch
+                {
+                    { HasForge: true }
+                        => [$"Forge{MinecraftInstanceInfo.FormatVersion(info.Forge)}"],
+                    { HasNeoForge: true }
+                        => [$"NeoForge{MinecraftInstanceInfo.FormatVersion(info.NeoForge)}"],
+                    { HasCleanroom: true }
+                        => [$"Cleanroom{MinecraftInstanceInfo.FormatVersion(info.Cleanroom)}"],
+                    { HasLabyMod: true }
+                        => [$"LabyMod{MinecraftInstanceInfo.FormatVersion(info.LabyMod)}"],
+                    { HasQuilt: true }
+                        => [$"Quilt{MinecraftInstanceInfo.FormatVersion(info.Quilt)}"],
+                    { HasFabric: true }
+                        => [$"Fabric{MinecraftInstanceInfo.FormatVersion(info.Fabric)}"],
+                    _ => (string[])[]
+                },
+                .. info.HasLiteLoader
+                    ? (string[])["LiteLoader"]
+                    : [],
+                .. info.HasOptiFine
+                    ? (string[])[$"OptiFine{MinecraftInstanceInfo.FormatVersion(info.OptiFine)}"]
+                    : []
+            ],
+            Logo = ResolveInstanceLogo(instance, presentation.Logo)
         };
-        LocalizedText.TryBind(newItem, "Info", () => instance.Desc);
 
-        var info = instance.Info;
-        var tags = new List<string>
-        {
-            McInstanceInfo.GetVanillaNameDisplay(info.VanillaName)
-        };
-        if (info.HasForge)
-            tags.Add("Forge" + McInstanceInfo.FormatVersion(info.Forge));
-        else if (info.HasNeoForge)
-            tags.Add("NeoForge" + McInstanceInfo.FormatVersion(info.NeoForge));
-        else if (info.HasCleanroom)
-            tags.Add("Cleanroom" + McInstanceInfo.FormatVersion(info.Cleanroom));
-        else if (info.HasLabyMod)
-            tags.Add("LabyMod" + McInstanceInfo.FormatVersion(info.LabyMod));
-        else if (info.HasQuilt)
-            tags.Add("Quilt" + McInstanceInfo.FormatVersion(info.Quilt));
-        else if (info.HasFabric)
-            tags.Add("Fabric" + McInstanceInfo.FormatVersion(info.Fabric));
-        if (info.HasLiteLoader)
-            tags.Add("LiteLoader");
-        if (info.HasOptiFine)
-            tags.Add("OptiFine" + McInstanceInfo.FormatVersion(info.OptiFine));
-        newItem.PlainTags = tags;
-
-        try
-        {
-            newItem.Logo = instance.Logo.EndsWith(Path.Combine("PCL", "Logo.png"))
-                ? Path.Combine(instance.PathInstance, "PCL", "Logo.png")
-                : instance.Logo;
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(
-                ex,
-                Lang.Text("Select.Instance.Error.IconLoad"),
-                LauncherLogLevel.Hint,
-                userSummary: Lang.Text("Select.Instance.Error.IconLoad"));
-            newItem.Logo = LauncherPaths.ImageRoot + "Blocks/RedstoneBlock.png";
-        }
-
+        LocalizedText.TryBind(newItem, "Info", () => presentation.Description);
         AttachInstanceActions(newItem, instance);
         return newItem;
+
+        static string ResolveInstanceLogo(MinecraftInstance instance, string logo)
+        {
+            try
+            {
+                return logo.EndsWith(Path.Combine("PCL", "Logo.png"))
+                    ? Path.Combine(instance.Directory, "PCL", "Logo.png")
+                    : logo;
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(
+                    ex,
+                    Lang.Text("Select.Instance.Error.IconLoad"),
+                    LauncherLogLevel.Hint,
+                    userSummary: Lang.Text("Select.Instance.Error.IconLoad"));
+                return $"{LauncherPaths.ImageRoot}Blocks/RedstoneBlock.png";
+            }
+        }
     }
 
-    private void AttachInstanceActions(MyListItem item, McInstance version)
+    private void AttachInstanceActions(MyListItem item, MinecraftInstance version)
     {
         item.Click += (_, _) => ViewModel.SelectInstance(version);
         item.PointerPressed += (_, args) =>
@@ -409,16 +419,16 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         var btnSettings = new MyIconButton
         {
             LogoScale = 1.1d,
-            SvgIcon = version.state == McInstanceState.Error
+            SvgIcon = version.State == MinecraftInstanceState.Error
                 ? "lucide/folder-open"
                 : "lucide/settings"
         };
         btnSettings.SetLocalizedValue(
             ToolTip.TipProperty,
-            version.state == McInstanceState.Error
+            version.State == MinecraftInstanceState.Error
                 ? "Common.Action.OpenFolder"
                 : "Select.Instance.Settings");
-        if (version.state == McInstanceState.Error)
+        if (version.State == MinecraftInstanceState.Error)
             btnSettings.Click += (_, _) => PageSelectRightViewModel.OpenVersionFolder(version);
         else
             btnSettings.Click += (_, _) => PageSelectRightViewModel.OpenInstanceSettings(version);
@@ -426,12 +436,12 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         item.Buttons = [btnStar, btnOpenFolder, btnDelete, btnSettings];
     }
 
-    public static void OpenVersionFolder(McInstance version)
+    public static void OpenVersionFolder(MinecraftInstance version)
     {
         PageSelectRightViewModel.OpenVersionFolder(version);
     }
 
-    public static void OpenInstanceSettings(McInstance version)
+    public static void OpenInstanceSettings(MinecraftInstance version)
     {
         PageSelectRightViewModel.OpenInstanceSettings(version);
     }

@@ -36,11 +36,11 @@ public partial class PageInstanceScreenshotViewModel : ViewModelBase
     public bool CanAppend => !_appendLock && _appendOffset * 20 < _files.Count;
 
     /// <summary>绑定当前实例并确保截图目录存在。</summary>
-    public void SetInstance(McInstance? instance)
+    public void SetInstance(MinecraftInstance? instance)
     {
         ScreenshotPath = instance is null
             ? string.Empty
-            : Path.Combine(instance.PathIndie, "screenshots");
+            : Path.Combine(instance.WorkingDirectory, "screenshots");
         if (string.IsNullOrEmpty(ScreenshotPath))
             return;
         try

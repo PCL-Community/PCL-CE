@@ -25,7 +25,6 @@ public sealed class WindowHost : IAvaloniaWindowHost
 
     public void Show()
     {
-        // 启动阶段主窗体由 Avalonia 生命周期的 ShowMainWindow 统一显示，避免重复 Show
         if (DesktopLifetime is { MainWindow: { } mainWindow, Windows.Count: 0 }
             && ReferenceEquals(mainWindow, Window)
             && !Window.IsVisible)
@@ -44,6 +43,16 @@ public sealed class WindowHost : IAvaloniaWindowHost
     public void Restore()
     {
         if (Window.WindowState == WindowState.Minimized) Window.WindowState = WindowState.Normal;
+    }
+
+    public void Hide()
+    {
+        Window.Hide();
+    }
+
+    public void Minimize()
+    {
+        Window.WindowState = WindowState.Minimized;
     }
 
     public bool IsMinimized => Window.WindowState == WindowState.Minimized;

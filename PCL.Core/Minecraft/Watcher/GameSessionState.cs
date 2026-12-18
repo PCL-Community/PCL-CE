@@ -12,7 +12,7 @@ public enum GameSessionState
     /// <summary>检测到启动失败、异常退出或崩溃日志。</summary>
     Crashed,
 
-    /// <summary>游戏正常退出，或日志中明确出现了关闭标记。</summary>
+    /// <summary>游戏正常退出。</summary>
     Ended,
 
     /// <summary>用户主动结束了游戏进程，或启动流程被取消。</summary>

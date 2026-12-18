@@ -1,5 +1,6 @@
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 
 namespace PCL.Test;
@@ -28,7 +29,7 @@ public sealed class GpuPreferenceCommandTest
                 ["--gpu", path, "0"],
                 service);
 
-            Assert.AreEqual((int)LauncherCommon.ProcessReturnValues.TaskDone, result);
+            Assert.AreEqual((int)LaunchProcessReturnValues.TaskDone, result);
             Assert.AreEqual(Path.GetFullPath(path), service.LastPath);
             Assert.IsFalse(service.LastPreference);
         }
@@ -44,10 +45,10 @@ public sealed class GpuPreferenceCommandTest
         var service = new FakeGpuPreferenceService();
 
         Assert.AreEqual(
-            (int)LauncherCommon.ProcessReturnValues.Fail,
+            (int)LaunchProcessReturnValues.Fail,
             GpuPreferenceCommand.TryExecute(["--gpu", "missing-java.exe"], service));
         Assert.AreEqual(
-            (int)LauncherCommon.ProcessReturnValues.Fail,
+            (int)LaunchProcessReturnValues.Fail,
             GpuPreferenceCommand.TryExecute(["--gpu"], service));
         Assert.IsNull(service.LastPath);
     }
@@ -57,7 +58,7 @@ public sealed class GpuPreferenceCommandTest
         public string? LastPath { get; private set; }
 
         public bool LastPreference { get; private set; }
-        public bool IsSupported { get; } = true;
+        public bool IsSupported => true;
 
         public void Set(string javaExecutablePath, bool preferHighPerformance)
         {

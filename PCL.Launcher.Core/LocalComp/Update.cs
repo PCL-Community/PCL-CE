@@ -512,7 +512,7 @@ public static partial class LocalComp
                 continue;
 
             if (newestVersion is not null
-                && McVersionComparer.CompareVersion(newestVersion, indexVersion) > -1)
+                && MinecraftVersionComparer.CompareVersion(newestVersion, indexVersion) > -1)
                 continue;
 
             var fileIdNode = indexEntry?["fileId"];

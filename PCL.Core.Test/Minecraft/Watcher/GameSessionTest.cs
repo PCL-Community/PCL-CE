@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Minecraft.Watcher;
 
 namespace PCL.Core.Test.Minecraft.Watcher;
@@ -265,6 +266,57 @@ public sealed class GameSessionTest
     }
 
     [TestMethod]
+    [DataRow("Someone is closing me!", 0, GameSessionState.Ended)]
+    [DataRow("Someone is closing me!", 1, GameSessionState.Crashed)]
+    [DataRow("Restarting Minecraft with command foo", 0, GameSessionState.Ended)]
+    [DataRow("Restarting Minecraft with command foo", 1, GameSessionState.Crashed)]
+    public async Task CloseMarkerWaitsForExit(string marker, int code, GameSessionState expected)
+    {
+        var process = new FakeGameProcess();
+        using var watcher = new GameSession(
+            process,
+            WatcherTestHelpers.CreateOptions(process, abortToken: TestContext.CancellationToken));
+        watcher.Start();
+        process.Emit(marker);
+        process.Emit("finishing");
+        await WatcherTestHelpers.WaitUntilAsync(() => watcher.RecentLog.Contains("finishing"));
+        Assert.AreEqual(GameSessionState.Loading, watcher.State);
+
+        process.Complete(code);
+        await WatcherTestHelpers.WaitUntilAsync(() => watcher.IsExitCompleted);
+        Assert.AreEqual(expected, watcher.State);
+    }
+
+    [TestMethod]
+    public async Task StartupCrashRetainsFinalOutputAndExitCode()
+    {
+        var process = new FakeGameProcess();
+        await using var session = new LaunchSession(
+            new LaunchRequest(
+                "/game",
+                "/instance",
+                "test"));
+        var watcher = session.Watcher = new GameSession(
+            process,
+            WatcherTestHelpers.CreateOptions(process, abortToken: TestContext.CancellationToken));
+        watcher.Start();
+        process.Emit("[main/ERROR]: Unable to launch");
+        await WatcherTestHelpers.WaitUntilAsync(() => watcher.State == GameSessionState.Crashed);
+        var wait = LaunchWatcherService.WaitAsync(session, watcher);
+        Assert.IsFalse(wait.IsCompleted);
+        const string cause = "Caused by: java.lang.OutOfMemoryError: Java heap space";
+        process.EmitError(cause);
+        process.Complete(17);
+
+        var error = await Assert.ThrowsAsync<LaunchException>(() => wait);
+        session.Fail(error);
+        var result = await session.Completion;
+        Assert.IsFalse(result.Success);
+        Assert.AreEqual(17, result.ExitCode);
+        Assert.Contains(cause, watcher.RecentLog);
+    }
+
+    [TestMethod]
     public async Task RecentLogKeepsLinesAfterTerminalState()
     {
         var process = new FakeGameProcess();
@@ -273,8 +325,8 @@ public sealed class GameSessionTest
             WatcherTestHelpers.CreateOptions(process));
 
         session.Start();
-        process.Emit("[12:00:00] [main/INFO]: Restarting Minecraft with command foo");
-        await WatcherTestHelpers.WaitUntilAsync(() => session.State == GameSessionState.Ended);
+        process.Emit("[12:00:00] [main/ERROR]: Unable to launch");
+        await WatcherTestHelpers.WaitUntilAsync(() => session.State == GameSessionState.Crashed);
 
         process.Emit("[12:00:00] [main/INFO]: after terminal");
         await WatcherTestHelpers.WaitUntilAsync(() =>

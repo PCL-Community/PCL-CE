@@ -4,6 +4,7 @@ using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Utils.Codecs;
 using PCL.Core.Utils.OS;
 using PCL.Core.Utils.Secret;
@@ -13,11 +14,11 @@ namespace PCL;
 internal sealed class CrashReportExporter
 {
     private const string ReportFolderName = "Report";
-    private static string LaunchScriptFileName => $"启动脚本{GameLaunch.LaunchScriptExtension}";
     private const string RawOutputFileName = "游戏崩溃前的输出.log";
     private const string LauncherLogFileName = "PCL CE 启动器日志.log";
     private const string EnvironmentFileName = "环境与启动信息.txt";
     private const string ModInfoFileName = "模组列表.txt";
+    private static string LaunchScriptFileName => $"启动脚本{LaunchPaths.ScriptExtension}";
 
     public static void Export(
         CrashAnalysisContext context,
@@ -44,7 +45,7 @@ internal sealed class CrashReportExporter
             foreach (var outputFile in _CollectOutputFiles(context, extraFiles))
                 _CopyFileToReport(reportFolder, outputFile);
 
-            _WriteEnvironmentInfo(reportFolder);
+            _WriteEnvironmentInfo(reportFolder, context.Launch);
             _WriteModInfo(reportFolder, context.Instance);
 
             ZipFile.CreateFromDirectory(reportFolder, targetZipPath);
@@ -113,7 +114,7 @@ internal sealed class CrashReportExporter
 
         switch (fileName)
         {
-            case var _ when fileName == Path.GetFileName(GameLaunch.LatestLaunchScriptPath):
+            case var _ when fileName == Path.GetFileName(LaunchPaths.LatestScriptPath):
                 return LaunchScriptFileName;
 
             case "RawOutput.log":
@@ -146,11 +147,11 @@ internal sealed class CrashReportExporter
     {
         var tokenMask = fileName == LaunchScriptFileName ? 'F' : '*';
 
-        fileContent = LogFilter.FilterAccessToken(fileContent, tokenMask);
-        return LogFilter.FilterUserName(fileContent, '*');
+        fileContent = LaunchLogFilter.FilterAccessToken(fileContent, tokenMask);
+        return LaunchLogFilter.FilterUserName(fileContent, '*');
     }
 
-    private static void _WriteEnvironmentInfo(string reportFolder)
+    private static void _WriteEnvironmentInfo(string reportFolder, CrashLaunchInfo? launch)
     {
         var launcherLog = CrashText.BeforeFirst(
             CrashText.AfterLast(
@@ -163,13 +164,13 @@ internal sealed class CrashReportExporter
         var envInfo = new StringBuilder();
 
         _AppendLauncherInfo(envInfo);
-        _AppendProfileInfo(envInfo, launcherLog);
-        _AppendInstanceInfo(envInfo, launcherLog, launchScript);
-        _AppendEnvironmentInfo(envInfo, launcherLog);
+        _AppendProfileInfo(envInfo, launcherLog, launch);
+        _AppendInstanceInfo(envInfo, launcherLog, launchScript, launch);
+        _AppendEnvironmentInfo(envInfo, launcherLog, launch);
 
         CrashFileIo.WriteText(
             Path.Combine(reportFolder, EnvironmentFileName),
-            envInfo.ToString(),
+            _SanitizeFileContent(envInfo.ToString(), EnvironmentFileName),
             Encoding.UTF8);
     }
 
@@ -183,28 +184,32 @@ internal sealed class CrashReportExporter
 
     private static void _AppendProfileInfo(
         StringBuilder builder,
-        string launcherLog)
+        string launcherLog,
+        CrashLaunchInfo? launch)
     {
         builder.AppendLine(Lang.Text("Crash.Report.Environment.ProfileSection"));
         builder.AppendLine(
             Lang.Text(
                 "Crash.Report.Environment.ProfileName",
-                _ExtractLauncherValue(launcherLog, "玩家用户名："),
-                _ExtractLauncherValue(launcherLog, "验证方式：")));
+                launch is null ? _ExtractLauncherValue(launcherLog, "玩家用户名：") : "***",
+                launch?.AuthenticationType ?? _ExtractLauncherValue(launcherLog, "验证方式：")));
         builder.AppendLine();
     }
 
     private static void _AppendInstanceInfo(
         StringBuilder builder,
         string launcherLog,
-        string launchScript)
+        string launchScript,
+        CrashLaunchInfo? launch)
     {
         builder.AppendLine(Lang.Text("Crash.Report.Environment.InstanceSection"));
+        if (launch?.ExitCode is { } code)
+            builder.AppendLine(Lang.Text("Watcher.ProcessExited", code));
 
         builder.AppendLine(
             Lang.Text(
                 "Crash.Report.Environment.SelectedJava",
-                _ExtractLauncherValue(launcherLog, "Java 信息：")));
+                launch?.Java ?? _ExtractLauncherValue(launcherLog, "Java 信息：")));
 
         builder.AppendLine(
             Lang.Text(
@@ -216,14 +221,15 @@ internal sealed class CrashReportExporter
         builder.AppendLine(
             Lang.Text(
                 "Crash.Report.Environment.MinecraftFolder",
-                _ExtractLauncherValue(launcherLog, "MC 文件夹：")));
+                launch?.GameDirectory ?? _ExtractLauncherValue(launcherLog, "MC 文件夹：")));
 
         builder.AppendLine();
     }
 
     private static void _AppendEnvironmentInfo(
         StringBuilder builder,
-        string launcherLog)
+        string launcherLog,
+        CrashLaunchInfo? launch)
     {
         builder.AppendLine(Lang.Text("Crash.Report.Environment.EnvironmentSection"));
 
@@ -242,7 +248,7 @@ internal sealed class CrashReportExporter
         builder.AppendLine(
             Lang.Text(
                 "Crash.Report.Environment.MemoryAllocation",
-                _ExtractLauncherValue(launcherLog, "分配的内存："),
+                launch?.MaxHeapArgument ?? _ExtractLauncherValue(launcherLog, "分配的内存："),
                 Lang.Number(HardwareInfo.SystemMemorySize / 1024d, "N2"),
                 Lang.Number(HardwareInfo.SystemMemorySize, "N0")));
 
@@ -288,7 +294,7 @@ internal sealed class CrashReportExporter
             : "";
     }
 
-    private static void _WriteModInfo(string reportFolder, McInstance? instance)
+    private static void _WriteModInfo(string reportFolder, MinecraftInstance? instance)
     {
         if (instance is null)
             return;
@@ -298,12 +304,12 @@ internal sealed class CrashReportExporter
             var modsFolderName = LocalComp.GetPathNameByCompType(Comp.CompType.Mod);
             var modsFolder = instance.Info.HasLabyMod
                 ? Path.Combine(
-                    instance.PathIndie,
+                    instance.WorkingDirectory,
                     "labymod-neo",
                     "fabric",
                     instance.Info.VanillaName,
                     modsFolderName)
-                : Path.Combine(instance.PathIndie, modsFolderName);
+                : Path.Combine(instance.WorkingDirectory, modsFolderName);
 
             if (!Directory.Exists(modsFolder))
                 return;
@@ -320,21 +326,23 @@ internal sealed class CrashReportExporter
             }
 
             var activeMods = new List<LocalComp.LocalCompFile>();
-            foreach (var folder in scanFolders)
-            foreach (var file in Directory.GetFiles(folder))
+            foreach (
+                var mod in
+                from folder in scanFolders
+                from file in Directory.GetFiles(folder)
+                where LocalComp.LocalCompFile.IsModFile(file)
+                select new LocalComp.LocalCompFile(file))
             {
-                if (!LocalComp.LocalCompFile.IsModFile(file))
-                    continue;
-
-                var mod = new LocalComp.LocalCompFile(file);
                 mod.Load();
                 if (mod.State == LocalComp.LocalCompFile.LocalFileStatus.Fine)
                     activeMods.Add(mod);
             }
 
-            activeMods = activeMods
-                .OrderBy(m => m.Name ?? m.FileName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            activeMods =
+            [
+                .. activeMods
+                    .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            ];
 
             var sb = new StringBuilder();
             sb.AppendLine(Lang.Text("Crash.Report.ModList.Section"));

@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using PCL.Core.App;
 using PCL.Core.App.IoC;
 using PCL.Core.Minecraft.Java;
 using PCL.Core.Minecraft.Java.Scanner;
@@ -34,7 +35,12 @@ public sealed partial class JavaService
 
     private static IJavaScanner[] _CreateScanners()
     {
-        return ApplicationRuntime.Current.Platform.Java.CreateScanners();
+        var platform = ApplicationRuntime.Current.Platform.Java;
+        return
+        [
+            new ManagedRuntimeScanner(Paths.JavaRuntime, platform.JavaExecutableName),
+            .. platform.CreateScanners()
+        ];
     }
 
     [LifecycleStop]

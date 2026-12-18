@@ -5,23 +5,15 @@ public sealed class CrashAnalysisBridge : ICrashAnalysisService
 {
     public void Analyze(
         int pid,
-        McInstance version,
-        string pathIndie,
+        MinecraftInstance version,
+        CrashLaunchInfo launch,
         IReadOnlyList<string> logs,
         IReadOnlyList<string> outputPaths)
     {
-        try
-        {
-            Thread.Sleep(2000);
-            var runner = new CrashRunner(pid);
-            runner.Collect(pathIndie, [.. logs]);
-            runner.Prepare();
-            runner.Analyze(version);
-            _ = runner.OutputAsync(false, [.. outputPaths]);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "[Watcher] 崩溃分析失败");
-        }
+        var runner = new CrashRunner(pid);
+        runner.Collect(version.WorkingDirectory, [.. logs], launch);
+        runner.Prepare();
+        runner.Analyze(version);
+        _ = runner.OutputAsync(false, [.. outputPaths]);
     }
 }

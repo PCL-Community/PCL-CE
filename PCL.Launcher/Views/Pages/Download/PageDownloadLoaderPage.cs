@@ -555,7 +555,7 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
         var mcVersions = GameDownload.DlForgeListLoader.output.Value
             .OrderByDescending(
                 version => version,
-                Comparer<string>.Create(McVersionComparer.CompareVersion));
+                Comparer<string>.Create(MinecraftVersionComparer.CompareVersion));
         foreach (var mcVersion in mcVersions)
         {
             var card = new MyCard
@@ -1029,7 +1029,7 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
             var sorted = entries
                 .OrderByDescending(
                     entry => entry.DisplayName,
-                    Comparer<string?>.Create(McVersionComparer.CompareVersion))
+                    Comparer<string?>.Create(MinecraftVersionComparer.CompareVersion))
                 .ToList();
             var stack = new StackPanel
             {
@@ -1168,7 +1168,7 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
             var sorted = entries
                 .OrderByDescending(
                     entry => entry.Inherit,
-                    Comparer<string?>.Create(McVersionComparer.CompareVersion))
+                    Comparer<string?>.Create(MinecraftVersionComparer.CompareVersion))
                 .ToList();
             var stack = new StackPanel
             {
