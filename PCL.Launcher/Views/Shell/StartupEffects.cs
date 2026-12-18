@@ -28,6 +28,7 @@ public sealed class StartupEffects(
     ExtraButtonsPanel extraButtons)
 {
     private const string WindowAnimationKey = "Startup Window Show";
+    private const int WindowWarmUpTimeoutMilliseconds = 1000;
     private bool _hasRun;
     private Action? _finishWindowAnimation;
 
@@ -179,20 +180,28 @@ public sealed class StartupEffects(
 
     private static async Task WarmUpWindowAsync(Control root)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        for (var frame = 0; frame < 2; frame++)
+        using var timeout = new CancellationTokenSource(WindowWarmUpTimeoutMilliseconds);
+        try
         {
-            var batch = await Dispatcher.UIThread.InvokeAsync(
-                () =>
-                {
-                    root.InvalidateVisual();
-                    return ElementComposition.GetElementVisual(root)?.Compositor.RequestCompositionBatchCommitAsync();
-                },
-                DispatcherPriority.Loaded,
-                timeout.Token);
-            if (batch is null) return;
-            await Dispatcher.UIThread.AwaitWithPriority(
-                batch.Rendered.WaitAsync(timeout.Token), DispatcherPriority.Loaded);
+            for (var frame = 0; frame < 2; frame++)
+            {
+                var batch = await Dispatcher.UIThread.InvokeAsync(
+                    () =>
+                    {
+                        root.InvalidateVisual();
+                        return ElementComposition.GetElementVisual(root)?.Compositor.RequestCompositionBatchCommitAsync();
+                    },
+                    DispatcherPriority.Loaded,
+                    timeout.Token);
+                if (batch is null) return;
+                await Dispatcher.UIThread.AwaitWithPriority(
+                    batch.Rendered.WaitAsync(timeout.Token), DispatcherPriority.Loaded);
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            // 预热仅用于降低后续动画的首次绘制开销，超时不应被当作渲染或动画失败。
+            LogWrapper.Debug("UI", "窗口进场动画预热超时，跳过剩余预热并继续播放动画");
         }
     }
 
