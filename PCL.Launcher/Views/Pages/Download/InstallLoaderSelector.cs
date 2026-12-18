@@ -795,6 +795,8 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     private string? GetLabyModError()
     {
+        return Lang.Text("Download.Install.State.NoVersion");
+        
         if (Selection.OptiFine is not null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
         if (Selection.LiteLoader is not null)

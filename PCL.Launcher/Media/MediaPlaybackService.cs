@@ -554,7 +554,7 @@ public sealed class MediaPlaybackService : IMediaService, IDisposable
         if (!forceReload && _all is not null) return;
         _all = EnumerateMusicFiles();
         _waiting = BuildWaitingList(_all, null);
-    }
+    } 
 
     private List<string> ReloadListLocked(bool forceReload, string? preventFirst = null)
     {
