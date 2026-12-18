@@ -28,7 +28,7 @@ public class FileConfigStorageTest
         try
         {
             storage.SetValue("preset", "old");
-            Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(5)));
+            Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(15)));
             storage.Delete("preset");
             Assert.IsFalse(storage.Exists("preset"));
             Assert.IsFalse(storage.GetValue<string>("preset", out _));

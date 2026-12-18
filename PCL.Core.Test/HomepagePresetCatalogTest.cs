@@ -84,9 +84,18 @@ public class HomepagePresetCatalogTest
     }
 
     [TestMethod]
-    public void UnknownSelectionsDoNotAliasExistingPresets()
+    [DataRow(-1, "unknown:-1")]
+    [DataRow(99, "unknown:99")]
+    public void UnknownLegacySelectionsPreserveOriginalIndex(int index, string expectedId)
     {
-        Assert.IsNull(Load(Tips).Find(HomepagePresetMigration.FromLegacy(99)));
+        var id = HomepagePresetMigration.FromLegacy(index);
+        Assert.AreEqual(expectedId, id);
+        Assert.IsNull(HomepagePresetMigration.ToLegacy(id));
+    }
+
+    [TestMethod]
+    public void NewPresetsHaveNoLegacyIndex()
+    {
         Assert.IsNull(HomepagePresetMigration.ToLegacy("future-preset"));
     }
 }
