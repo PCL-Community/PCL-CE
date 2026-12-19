@@ -99,7 +99,6 @@
                Foreground="{DynamicResource ColorBrushGray4}"
                IsHitTestVisible="False"
                ClipToBounds="True"
-               LineHeight="16"
                MaxLines="2"
                TextTrimming="CharacterEllipsis"
                TextWrapping="Wrap" />

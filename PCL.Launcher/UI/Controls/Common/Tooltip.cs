@@ -218,10 +218,22 @@ public sealed class Tooltip
 
         _flyout.PlacementTarget = target;
         _flyout.HorizontalOffset = ToolTip.GetHorizontalOffset(target);
-        _flyout.VerticalOffset = ToolTip.GetVerticalOffset(target);
-        _flyout.Placement = _GetPlacement(target);
-        if (GetFollowCursor(target))
+        var placement = ToolTip.GetPlacement(target);
+        _flyout.VerticalOffset = placement == PlacementMode.Pointer
+            || target.IsSet(ToolTip.VerticalOffsetProperty)
+                ? ToolTip.GetVerticalOffset(target)
+                : 0d;
+        if (_FollowsPointer(target))
+        {
             _ApplyFollowPlacement(_CursorFor(target));
+            _flyout.Opened += _OnFlyoutOpened;
+        }
+        else
+        {
+            _flyout.PlacementRect = null;
+            _flyout.Placement =
+                placement == PlacementMode.Pointer ? PlacementMode.Bottom : placement;
+        }
 
         target.PointerExited += _OnTargetPointerExited;
         target.DetachedFromVisualTree += _OnTargetDetached;
@@ -242,9 +254,6 @@ public sealed class Tooltip
             _Hush();
             return false;
         }
-
-        if (GetFollowCursor(target))
-            _flyout.Opened += _OnFlyoutOpened;
 
         AnimationService.Run(
             new List<IAnimation>
@@ -277,33 +286,18 @@ public sealed class Tooltip
         ((ISetLogicalParent)_flyout).SetParent(null);
     }
 
-    private static PlacementMode _GetPlacement(Control target)
+    private static bool _FollowsPointer(Control target)
     {
-        var placement = ToolTip.GetPlacement(target);
-
-        if (GetFollowCursor(target) && placement == PlacementMode.Pointer)
-            return PlacementMode.AnchorAndGravity;
-
-        return placement == PlacementMode.Pointer ? PlacementMode.Bottom : placement;
+        return GetFollowCursor(target) && ToolTip.GetPlacement(target) == PlacementMode.Pointer;
     }
 
     private static void _ApplyFollowPlacement(Point point)
     {
         if (_flyout is null) return;
 
-        var placement = _target is null ? PlacementMode.Pointer : ToolTip.GetPlacement(_target);
-        var gravity = placement switch
-        {
-            PlacementMode.Left => PopupGravity.Left,
-            PlacementMode.Right => PopupGravity.Right,
-            PlacementMode.Top => PopupGravity.Top,
-            PlacementMode.Bottom => PopupGravity.Bottom,
-            _ => PopupGravity.BottomRight
-        };
-
         _flyout.Placement = PlacementMode.AnchorAndGravity;
         _flyout.PlacementAnchor = PopupAnchor.TopLeft;
-        _flyout.PlacementGravity = gravity;
+        _flyout.PlacementGravity = PopupGravity.BottomRight;
         _flyout.PlacementRect = new Rect(
             point.X,
             point.Y,
@@ -415,7 +409,7 @@ public sealed class Tooltip
         if (sender.TranslatePoint(_cursorPoint, target) is not { } point) return;
         if (!new Rect(target.Bounds.Size).Contains(point))
             _WindDown();
-        else if (GetFollowCursor(target))
+        else if (_FollowsPointer(target))
             _ApplyFollowPlacement(point);
     }
 
@@ -424,7 +418,8 @@ public sealed class Tooltip
         if (_flyout is not null)
             _flyout.Opened -= _OnFlyoutOpened;
 
-        if (_target is not { } opened || !GetFollowCursor(opened)) return;
+        if (_target is not { } opened || !_FollowsPointer(opened))
+            return;
 
         Dispatcher.UIThread.Post(
             () =>

@@ -41,8 +41,14 @@
                                        Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch">
                             <ui:MyComboBoxItem Content="{loc:Loc Instance.Setup.Options.InstanceIsolation.Enabled}"
+                                               ToolTip.ShowDelay="0"
+                                               ToolTip.BetweenShowDelay="0"
+                                               ToolTip.HorizontalOffset="100"
                                                ToolTip.Tip="{loc:Loc Instance.Setup.Options.InstanceIsolation.Enabled.ToolTip}" />
                             <ui:MyComboBoxItem Content="{loc:Loc Common.Action.Close}"
+                                               ToolTip.ShowDelay="0"
+                                               ToolTip.BetweenShowDelay="0"
+                                               ToolTip.HorizontalOffset="100"
                                                ToolTip.Tip="{loc:Loc Instance.Setup.Options.InstanceIsolation.Disabled.ToolTip}" />
                         </ui:MyComboBox>
 

@@ -183,8 +183,16 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     public void SetCurrentFolder(string path)
     {
+        if (!string.IsNullOrEmpty(path) && !string.IsNullOrEmpty(RootFolderPath))
+        {
+            var relative = Path.GetRelativePath(RootFolderPath, path);
+            if (relative is "." or ".."
+                || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || Path.IsPathRooted(relative))
+                path = string.Empty;
+        }
         CurrentFolderPath = path;
-        ShowManageBack = !string.IsNullOrEmpty(path);
+        ShowManageBack = IsFolderView;
     }
 
     /// <summary>开始新一轮加载前收起旧列表与空状态，避免旧内容在加载期间闪现。</summary>
@@ -1461,7 +1469,9 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(SelectedText));
-        var selectedEntries = Entries.Where(entry => _selection.Contains(entry.RawPath)).ToList();
+        var selectedEntries = Entries
+            .Where(entry => !entry.IsFolder && _selection.Contains(entry.RawPath))
+            .ToList();
         CanUpdateSelected = selectedEntries.Any(entry => entry.CanUpdate);
         CanEnableSelected = selectedEntries.Any(entry =>
             entry.State == LocalComp.LocalCompFile.LocalFileStatus.Disabled);

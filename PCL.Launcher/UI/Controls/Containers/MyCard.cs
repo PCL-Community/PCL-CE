@@ -176,7 +176,7 @@ public class MyCard : Grid
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(15d, 0d, 0d, 2d),
+                Margin = new Thickness(15d, 0d, 0d, 0d),
                 FontWeight = FontWeight.Bold,
                 FontSize = 13d,
                 IsHitTestVisible = false,

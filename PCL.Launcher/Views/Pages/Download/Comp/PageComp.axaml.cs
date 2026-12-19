@@ -252,7 +252,7 @@ public partial class PageComp : UserControl
                     return compItem;
                 })
                 {
-                    Height = 66d
+                    Height = MyCompItem.RowHeight
                 };
                 PanProjects.Children.Add(item);
             }

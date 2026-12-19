@@ -197,6 +197,12 @@ public partial class MyRadioBox : UserControl, IMyRadio
         if (Parent is not Panel panel)
             return;
 
+        if (panel is RadioGroupPanel group)
+        {
+            if (Checked) group.SelectItem(this);
+            return;
+        }
+
         var radioBoxList = new List<MyRadioBox>();
         var checkedCount = 0;
 

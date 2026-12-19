@@ -16,26 +16,11 @@ public sealed class MyMsgText : MyMsgDialogBase
             Text = dialog.TextContent,
             TextWrapping = TextWrapping.Wrap,
             FontSize = DialogTheme.BodyFontSize,
+            LineHeight = DialogTheme.BodyLineHeight,
             Padding = new Thickness(1d),
             VerticalAlignment = VerticalAlignment.Top
         };
         DialogTheme.BindBrush(caption, TextBlock.ForegroundProperty, "ColorBrush1");
         SetBody(caption);
-        caption.Loaded += (_, _) =>
-        {
-            if (caption.TextLayout.TextLines.Count > 1)
-            {
-                caption.LineHeight = DialogTheme.BodyLineHeight;
-                return;
-            }
-
-            LabTitle.Margin = new Thickness(7d, -5d, 70d, 5d);
-            caption.Padding = new Thickness(3d, 0d, 4d, 0d);
-            SetBodyPadding(
-                new Thickness(7d, 0d, 18d, 0d),
-                new Thickness(0d, -2d, 0d, 16d));
-            for (var number = 1; number <= DialogButtons.Capacity; number++)
-                Button(number).Height = 31d;
-        };
     }
 }

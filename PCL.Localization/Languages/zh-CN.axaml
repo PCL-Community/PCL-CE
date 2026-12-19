@@ -476,9 +476,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">正在查找适合的游戏实例……</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">输入实例名称</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">安装世界</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">实例筛选：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">版本：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">我知道了</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">模组加载器筛选：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">加载器：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MC 百科</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">整合包下载</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">当前 MC 文件夹中没有找到适合此资源文件的实例！</sys:String>

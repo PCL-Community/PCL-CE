@@ -33,6 +33,19 @@ internal static class LocalCompPageSupport
             item.SetChecked(isSelected(item.Entry), true);
     }
 
+    public static void SyncFilter(Panel panel, int index)
+    {
+        foreach (var button in panel.Children.OfType<MyRadioButton>())
+            if (button.Tag is string tag
+                && int.TryParse(tag, out var value)
+                && value == index)
+            {
+                if (!button.Checked)
+                    button.SetChecked(true, false, false);
+                return;
+            }
+    }
+
     public static void ShowSortMenu(
         Control anchor,
         IReadOnlyList<string> names,

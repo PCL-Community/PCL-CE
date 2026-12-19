@@ -443,9 +443,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">正在查詢適合的遊戲實例……</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">輸入實例名稱</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">安裝世界</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">實例篩選：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">版本：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">我知道了</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">模組載入器篩選：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">載入器：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MC 百科</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">模組包下載</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">目前 Minecraft 資料夾中沒有找到適合此資源檔案的實例！</sys:String>

@@ -9,6 +9,8 @@ namespace PCL.Views.Pages.Download;
 
 public sealed partial class MyCompItem : Grid
 {
+    public const double RowHeight = 64d;
+
     private readonly int _uuid = LauncherCommon.GetUuid();
     private bool _isMouseDown;
     private string? _stateLast;

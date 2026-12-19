@@ -9,7 +9,6 @@ using Avalonia.Threading;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
-using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Background;
 using PCL.Navigation;
 using PCL.UI;
@@ -188,6 +187,7 @@ public partial class MainWindow : Window
     private void UpdateLauncherDpi()
     {
         LauncherCommon.Dpi = (int)Math.Round(RenderScaling * 96d);
+        Resources["ListItemBorderThickness"] = new Thickness(1d / RenderScaling);
     }
 
     // macOS 改用系统标题栏，把圆角，阴影等交给系统处理，PCL因为窗口本身不支持最大化，因此绿灯保持禁用

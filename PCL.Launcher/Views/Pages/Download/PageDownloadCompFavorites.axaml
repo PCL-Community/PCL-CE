@@ -97,17 +97,14 @@
                            VerticalAlignment="Center"
                            Margin="40"
                            IsVisible="{Binding ShowNoContent}">
-                    <Grid Margin="20,14,20,17"
+                    <Grid Margin="20,17"
                           RowDefinitions="Auto,Auto,Auto,Auto"
                           ColumnDefinitions="*,Auto,Auto,*">
                         <TextBlock Grid.Row="0"
                                    Grid.ColumnSpan="4"
-                                   Margin="0,0,0,6"
-                                   HorizontalAlignment="Center"
                                    Text="{loc:Loc Download.Comp.Favorites.Empty.Title}"
-                                   FontSize="19"
-                                   UseLayoutRounding="True"
-                                   Foreground="{DynamicResource ColorBrush3}" />
+                                   Classes="EmptyStateTitle"
+                                   UseLayoutRounding="True" />
                         <Rectangle Grid.Row="1"
                                    Grid.ColumnSpan="4"
                                    HorizontalAlignment="Stretch"
@@ -115,9 +112,9 @@
                                    Fill="{DynamicResource ColorBrush3}" />
                         <TextBlock Grid.Row="2"
                                    Grid.ColumnSpan="4"
-                                   Margin="10,13,10,3"
+                                   Margin="10,15,10,5"
                                    Text="{loc:Loc Download.Comp.Favorites.Empty.Description}"
-                                   TextWrapping="Wrap" />
+                                   Classes="EmptyStateDescription" />
                     </Grid>
                 </ui:MyCard>
             </Grid>

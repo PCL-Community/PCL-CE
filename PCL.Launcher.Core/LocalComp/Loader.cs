@@ -139,26 +139,33 @@ public static partial class LocalComp
         }
     }
 
+    internal static IEnumerable<LocalCompFile> EnumerateDatapacks(string path)
+    {
+        return Directory
+            .EnumerateFiles(path, "*", SearchOption.TopDirectoryOnly)
+            .Where(file => LocalCompFile.IsCompFile(file, CompType.DataPack))
+            .Select(file => new LocalCompFile(file));
+    }
+
     private static void EnumerateRegularResourceFiles(
         CompLocalLoaderData data,
         List<LocalCompFile> modList)
     {
         try
         {
-            var directoryDepth = data.compType == CompType.DataPack
-                ? SearchOption.TopDirectoryOnly
-                : SearchOption.AllDirectories;
+            if (data.compType == CompType.DataPack)
+            {
+                modList.AddRange(EnumerateDatapacks(data.compPath));
+                return;
+            }
+
             modList.AddRange(
                 new DirectoryInfo(data.compPath)
-                    .EnumerateDirectories("*", directoryDepth)
+                    .EnumerateDirectories("*", SearchOption.AllDirectories)
                     .Select(directory =>
                         new LocalCompFile(Path.Combine(directory.FullName, "__FOLDER__"))));
 
-            var files = data.compType == CompType.DataPack
-                ? new DirectoryInfo(data.compPath).EnumerateFiles(
-                    "*",
-                    SearchOption.TopDirectoryOnly)
-                : Files.EnumerateFiles(data.compPath);
+            var files = Files.EnumerateFiles(data.compPath);
             foreach (var file in files)
                 try
                 {

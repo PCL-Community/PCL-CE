@@ -506,7 +506,7 @@ public partial class MyRadioButton : UserControl
         LogoHostElement.Height = 16d;
         LogoHostElement.Margin = HasAnyIcon ? new Thickness(12d, 0d, 0d, 0d) : default;
         var textMargin = LabTextMargin;
-        LabTextElement.Margin = HasAnyIcon
+        LabTextElement.Margin = HasAnyIcon || IsSet(LabTextMarginProperty)
             ? textMargin
             : new Thickness(
                 Math.Max(textMargin.Left, textMargin.Right),

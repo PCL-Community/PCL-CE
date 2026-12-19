@@ -95,7 +95,7 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
                 PageSelected?.Invoke(sub);
             },
             onRefresh: OnRefreshClicked,
-            categoryMargin: new Thickness(13d, 7d, 5d, 3d));
+            categoryMargin: new Thickness(13d, 10d, 5d, 4d));
         _items.Clear();
         _items.AddRange(result.Items);
 

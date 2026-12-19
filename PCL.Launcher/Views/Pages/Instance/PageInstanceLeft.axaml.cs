@@ -145,7 +145,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
     {
         var title = new TextBlock
         {
-            Margin = new Thickness(13d, 3d, 5d, 3d)
+            Margin = new Thickness(13d, 6d, 5d, 4d)
         };
         title.Classes.Add("SectionTitle");
         if (!string.IsNullOrEmpty(titleKey))

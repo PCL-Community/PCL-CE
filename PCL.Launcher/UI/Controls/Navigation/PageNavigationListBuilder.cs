@@ -93,7 +93,7 @@ public static class PageNavigationListBuilder
             {
                 var title = new TextBlock
                 {
-                    Margin = categoryMargin ?? new Thickness(13d, 2d, 5d, 2d)
+                    Margin = categoryMargin ?? new Thickness(13d, 5d, 5d, 3d)
                 };
                 title.SetLocalizedValue(TextBlock.TextProperty, group.TitleKey);
                 title.Classes.Add("SectionTitle");

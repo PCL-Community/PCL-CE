@@ -54,7 +54,8 @@ public class MyHint : Border
             Name = "LabText",
             IsHitTestVisible = false,
             LineHeight = 16d,
-            Padding = new Thickness(12d, 6d, 12d, 12d),
+            Padding = new Thickness(12d, 9d),
+            Margin = new Thickness(0d, 0d, 0d, -1d),
             VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap
         };
