@@ -210,6 +210,9 @@ public abstract class MyMsgDialogBase : UserControl
 
         if (!_CanAnimateDialog())
         {
+            Opacity = 0d;
+            _translate.Y = ExitOffsetY;
+            _rotate.Angle = ExitAngle;
             completed?.Invoke();
             return;
         }
@@ -237,7 +240,7 @@ public abstract class MyMsgDialogBase : UserControl
 
     private bool _CanAnimateDialog()
     {
-        return AnimationService.Speed > 0d
+        return AnimationService.IsEnabled
             && IsLoaded
             && TopLevel.GetTopLevel(this) is not null
             && !AnimationService.IsSuspended;

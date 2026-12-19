@@ -26,6 +26,7 @@ public static class PageRouter
     private static Control? _leftPage;
     private static Control? _mountedLeft;
     private static Control? _mountedRight;
+    private static Control? _hiddenLeft;
     private static int _transitionGeneration;
     private static readonly PageNavigationStateMachine NavigationState = new();
     private static bool _isNavigating;
@@ -72,6 +73,7 @@ public static class PageRouter
         _rightHost.Content = page;
         _mountedLeft = null;
         _mountedRight = page;
+        _hiddenLeft = null;
     }
 
     public static void Navigate(MainTab tab)
@@ -216,7 +218,10 @@ public static class PageRouter
 
         if (oldLeft is IPageView oldLeftView) oldLeftView.OnNavigatedFrom();
         if (animateLeft && oldLeft is IPageLeftContainer oldLeftPage)
+        {
+            _hiddenLeft = oldLeft;
             oldLeftPage.TriggerHideAnimation();
+        }
         if (oldRight is IPageView oldRightView) oldRightView.OnNavigatedFrom();
         if (oldRight is IPageRightContainer oldRightPage) oldRightPage.PageOnExit();
 
@@ -265,7 +270,10 @@ public static class PageRouter
         if (_leftHost is not null)
         {
             if (animateLeft && left is IPageLeftContainer)
+            {
                 left.Opacity = 0d;
+                _hiddenLeft = left;
+            }
             _leftHost.Content = left;
             _leftHost.IsVisible = left is not null;
             _leftHost.Width = double.NaN;
@@ -287,8 +295,10 @@ public static class PageRouter
         try
         {
             right.Opacity = 1d;
-            if (animateLeft && left is IPageLeftContainer newLeftPage)
+            if ((animateLeft || ReferenceEquals(_hiddenLeft, left))
+                && left is IPageLeftContainer newLeftPage)
             {
+                _hiddenLeft = null;
                 left.Opacity = 1d;
                 newLeftPage.TriggerShowAnimation();
             }

@@ -48,7 +48,7 @@ public sealed class AnimationService : GeneralService
         set => _speedOverride = value;
     }
 
-    public static bool IsEnabled => Speed > 0d;
+    public static bool IsEnabled => !IsInstant;
 
     public static bool IsInstant => Speed is <= 0d or >= 200d;
 

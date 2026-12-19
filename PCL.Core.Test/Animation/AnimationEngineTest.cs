@@ -420,6 +420,97 @@ public sealed class AnimationEngineTest
         Assert.AreEqual(12d, finishedOwner.Value, 1e-6d);
     }
 
+    [TestMethod]
+    public void SpeedScalesDurationAndClockSamplingInversely()
+    {
+        var fastOwner = new NumberOwner { Value = 0d };
+        var fastTarget = CreateTarget(fastOwner);
+        var fast = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromMilliseconds(400),
+            Easing = new LinearEasing()
+        };
+
+        AnimationService.Speed = 2d;
+        fast.PrepareForTest(fastTarget);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(200), AnimationService.ScaleDuration(fast.Duration));
+        Assert.AreEqual((int)Math.Round(0.2d * AnimationService.Fps), fast.TotalFrames);
+
+        // At 2.0x speed, a 400ms animation finishes in 200ms (250ms elapsed > 200ms).
+        fast.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency / 4);
+        fast.ComputeNextFrame(fastTarget)!.GetAction()();
+        Assert.IsTrue(fast.IsClockFinished);
+        Assert.AreEqual(10d, fastOwner.Value, 1e-6d);
+
+        var slowOwner = new NumberOwner { Value = 0d };
+        var slowTarget = CreateTarget(slowOwner);
+        var slow = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromSeconds(10),
+            Easing = new LinearEasing()
+        };
+
+        AnimationService.Speed = 0.5d;
+        slow.PrepareForTest(slowTarget);
+        Assert.AreEqual(TimeSpan.FromSeconds(20), AnimationService.ScaleDuration(slow.Duration));
+        Assert.AreEqual((int)Math.Round(20d * AnimationService.Fps), slow.TotalFrames);
+
+        // At 0.5x speed, a 10s animation takes 20s (5s elapsed -> ~25% progress, plenty of CI headroom).
+        slow.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 5);
+        slow.ComputeNextFrame(slowTarget)!.GetAction()();
+        Assert.IsFalse(slow.IsClockFinished);
+        Assert.IsGreaterThan(0d, slowOwner.Value);
+        Assert.IsLessThan(10d, slowOwner.Value);
+    }
+
+    [TestMethod]
+    public void InstantSpeedDisablesIsEnabled()
+    {
+        AnimationService.Speed = 0d;
+        Assert.IsFalse(AnimationService.IsEnabled);
+        Assert.IsTrue(AnimationService.IsInstant);
+
+        AnimationService.Speed = 200d;
+        Assert.IsFalse(AnimationService.IsEnabled);
+        Assert.IsTrue(AnimationService.IsInstant);
+
+        AnimationService.Speed = 1d;
+        Assert.IsTrue(AnimationService.IsEnabled);
+        Assert.IsFalse(AnimationService.IsInstant);
+    }
+
+    [TestMethod]
+    public void ChangingSpeedMidAnimationKeepsStartedSpan()
+    {
+        var owner = new NumberOwner { Value = 0d };
+        var target = CreateTarget(owner);
+        var animation = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromSeconds(10),
+            Easing = new LinearEasing()
+        };
+
+        AnimationService.Speed = 1d;
+        animation.PrepareForTest(target);
+
+        // Switch speed mid-flight; started 10s span must remain stable at 2s elapsed (~20% progress).
+        AnimationService.Speed = 3d;
+        animation.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 2);
+        animation.ComputeNextFrame(target)!.GetAction()();
+        Assert.IsFalse(animation.IsClockFinished);
+        Assert.IsGreaterThan(0d, owner.Value);
+        Assert.IsLessThan(10d, owner.Value);
+    }
+
     private sealed class SynchronousUiAccessProvider : IUiAccessProvider
     {
         public bool CheckAccess() => true;
