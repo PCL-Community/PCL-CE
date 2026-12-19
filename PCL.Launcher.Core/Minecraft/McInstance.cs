@@ -811,7 +811,11 @@ public class McInstance
                     {
                         state = McInstanceState.LabyMod;
                         Info.HasLabyMod = true;
-                        Info.LabyMod = JsonObject["labymod_data"]?["version"]?.ToString();
+                        
+                        string version = JsonObject["labymod_data"]?["version"]?.ToString()!;
+                        string channelType = JsonObject["labymod_data"]?["channelType"]!.ToString()!;
+                        
+                        Info.LabyMod = $"{version} {channelType[..1].ToUpper() + channelType[1..]}";
                     }
                     else if (realJson.Contains("net.legacyfabric:intermediary"))
                     {
@@ -1081,6 +1085,7 @@ public class McInstance
             case McInstanceState.Fabric:
             case McInstanceState.OptiFine:
             case McInstanceState.LiteLoader:
+            case McInstanceState.LabyMod:
             {
                 var vanillaName = Info.VanillaName ?? string.Empty;
                 if (vanillaName.ContainsF("pre", true))

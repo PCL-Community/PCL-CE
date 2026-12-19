@@ -576,7 +576,7 @@ internal sealed class InstallLoaderSelector : IDisposable
             InstallLoaderKind.LabyMod => Selection.LabyModVersion is { } labyMod
                 ? $"{labyMod} {(Selection.LabyModChannel == "snapshot"
                     ? Lang.Text("Download.Version.Type.Snapshot")
-                    : Lang.Text("Download.Version.Type.Stable"))}"
+                    : Lang.Text("Download.Version.Type.Production"))}"
                 : null,
             InstallLoaderKind.OptiFine => Selection.OptiFine is { } optiFine
                 ? InstallLoaderSelection.DisplayOptiFineVersion(optiFine)
@@ -795,18 +795,16 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     private string? GetLabyModError()
     {
-        return Lang.Text("Download.Install.State.NoVersion");
-        
-        // if (Selection.OptiFine is not null)
-        //     return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
-        // if (Selection.LiteLoader is not null)
-        //     return Lang.Text("Download.Install.Compat.IncompatibleWithLiteLoader");
-        // var loaderError = GetListError(InstallLoaderKind.LabyMod);
-        // if (loaderError is not null)
-        //     return loaderError;
-        // return GetLabyModChoices().Count > 0
-        //     ? null
-        //     : Lang.Text("Download.Install.State.NoVersion");
+        if (Selection.OptiFine is not null)
+            return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
+        if (Selection.LiteLoader is not null)
+            return Lang.Text("Download.Install.Compat.IncompatibleWithLiteLoader");
+        var loaderError = GetListError(InstallLoaderKind.LabyMod);
+        if (loaderError is not null)
+            return loaderError;
+        return GetLabyModChoices().Count > 0
+            ? null
+            : Lang.Text("Download.Install.State.NoVersion");
     }
 
     private string? GetOptiFineError()
