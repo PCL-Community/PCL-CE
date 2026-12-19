@@ -250,6 +250,35 @@ public sealed class AnimationEngineTest
     }
 
     [TestMethod]
+    public void CubicBezierEasingPreservesEndpoints()
+    {
+        var ease = new CubicBezierEasing(0.25d, 0.70d, 0.30d, 1d);
+
+        Assert.AreEqual(0d, ease.Ease(0d), 0d);
+        Assert.AreEqual(1d, ease.Ease(1d), 0d);
+        Assert.AreEqual(0d, ease.Ease(-0.1d), 0d);
+        Assert.AreEqual(1d, ease.Ease(1.1d), 0d);
+        // 线性曲线与恒等映射一致。
+        var linear = new CubicBezierEasing(0.25d, 0.25d, 0.75d, 0.75d);
+        foreach (var progress in new[] { 0d, 0.1d, 0.25d, 0.5d, 0.75d, 0.9d, 1d })
+            Assert.AreEqual(progress, linear.Ease(progress), 1e-6d);
+        // 控制点可以越过终值：先冲高再回落。
+        var overshoot = new CubicBezierEasing(0.2d, 1.6d, 0.4d, 0.9d);
+        Assert.AreEqual(0d, overshoot.Ease(0d), 0d);
+        Assert.AreEqual(1d, overshoot.Ease(1d), 0d);
+        Assert.IsTrue(overshoot.Ease(0.3d) > 1d);
+    }
+
+    [TestMethod]
+    public void CubicBezierEasingRejectsOutOfRangeControlPoints()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new CubicBezierEasing(-0.01d, 0d, 0.5d, 1d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new CubicBezierEasing(0.5d, 0d, 1.01d, 1d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new CubicBezierEasing(0.5d, double.NaN, 0.5d, 1d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new CubicBezierEasing(0.5d, 0d, 0.5d, double.PositiveInfinity));
+    }
+
+    [TestMethod]
     public void AnimationGroupPreservesAfterOrderingWhenDisabled()
     {
         AnimationService.Speed = 0d;
