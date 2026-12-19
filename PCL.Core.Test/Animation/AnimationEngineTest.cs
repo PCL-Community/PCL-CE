@@ -586,6 +586,167 @@ public sealed class AnimationEngineTest
         Assert.AreEqual(10d, fastOwner.Value, 1e-6d);
     }
 
+    [TestMethod]
+    public void SmoothSpringEasingDefaultIsFastUnderdampedWithLateVisibleBounce()
+    {
+        var ease = new SmoothSpringEasing();
+        Assert.AreEqual(0d, ease.Ease(0d), 1e-12d);
+        Assert.AreEqual(1d, ease.Ease(1d), 1e-12d);
+        Assert.IsTrue(ease.Overshoots);
+
+        // 起步要快：一百毫秒内已走过大半行程，不再像过阻尼那样慢吞吞地爬。
+        Assert.IsTrue(ease.Ease(0.1d) > 0.15d, $"10% 时长应已明显起步，实际 {ease.Ease(0.1d):0.000}");
+        Assert.IsTrue(ease.Ease(0.2d) > 0.50d, $"20% 时长应已过半，实际 {ease.Ease(0.2d):0.000}");
+        Assert.IsTrue(ease.Ease(0.3d) > 0.80d, $"30% 时长应已接近展开，实际 {ease.Ease(0.3d):0.000}");
+
+        // 约 107ms 越过自然高度，约 145ms 到达峰值（+5.1%，约 56% 进度），之后单调回落、末尾平滑收回。
+        var maxValue = 0d;
+        var maxAt = 0d;
+        for (var i = 0; i <= 1000; i++)
+        {
+            var progress = i / 1000d;
+            var value = ease.Ease(progress);
+            Assert.IsTrue(double.IsFinite(value));
+            Assert.IsTrue(value <= SmoothSpringEasing.DefaultOvershootFactor, $"进度 {progress:0.000} 处越过预留回弹上限");
+            if (value > maxValue)
+            {
+                maxValue = value;
+                maxAt = progress;
+            }
+        }
+        Assert.IsTrue(maxValue - 1d is > 0.04d and < 0.06d, $"默认回弹应约 5%（可见但克制），实际峰值 {maxValue:0.0000}");
+        Assert.IsTrue(maxAt is > 0.53d and < 0.59d, $"回弹峰值应出现在约 56% 进度处，实际 {maxAt:0.000}");
+
+        // 峰值之后持续向终点收回、不再次回升；末尾 10% 仍在收回一小段，下边缘完成“外扩再收回”。
+        var previous = maxValue;
+        for (var i = 565; i <= 1000; i++)
+        {
+            var value = ease.Ease(i / 1000d);
+            Assert.IsTrue(value <= previous + 1e-9d, $"峰值后不应再次回升（{i / 1000d:0.000}：{previous:0.00000} → {value:0.00000}）");
+            previous = value;
+        }
+        Assert.IsTrue(ease.Ease(0.9d) - 1d > 0.003d, $"90% 进度应仍高于终点，实际超出 {ease.Ease(0.9d) - 1d:0.0000}");
+        Assert.IsTrue(ease.Ease(0.8d) > ease.Ease(0.9d), "回弹段应持续向终点回收");
+        Assert.IsTrue(ease.Ease(0.35d) < 1d && ease.Ease(0.42d) > 1d, "约 107ms（41% 进度）应越过自然高度");
+
+        // 峰值前每个单位时间都在前进，不存在卡顿平台（起步即有明显速度，不是慢慢爬）。
+        for (var i = 1; i <= 550; i++)
+        {
+            var slope = (ease.Ease(i / 1000d) - ease.Ease((i - 1) / 1000d)) * 1000d;
+            Assert.IsTrue(slope > 0d, $"到达峰值前速度应为正（进度 {i / 1000d:0.000}，速度 {slope:0.0000}）");
+        }
+        Assert.IsTrue((ease.Ease(0.60d) - ease.Ease(0.59d)) * 1000d < 0d, "峰值后速度应转负，开始向终点回收");
+
+        // 默认时长仍为 260ms：峰值在 145ms 左右，剩余约 115ms 用于收回，不是一路减速爬到终点。
+        Assert.AreEqual(0.26d, SmoothSpringEasing.DefaultDurationSeconds, 1e-12d);
+        var totalSeconds = SmoothSpringEasing.DefaultDurationSeconds;
+        Assert.IsTrue(totalSeconds <= 0.30d, $"默认总时长应明显短于原先的 0.45s，实际 {totalSeconds:0.000}s");
+        var peakSeconds = totalSeconds * maxAt;
+        Assert.IsTrue(peakSeconds is > 0.138d and < 0.152d, $"回弹峰值应在约 145ms，实际 {peakSeconds * 1000d:0}ms");
+    }
+
+    [TestMethod]
+    public void SmoothSpringEasingCriticalAndOverdampedRemainMonotonicAndSlower()
+    {
+        foreach (var damping in new[] { 1d, 2.5d })
+        {
+            var ease = new SmoothSpringEasing(damping);
+            Assert.IsFalse(ease.Overshoots);
+            Assert.AreEqual(0d, ease.Ease(0d), 1e-12d);
+            Assert.AreEqual(1d, ease.Ease(1d), 1e-12d);
+
+            var previous = 0d;
+            for (var i = 1; i <= 200; i++)
+            {
+                var value = ease.Ease(i / 200d);
+                Assert.IsTrue(double.IsFinite(value), $"ζ={damping} 采样值必须有限");
+                Assert.IsTrue(value >= previous - 1e-12d, $"ζ={damping} 不应回弹（{i / 200d:0.000}：{previous:0.0000} → {value:0.0000}）");
+                Assert.IsTrue(value <= 1d + 1e-12d, $"ζ={damping} 不应越过终点");
+                previous = value;
+            }
+            Assert.IsTrue(ease.Ease(0.5d) > 0.5d, $"ζ={damping} 中段应已过半，实际 {ease.Ease(0.5d):0.000}");
+            // 过阻尼在同一固有频率下明显更慢，末段仍在向终点推进（Avalonia 自带版本会把它当成临界阻尼）。
+            Assert.IsTrue(ease.Ease(0.9d) > ease.Ease(0.8d), $"ζ={damping} 末段仍应向终点推进");
+        }
+
+        Assert.IsTrue(new SmoothSpringEasing(1d).Ease(0.9d) > 0.99d, "临界阻尼末段应已贴近终点");
+        // 过阻尼确实比临界阻尼更慢、更平缓。
+        Assert.IsTrue(new SmoothSpringEasing(2.5d).Ease(0.25d) < new SmoothSpringEasing(1d).Ease(0.25d));
+        Assert.IsTrue(new SmoothSpringEasing(2.5d).Ease(0.9d) < new SmoothSpringEasing(1d).Ease(0.9d));
+    }
+
+    [TestMethod]
+    public void SmoothSpringEasingValidateArgumentsAndNormalizePhysicalResponse()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(damping: 0d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(damping: -0.5d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(damping: double.NaN));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(damping: double.PositiveInfinity));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(angularFrequency: 0d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(angularFrequency: double.PositiveInfinity));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(durationSeconds: 0d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SmoothSpringEasing(durationSeconds: double.NaN));
+
+        // 欠阻尼不再非法：极小阻尼比也能正常返回有限值并产生明显回弹。
+        var light = new SmoothSpringEasing(damping: 0.1d);
+        Assert.IsTrue(light.Overshoots);
+        Assert.IsTrue(double.IsFinite(light.Ease(0.5d)) && light.Ease(0.5d) > 1d);
+
+        var ease = new SmoothSpringEasing();
+        Assert.AreEqual(SmoothSpringEasing.DefaultDamping, ease.Damping, 1e-12d);
+        Assert.AreEqual(SmoothSpringEasing.DefaultAngularFrequency, ease.AngularFrequency, 1e-12d);
+        Assert.AreEqual(SmoothSpringEasing.DefaultDurationSeconds, ease.DurationSeconds, 1e-12d);
+        Assert.AreEqual(0.69d, ease.Damping, 1e-12d);
+        Assert.AreEqual(30d, ease.AngularFrequency, 1e-12d);
+        Assert.AreEqual(0.26d, ease.DurationSeconds, 1e-12d);
+        // 物理响应：0 时刻位移为 0，初速度为 0（从静止缓缓起步）。
+        Assert.AreEqual(0d, ease.EvaluateAt(0d), 1e-15d);
+        var early = ease.EvaluateAt(0.013d);
+        Assert.IsTrue(early > 0d && early < 0.08d, $"刚开始的 13ms 位移应很小，实际 {early:0.00000}");
+        // 未归一化的物理响应在约 145ms 达到峰值（约 1.050），到 260ms 时已回落到 1 以下（约 0.999）；
+        // 按终点值归一化后 Ease(1) 精确为 1，曲线从峰值单调收回到 1、不再下穿。
+        Assert.IsTrue(ease.EvaluateAt(0.145d) > 1d, "物理响应应在约 145ms 越过 1");
+        Assert.IsTrue(ease.EvaluateAt(0.26d) is > 0.98d and < 1d, "物理响应到 260ms 时应已回落到 1 以下");
+        Assert.IsTrue(ease.EvaluateAt(0.145d) > ease.EvaluateAt(0.26d), "物理峰值应出现在约 145ms");
+        Assert.IsTrue(ease.Ease(0.145d / 0.26d) > 1.05d, "归一化后的峰值应约 +5.1%");
+        Assert.IsTrue(ease.Ease(0.9d) > 1d, "归一化曲线在末段应仍略高于终点并收回到 1");
+        // 大时间、大阻尼下指数形式保持有限并趋近 1，不会出现 0·∞ 的 NaN。
+        Assert.IsTrue(double.IsFinite(ease.EvaluateAt(0.26d)));
+        var slow = new SmoothSpringEasing(damping: 2d, angularFrequency: 15d, durationSeconds: 100d);
+        Assert.IsTrue(double.IsFinite(slow.EvaluateAt(100d)) && slow.EvaluateAt(100d) > 0d, "大时间参数不应溢出成 NaN");
+        var huge = new SmoothSpringEasing(damping: 50d, angularFrequency: 1000d, durationSeconds: 1000d);
+        Assert.IsTrue(double.IsFinite(huge.EvaluateAt(1000d)) && huge.EvaluateAt(1000d) > 0d, "极端参数下也不应溢出成 NaN");
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ease.EvaluateAt(-0.01d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ease.EvaluateAt(0.27d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ease.EvaluateAt(double.NaN));
+
+        // 范围外沿用项目基类约定：负进度为 0，超过 1 为 1。
+        Assert.AreEqual(0d, ease.Ease(-0.2d), 0d);
+        Assert.AreEqual(1d, ease.Ease(1.2d), 0d);
+    }
+
+    [TestMethod]
+    public void SmoothSpringEasingDrivesAFromToAnimationToTheTarget()
+    {
+        var owner = new NumberOwner
+        {
+            Value = 0d
+        };
+        var target = CreateTarget(owner);
+        var ease = new SmoothSpringEasing();
+        var animation = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 160d,
+            Duration = TimeSpan.FromMilliseconds(260),
+            Easing = ease
+        };
+
+        RunFrames(animation, target);
+        Assert.AreEqual(160d, owner.Value, 1e-6d);
+    }
+
     private sealed class SynchronousUiAccessProvider : IUiAccessProvider
     {
         public bool CheckAccess() => true;

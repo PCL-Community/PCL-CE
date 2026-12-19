@@ -172,6 +172,13 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         return Easing.Ease(elapsed / _clockSpanSeconds);
     }
 
+    /// <summary>
+    ///     按当前驱动方式判断本次动画是否已经走完整个时长。带过冲的缓动（如弹簧）在中途可能返回大于 1 的进度，
+    ///     因此需要判断“动画是否结束”时应使用本属性，而不是比较缓动采样值是否达到 1。
+    ///     时钟驱动时只认墙钟是否到站；逐帧手动驱动时到达最后一帧即视为结束。
+    /// </summary>
+    protected bool IsSampledProgressFinished => _clockArmed ? IsClockFinished : CurrentFrame >= TotalFrames - 1;
+
     private static async Task<IAnimation> RunDelayedAsync(
         FromToAnimationBase<T> animation,
         IAnimatable target)

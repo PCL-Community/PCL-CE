@@ -103,15 +103,15 @@
                                    WindowManagerAddShadowHint="False"
                                    IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                                    MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
-                                   MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                    IsLightDismissEnabled="True"
                                    InheritsTransform="True">
-                                <Grid x:Name="PanPopup">
-                                    <Border Background="{DynamicResource ColorBrushWhite}"
+                                <ui:DropDownRevealPanel x:Name="PanPopup"
+                                                        MaxContentHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <Border x:Name="dropDownBackground"
+                                            Background="{DynamicResource ColorBrushWhite}"
                                             CornerRadius="3" />
                                     <Border x:Name="dropDownBorder"
                                             Width="{Binding Width, RelativeSource={RelativeSource TemplatedParent}}"
-                                            MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                             Background="Transparent"
                                             BorderBrush="{TemplateBinding Foreground}"
                                             BorderThickness="1"
@@ -124,7 +124,7 @@
                                                             ItemsPanel="{TemplateBinding ItemsPanel}" />
                                         </ui:MyScrollViewer>
                                     </Border>
-                                </Grid>
+                                </ui:DropDownRevealPanel>
                             </Popup>
                         </Grid>
                     </DataValidationErrors>
