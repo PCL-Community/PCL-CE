@@ -63,7 +63,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 : throw new InvalidOperationException(
                     "BackgroundFfmpegSettings resource is missing.");
         _logoTypeRadios = [RadioLogoType0, RadioLogoType1, RadioLogoType2, RadioLogoType3];
-        _homepageRadios = [RadioCustomType0, RadioCustomType3, RadioCustomType1, RadioCustomType2];
+        _homepageRadios = [RadioCustomType0, RadioCustomType1, RadioCustomType2, RadioCustomType3];
         _macTitleBarStyleRadios = [RadioMacTitleBarStyle0, RadioMacTitleBarStyle1];
 
         SliderLauncherOpacity.getHintText =
@@ -176,19 +176,17 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 RefreshTitleBar();
             });
 
-        foreach (var (index, radio) in _homepageRadios.Index())
+        foreach (var (type, radio) in _homepageRadios.Index())
         {
-            var type = index switch
-            {
-                0 => 0,
-                1 => 3,
-                2 => 1,
-                _ => 2
-            };
             radio.Check += (_, _) => WriteIfReady(() =>
             {
                 if (!radio.Checked) return;
-                Config.Preference.Homepage.Type = type;
+                var home = Config.Preference.Homepage;
+                if (type == 3
+                    && string.IsNullOrEmpty(home.SelectedPresetId)
+                    && ViewModel.SelectedHomepagePreset is { } preset)
+                    home.SelectedPresetId = preset.Id;
+                home.Type = type;
                 RefreshHomepagePanels();
             });
         }
@@ -346,15 +344,8 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             CheckMusicStop.Checked = Config.Preference.Music.StopInGame;
             CheckMusicSMTC.Checked = Config.Preference.Music.EnableSMTC;
 
-            var homepageType = Math.Clamp(Config.Preference.Homepage.Type, 0, 3);
-            var homepageIndex = homepageType switch
-            {
-                0 => 0,
-                3 => 1,
-                1 => 2,
-                _ => 3
-            };
-            _homepageRadios[homepageIndex].SetChecked(true, false);
+            var type = Config.Preference.Homepage.Type;
+            _homepageRadios[type is >= 0 and <= 3 ? type : 0].SetChecked(true, false);
             TextCustomNet.Text = Config.Preference.Homepage.CustomUrl;
             RefreshHomepagePanels();
 
