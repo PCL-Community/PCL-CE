@@ -330,7 +330,8 @@ public partial class PageInstanceCompResource
         return new LocalComp.CompLocalLoaderData
         {
             gameVersion = instance!,
-            frm = this,
+            Page = this,
+            CurrentFolderPath = CurrentFolderPath,
             loaders = loaders,
             compType = _compType,
             compPath = CurrentLoaderFolder
@@ -448,23 +449,29 @@ public partial class PageInstanceCompResource
         ViewModel.ApplySchematicEmptyState();
     }
 
-    private void BuildList()
+    private void BuildList(bool reuseUnchangedRows = false)
     {
         if (_isBuilding || PanList is null)
             return;
         _isBuilding = true;
         try
         {
-            _swipeSelector.Cancel();
+            var previous = reuseUnchangedRows ? ViewModel.VisibleEntries.ToArray() : null;
             ViewModel.RebuildVisibleEntries();
-            PanList.Children.Clear();
-            foreach (var placeholder in ViewModel.VisibleEntries.Select(entry =>
-                         new MyVirtualizingElement<MyLocalModItem>(() => CreateEntryItem(entry))
-                         {
-                             Height = 44d,
-                             RecycleOffscreen = true
-                         }))
-                PanList.Children.Add(placeholder);
+            if (previous is null
+                || previous.Length != PanList.Children.Count
+                || !previous.SequenceEqual(ViewModel.VisibleEntries))
+            {
+                _swipeSelector.Cancel();
+                PanList.Children.Clear();
+                foreach (var entry in ViewModel.VisibleEntries)
+                    PanList.Children.Add(
+                        new MyVirtualizingElement<MyLocalModItem>(() => CreateEntryItem(entry))
+                        {
+                            Height = 44d,
+                            RecycleOffscreen = true
+                        });
+            }
 
             PanListBack.Opacity = 1d;
             BtnManageBack.IsVisible = !string.IsNullOrEmpty(_currentFolderPath);
@@ -727,7 +734,7 @@ public partial class PageInstanceCompResource
             this,
             ViewModel.GetShareIds,
             ViewModel.ClearSelection,
-            BuildList);
+            () => BuildList());
     }
 
     private async void ShowEntryInfo(LocalComp.LocalCompFile entry)
@@ -1154,18 +1161,18 @@ public partial class PageInstanceCompResource
         set => Load.ShowProgress = value;
     }
 
+    public string? CurrentFolderPath =>
+        string.IsNullOrEmpty(_currentFolderPath) ? null : _currentFolderPath;
+
     public void SetLoadText(string key)
     {
         Load.SetLocalizedValue(MyLoading.TextProperty, key);
     }
 
-    public void UpdateOnly()
+    public void RefreshUpdateInfo()
     {
-        LoaderRun(Loading.LoaderFolderRunType.UpdateOnly);
+        BuildList(true);
     }
-
-    public string? CurrentFolderPath =>
-        string.IsNullOrEmpty(_currentFolderPath) ? null : _currentFolderPath;
 
     public void RefreshModList()
     {

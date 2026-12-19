@@ -42,6 +42,7 @@ public partial class MyListItem : Grid, IMyRadio
     private bool _isUserInteraction;
     private MyListItem? _checkedSource;
     private bool _showButtonsOnKeyboardFocus;
+    private TopLevel? _topLevel;
 
     private string? _stateLast;
 
@@ -392,6 +393,12 @@ public partial class MyListItem : Grid, IMyRadio
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _topLevel = TopLevel.GetTopLevel(this);
+        if (_topLevel is not null)
+        {
+            _topLevel.ScalingChanged += OnScalingChanged;
+            UpdateBorderThickness();
+        }
         UpdateBackChrome();
         ApplyCheckedForeground();
         _stateLast = null;
@@ -400,12 +407,27 @@ public partial class MyListItem : Grid, IMyRadio
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_topLevel is not null)
+        {
+            _topLevel.ScalingChanged -= OnScalingChanged;
+            _topLevel = null;
+        }
         AnimationService.CancelAnimationByName("ListItem Color " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid + " Color");
         _isMouseDown = false;
         _stateLast = null;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnScalingChanged(object? sender, EventArgs e)
+    {
+        UpdateBorderThickness();
+    }
+
+    private void UpdateBorderThickness()
+    {
+        RectBackElement.BorderThickness = new Thickness(1d / (_topLevel?.RenderScaling ?? 1d));
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
@@ -426,7 +448,7 @@ public partial class MyListItem : Grid, IMyRadio
             EnsureSingleChecked();
             RefreshCheckedVisual(change.NewValue is true, true);
         }
-        else if (change.Property == IsEnabledProperty
+        else if (change.Property == IsEffectivelyEnabledProperty
                  || change.Property == IsVisibleProperty
                  || change.Property == IsHitTestVisibleProperty
                  || change.Property == CommandProperty
@@ -686,7 +708,7 @@ public partial class MyListItem : Grid, IMyRadio
                 IsCompact ? 4d : 6d,
                 8d);
 
-        LabTitleElement.Margin = new Thickness(4d, 0d, 0d, IsCompact ? 0d : 2d);
+        LabTitleElement.Margin = new Thickness(4d, IsCompact ? 0d : -2d, 0d, 0d);
         UpdateBackChrome();
         if (Checked)
             ApplyCheckedForeground();
@@ -1343,7 +1365,7 @@ public partial class MyListItem : Grid, IMyRadio
         KeyModifiers modifiers = KeyModifiers.None,
         PointerReleasedEventArgs? pointerArgs = null)
     {
-        if (!IsEnabled)
+        if (!IsEffectivelyEnabled)
             return;
         LastClickKeyModifiers = modifiers;
         Click?.Invoke(this, pointerArgs);
@@ -1447,7 +1469,8 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void UpdateInteractivity()
     {
-        var interactive = IsEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
+        var interactive =
+            IsEffectivelyEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
 
         Focusable = interactive;
         IsTabStop = interactive;

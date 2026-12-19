@@ -409,7 +409,7 @@ public partial class TitleBar : UserControl
 
         try
         {
-            window.BeginMoveDrag(e);
+            PlatformStartup.Shell.BeginMoveDrag(window, e);
             e.Handled = true;
         }
         catch

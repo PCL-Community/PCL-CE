@@ -79,12 +79,22 @@
                 Value="0,0,0,14" />
     </Style>
     <Style Selector="TextBlock.SectionTitle">
+            <Setter Property="MinHeight"
+                    Value="18" />
         <Setter Property="FontSize"
                 Value="12" />
         <Setter Property="Opacity"
                 Value="0.6" />
         <Setter Property="Margin"
-                Value="13,18,5,4" />
+                Value="13,15,5,3" />
+    </Style>
+        <Style Selector="ui|MyListItem Border.ListItemTagBubble">
+                <Setter Property="MinHeight"
+                        Value="15" />
+        </Style>
+        <Style Selector="ui|MyListItem TextBlock.ListItemTagText">
+                <Setter Property="Margin"
+                        Value="0,-2,0,-1" />
     </Style>
     <Style Selector="TextBlock.RowTitle">
         <Setter Property="FontSize"

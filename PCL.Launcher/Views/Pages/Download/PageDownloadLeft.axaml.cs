@@ -1,6 +1,4 @@
 using Avalonia;
-using PCL.Core.App.Localization;
-using PCL.Core.UI.Hints;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Navigation;
@@ -97,7 +95,7 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
                 PageSelected?.Invoke(sub);
             },
             onRefresh: OnRefreshClicked,
-            categoryMargin: new Thickness(13d, 10d, 5d, 4d));
+            categoryMargin: new Thickness(13d, 7d, 5d, 3d));
         _items.Clear();
         _items.AddRange(result.Items);
 

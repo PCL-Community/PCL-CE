@@ -126,7 +126,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
 
     public McInstance? Instance { get; private set; }
 
-    public object? Page { get; private set; }
+    public ICompLocalPage? Page { get; private set; }
 
     public string? DatapacksPath =>
         string.IsNullOrEmpty(SaveFolder) ? null : Path.Combine(SaveFolder, "datapacks");
@@ -140,7 +140,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
         Instance = instance;
     }
 
-    public void SetPage(object? page)
+    public void SetPage(ICompLocalPage? page)
     {
         Page = page;
     }
@@ -264,7 +264,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
                 var data = new LocalComp.CompLocalLoaderData
                 {
                     gameVersion = instance,
-                    frm = Page,
+                    Page = Page,
                     loaders = [Comp.CompLoaderType.Minecraft],
                     compPath = path,
                     compType = Comp.CompType.DataPack

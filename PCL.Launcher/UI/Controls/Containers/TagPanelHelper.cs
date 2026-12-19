@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using PCL.Core.App.Localization;
 
@@ -29,8 +30,10 @@ internal static class TagPanelHelper
     {
         var list = (keys ?? [])
             .Where(key => !string.IsNullOrWhiteSpace(key))
+            .Distinct()
             .Select(key => (Key: key, Text: Lang.Text(key)))
             .Where(item => !string.IsNullOrEmpty(item.Text))
+            .OrderBy(item => item.Text, StringComparer.CurrentCulture)
             .ToList();
 
         panel.Children.Clear();
@@ -75,6 +78,7 @@ internal static class TagPanelHelper
         var label = new TextBlock
         {
             FontSize = 11d,
+            VerticalAlignment = VerticalAlignment.Center,
             Foreground = foreground ?? DefaultForeground
         };
         label.Classes.Add("ListItemTagText");
@@ -88,7 +92,8 @@ internal static class TagPanelHelper
             Background = DefaultBackground,
             Padding = new Thickness(3d, 1d, 3d, 1d),
             CornerRadius = new CornerRadius(3d),
-            Margin = new Thickness(0d, 0d, 4d, 0d),
+            Margin = new Thickness(0d, 0d, 3d, 0d),
+            UseLayoutRounding = false,
             Child = label
         };
         bubble.Classes.Add("ListItemTagBubble");

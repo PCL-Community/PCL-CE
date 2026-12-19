@@ -59,7 +59,7 @@
                                          Padding="13,7"
                                          HorizontalAlignment="Left"
                                          Text="{loc:Loc Instance.Resource.ExportInfo}"
-                                         ToolTip.Tip="{loc:Loc Instance.Resource.ExportInfo.ToolTip}" />
+                                         ToolTip.Tip="{loc:Loc Instance.Resource.Datapack.ExportInfo.ToolTip}" />
                         </WrapPanel>
                     </ui:MyCard>
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -57,7 +56,7 @@ public sealed partial class MyCompItem : Grid
         BtnFavorite.IsVisible = viewModel.ShowFavoriteButton;
         UpdatePanButtons();
 
-        LabInfo.PointerEntered += (_, _) => UpdateDescriptionToolTip();
+        Tooltip.ShowWhenTrimmed(LabInfo);
         BtnDownload.Click += (_, _) =>
         {
             if (CanInteraction && PanButtons is { Opacity: > 0d })
@@ -164,35 +163,6 @@ public sealed partial class MyCompItem : Grid
         columns[start + 2].Width = show
             ? new GridLength(0.25d, GridUnitType.Star)
             : new GridLength(0d);
-    }
-
-    private void UpdateDescriptionToolTip()
-    {
-        var text = LabInfo.Text;
-        if (string.IsNullOrEmpty(text) || LabInfo.Bounds.Width <= 0d)
-        {
-            ViewModel.SetDescriptionToolTip(null);
-            ToolTip.SetTip(LabInfo, null);
-            return;
-        }
-
-        var formatted = new FormattedText(
-            text,
-            CultureInfo.CurrentCulture,
-            FlowDirection.LeftToRight,
-            new Typeface(
-                LabInfo.FontFamily,
-                LabInfo.FontStyle,
-                LabInfo.FontWeight,
-                LabInfo.FontStretch),
-            LabInfo.FontSize,
-            LabInfo.Foreground);
-        var tooltip = formatted.WidthIncludingTrailingWhitespace
-            > LabInfo.Bounds.Width + 0.5d
-                ? text
-                : null;
-        ViewModel.SetDescriptionToolTip(tooltip);
-        ToolTip.SetTip(LabInfo, tooltip);
     }
 
     public event Action<MyCompItem>? Click;

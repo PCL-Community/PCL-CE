@@ -1,7 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
 using PCL.Navigation;
 using PCL.UI.Controls;
@@ -276,14 +279,29 @@ public partial class PageInstanceExport : MyPageRight, IRefreshable
                 ? new Thickness(30d, 0d, 0d, 0d)
                 : new Thickness(0d)
         };
+        var title = new Run();
         if (string.IsNullOrEmpty(option.TitleKey))
-            box.Text = option.Title;
+            title.Text = option.Title;
         else
-            box.SetLocalizedValue(MyCheckBox.TextProperty, option.TitleKey);
-        if (!string.IsNullOrEmpty(option.DescriptionKey))
-            box.SetLocalizedValue(ToolTip.TipProperty, option.DescriptionKey);
-        else if (!string.IsNullOrEmpty(option.Description))
-            ToolTip.SetTip(box, option.Description);
+            title.SetLocalizedValue(Run.TextProperty, option.TitleKey);
+        box.Inlines.Add(title);
+        box.Bind(AutomationProperties.NameProperty, title.GetObservable(Run.TextProperty));
+        if (!string.IsNullOrEmpty(option.DescriptionKey)
+            || !string.IsNullOrEmpty(option.Description))
+        {
+            var description = new Run();
+            description.Bind(
+                TextElement.ForegroundProperty,
+                new DynamicResourceExtension("ColorBrushGray5"));
+            if (string.IsNullOrEmpty(option.DescriptionKey))
+                description.Text = option.Description;
+            else
+                description.SetLocalizedValue(Run.TextProperty, option.DescriptionKey);
+            box.Inlines.Add(new Run("   "));
+            box.Inlines.Add(description);
+            box.Bind(ToolTip.TipProperty, description.GetObservable(Run.TextProperty));
+            ToolTip.SetShowOnDisabled(box, true);
+        }
         box.Change += (_, _) =>
         {
             if (_syncing)

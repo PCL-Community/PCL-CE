@@ -68,12 +68,12 @@
                     IsHitTestVisible="False"
                     IsVisible="False"
                     Orientation="Horizontal"
-                    VerticalAlignment="Bottom" />
+                    VerticalAlignment="Center" />
 
         <TextBlock x:Name="LabInfoElement"
                    Grid.Row="2"
                    Grid.Column="4"
-                   Margin="4,0,0,0"
+                   Margin="4,0,0,-3"
                    FontSize="12"
                    HorizontalAlignment="Left"
                    IsHitTestVisible="False"

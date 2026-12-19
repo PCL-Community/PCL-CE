@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -28,9 +27,6 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     private MyComboBox? _comboRenderer;
     private MyCheckBox? _disableJlwCheckBox;
     private bool _isActive;
-    private RamVisualState? _ramAnimationTarget;
-    private int _ramTextLeft = 2;
-    private int _ramTextRight = 1;
     private bool _syncing;
 
     public PageSetupLaunch()
@@ -61,12 +57,6 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         BtnSwitch.Click += (_, _) => SwitchToInstanceSetup();
 
         _ramTimer.Tick += (_, _) => RefreshRamVisual(true);
-        PanRamDisplay.SizeChanged += (_, _) => RefreshRamText();
-        LabRamGame.SizeChanged += (_, _) => RefreshRamText();
-        LabRamGameTitle.SizeChanged += (_, _) => RefreshRamText();
-        LabRamUsed.SizeChanged += (_, _) => RefreshRamText();
-        LabRamTotal.SizeChanged += (_, _) => RefreshRamText();
-        LabRamUsedTitle.SizeChanged += (_, _) => RefreshRamText();
 
         Loaded += (_, _) => _ramTimer.Start();
         Unloaded += (_, _) =>
@@ -151,7 +141,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     {
         if (_syncing) return;
         ViewModel.MemoryAllocationMode = type;
-        RefreshRamVisual(false);
+        RefreshRamVisual(true);
     }
 
     #region 确认框
@@ -301,155 +291,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         var state = ViewModel.BuildRamVisual();
         if (state is null) return;
         SliderRamCustom.MaxValue = state.MaxTick;
-        if (animate)
-            AnimateRamColumns(state);
-        else
-            SetRamColumnWidths(state);
-        Dispatcher.UIThread.Post(RefreshRamText, DispatcherPriority.Loaded);
-    }
-
-    private void AnimateRamColumns(RamVisualState state)
-    {
-        var columns = PanRamDisplay.ColumnDefinitions;
-        const string animationKey = "SetupLaunch Ram Grid";
-
-        if (_ramAnimationTarget is { } previous)
-        {
-            var total = state.Used + state.GameActual + state.Empty;
-            var largestDelta = Math.Max(
-                Math.Abs(state.Used - previous.Used),
-                Math.Max(
-                    Math.Abs(state.GameActual - previous.GameActual),
-                    Math.Abs(state.Empty - previous.Empty)));
-            if (total > 0d && largestDelta * PanRamDisplay.Bounds.Width / total < 1d)
-                return;
-        }
-
-        _ramAnimationTarget = state;
-        if (ContainerAnimation.CanAnimate(this))
-        {
-            AnimationService.Run(
-                new List<IAnimation>
-                {
-                    new GridLengthWidthAnimation(
-                        columns[0],
-                        state.Used - columns[0].Width.Value,
-                        800,
-                        ease: new FluentEaseOut(EasePower.Strong)),
-                    new GridLengthWidthAnimation(
-                        columns[1],
-                        state.GameActual - columns[1].Width.Value,
-                        800,
-                        ease: new FluentEaseOut(EasePower.Strong)),
-                    new GridLengthWidthAnimation(
-                        columns[2],
-                        Math.Max(state.Empty, 0.001d) - columns[2].Width.Value,
-                        800,
-                        ease: new FluentEaseOut(EasePower.Strong))
-                },
-                animationKey);
-            return;
-        }
-
-        AnimationService.CancelAnimationByName(animationKey);
-        SetRamColumnWidths(state);
-    }
-
-    private void SetRamColumnWidths(RamVisualState state)
-    {
-        _ramAnimationTarget = state;
-        var columns = PanRamDisplay.ColumnDefinitions;
-        columns[0].Width = new GridLength(state.Used, GridUnitType.Star);
-        columns[1].Width = new GridLength(state.GameActual, GridUnitType.Star);
-        columns[2].Width = new GridLength(Math.Max(state.Empty, 0.001d), GridUnitType.Star);
-    }
-
-    /// <summary>按已用内存条宽度动态调整右侧文本位置，避免与已用内存文本重叠。</summary>
-    private void RefreshRamText()
-    {
-        if (!_isActive || PanRamDisplay.Bounds.Width <= 0d) return;
-
-        var rectUsedWidth = RectRamUsed.Bounds.Width;
-        var totalWidth = PanRamDisplay.Bounds.Width;
-        var labGameWidth = LabRamGame.Bounds.Width;
-        var labUsedWidth = LabRamUsed.Bounds.Width;
-        var labTotalWidth = LabRamTotal.Bounds.Width;
-        var labGameTitleWidth = LabRamGameTitle.Bounds.Width;
-        var labUsedTitleWidth = LabRamUsedTitle.Bounds.Width;
-
-        int left;
-        if (rectUsedWidth - 30d < labUsedWidth || rectUsedWidth - 30d < labUsedTitleWidth)
-            left = 0;
-        else if (rectUsedWidth - 25d < labUsedWidth + labTotalWidth)
-            left = 1;
-        else
-            left = 2;
-        if (_ramTextLeft != left)
-        {
-            _ramTextLeft = left;
-            var usedOpacity = left switch
-            {
-                0 => 0d,
-                1 => 1d,
-                _ => 1d
-            };
-            var totalOpacity = left == 0 ? 0d : 1d;
-            var titleOpacity = left == 0 ? 0d : 0.7d;
-            AnimationService.Run(
-                new List<IAnimation>
-                {
-                    new OpacityAnimation(LabRamUsed, usedOpacity - LabRamUsed.Opacity, 100),
-                    new OpacityAnimation(LabRamTotal, totalOpacity - LabRamTotal.Opacity, 100),
-                    new OpacityAnimation(
-                        LabRamUsedTitle,
-                        titleOpacity - LabRamUsedTitle.Opacity,
-                        100)
-                },
-                "SetupLaunch Ram TextLeft");
-        }
-
-        int right;
-        if (totalWidth < labGameWidth + 2d + rectUsedWidth
-            || totalWidth < labGameTitleWidth + 2d + rectUsedWidth)
-            right = 0;
-        else
-            right = 1;
-
-        var targetGameLeft = right == 0
-            ? totalWidth - labGameWidth
-            : 2d + rectUsedWidth;
-        var targetTitleLeft = right == 0
-            ? totalWidth - labGameTitleWidth
-            : 2d + rectUsedWidth;
-
-        if (ContainerAnimation.CanAnimate(this)
-            && (right != _ramTextRight
-                || AnimationService.IsAnimationRunning("SetupLaunch Ram TextRight")))
-        {
-            AnimationService.Run(
-                new List<IAnimation>
-                {
-                    new XAnimation(
-                        LabRamGame,
-                        targetGameLeft - LabRamGame.Margin.Left,
-                        100,
-                        ease: new FluentEaseOut(EasePower.Weak)),
-                    new XAnimation(
-                        LabRamGameTitle,
-                        targetTitleLeft - LabRamGameTitle.Margin.Left,
-                        100,
-                        ease: new FluentEaseOut(EasePower.Weak))
-                },
-                "SetupLaunch Ram TextRight");
-        }
-        else
-        {
-            AnimationService.CancelAnimationByName("SetupLaunch Ram TextRight");
-            LabRamGame.Margin = new Thickness(targetGameLeft, 3d, 0d, 0d);
-            LabRamGameTitle.Margin = new Thickness(targetTitleLeft, 0d, 0d, 5d);
-        }
-
-        _ramTextRight = right;
+        PanRamDisplay.Update(state, animate);
     }
 
     #endregion

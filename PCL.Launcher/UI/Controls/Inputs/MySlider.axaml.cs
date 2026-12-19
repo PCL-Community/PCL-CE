@@ -38,6 +38,7 @@ public partial class MySlider : UserControl
     public int Uuid = InputTheme.NewUuid();
 
     private bool _changeByKey;
+    private bool _userChange;
     private bool _isDragging;
     private Point _dragStartPosition;
 
@@ -174,7 +175,7 @@ public partial class MySlider : UserControl
                 AnimateProgress();
 
             if (!AnimationService.IsSuspended)
-                Change?.Invoke(this, false);
+                Change?.Invoke(this, _userChange);
         }
         catch (Exception ex)
         {
@@ -286,7 +287,7 @@ public partial class MySlider : UserControl
         IBrush fallback;
         int time;
 
-        if (!IsEnabled)
+        if (!IsEffectivelyEnabled)
         {
             key = "ColorBrushGray5";
             fallback = InputTheme.Brush(this, key, Brushes.LightGray);
@@ -473,8 +474,22 @@ public partial class MySlider : UserControl
             0d,
             1d);
         var newValue = (int)Math.Round(percent * MaxValue);
-        if (newValue != Value)
-            Value = newValue;
+        SetUserValue(newValue, false);
+    }
+
+    private void SetUserValue(int value, bool byKey)
+    {
+        _userChange = true;
+        _changeByKey = byKey;
+        try
+        {
+            Value = value;
+        }
+        finally
+        {
+            _changeByKey = false;
+            _userChange = false;
+        }
     }
 
     /// <summary>
@@ -610,15 +625,7 @@ public partial class MySlider : UserControl
         if (target is null)
             return;
 
-        _changeByKey = true;
-        try
-        {
-            Value = Math.Clamp(target.Value, 0, MaxValue);
-        }
-        finally
-        {
-            _changeByKey = false;
-        }
+        SetUserValue(target.Value, true);
 
         e.Handled = true;
 
@@ -640,7 +647,7 @@ public partial class MySlider : UserControl
             OnValueChanged(
                 change.OldValue is int oldValue ? oldValue : 0,
                 change.NewValue is int newValue ? newValue : 0);
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
             RefreshColor();
     }
 

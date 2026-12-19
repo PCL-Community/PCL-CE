@@ -19,7 +19,7 @@ public static partial class LocalComp
 
         try
         {
-            CompLocalUi.Current?.SetLoadProgress(data.frm, false);
+            data.UpdatePage(page => page.LoadProgressVisible = false);
 
             if (!WaitForResourceUpdate(loader, data))
                 return;
@@ -64,16 +64,16 @@ public static partial class LocalComp
         LoaderTask<CompLocalLoaderData, List<LocalCompFile>> loader,
         CompLocalLoaderData data)
     {
-        if (!CompLocalUi.Current?.IsUpdating(data.compPath) == true)
+        if (!CompLocalUpdateRegistry.IsUpdating(data.compPath))
             return true;
 
         LauncherCommon.Log($"[Mod] 等待资源更新完成后才能继续加载资源列表：{data.compPath}");
 
         try
         {
-            CompLocalUi.Current?.SetLoadText(data.frm, "Instance.Resource.Update.WaitingForUpdate");
+            data.UpdatePage(page => page.SetLoadText("Instance.Resource.Update.WaitingForUpdate"));
 
-            while (CompLocalUi.Current?.IsUpdating(data.compPath) == true)
+            while (CompLocalUpdateRegistry.IsUpdating(data.compPath))
             {
                 if (loader.IsAborted)
                     return false;
@@ -83,10 +83,13 @@ public static partial class LocalComp
         }
         finally
         {
-            CompLocalUi.Current?.SetLoadText(data.frm, "Instance.Resource.List.Loading");
+            data.UpdatePage(page => page.SetLoadText("Instance.Resource.List.Loading"));
         }
 
-        CompLocalUi.Current?.UpdateOnly(data.frm);
+        data.UpdatePage(_ => LoaderFolderRun(
+            loader,
+            data.SearchPath,
+            LoaderFolderRunType.UpdateOnly));
         return true;
     }
 
@@ -108,10 +111,7 @@ public static partial class LocalComp
         CompLocalLoaderData data,
         List<LocalCompFile> modList)
     {
-        var currentFolderPath = CompLocalUi.Current?.GetCurrentFolderPath(data.frm) ?? "";
-        var searchPath = string.IsNullOrEmpty(currentFolderPath)
-            ? data.compPath
-            : currentFolderPath;
+        var searchPath = data.SearchPath;
 
         try
         {
@@ -183,7 +183,7 @@ public static partial class LocalComp
     {
         loader.Progress = 0.05d;
         if (modCount > 50)
-            CompLocalUi.Current?.SetLoadProgress(data.frm, true);
+            data.UpdatePage(page => page.LoadProgressVisible = true);
     }
 
     private static JsonObject LoadLocalModInfoCache()
@@ -289,7 +289,7 @@ public static partial class LocalComp
             return;
 
         data.detailInfo = new KeyValuePair<List<LocalCompFile>, JsonObject>(modUpdateList, cache);
-        CompUpdateDetailLoader.Start(loader.input, true);
+        CompUpdateDetailLoader.Start(data, true);
     }
 
     public class CompLocalLoaderData
@@ -298,8 +298,22 @@ public static partial class LocalComp
         public CompType compType;
 
         public KeyValuePair<List<LocalCompFile>, JsonObject> detailInfo;
-        public object? frm;
+        public ICompLocalPage? Page { get; init; }
+        public string? CurrentFolderPath { get; init; }
+
+        internal string SearchPath =>
+            string.IsNullOrEmpty(CurrentFolderPath) ? compPath : CurrentFolderPath;
         public McInstance gameVersion = null!;
         public List<CompLoaderType> loaders = [];
+
+        internal void UpdatePage(Action<ICompLocalPage> update)
+        {
+            if (Page is not { } page) return;
+            LauncherCommon.RunInUi(() =>
+            {
+                if (ReferenceEquals(CompResourceListLoader.input, this))
+                    update(page);
+            });
+        }
     }
 }

@@ -105,7 +105,7 @@ public partial class MyTextButton : Label
 
         if (change.Property == TextProperty)
             _UpdateText(change.NewValue as string ?? string.Empty);
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
             RefreshColor(false);
     }
 
@@ -135,7 +135,7 @@ public partial class MyTextButton : Label
             return;
 
         var normalKey = IsSecondary ? "ColorBrushGray2" : "ColorBrush1";
-        var (key, time) = !IsEnabled
+        var (key, time) = !IsEffectivelyEnabled
             ? (normalKey, 200)
             : isMouseDown
                 ? ("ColorBrush4", 30)
@@ -180,7 +180,7 @@ public partial class MyTextButton : Label
     /// <summary>执行点击语义；鼠标释放、键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick()
     {
-        if (!IsEnabled) return;
+        if (!IsEffectivelyEnabled) return;
         LogWrapper.Debug("[Control] 按下文本按钮：" + Text);
         Click?.Invoke(this, EventArgs.Empty);
         CustomEventService.Raise(this);
