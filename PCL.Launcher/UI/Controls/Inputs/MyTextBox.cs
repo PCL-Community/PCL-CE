@@ -59,7 +59,6 @@ public class MyTextBox : TextBox
     private TextChangedEventArgs? _pendingTextChanged;
     private double _wheelTarget;
     private bool _isErrorVisible;
-    private string _enabledTextKey = InputTheme.TextKey;
     private bool _isTextChangedFromUser;
     private bool _isValidated = true;
     private ValidateState _shownValidateResult = ValidateState.NotInited;
@@ -567,7 +566,7 @@ public class MyTextBox : TextBox
 
     private void RefreshTextColor(bool animate = true)
     {
-        var key = IsEffectivelyEnabled ? _enabledTextKey : InputTheme.DisabledTextKey;
+        var key = IsEffectivelyEnabled ? InputTheme.TextKey : InputTheme.DisabledTextKey;
         var fallback = InputTheme.Brush(
             this,
             key,
@@ -617,7 +616,6 @@ public class MyTextBox : TextBox
         }
         else if (change.Property == IsEffectivelyEnabledProperty)
         {
-            _enabledTextKey = "ColorBrushGray1";
             RefreshColor();
             RefreshTextColor();
         }
