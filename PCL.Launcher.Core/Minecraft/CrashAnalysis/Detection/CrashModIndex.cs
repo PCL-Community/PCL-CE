@@ -189,14 +189,40 @@ internal sealed class CrashModIndex
 
     private void _ReadInstanceModFiles(McInstance instance)
     {
+        var modFiles = new List<FileInfo>();
         foreach (var directory in _GetCandidateModDirectories(instance))
+        {
             try
             {
                 var info = new DirectoryInfo(directory);
                 if (!info.Exists)
                     continue;
 
-                foreach (var file in info.EnumerateFiles("*.jar"))
+                modFiles.AddRange(info.EnumerateFiles("*.jar"));
+                modFiles.AddRange(info.EnumerateFiles("*.litemod"));
+            }
+            catch (Exception ex)
+            {
+                LogWrapper.Warn(ex, "Crash", "读取实例 Mod 文件列表失败（" + directory + "）");
+            }
+        }
+
+        if (modFiles.Count == 0)
+            return;
+
+        try
+        {
+            var parseResults = LocalModParser
+                .ParseManyAsync(modFiles.Select(static f => f.FullName))
+                .GetAwaiter()
+                .GetResult();
+
+            for (var i = 0; i < modFiles.Count; i++)
+            {
+                var file = modFiles[i];
+                var parsed = parseResults[i];
+                if (!parsed.Succeeded)
+                {
                     _Add(
                         new CrashModInfo
                         {
@@ -204,11 +230,49 @@ internal sealed class CrashModIndex
                             DisplayName = Path.GetFileNameWithoutExtension(file.Name),
                             Source = "instance-mods"
                         });
+                    continue;
+                }
+
+                var addedAny = false;
+                foreach (var node in parsed.Jar.DescendantsAndSelf())
+                {
+                    var nodeFileName = node.Parent is null
+                        ? file.Name
+                        : $"{file.Name}!/{node.Path}";
+
+                    foreach (var mod in node.Mods)
+                    {
+                        addedAny = true;
+                        _Add(
+                            new CrashModInfo
+                            {
+                                FileName = nodeFileName,
+                                ModId = mod.Id,
+                                DisplayName = !string.IsNullOrWhiteSpace(mod.Name)
+                                    ? mod.Name
+                                    : Path.GetFileNameWithoutExtension(file.Name),
+                                Version = mod.Version,
+                                Source = node.Parent is null ? "instance-mods" : "instance-mods-jij"
+                            });
+                    }
+                }
+
+                if (!addedAny)
+                {
+                    _Add(
+                        new CrashModInfo
+                        {
+                            FileName = file.Name,
+                            DisplayName = Path.GetFileNameWithoutExtension(file.Name),
+                            Source = "instance-mods"
+                        });
+                }
             }
-            catch (Exception ex)
-            {
-                LogWrapper.Warn(ex, "Crash", "读取实例 Mod 文件列表失败（" + directory + "）");
-            }
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "Crash", "解析实例 Mod 文件元数据失败");
+        }
     }
 
     private static IEnumerable<string> _GetCandidateModDirectories(McInstance instance)

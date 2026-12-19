@@ -1187,17 +1187,22 @@
     <sys:String x:Key="Instance.Resource.Item.Info.Dependency">依赖于：</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.DependencyVersion">{0}，版本：{1}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.DetailedError">详细的错误信息：</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.EmbeddedJars">内嵌模组与依赖库（{0}）：</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.EmbeddedJarsCount">内嵌 Jar-in-Jar：{0} 个</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.EmbeddedJarsMore">… 另有 {0} 个内嵌文件</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.EmptyFolder">空文件夹</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FailedMessage">无法读取此资源的信息。</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FailedMessage.WithDetail">无法读取此资源的信息。&#xA;&#xA;详细的错误信息：&#xA;{0}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FailedTitle">资源读取失败</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.File">文件：{0}（{1}）</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FolderNotFound">文件夹不存在</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.Loader">加载器：{0}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.LoadingDetail">正在加载详情....</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.McMod">百科搜索</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.ModId">模组 ID：{0}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.OpenWebsite">打开官网</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.Path">路径：{0}</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.Problems">解析警告：{0} 项</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.Return">返回</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.Version">版本：{0}</sys:String>
 

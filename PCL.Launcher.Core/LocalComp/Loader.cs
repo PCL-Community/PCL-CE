@@ -1,3 +1,4 @@
+using McModInfo.Parser;
 using PCL.Core.IO;
 using PCL.Core.Utils;
 using static PCL.Comp;
@@ -224,6 +225,30 @@ public static partial class LocalComp
         JsonObject cache,
         List<LocalCompFile> modUpdateList)
     {
+        if (modList.Count == 0)
+            return true;
+
+        if (data.compType != CompType.Schematic)
+        {
+            var archiveEntries = modList
+                .Where(static entry => !entry.IsFolder && File.Exists(entry.path))
+                .ToList();
+
+            if (archiveEntries.Count > 0)
+            {
+                var parser = data.compType == CompType.Mod
+                    ? LocalModParser.FullParser
+                    : LocalModParser.ShallowParser;
+                var parseResults = parser
+                    .ParseManyAsync(archiveEntries.Select(static entry => entry.path))
+                    .GetAwaiter()
+                    .GetResult();
+
+                for (var i = 0; i < archiveEntries.Count; i++)
+                    archiveEntries[i].ApplyParseResult(parseResults[i], data.loaders);
+            }
+        }
+
         foreach (var modEntry in modList)
         {
             loader.Progress += 0.94d / modList.Count;
@@ -236,7 +261,7 @@ public static partial class LocalComp
             if (data.compType == CompType.Schematic)
                 modEntry.LoadBasicInfo();
             else
-                modEntry.Load();
+                modEntry.Load(data.loaders);
 
             if (modEntry.State == LocalCompFile.LocalFileStatus.Unavailable)
                 continue;
@@ -248,6 +273,9 @@ public static partial class LocalComp
             if (cache[cacheKey] is JsonObject cachedJson)
             {
                 modEntry.FromJson(cachedJson);
+                if (modEntry.Comp?.LogoUrl is null)
+                    modEntry.EnsureLocalLogoExtracted();
+
                 var cacheTime = cachedJson["Comp"]?["CacheTime"];
 
                 if (modEntry.CompLoaded
@@ -255,6 +283,9 @@ public static partial class LocalComp
                     && DateTime.Now - cacheTime.ToObject<DateTime>() < new TimeSpan(6, 0, 0))
                     continue;
             }
+
+            if (modEntry.Comp?.LogoUrl is null)
+                modEntry.EnsureLocalLogoExtracted();
 
             modUpdateList.Add(modEntry);
         }

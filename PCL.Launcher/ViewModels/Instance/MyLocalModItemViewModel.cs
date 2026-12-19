@@ -262,6 +262,9 @@ public partial class MyLocalModItemViewModel : ViewModelBase
                         dependency.Value))}"));
         }
 
+        if (entry.EmbeddedJarCount > 0)
+            lines.Add(Lang.Text("Instance.Resource.Item.Info.EmbeddedJarsCount", entry.EmbeddedJarCount));
+
         return lines.Count == 0 ? string.Empty : string.Join("\r\n", lines);
     }
 
