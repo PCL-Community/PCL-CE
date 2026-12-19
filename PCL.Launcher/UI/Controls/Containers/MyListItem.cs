@@ -313,7 +313,14 @@ public partial class MyListItem : Grid, IMyRadio
     public bool Checked
     {
         get => GetValue(CheckedProperty);
-        set => SetChecked(value, false, value != Checked);
+        // 属性赋同一个值必须是无操作：选中后各页面会反复把当前项再写一次 true，
+        // 若把这种同值写入转成 SetChecked(..., anime: false)，就会请求瞬时终态，取消正在进行的滑动/回收动画并让指示条生硬跳回。
+        // 需要强制取消动画并落到终态的调用方请显式调用 SetChecked(value, user, anime: false)。
+        set
+        {
+            if (value != Checked)
+                SetChecked(value, false, true);
+        }
     }
 
     /// <summary>标签：String（以 | 分隔）或字符串集合，内容按本地化资源键解析。</summary>
