@@ -325,4 +325,147 @@ public sealed class LeadingEdgeStretchMotionTest
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluatePose(0.5d, 0d, 10d, double.NaN));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.Sample(0.5d, 10d, 0d));
     }
+
+    [TestMethod]
+    public void SpanWithEqualLengthsMatchesTheFixedExtentPose()
+    {
+        // 两端静止尺寸相同时，EvaluateSpan 退化回 EvaluatePose 的同一组几何。
+        foreach (var distance in new[] { 18d, 36d, 72d, 108d, 240d })
+        {
+            var half = IndicatorHeight * 0.5d;
+            foreach (var direction in new[] { 1d, -1d })
+            {
+                var fromCenter = direction > 0d ? 0d : 300d;
+                var toCenter = fromCenter + direction * distance;
+                foreach (var progress in new[] { 0d, 0.1d, 0.25d, 0.45d, 0.6d, 0.85d, 1d })
+                {
+                    var pose = Motion.EvaluatePose(progress, fromCenter, toCenter, half);
+                    var span = Motion.EvaluateSpan(
+                        progress,
+                        fromCenter - half, IndicatorHeight,
+                        toCenter - half, IndicatorHeight);
+                    Assert.AreEqual(pose.Center, span.Center, 1e-12d, $"center d={distance} p={progress}");
+                    Assert.AreEqual(pose.ScaleAlongMotion, span.ScaleAlongMotion, 1e-12d, $"scale d={distance} p={progress}");
+                    Assert.AreEqual(IndicatorHeight, span.RestLength, 1e-12d);
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void SpanKeepsTheLeadingEdgeOnTheTravelCurveWhenRestLengthChanges()
+    {
+        // 标签胶囊：不同宽度、不同起止方向。运动方向上的前缘应始终等于起止前缘按行程插值的位置。
+        foreach (var (fromPosition, fromLength, toPosition, toLength) in new[]
+                 {
+                     (80d, 72d, 170d, 96d),   // 向右变宽
+                     (80d, 96d, 170d, 58d),   // 向右变窄
+                     (300d, 64d, 100d, 90d),  // 向左变宽
+                     (300d, 90d, 100d, 64d),  // 向左变窄
+                     (120d, 72d, 300d, 72d),  // 向右等宽
+                     (300d, 72d, 120d, 72d),  // 向左等宽
+                     (150d, 60d, 150d, 80d)   // 左缘不动、仅尺寸变化
+                 })
+        {
+            var fromCenter = fromPosition + fromLength * 0.5d;
+            var toCenter = toPosition + toLength * 0.5d;
+            var forward = toCenter >= fromCenter;
+            var fromLeading = forward ? fromPosition + fromLength : fromPosition;
+            var toLeading = forward ? toPosition + toLength : toPosition;
+            var previousLeading = forward ? double.NegativeInfinity : double.PositiveInfinity;
+            var previousTrailing = previousLeading;
+            var previousLength = fromLength;
+            const int steps = 1000;
+            for (var i = 0; i <= steps; i++)
+            {
+                var progress = (double)i / steps;
+                var span = Motion.EvaluateSpan(progress, fromPosition, fromLength, toPosition, toLength);
+                var travel = Motion.EvaluateTravel(progress);
+                var half = span.RestLength * span.ScaleAlongMotion * 0.5d;
+                Assert.IsTrue(span.ScaleAlongMotion >= 1d - 1e-12d, "只拉伸不收缩");
+                Assert.IsTrue(span.RestLength >= Math.Min(fromLength, toLength) - 1e-9d
+                    && span.RestLength <= Math.Max(fromLength, toLength) + 1e-9d, "基准长度应在两端之间");
+                // 前缘必须严格沿行程曲线到达并停靠；后缘在宽度收缩（基准长度变短）时可以比拉伸释放更快地回缩，
+                // 只要求它在同向运动时不反向（不越过行程中的前缘）。
+                if (forward)
+                {
+                    var leading = span.Center + half;
+                    var trailing = span.Center - half;
+                    Assert.AreEqual(fromLeading + (toLeading - fromLeading) * travel, leading, 1e-9d, $"前缘必须严格等于行程插值：p={progress}");
+                    Assert.IsTrue(leading >= previousLeading - 1e-9d, $"前缘不得回退：p={progress}");
+                    Assert.IsTrue(trailing <= leading + 1e-9d, $"后缘不得越过前缘：p={progress}");
+                    // 向后伸出的幅度只来自拉伸，不应超过模型允许的最大伸长量。
+                    Assert.IsTrue(fromPosition - trailing <= fromLength * Motion.MaximumStretch + 1e-9d, $"后伸量不应超过最大拉伸：p={progress}");
+                    previousLeading = leading;
+                    previousTrailing = trailing;
+                }
+                else
+                {
+                    // 向左运动：左边缘是前缘。
+                    var leading = span.Center - half;
+                    var trailing = span.Center + half;
+                    Assert.AreEqual(fromLeading + (toLeading - fromLeading) * travel, leading, 1e-9d, $"左前缘必须严格等于行程插值：p={progress}");
+                    Assert.IsTrue(leading <= previousLeading + 1e-9d, $"左前缘不得回退：p={progress}");
+                    Assert.IsTrue(trailing >= leading - 1e-9d, $"右后缘不得越过前缘：p={progress}");
+                    Assert.IsTrue(trailing - (fromPosition + fromLength) <= fromLength * Motion.MaximumStretch + 1e-9d, $"后伸量不应超过最大拉伸：p={progress}");
+                    previousLeading = leading;
+                    previousTrailing = trailing;
+                }
+                if (toLength >= fromLength)
+                    Assert.IsTrue(span.RestLength >= previousLength - 1e-9d, "基准长度应向终态长度单调变化");
+                else
+                    Assert.IsTrue(span.RestLength <= previousLength + 1e-9d, "基准长度应向终态长度单调变化");
+                previousLength = span.RestLength;
+            }
+
+            // 终点：前缘精确停靠，基准长度等于终态长度，拉伸完全收回。
+            var end = Motion.EvaluateSpan(1d, fromPosition, fromLength, toPosition, toLength);
+            Assert.AreEqual(toLength, end.RestLength, 1e-9d);
+            Assert.AreEqual(1d, end.ScaleAlongMotion, 1e-9d);
+            var endHalf = end.RestLength * 0.5d;
+            Assert.AreEqual(toLeading, forward ? end.Center + endHalf : end.Center - endHalf, 1e-9d);
+            // 起始：中心在起点的中点，无拉伸。
+            var start = Motion.EvaluateSpan(0d, fromPosition, fromLength, toPosition, toLength);
+            Assert.AreEqual(fromLength, start.RestLength, 1e-12d);
+            Assert.AreEqual(1d, start.ScaleAlongMotion, 1e-12d);
+            Assert.AreEqual(fromCenter, start.Center, 1e-9d, "起点中心在起始静止矩形的中点");
+            Assert.AreEqual(toCenter, end.Center, 1e-9d, "终点中心精确落在目标静止矩形的中点");
+        }
+    }
+
+    [TestMethod]
+    public void SpanAmplitudeUsesTheShorterRestLengthAndStillCapsWithDistance()
+    {
+        // 拉伸幅度按较短的一端为参考并随距离线性增长、240px 封顶，不会因标签变宽而失真。
+        // wide： [0,48] → [0,120]，前缘 48 → 120，右移 72；narrow：[0,120] → [144,192]，前缘 120 → 192，右移 72。
+        var wide = Motion.EvaluateSpan(Motion.StretchPeakProgress, 0d, 48d, 0d, 120d);
+        var narrow = Motion.EvaluateSpan(Motion.StretchPeakProgress, 0d, 120d, 144d, 48d);
+        Assert.AreEqual(wide.ScaleAlongMotion, narrow.ScaleAlongMotion, 1e-12d, "幅度只由行程与较短静止长度决定");
+        var expectedStretch = 1d + Motion.MaximumStretch * Motion.EvaluateAmplitudeFactor(72d) * 1d;
+        Assert.AreEqual(expectedStretch, wide.ScaleAlongMotion, 1e-9d);
+        Assert.IsTrue(wide.ScaleAlongMotion < 1.25d, $"相邻标签的峰值伸长应温和：{wide.ScaleAlongMotion:0.000}");
+
+        var farther = Motion.EvaluateSpan(Motion.StretchPeakProgress, 0d, 48d, 168d, 120d).ScaleAlongMotion;
+        var capped = Motion.EvaluateSpan(Motion.StretchPeakProgress, 0d, 48d, 288d, 120d).ScaleAlongMotion;
+        Assert.IsTrue(farther > wide.ScaleAlongMotion, "更远行程的峰值伸长大");
+        Assert.AreEqual(farther, capped, 1e-12d, "超过最大幅度距离后封顶");
+        Assert.IsTrue(farther < 1.70d, "峰值即使封顶也有限");
+
+        // 起止静止长度相同的情况即原来的固定尺寸曲线。
+        var same = Motion.EvaluateSpan(Motion.StretchPeakProgress, 0d, 72d, 72d, 72d);
+        Assert.AreEqual(1d + Motion.MaximumStretch * Motion.EvaluateAmplitudeFactor(72d), same.ScaleAlongMotion, 1e-12d);
+        Assert.AreEqual(72d, same.RestLength, 1e-12d);
+    }
+
+    [TestMethod]
+    public void InvalidSpanLengthsAreRejected()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, 0d, 0d, 100d, 72d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, 0d, 72d, 100d, 0d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, 0d, -1d, 100d, 72d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, 0d, 72d, double.NaN, 72d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, 0d, 72d, 100d, double.NaN));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, 0d, double.PositiveInfinity, 100d, 72d));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, double.NaN, 72d, 100d, 72d));
+    }
 }

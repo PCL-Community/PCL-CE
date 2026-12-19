@@ -23,6 +23,15 @@ public readonly record struct LeadingEdgeStretchSample(double Travel, double Str
 public readonly record struct LeadingEdgeStretchPose(double Center, double ScaleAlongMotion);
 
 /// <summary>
+///     可同时改变静止尺寸时的轴向布局：形状沿运动方向的长度由 <see cref="RestLength" /> 过渡到新的静止长度，
+///     再由 <see cref="ScaleAlongMotion" /> 叠加拉伸回收。可用于间距与宽度都会变化的指示块（如标签选中胶囊）。
+/// </summary>
+/// <param name="Center">形状中心在运动轴上的位置。</param>
+/// <param name="ScaleAlongMotion">叠加在 <see cref="RestLength" /> 上的轴向缩放比例，静止时为 1。</param>
+/// <param name="RestLength">静止基准长度（已包含尺寸过渡，但不含拉伸）。</param>
+public readonly record struct LeadingEdgeStretchSpan(double Center, double ScaleAlongMotion, double RestLength);
+
+/// <summary>
 ///     “前缘滑动 + 后缘拉伸回收”的运动模型，与具体控件、坐标轴和方向无关。
 ///     <para>
 ///         前缘沿 <see cref="TravelCurve" />（三次贝塞尔缓动）从起点滑到终点，只减速、不越过、不回弹；
@@ -194,6 +203,49 @@ public sealed class LeadingEdgeStretchMotion
         var centerOffset = halfExtentAlongMotion * sample.Stretch;
         var center = fromCenter + delta * sample.Travel - direction * centerOffset;
         return new LeadingEdgeStretchPose(center, sample.ScaleAlongMotion);
+    }
+
+    /// <summary>
+    ///     当起点与终点的静止尺寸不相同时，计算形状中心、叠加在基准长度上的缩放比例与当前基准长度。
+    ///     运动方向由两端中心的位移决定（向右）；前缘（向右时为右缘，向左时为左缘）沿行程曲线移动并停靠；
+    ///     基准长度以相同的行程进度从 <paramref name="fromLength" /> 过渡到 <paramref name="toLength" />，
+    ///     拉伸幅度以两端长度的较小者为参考，避免从短标签滑向长标签时被放大成不合理的长度。
+    /// </summary>
+    /// <param name="progress">全程归一化进度（0～1）。</param>
+    /// <param name="fromPosition">起点静止矩形左缘在轴上的坐标（例如标签的 X）。</param>
+    /// <param name="fromLength">起点静止长度，必须为正。</param>
+    /// <param name="toPosition">终点静止矩形左缘在轴上的坐标。</param>
+    /// <param name="toLength">终点静止长度，必须为正。</param>
+    public LeadingEdgeStretchSpan EvaluateSpan(
+        double progress,
+        double fromPosition,
+        double fromLength,
+        double toPosition,
+        double toLength)
+    {
+        RequireFinite(fromPosition, nameof(fromPosition));
+        RequireFinite(toPosition, nameof(toPosition));
+        RequirePositive(fromLength, nameof(fromLength));
+        RequirePositive(toLength, nameof(toLength));
+
+        // 基准长度的变化沿用前缘行程节奏：前缘到达终点时尺寸也恰好稳定下来。
+        var travel = EvaluateTravel(progress);
+        var restLength = fromLength + (toLength - fromLength) * travel;
+        var fromCenter = fromPosition + fromLength * 0.5d;
+        var toCenter = toPosition + toLength * 0.5d;
+        var direction = toCenter < fromCenter ? -1d : 1d;
+        // 运动前缘：向右滑动时是右缘，向左滑动时是左缘。原地仅改变宽度时按向右处理（右缘锚定、向左展开）。
+        var fromLeading = direction > 0d ? fromPosition + fromLength : fromPosition;
+        var toLeading = direction > 0d ? toPosition + toLength : toPosition;
+        var distance = Math.Abs(toLeading - fromLeading);
+        var referenceLength = Math.Min(fromLength, toLength);
+        var stretch = MaximumStretch * EvaluateAmplitudeFactor(distance)
+            * EvaluateStretchWeight(progress, distance, referenceLength);
+        // 图形以中心为缩放原点、以当前基准长度参与布局：半长 = restLength * (1 + stretch) / 2。
+        // 由前缘位置反推中心，使前缘严格停在行程指定的位置；多出的半长全部伸向运动反方向的后缘。
+        var leading = fromLeading + (toLeading - fromLeading) * travel;
+        var center = leading - direction * restLength * 0.5d * (1d + stretch);
+        return new LeadingEdgeStretchSpan(center, 1d + stretch, restLength);
     }
 
     /// <summary>

@@ -47,7 +47,8 @@ public partial class TitleBar : UserControl
         _tabSelectionIndicator = new RadioButtonSelectionIndicator(
             PanTitleTabs,
             TabSelectionIndicator,
-            PanTitleSelect);
+            PanTitleSelect,
+            stretch: true);
         BuildMainTabs();
         AddHandler(
             PointerPressedEvent,
