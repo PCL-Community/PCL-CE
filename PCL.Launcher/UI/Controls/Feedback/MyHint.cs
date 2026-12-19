@@ -54,7 +54,7 @@ public class MyHint : Border
             Name = "LabText",
             IsHitTestVisible = false,
             LineHeight = 16d,
-            Padding = new Thickness(12d, 9d),
+            Padding = new Thickness(12d, 6d, 12d, 12d),
             VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap
         };
@@ -77,6 +77,7 @@ public class MyHint : Border
 
         var grid = new Grid
         {
+            MinHeight = 32d,
             UseLayoutRounding = true
         };
         grid.ColumnDefinitions = new ColumnDefinitions("*,Auto");

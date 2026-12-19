@@ -494,7 +494,7 @@ public partial class PageToolsTest : MyPageRight
             };
             combo.Start();
             Loading.LoaderTaskbarAdd(combo);
-            UiInteraction.RefreshDownloadButton(nameof(StartCustomDownloadAsync));
+            UiInteraction.RefreshDownloadButton();
         }
         catch (Exception ex)
         {

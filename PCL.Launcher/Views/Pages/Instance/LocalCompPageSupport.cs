@@ -38,7 +38,11 @@ internal static class LocalCompPageSupport
         IReadOnlyList<string> names,
         Action<int> applySort)
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu
+        {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            PlacementTarget = anchor
+        };
         for (var i = 0; i < names.Count; i++)
         {
             var index = i;

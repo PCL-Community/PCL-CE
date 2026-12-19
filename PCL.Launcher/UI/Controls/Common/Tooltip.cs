@@ -8,7 +8,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.Logging;
 using PCL.Core.UI.Theme;
@@ -80,6 +79,37 @@ public sealed class Tooltip
     public static bool GetFollowCursor(Control element)
     {
         return element.GetValue(FollowCursorProperty);
+    }
+
+    internal static void ShowWhenTrimmed(TextBlock label)
+    {
+        label.IsHitTestVisible = true;
+        label.Background = Brushes.Transparent;
+        SetFollowCursor(label, false);
+        ToolTip.SetPlacement(label, PlacementMode.Bottom);
+        label.Loaded += (_, _) => Update();
+        label.SizeChanged += (_, _) => Update();
+        label.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty && label.IsLoaded)
+                Dispatcher.UIThread.Post(Update, DispatcherPriority.Loaded);
+        };
+        if (label.IsLoaded)
+            Update();
+        return;
+
+        void Update()
+        {
+            var tip = label.Bounds.Width > 0d
+                && label.TextLayout.TextLines.Any(line => line.HasCollapsed)
+                    ? label.Text
+                    : null;
+            if (Equals(ToolTip.GetTip(label), tip))
+                return;
+            if (ReferenceEquals(_target, label))
+                Dismiss();
+            ToolTip.SetTip(label, tip);
+        }
     }
 
     public static void Enable()
@@ -355,7 +385,9 @@ public sealed class Tooltip
                 Margin = InnerPad,
                 FontSize = TipFontSize,
                 LineHeight = TipLineHeight,
-                MaxWidth = MaxContentWidth
+                MaxWidth = _target is TextBlock label && label.Text == text
+                    ? Math.Clamp(label.Bounds.Width + 1d, 200d, MaxContentWidth)
+                    : MaxContentWidth
             };
             if (_TryFindBrush("ColorBrush1", out var foreground))
                 block.Foreground = foreground;

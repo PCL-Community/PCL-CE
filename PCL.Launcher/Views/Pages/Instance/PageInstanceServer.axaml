@@ -8,7 +8,7 @@
                 x:CompileBindings="True">
     <Grid>
         <ui:MyScrollViewer x:Name="PanBack"
-                           HorizontalScrollBarVisibility="Hidden"
+                           HorizontalScrollBarVisibility="Disabled"
                            VerticalScrollBarVisibility="Auto">
             <Grid>
                 <ui:MyCard x:Name="PanNoServer"

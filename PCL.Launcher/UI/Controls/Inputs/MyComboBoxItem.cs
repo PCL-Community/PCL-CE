@@ -26,7 +26,6 @@ public class MyComboBoxItem : ComboBoxItem
 
     public MyComboBoxItem()
     {
-        Padding = new Thickness(6d, 4d);
         FontSize = 13d;
 
         PointerEntered += OnPointerEntered;
@@ -43,7 +42,7 @@ public class MyComboBoxItem : ComboBoxItem
         base.OnPropertyChanged(change);
 
         if (change.Property == IsSelectedProperty
-            || change.Property == IsEnabledProperty
+            || change.Property == IsEffectivelyEnabledProperty
             || change.Property == IsFocusedProperty)
             RefreshColor();
     }
@@ -78,7 +77,7 @@ public class MyComboBoxItem : ComboBoxItem
             newFontOpacity = 1d;
             time = AnimationTimeIn;
         }
-        else if (IsEnabled)
+        else if (IsEffectivelyEnabled)
         {
             newBackColorName = string.Empty;
             newFontOpacity = 1d;
@@ -95,7 +94,9 @@ public class MyComboBoxItem : ComboBoxItem
         var hasBackColor = !string.IsNullOrEmpty(newBackColorName)
             && InputTheme.TryColor(this, newBackColorName, out backColor);
 
-        var newForeColor = IsEnabled ? InputTheme.Text(this) : InputTheme.TextSecondary(this);
+        var newForeColor = IsEffectivelyEnabled
+            ? InputTheme.Text(this)
+            : InputTheme.TextSecondary(this);
 
         if (animate
             && InputAnimation.CanAnimate(this)

@@ -83,11 +83,15 @@
                                 HorizontalAlignment="Right"
                                 Orientation="Horizontal">
                         <ui:MyCard x:Name="CardNatTest"
+                                   Height="30"
                                    Margin="12,0"
                                    IsEnabled="{Binding NatTestEnabled}">
                             <StackPanel Background="{DynamicResource ColorBrushSemiTransparent}"
                                         Orientation="Horizontal"
                                         PointerPressed="CardNatTest_OnPointerPressed"
+                                        ui:Tooltip.FollowCursor="False"
+                                        ToolTip.Placement="Center"
+                                        ToolTip.VerticalOffset="-35"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Nat.Title}">
                                 <svg:SvgIcon Width="14"
                                              Height="14"
@@ -104,10 +108,14 @@
                             </StackPanel>
                         </ui:MyCard>
                         <ui:MyCard x:Name="CardAccount"
+                                   Height="30"
                                    IsEnabled="{Binding AccountEnabled}">
                             <StackPanel Background="{DynamicResource ColorBrushSemiTransparent}"
                                         Orientation="Horizontal"
                                         PointerPressed="CardAccount_OnPointerPressed"
+                                        ui:Tooltip.FollowCursor="False"
+                                        ToolTip.Placement="Center"
+                                        ToolTip.VerticalOffset="-35"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Natayark.Account}">
                                 <svg:SvgIcon Width="14"
                                              Height="14"

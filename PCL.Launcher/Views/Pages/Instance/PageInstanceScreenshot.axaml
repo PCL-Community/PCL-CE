@@ -16,12 +16,12 @@
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
                            IsVisible="{Binding ShowContent, Converter={x:Static BoolConverters.Not}}">
-                    <Grid Margin="20,17"
+                    <Grid Margin="20,14,20,17"
                           RowDefinitions="Auto,Auto,Auto,Auto"
                           ColumnDefinitions="*,Auto,Auto,*">
                         <TextBlock Grid.Row="0"
                                    Grid.ColumnSpan="4"
-                                   Margin="0,0,0,9"
+                                   Margin="0,0,0,6"
                                    HorizontalAlignment="Center"
                                    FontSize="19"
                                    Foreground="{DynamicResource ColorBrush3}"
@@ -33,7 +33,7 @@
                                    Fill="{DynamicResource ColorBrush3}" />
                         <TextBlock Grid.Row="2"
                                    Grid.ColumnSpan="4"
-                                   Margin="10,15,10,5"
+                                   Margin="10,13,10,3"
                                    Text="{loc:Loc Instance.Screenshot.Empty.Message}"
                                    TextWrapping="Wrap" />
                         <ui:MyButton x:Name="BtnOpenFolderTop"

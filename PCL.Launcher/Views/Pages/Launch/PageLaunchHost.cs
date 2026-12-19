@@ -8,6 +8,9 @@ public sealed class PageLaunchHost(
     PageLaunchLeft left,
     PageLaunchRight right) : IPageHost
 {
+    internal PageLaunchLeft Left { get; } = left;
+    internal PageLaunchRight Right { get; } = right;
+
     public PageId Page => PageIds.Launch;
 
     public MainTab? Tab => MainTab.Launch;
@@ -21,11 +24,11 @@ public sealed class PageLaunchHost(
 
     public Control? GetLeft(PageRoute stack)
     {
-        return left;
+        return Left;
     }
 
     public Control GetRight(PageRoute stack)
     {
-        return right;
+        return Right;
     }
 }

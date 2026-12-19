@@ -121,6 +121,7 @@
                                 <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Filter.Loader.AnyShader}"
                                                    Tag="" />
                                 <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Filter.Loader.VanillaAvailable}"
+                                                   ToolTip.Tip="{loc:Loc Download.Comp.Filter.Loader.VanillaAvailable.ToolTip}"
                                                    Tag="/vanilla" />
                                 <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.Iris}"
                                                    Tag="/iris" />

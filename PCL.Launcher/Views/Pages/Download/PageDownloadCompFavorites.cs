@@ -152,6 +152,7 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
             return;
 
         listItem.Tag = item.Project;
+        Tooltip.ShowWhenTrimmed(listItem.LabInfo);
         var noteRun = new Run
         {
             Foreground = new SolidColorBrush(Color.FromRgb(0, 184, 148)),

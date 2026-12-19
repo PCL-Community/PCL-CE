@@ -262,9 +262,11 @@ public abstract class MyMsgDialogBase : UserControl
         _bodyScroll.IsVisible = false;
     }
 
-    /// <summary>调整正文内边距。</summary>
-    protected void SetBodyPadding(Thickness padding)
+    /// <summary>调整正文内边距和滚动区外边距。</summary>
+    protected void SetBodyPadding(Thickness padding, Thickness? margin = null)
     {
+        if (margin is { } value)
+            _bodyScroll.Margin = value;
         _bodyScroll.Padding = new Thickness(
             padding.Left,
             padding.Top,

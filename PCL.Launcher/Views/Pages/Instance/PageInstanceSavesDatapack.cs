@@ -159,21 +159,31 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
 
     private string? DatapacksPath => ViewModel.DatapacksPath;
 
-    public bool LoadProgressVisible { get; set; }
+    public bool LoadProgressVisible
+    {
+        get => Load.ShowProgress;
+        set
+        {
+            if (value) Load.State = LocalComp.CompResourceListLoader;
+            Load.ShowProgress = value;
+        }
+    }
 
     public string? CurrentFolderPath => DatapacksPath;
 
     public void SetLoadText(string key)
     {
+        Load.SetLocalizedValue(MyLoading.TextProperty, key);
     }
 
-    public void UpdateOnly()
+    public void RefreshUpdateInfo()
     {
+        BuildList();
     }
 
     public void RefreshModList()
     {
-        BuildList();
+        Reload();
     }
 
     public void Refresh()
@@ -220,6 +230,8 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         PanEmpty.IsVisible = false;
         PanMain.IsVisible = false;
         PanSelect.UpdateSelection(false, 0, ViewModel.SelectedText);
+        Load.ShowProgress = false;
+        SetLoadText("Instance.Resource.Datapack.Loading");
         Load.State = new MyLoadingStateSimulator
         {
             LoadingState = LoadingState.Run
@@ -236,8 +248,10 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         finally
         {
             PanLoad.IsVisible = false;
-            if (Load.State is MyLoadingStateSimulator simulator)
-                simulator.LoadingState = LoadingState.Stop;
+            Load.State = new MyLoadingStateSimulator
+            {
+                LoadingState = LoadingState.Stop
+            };
         }
 
         BuildList();

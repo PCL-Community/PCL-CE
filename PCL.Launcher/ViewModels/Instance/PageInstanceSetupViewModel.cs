@@ -22,7 +22,7 @@ using PCL.Core.Minecraft.Profile;
 namespace PCL;
 
 /// <summary>实例独立设置页的视图模型。</summary>
-public partial class PageInstanceSetupViewModel : ViewModelBase
+public partial class PageInstanceSetupViewModel : ViewModelBase, IRamDisplay
 {
     private const string DefaultAuthServer = "https://littleskin.cn/api/yggdrasil";
 

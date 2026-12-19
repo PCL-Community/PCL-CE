@@ -146,7 +146,7 @@ public partial class MyCheckBox : UserControl
     /// <summary>执行勾选语义；键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick()
     {
-        if (!IsEnabled) return;
+        if (!IsEffectivelyEnabled) return;
         if (IsThreeState)
             switch (Checked)
             {
@@ -346,7 +346,7 @@ public partial class MyCheckBox : UserControl
         }
         else
         {
-            AnimateColors(IsEnabled ? AnimationTimeOfMouseOut : AnimationTimeOfCheck);
+            AnimateColors(IsEffectivelyEnabled ? AnimationTimeOfMouseOut : AnimationTimeOfCheck);
         }
 
         _previousState = isChecked;
@@ -519,7 +519,7 @@ public partial class MyCheckBox : UserControl
         var hover = IsPointerOver;
 
         string borderKey;
-        if (!IsEnabled)
+        if (!IsEffectivelyEnabled)
             borderKey = InputTheme.DisabledTextKey;
         else if (isChecked == true)
             borderKey = InputTheme.CheckedKey;
@@ -531,7 +531,7 @@ public partial class MyCheckBox : UserControl
         var borderFallback = InputTheme.Brush(
             this,
             borderKey,
-            !IsEnabled ? Brushes.Gray : hover ? Brushes.DodgerBlue : Brushes.Black);
+            !IsEffectivelyEnabled ? Brushes.Gray : hover ? Brushes.DodgerBlue : Brushes.Black);
         InputAnimation.Color(
             ShapeBorderElement,
             Border.BorderBrushProperty,
@@ -541,7 +541,7 @@ public partial class MyCheckBox : UserControl
             BorderColorKey,
             animate);
 
-        var textKey = !IsEnabled
+        var textKey = !IsEffectivelyEnabled
             ? InputTheme.DisabledTextKey
             : hover
                 ? InputTheme.HoverKey
@@ -602,7 +602,8 @@ public partial class MyCheckBox : UserControl
         {
             LabTextElement?.Text = change.NewValue as string ?? string.Empty;
         }
-        else if (change.Property == IsThreeStateProperty || change.Property == IsEnabledProperty)
+        else if (change.Property == IsThreeStateProperty
+                 || change.Property == IsEffectivelyEnabledProperty)
         {
             SyncUI(true);
         }

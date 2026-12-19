@@ -243,7 +243,7 @@ public partial class MyRadioButton : UserControl
     /// <summary>执行选中语义；键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick()
     {
-        if (!IsEnabled || Checked) return;
+        if (!IsEffectivelyEnabled || Checked) return;
         SetChecked(true, true, true);
     }
 
@@ -743,13 +743,13 @@ public partial class MyRadioButton : UserControl
                 ? Parent is Panel panel
                     ? panel
                         .Children.OfType<MyRadioButton>()
-                        .Where(x => x is { IsEnabled: true, IsVisible: true })
+                        .Where(x => x is { IsEffectivelyEnabled: true, IsVisible: true })
                         .ToList()
                     : []
                 :
                 [
                     .. GetGroupMembers(GroupName)
-                        .Where(x => x is { IsEnabled: true, IsVisible: true })
+                        .Where(x => x is { IsEffectivelyEnabled: true, IsVisible: true })
                 ];
             if (members.Count > 1)
             {

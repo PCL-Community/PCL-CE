@@ -1,41 +1,35 @@
 using Avalonia.Threading;
 using PCL.UI.SystemIntegration;
 using PCL.Views.Pages.Speed;
-using PCL.Views.Shell;
 
 namespace PCL.UI.Bridges;
 
 /// <summary>加载框架通知：下载按钮、任务栏进度与任务管理页事件。</summary>
 public sealed class LoadingUiBridge : ILoadingUi
 {
-    private static bool _taskHostWarned;
-
     public void TaskAdded(Loading.LoaderBase loader)
     {
-        NotifyTaskPage(_ => PageSpeedLeft.OnTaskAdded(loader), nameof(TaskAdded));
-        RefreshDownloadButtonDelayed();
+        NotifyTaskPage(() => TaskManagerHost.OnTaskAdded(loader));
     }
 
     public void TaskRemoved(Loading.LoaderBase loader)
     {
-        NotifyTaskPage(_ => PageSpeedLeft.OnTaskRemoved(loader), nameof(TaskRemoved));
-        RefreshDownloadButtonDelayed();
+        NotifyTaskPage(() => TaskManagerHost.OnTaskRemoved(loader));
     }
 
     public void TaskRefreshed(Loading.LoaderBase loader)
     {
-        NotifyTaskPage(_ => PageSpeedLeft.OnTaskRefreshed(loader), nameof(TaskRefreshed));
-        RefreshDownloadButtonDelayed();
+        NotifyTaskPage(() => TaskManagerHost.OnTaskRefreshed(loader));
     }
 
     public void RefreshDownloadButton()
     {
-        ExtraButtonsPanel.Current?.RefreshDownloadButton();
+        UiInteraction.RefreshDownloadButton();
     }
 
     public void UpdateButtonProgress(double progress)
     {
-        ExtraButtonsPanel.Current?.UpdateButtonProgress(progress);
+        UiInteraction.RunWithShell(panel => panel.UpdateButtonProgress(progress));
     }
 
     public void UpdateTaskbar(TaskbarProgressState state, double progress)
@@ -44,22 +38,12 @@ public sealed class LoadingUiBridge : ILoadingUi
     }
 
     /// <summary>任务列表事件在业务线程触发，统一投递到 UI 线程，确保页面读到最新的任务栏列表。</summary>
-    private static void NotifyTaskPage(Action<PageSpeedLeft> action, string feature)
+    private static void NotifyTaskPage(Action update)
     {
-        var host = PageSpeedLeft.Current;
-        if (host is null)
+        Dispatcher.UIThread.Post(() =>
         {
-            if (_taskHostWarned) return;
-            _taskHostWarned = true;
-            UiInteraction.WarnMissing(feature, "TASK");
-            return;
-        }
-
-        Dispatcher.UIThread.Post(() => action(host));
-    }
-
-    private static void RefreshDownloadButtonDelayed()
-    {
-        Dispatcher.UIThread.Post(() => { ExtraButtonsPanel.Current?.RefreshDownloadButton(); });
+            update();
+            UiInteraction.RefreshDownloadButton();
+        });
     }
 }
