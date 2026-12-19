@@ -446,7 +446,7 @@ public partial class MyIconButton : Border
         _isDisposing = true;
         IsHitTestVisible = false;
 
-        if (AnimationService.Speed <= 0d
+        if (!AnimationService.IsEnabled
             || !IsLoaded
             || TopLevel.GetTopLevel(this) is null
             || AnimationService.IsSuspended)

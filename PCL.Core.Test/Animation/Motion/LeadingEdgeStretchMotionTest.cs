@@ -468,4 +468,36 @@ public sealed class LeadingEdgeStretchMotionTest
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, 0d, double.PositiveInfinity, 100d, 72d));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(0.5d, double.NaN, 72d, 100d, 72d));
     }
+
+    [TestMethod]
+    public void TravelCurveMustBeOrderedAndEndAtRest()
+    {
+        // y1 > y2：曲线中途会反向；y2 < 1：到站时仍有非零速度，回收段会顿挫。这些都应被拒绝。
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new LeadingEdgeStretchMotion(new CubicBezierEasing(0.25d, 0.9d, 0.3d, 0.6d)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new LeadingEdgeStretchMotion(new CubicBezierEasing(0.25d, 0.7d, 0.3d, 0.8d)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new LeadingEdgeStretchMotion(new CubicBezierEasing(0.25d, 0.7d, 0.3d, 0d)));
+        // 有序且 y2 = 1 的缓出曲线仍可接受。
+        var accepted = new LeadingEdgeStretchMotion(new CubicBezierEasing(0.30d, 0.00d, 0.30d, 1.00d));
+        Assert.AreEqual(1d, accepted.EvaluateTravel(1d), 1e-12d);
+    }
+
+    [TestMethod]
+    public void NonFiniteEvaluationInputsAreRejectedInsteadOfPropagatingNaN()
+    {
+        foreach (var bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateTravel(bad));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateAmplitudeFactor(bad));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateStretchWeight(bad, 72d, IndicatorHeight));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateRecoveryWeight(0.7d, bad, IndicatorHeight));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateStretchWeight(0.5d, bad, IndicatorHeight));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateRecoveryWeight(bad, 72d, IndicatorHeight));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.Sample(bad, 72d, IndicatorHeight));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.Sample(0.5d, bad, IndicatorHeight));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluatePose(bad, 0d, 72d, IndicatorHeight * 0.5d));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluatePose(0.5d, bad, 72d, IndicatorHeight * 0.5d));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluatePose(0.5d, 0d, bad, IndicatorHeight * 0.5d));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Motion.EvaluateSpan(bad, 0d, 72d, 100d, 72d));
+        }
+    }
 }

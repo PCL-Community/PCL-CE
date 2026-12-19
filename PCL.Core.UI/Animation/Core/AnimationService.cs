@@ -48,7 +48,8 @@ public sealed class AnimationService : GeneralService
         set => _speedOverride = value;
     }
 
-    public static bool IsEnabled => Speed > 0d;
+    /// <summary>动画总开关；关闭或处于瞬时模式（速度 ≥ 200）时都不播放过渡。</summary>
+    public static bool IsEnabled => !IsInstant;
 
     public static bool IsInstant => Speed is <= 0d or >= 200d;
 

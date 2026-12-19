@@ -65,7 +65,10 @@ public sealed class LeadingEdgeStretchMotion
     private readonly double _travelEndCurvature;
 
     /// <summary>创建运动模型。所有方向共用同一模型，仅靠传入的进度、距离与轴向尺寸求值。</summary>
-    /// <param name="travelCurve">前缘行程曲线；三次贝塞尔缓动的纵坐标须位于 [0, 1]，且 x2 &lt; 1 以保证终点处曲率有限。默认 (0.25,0.70,0.30,1.00)。</param>
+    /// <param name="travelCurve">
+    ///     前缘行程曲线；三次贝塞尔缓动的纵坐标须按顺序排列且终点为 1（0 ≤ y1 ≤ y2 = 1），这样前缘只减速、
+    ///     不会中途反向或在到站前突然停住；x2 须小于 1 以保证终点处曲率有限。默认 (0.25,0.70,0.30,1.00)。
+    /// </param>
     /// <param name="travelEndProgress">前缘到站时的进度，之后剩余时间全部用于后缘回收；默认 0.45（约 207ms / 460ms）。</param>
     /// <param name="minimumAmplitudeDistance">幅度锚定的参考行程，默认 36px（侧栏相邻两项间距）。</param>
     /// <param name="minimumDistanceStretch">参考行程处的峰值相对伸长量，默认 14/135（高度 20px 时伸长 2.07px，约 1.104 倍）。</param>
@@ -101,9 +104,12 @@ public sealed class LeadingEdgeStretchMotion
             throw new ArgumentOutOfRangeException(nameof(settlePower), "收尾幂必须大于 2，终点处的速度与加速度才能同时为零。");
 
         TravelCurve = travelCurve ?? new CubicBezierEasing(0.25d, 0.70d, 0.30d, 1.00d);
-        // 前缘必须只朝终点靠近：控制点的纵坐标限制在 [0, 1] 内，曲线不会越过终点或提前反向。
-        if (TravelCurve.Y1 is < 0d or > 1d || TravelCurve.Y2 is < 0d or > 1d)
-            throw new ArgumentOutOfRangeException(nameof(travelCurve), "行程曲线的纵坐标控制点必须位于 [0, 1] 内，且不得越过终点。");
+        // 前缘必须只朝终点靠近并平滑停靠：纵坐标须单调有序且 y2 = 1。
+        // 若 y1 > y2，速度会在中途降为零以下导致前缘回退；若 y2 < 1，到站时仍有非零速度，会突然停住并令回收段加速度不连续。
+        if (TravelCurve.Y1 is < 0d or > 1d || TravelCurve.Y2 != 1d || TravelCurve.Y1 > TravelCurve.Y2)
+            throw new ArgumentOutOfRangeException(
+                nameof(travelCurve),
+                "行程曲线的纵坐标控制点必须按顺序排列且 y2 = 1（0 ≤ y1 ≤ y2 = 1），前缘才能只减速、不反向并平滑停靠。");
         // 回收曲线的曲率由行程曲线在终点处的二阶导数决定；x2 == 1 时终点处 dx/du 为 0，曲率发散，无法接续。
         var curveDx = 3d * (1d - TravelCurve.X2);
         if (curveDx <= 0d)
@@ -192,6 +198,9 @@ public sealed class LeadingEdgeStretchMotion
     /// <param name="halfExtentAlongMotion">形状静止时沿运动方向的半尺寸（例如竖条为半高、横条为半宽），必须为正。</param>
     public LeadingEdgeStretchPose EvaluatePose(double progress, double fromCenter, double toCenter, double halfExtentAlongMotion)
     {
+        RequireFinite(progress, nameof(progress));
+        RequireFinite(fromCenter, nameof(fromCenter));
+        RequireFinite(toCenter, nameof(toCenter));
         RequirePositive(halfExtentAlongMotion, nameof(halfExtentAlongMotion));
 
         var delta = toCenter - fromCenter;
@@ -223,6 +232,7 @@ public sealed class LeadingEdgeStretchMotion
         double toPosition,
         double toLength)
     {
+        RequireFinite(progress, nameof(progress));
         RequireFinite(fromPosition, nameof(fromPosition));
         RequireFinite(toPosition, nameof(toPosition));
         RequirePositive(fromLength, nameof(fromLength));
@@ -258,6 +268,8 @@ public sealed class LeadingEdgeStretchMotion
     /// <param name="extentAlongMotion">形状静止时沿运动方向的完整尺寸（例如竖条为高度 20px、横条为宽度），必须为正。</param>
     public LeadingEdgeStretchSample Sample(double progress, double distance, double extentAlongMotion)
     {
+        RequireFinite(progress, nameof(progress));
+        RequireFinite(distance, nameof(distance));
         RequirePositive(extentAlongMotion, nameof(extentAlongMotion));
         var travel = EvaluateTravel(progress);
         var stretch = MaximumStretch * EvaluateAmplitudeFactor(distance)
@@ -266,12 +278,14 @@ public sealed class LeadingEdgeStretchMotion
     }
 
     /// <summary>
-    ///     按行程计算拉伸/回收幅度的归一化系数（0～1）：与运动距离成正比线性增长，即 d / 240。
+    ///     按行程计算拉伸/回收幅度的归一化系数（0～1）：与运动距离成正比线性增长，即 d / <see cref="MaximumAmplitudeDistance" />，
+    ///     其中 240 只是 <see cref="MaximumAmplitudeDistance" /> 的默认值，自定义封顶行程时按实际配置值计算。
     ///     距离为 0 时系数为 0；在参考行程 36px 处默认系数为 0.15，乘上 <see cref="MaximumStretch" />
     ///     后恰好等于原实现的相邻项幅度；达到 <see cref="MaximumAmplitudeDistance" /> 后封顶为 1。
     /// </summary>
     public double EvaluateAmplitudeFactor(double distance)
     {
+        RequireFinite(distance, nameof(distance));
         if (distance <= 0d)
             return 0d;
         if (distance >= MaximumAmplitudeDistance)
@@ -286,6 +300,7 @@ public sealed class LeadingEdgeStretchMotion
     /// </summary>
     public double EvaluateTravel(double progress)
     {
+        RequireFinite(progress, nameof(progress));
         if (progress <= 0d)
             return 0d;
         if (progress >= TravelEndProgress)
@@ -306,6 +321,8 @@ public sealed class LeadingEdgeStretchMotion
     public double EvaluateStretchWeight(double progress, double distance, double extentAlongMotion)
     {
         RequirePositive(extentAlongMotion, nameof(extentAlongMotion));
+        RequireFinite(progress, nameof(progress));
+        RequireFinite(distance, nameof(distance));
         if (progress <= 0d || progress >= 1d)
             return 0d;
 
@@ -337,6 +354,8 @@ public sealed class LeadingEdgeStretchMotion
     public double EvaluateRecoveryWeight(double progress, double distance, double extentAlongMotion)
     {
         RequirePositive(extentAlongMotion, nameof(extentAlongMotion));
+        RequireFinite(progress, nameof(progress));
+        RequireFinite(distance, nameof(distance));
         if (progress <= TravelEndProgress)
             return 1d;
         if (progress >= 1d)

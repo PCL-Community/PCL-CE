@@ -180,16 +180,7 @@ public class MyToast : Border
 
     public bool IsDismissing { get; private set; }
 
-    private double DisplayDuration
-    {
-        get
-        {
-            var speed = AnimationService.Speed;
-            if (speed <= 0d) return 0d;
-            if (speed >= 200d) return Hint.DisplayDuration;
-            return Hint.DisplayDuration * speed;
-        }
-    }
+    private double DisplayDuration => Hint.DisplayDuration;
 
     private string ShowKey => $"Toast Show {Uuid}";
 
@@ -476,7 +467,7 @@ public class MyToast : Border
             new DoubleAnimation(
                 delta => _progressBar.Width = Math.Max(0d, _progressBar.Width + delta),
                 -width,
-                (int)Math.Round(_progressTotalMs),
+                (int)Math.Round(_progressTotalMs * AnimationService.Speed),
                 ease: new LinearEasing()),
             ProgressKey);
     }
@@ -500,7 +491,7 @@ public class MyToast : Border
             new DoubleAnimation(
                 delta => _progressBar.Width = Math.Max(0d, _progressBar.Width + delta),
                 -current,
-                (int)Math.Round(remainingMs),
+                (int)Math.Round(remainingMs * AnimationService.Speed),
                 ease: new LinearEasing()),
             ProgressKey);
     }

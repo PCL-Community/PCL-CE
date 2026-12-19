@@ -43,6 +43,7 @@ public partial class MyListItem : Grid, IMyRadio
     private bool _isSyncingGroup;
     private bool _isUserInteraction;
     private MyListItem? _checkedSource;
+    private double _checkedSourceOffsetY;
     private bool _showButtonsOnKeyboardFocus;
 
     private string? _stateLast;
@@ -406,6 +407,8 @@ public partial class MyListItem : Grid, IMyRadio
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid + " Color");
         ResetCheckTransforms();
+        // 取消淡出后按选中状态恢复不透明度，避免复用的未选中项残留半透明指示条、或选中项停在淡出中途。
+        RectCheckElement.Opacity = Checked && Type is CheckType.RadioBox or CheckType.CheckBox ? 1d : 0d;
         _isMouseDown = false;
         _stateLast = null;
         base.OnDetachedFromVisualTree(e);
@@ -915,11 +918,22 @@ public partial class MyListItem : Grid, IMyRadio
             if (Type == CheckType.RadioBox)
             {
                 if (value && anime && _checkedSource is null && Parent is Panel panel)
+                {
                     _checkedSource = panel.Children.OfType<MyListItem>().FirstOrDefault(item =>
                         item.Type == CheckType.RadioBox
                         && item.IsVisible
                         && item.Checked
                         && !ReferenceEquals(item, this));
+                    // 在旧项被取消选中（其变换随即复位、隐藏）之前记录它当前可见的指示条位置：
+                    // 旧项的指示条可能正在滑动或拉伸，必须把进行中的平移量算进去，下一次动画才能从原地接续。
+                    _checkedSourceOffsetY = 0d;
+                    if (_checkedSource is { } source)
+                    {
+                        var sourceTop = source.TranslatePoint(default, this)?.Y;
+                        if (sourceTop is { } top)
+                            _checkedSourceOffsetY = top + ReadCheckTranslateY(source.RectCheckElement);
+                    }
+                }
 
                 if (IsInitialized && value != Checked)
                 {
@@ -969,8 +983,9 @@ public partial class MyListItem : Grid, IMyRadio
             }
 
             // 页面导航后会再次同步所有条目的选中状态，其中也包括刚刚选中、动画仍在回收的条目。
-            // 选中态未变化时不能重走表现层：否则会取消正在运行的动画，把残余伸长量一帧内重置为静止。
-            if (rawValue != value)
+            // 选中态未变化且仍允许动画时不能重走表现层：否则会取消正在运行的动画，把残余伸长量一帧内重置为静止。
+            // 但调用方明确要求瞬时同步（anime 为 false）时，即使选中值未变也要落到稳定终态并取消进行中的动画。
+            if (rawValue != value || !anime)
                 RefreshCheckedVisual(value, anime);
 
             if (_isUserInteraction && Checked != rawValue)
@@ -1123,7 +1138,9 @@ public partial class MyListItem : Grid, IMyRadio
         scale.ScaleY = 1d;
         var source = _checkedSource;
         _checkedSource = null;
-        var sourcePoint = canAnimate ? source?.TranslatePoint(default, this) : null;
+        Point? sourcePoint = canAnimate && source is not null
+            ? new Point(0d, _checkedSourceOffsetY + (source.Bounds.Height - Bounds.Height) * 0.5d)
+            : null;
         var canSlide = sourcePoint is not null
             && source!.Bounds.Height > 0d
             && Bounds.Height > 0d;
@@ -1180,6 +1197,14 @@ public partial class MyListItem : Grid, IMyRadio
     private void ResetCheckTransforms()
     {
         LeadingEdgeStretchTransforms.Reset(RectCheckElement);
+    }
+
+    /// <summary>读取选中标记变换组上当前生效的纵向平移量（没有变换组时为 0）。</summary>
+    private static double ReadCheckTranslateY(Border check)
+    {
+        return check.RenderTransform is TransformGroup group
+            ? group.Children.OfType<TranslateTransform>().FirstOrDefault()?.Y ?? 0d
+            : check.RenderTransform is TranslateTransform translate ? translate.Y : 0d;
     }
 
     private static void PrepareCheckBar(Border check)

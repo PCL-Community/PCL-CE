@@ -449,6 +449,143 @@ public sealed class AnimationEngineTest
         Assert.AreEqual(12d, finishedOwner.Value, 1e-6d);
     }
 
+    [TestMethod]
+    public void SpeedScalesDurationAndClockSamplingInversely()
+    {
+        var fastOwner = new NumberOwner
+        {
+            Value = 0d
+        };
+        var fastTarget = CreateTarget(fastOwner);
+        var fast = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromMilliseconds(400),
+            Easing = new LinearEasing()
+        };
+
+        AnimationService.Speed = 2d;
+        fast.PrepareForTest(fastTarget);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(200), AnimationService.ScaleDuration(fast.Duration));
+        Assert.AreEqual((int)Math.Round(0.2d * AnimationService.Fps), fast.TotalFrames);
+
+        // 2x 速度下 400ms 动画应在 200ms 完成（已过 250ms）。
+        fast.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency / 4);
+        fast.ComputeNextFrame(fastTarget)!.GetAction()();
+        Assert.IsTrue(fast.IsClockFinished);
+        Assert.AreEqual(10d, fastOwner.Value, 1e-6d);
+
+        var slowOwner = new NumberOwner
+        {
+            Value = 0d
+        };
+        var slowTarget = CreateTarget(slowOwner);
+        var slow = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromSeconds(10),
+            Easing = new LinearEasing()
+        };
+
+        AnimationService.Speed = 0.5d;
+        slow.PrepareForTest(slowTarget);
+        Assert.AreEqual(TimeSpan.FromSeconds(20), AnimationService.ScaleDuration(slow.Duration));
+        Assert.AreEqual((int)Math.Round(20d * AnimationService.Fps), slow.TotalFrames);
+
+        // 0.5x 速度下 10s 动画实际播放 20s：仅过去 1s 时进度约 1/20，远未结束。
+        slow.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency);
+        slow.ComputeNextFrame(slowTarget)!.GetAction()();
+        Assert.IsFalse(slow.IsClockFinished);
+        Assert.AreEqual(0.5d, slowOwner.Value, 0.5d);
+    }
+
+    [TestMethod]
+    public void InstantSpeedDisablesIsEnabled()
+    {
+        AnimationService.Speed = 0d;
+        Assert.IsFalse(AnimationService.IsEnabled);
+        Assert.IsTrue(AnimationService.IsInstant);
+
+        AnimationService.Speed = 200d;
+        Assert.IsFalse(AnimationService.IsEnabled);
+        Assert.IsTrue(AnimationService.IsInstant);
+
+        AnimationService.Speed = 1d;
+        Assert.IsTrue(AnimationService.IsEnabled);
+        Assert.IsFalse(AnimationService.IsInstant);
+    }
+
+    [TestMethod]
+    public void ChangingSpeedMidAnimationKeepsStartedSpan()
+    {
+        var owner = new NumberOwner
+        {
+            Value = 0d
+        };
+        var target = CreateTarget(owner);
+        var animation = new DoubleFromToAnimation
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromSeconds(10),
+            Easing = new LinearEasing()
+        };
+
+        AnimationService.Speed = 1d;
+        animation.PrepareForTest(target);
+
+        // 播放途中把速度改成 3x，已启动动画仍按启动时的 10s 跨度推进。
+        AnimationService.Speed = 3d;
+        animation.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 2);
+        animation.ComputeNextFrame(target)!.GetAction()();
+        Assert.IsFalse(animation.IsClockFinished);
+        Assert.AreEqual(2d, owner.Value, 0.5d);
+    }
+
+    [TestMethod]
+    public void FasterSpeedFinishesAnArmedClockSoonerAndSlowerTakesLonger()
+    {
+        DoubleFromToAnimation Create() => new()
+        {
+            From = 0d,
+            HasFrom = true,
+            To = 10d,
+            Duration = TimeSpan.FromMilliseconds(400),
+            Easing = new LinearEasing()
+        };
+
+        // 0.5x：400ms 动画实际 800ms，经过 400ms 时只走一半，不应结束。
+        AnimationService.Speed = 0.5d;
+        var slowOwner = new NumberOwner
+        {
+            Value = 0d
+        };
+        var slow = Create();
+        slow.PrepareForTest(CreateTarget(slowOwner));
+        slow.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency * 400 / 1000);
+        slow.ComputeNextFrame(CreateTarget(slowOwner))!.GetAction()();
+        Assert.IsFalse(slow.IsClockFinished, "0.5x 速度应让动画变慢而不是变快");
+        Assert.AreEqual(5d, slowOwner.Value, 0.6d);
+
+        // 2x：400ms 动画实际 200ms，经过 250ms 已经到站。
+        AnimationService.Speed = 2d;
+        var fastOwner = new NumberOwner
+        {
+            Value = 0d
+        };
+        var fast = Create();
+        fast.PrepareForTest(CreateTarget(fastOwner));
+        fast.ArmClock(Stopwatch.GetTimestamp() - Stopwatch.Frequency / 4);
+        fast.ComputeNextFrame(CreateTarget(fastOwner))!.GetAction()();
+        Assert.IsTrue(fast.IsClockFinished);
+        Assert.AreEqual(10d, fastOwner.Value, 1e-6d);
+    }
+
     private sealed class SynchronousUiAccessProvider : IUiAccessProvider
     {
         public bool CheckAccess() => true;
