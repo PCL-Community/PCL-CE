@@ -576,7 +576,7 @@ internal sealed class InstallLoaderSelector : IDisposable
             InstallLoaderKind.LabyMod => Selection.LabyModVersion is { } labyMod
                 ? $"{labyMod} {(Selection.LabyModChannel == "snapshot"
                     ? Lang.Text("Download.Version.Type.Snapshot")
-                    : Lang.Text("Download.Version.Type.Stable"))}"
+                    : Lang.Text("Download.Version.Type.Production"))}"
                 : null,
             InstallLoaderKind.OptiFine => Selection.OptiFine is { } optiFine
                 ? InstallLoaderSelection.DisplayOptiFineVersion(optiFine)

@@ -109,8 +109,6 @@ public static partial class Libraries
 
     private static void _AddLabyModFiles(List<DownloadFile> result, McInstance mcInstance)
     {
-        _EnsureLabyModSymlink(mcInstance);
-
         try
         {
             var channelType =
@@ -139,19 +137,6 @@ public static partial class Libraries
         {
             LauncherCommon.Log(ex, "获取 LabyMod 信息失败，跳过检查");
         }
-    }
-
-    private static void _EnsureLabyModSymlink(McInstance mcInstance)
-    {
-        if ((mcInstance.PathIndie ?? "") != (mcInstance.PathInstance ?? ""))
-            return;
-
-        var labymodFolder = Path.Combine(mcInstance.PathInstance ?? "", "labymod-neo");
-        if (Directory.Exists(labymodFolder))
-            Directory.Delete(labymodFolder, true);
-        Files.CreateSymbolicLink(
-            labymodFolder,
-            Path.Combine(GameFolders.mcFolderSelected ?? "", "labymod-neo"));
     }
 
     private static DownloadFile? _CreateLabyModAssetFile(
