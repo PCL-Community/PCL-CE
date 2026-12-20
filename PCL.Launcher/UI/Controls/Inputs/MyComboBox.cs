@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -10,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using FluentValidation;
 using PCL.Core.App;
+using PCL.Core.Logging;
 using PCL.Core.UI.Theme;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -51,6 +54,14 @@ public class MyComboBox : ComboBox
 
     private Popup? _popup;
     private Control? _popupContent;
+    private DropDownRevealPanel? _revealPanel;
+    private bool _dropDownAnimating;
+    private bool _dropDownClosing;
+    private bool _allowDropDownClose;
+    private bool _hostWindowClosing;
+    private Window? _hostWindow;
+    private int _dropDownAnimationGeneration;
+    private EventHandler<CancelEventArgs>? _popupClosingHandler;
     private TopLevel? _popupOpacitySource;
     private double _realWidth = double.NaN;
     private Collection<IValidator<string>> _validateRules = [];
@@ -93,6 +104,22 @@ public class MyComboBox : ComboBox
         InputAnimation.Key("MyComboBox EditableForeground", Uuid);
 
     private string GlyphKey => InputAnimation.Key("MyComboBox Glyph", Uuid);
+
+    private string DropDownHeightKey => InputAnimation.Key("MyComboBox DropDownHeight", Uuid);
+
+    /// <summary>下拉框向下展开的时长（毫秒），与默认 <see cref="SmoothSpringEasing" /> 的归一化物理时长一致。</summary>
+    internal const int DropDownExpandDurationMilliseconds = (int)(SmoothSpringEasing.DefaultDurationSeconds * 1000d);
+
+    /// <summary>下拉框向上折叠的时长（毫秒），使用普通缓动曲线，比展开的弹簧更短促。</summary>
+    internal const int DropDownCollapseDurationMilliseconds = 180;
+
+    /// <summary>
+    ///     Avalonia 的 <see cref="Popup.Closing" /> 是 internal 事件，但它是选项点击、点击外部、Esc/F4、失焦等所有关闭路径
+    ///     唯一统一的拦截点。这里反射取得事件访问器用于延迟真正关闭以播放折叠动画；若未来版本不再提供该事件，
+    ///     订阅会静默失败并退回直接关闭，不影响下拉框本身。
+    /// </summary>
+    private static readonly EventInfo? PopupClosingEvent =
+        typeof(Popup).GetEvent("Closing", BindingFlags.Instance | BindingFlags.NonPublic);
 
     // 自定义属性
 
@@ -160,6 +187,7 @@ public class MyComboBox : ComboBox
     private void StopAnimations()
     {
         InputAnimation.Stop(ForegroundKey, BackgroundKey, EditableForegroundKey, GlyphKey);
+        ResetDropDownAnimation(closePendingDropDown: true);
     }
 
     private void RefreshGlyphRotation(bool animate)
@@ -217,10 +245,24 @@ public class MyComboBox : ComboBox
         // 这里改为安全回退，避免模板与代码类型不一致时直接让整个界面线程崩溃。
         _contentPresenter = e.NameScope.Find("PART_ContentPresenter") as ContentPresenter
             ?? this.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault();
+        // 模板重套前先收尾旧的动画与事件订阅，并解除旧 Popup 的放置监听。
+        ResetDropDownAnimation(closePendingDropDown: true);
+        if (_popup is not null)
+        {
+            DetachPopupClosing();
+            _popup.Opened -= Popup_Opened;
+            _popup.Closed -= Popup_Closed;
+        }
         DetachPopup();
         _popup = e.NameScope.Find<Popup>("PART_Popup");
         if (_popup is not null)
+        {
             _popup.OverlayInputPassThroughElement = this;
+            _popup.Opened += Popup_Opened;
+            _popup.Closed += Popup_Closed;
+            AttachPopupClosing();
+        }
+        _revealPanel = e.NameScope.Find<DropDownRevealPanel>("PanPopup");
         _dropDownGlyph = e.NameScope.Find<Path>("DropDownGlyph");
         RefreshGlyphRotation(false);
 
@@ -265,7 +307,8 @@ public class MyComboBox : ComboBox
     /// <summary>
     ///     重新计算当前状态的前景/背景色。
     /// </summary>
-    public void RefreshColor(bool animate = true)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    public void RefreshColor(bool animate = true, int? overrideTime = null)
     {
         string foregroundKey;
         IBrush foregroundFallback;
@@ -310,6 +353,8 @@ public class MyComboBox : ComboBox
             backgroundFallback = InputTheme.DisabledBackground(this);
             time = 200;
         }
+
+        time = overrideTime ?? time;
 
         InputAnimation.Color(
             this,
@@ -366,6 +411,300 @@ public class MyComboBox : ComboBox
         SetKeyboardNavigation(false);
         DetachPopup();
         RefreshColor();
+    }
+
+    // 下拉列表展开与折叠动画
+
+    /// <summary>
+    ///     下拉列表展开时把 <c>PanPopup</c> 的 <see cref="DropDownRevealPanel.RevealFactor" /> 从 0 动画到 1；
+    ///     面板量测出的布局高度逐帧变化，Popup 宿主据此每帧调整真实窗口的高度，窗口下边缘随列表一起向下生长，
+    ///     弹簧末段越过 1 时窗口下缘略微外扩再收回。内容始终按自然高度排版和滚动，不被压缩重排。
+    ///     折叠时会先拦截弹窗关闭，把高度用普通缓动收回 0 后再真正关闭；取消、关闭或卸载时立即恢复完整状态。
+    /// </summary>
+    private void Popup_Opened(object? sender, EventArgs e)
+    {
+        ResetDropDownAnimation();
+        _hostWindowClosing = false;
+        if (_revealPanel is null)
+            return;
+        if (!InputAnimation.CanAnimate(this))
+            return;
+
+        // Opened 在弹出宿主首次布局与显示之后触发，此时面板已按完整状态量测过，自然高度可用。
+        var naturalHeight = _revealPanel.NaturalHeight;
+        if (!double.IsFinite(naturalHeight) || naturalHeight <= 0d)
+        {
+            naturalHeight = _revealPanel.Bounds.Height;
+            if (!double.IsFinite(naturalHeight) || naturalHeight <= 0d)
+                return;
+        }
+
+        _dropDownAnimating = true;
+        _revealPanel.RevealFactor = 0d;
+        var generation = ++_dropDownAnimationGeneration;
+        AnimationService.Run(
+            new DropDownRevealAnimation(this, _revealPanel, DropDownExpandDurationMilliseconds, 0d, generation),
+            DropDownHeightKey);
+    }
+
+    private void Popup_Closed(object? sender, EventArgs e)
+    {
+        ResetDropDownAnimation();
+    }
+
+    /// <summary>
+    ///     弹窗即将关闭时先拦下来播放折叠动画，动画结束后再由 <see cref="CompleteDropDownClose" /> 放行；
+    ///     动画不可用或已在折叠中则不再重复启动。真正需要立即关闭的场合通过 <c>_allowDropDownClose</c> 放行。
+    /// </summary>
+    private void Popup_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_allowDropDownClose || _hostWindowClosing || _revealPanel is null)
+            return;
+        if (_dropDownClosing)
+        {
+            e.Cancel = true;
+            return;
+        }
+        if (!InputAnimation.CanAnimate(this))
+            return;
+
+        // 展开到一半就被关闭时，从当前露出的高度接着收回；回弹段则从当前略高于自然高度的位置收回。
+        var startFactor = Math.Clamp(_revealPanel.RevealFactor, 0d, SmoothSpringEasing.DefaultOvershootFactor);
+        if (startFactor <= 0.001d)
+            return; // 还完全没露出来，直接关闭即可，不必空等一段从 0 到 0 的动画。
+        e.Cancel = true;
+        _dropDownAnimating = true;
+        _dropDownClosing = true;
+        var generation = ++_dropDownAnimationGeneration;
+        AnimationService.Run(
+            new DropDownCollapseAnimation(this, _revealPanel, startFactor, DropDownCollapseDurationMilliseconds, generation),
+            DropDownHeightKey);
+    }
+
+    /// <summary>折叠动画结束时放行真正的弹窗关闭；Closed 回调里会复位到自然高度供下次展开使用。</summary>
+    private void CompleteDropDownClose()
+    {
+        if (_popup is null)
+        {
+            if (_revealPanel is not null)
+                _revealPanel.RevealFactor = 1d;
+            return;
+        }
+
+        _allowDropDownClose = true;
+        try
+        {
+            _popup.Close();
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "UI", "折叠动画结束后关闭下拉弹窗失败");
+        }
+        finally
+        {
+            _allowDropDownClose = false;
+        }
+    }
+
+    /// <summary>展开到一半被关闭后重新打开时，从当前高度继续向上展开，避免先塌回 0 再重来。</summary>
+    private void ResumeDropDownExpand()
+    {
+        if (_revealPanel is null)
+            return;
+
+        var fromFactor = Math.Clamp(_revealPanel.RevealFactor, 0d, 1d);
+        _dropDownAnimating = true;
+        _dropDownClosing = false;
+        var generation = ++_dropDownAnimationGeneration;
+        AnimationService.Run(
+            new DropDownRevealAnimation(this, _revealPanel, DropDownExpandDurationMilliseconds, fromFactor, generation),
+            DropDownHeightKey);
+    }
+
+    private void AttachPopupClosing()
+    {
+        if (_popup is null || _popupClosingHandler is not null)
+            return;
+
+        var addMethod = PopupClosingEvent?.GetAddMethod(true);
+        if (addMethod is null)
+            return;
+
+        var handler = new EventHandler<CancelEventArgs>(Popup_Closing);
+        try
+        {
+            addMethod.Invoke(_popup, new object?[] { handler });
+            _popupClosingHandler = handler;
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "UI", "无法订阅下拉弹窗的关闭前事件，折叠动画将不生效");
+        }
+    }
+
+    private void DetachPopupClosing()
+    {
+        if (_popup is null || _popupClosingHandler is null)
+            return;
+
+        var removeMethod = PopupClosingEvent?.GetRemoveMethod(true);
+        try
+        {
+            removeMethod?.Invoke(_popup, new object?[] { _popupClosingHandler });
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "UI", "无法取消订阅下拉弹窗的关闭前事件");
+        }
+        finally
+        {
+            _popupClosingHandler = null;
+        }
+    }
+
+    /// <summary>
+    ///     取消高度动画并把内容根恢复到可直接交互的完整状态。
+    ///     <paramref name="closePendingDropDown" /> 为 <c>true</c> 时，若之前拦截过弹窗关闭（折叠动画被中途取消），
+    ///     会立即放行并真正关闭弹窗，避免留下一个已请求关闭却仍显示的弹窗。
+    /// </summary>
+    private void ResetDropDownAnimation(bool closePendingDropDown = false)
+    {
+        var wasClosing = _dropDownClosing;
+        _dropDownAnimating = false;
+        _dropDownClosing = false;
+        _dropDownAnimationGeneration++;
+        AnimationService.CancelAnimationByName(DropDownHeightKey);
+        if (_revealPanel is not null && _revealPanel.RevealFactor != 1d)
+            _revealPanel.RevealFactor = 1d;
+
+        if (closePendingDropDown && wasClosing && !_hostWindowClosing && _popup is not null)
+        {
+            _allowDropDownClose = true;
+            try
+            {
+                _popup.Close();
+            }
+            catch (Exception ex)
+            {
+                LogWrapper.Warn(ex, "UI", "放行下拉弹窗关闭时出错");
+            }
+            finally
+            {
+                _allowDropDownClose = false;
+            }
+        }
+    }
+
+    /// <summary>
+    ///     下拉展开专用的高度揭示动画：进度由欠阻尼的 <see cref="SmoothSpringEasing" /> 驱动，
+    ///     面板对外报告的布局高度按进度从 0 增长到自然高度，末段略微超过自然高度回弹再收回。
+    ///     进度完全由动画自身的时间进度写入，取消瞬间不推进到终值，由调用方统一恢复完整高度。
+    /// </summary>
+    private sealed class DropDownRevealAnimation : FromToAnimationBase<double>
+    {
+        private readonly MyComboBox _owner;
+        private readonly DropDownRevealPanel _root;
+        private readonly double _fromFactor;
+        private readonly int _generation;
+
+        internal DropDownRevealAnimation(
+            MyComboBox owner,
+            DropDownRevealPanel root,
+            int durationMilliseconds,
+            double fromFactor,
+            int generation)
+        {
+            _owner = owner;
+            _root = root;
+            _fromFactor = fromFactor;
+            _generation = generation;
+            ValueType = AnimationValueType.Absolute;
+            From = fromFactor;
+            HasFrom = true;
+            To = 1d;
+            Duration = TimeSpan.FromMilliseconds(Math.Max(1, durationMilliseconds));
+            Easing = new SmoothSpringEasing();
+        }
+
+        public override IAnimationFrame? ComputeNextFrame(IAnimatable target)
+        {
+            var progress = SampleEasedProgress();
+            // 从一半高度接着展开时按同一弹簧曲线从当前高度插值到自然高度；从 0 开始就是纯弹簧进度。
+            // 上限按默认回弹峰值留出余量，避免非默认参数或数值误差把高度推得过远；下限不允许出现负高度。
+            var factor = Math.Clamp(_fromFactor + (1d - _fromFactor) * progress, 0d, SmoothSpringEasing.DefaultOvershootFactor);
+            // 不能用“进度 >= 1”判断结束：欠阻尼弹簧越过终点后直到缓慢收回前采样值都 > 1，
+            // 那样会在刚越过自然高度的那一帧就提前定格，回弹永远不会发生。只认采样时钟是否走完。
+            var finished = IsSampledProgressFinished;
+            return new ActionAnimationFrame(() =>
+            {
+                if (!_owner._dropDownAnimating || _owner._dropDownAnimationGeneration != _generation)
+                    return;
+                if (finished)
+                {
+                    _owner._dropDownAnimating = false;
+                    _root.RevealFactor = 1d;
+                }
+                else
+                {
+                    _root.RevealFactor = factor;
+                }
+            });
+        }
+    }
+
+    /// <summary>
+    ///     折叠动画：从当前露出系数按一条普通缓动曲线（三次缓入缓出）收回到 0，
+    ///     面板布局高度随之逐帧减小，弹窗真实下边缘向上收拢；到站后才放行弹窗关闭。
+    ///     中途重新打开时由 <see cref="ResumeDropDownExpand" /> 接管，本动画的后续帧会因代次不匹配而被忽略。
+    /// </summary>
+    private sealed class DropDownCollapseAnimation : FromToAnimationBase<double>
+    {
+        private readonly MyComboBox _owner;
+        private readonly DropDownRevealPanel _root;
+        private readonly double _startFactor;
+        private readonly int _generation;
+
+        internal DropDownCollapseAnimation(
+            MyComboBox owner,
+            DropDownRevealPanel root,
+            double startFactor,
+            int durationMilliseconds,
+            int generation)
+        {
+            _owner = owner;
+            _root = root;
+            _startFactor = startFactor;
+            _generation = generation;
+            ValueType = AnimationValueType.Absolute;
+            From = startFactor;
+            HasFrom = true;
+            To = 0d;
+            Duration = TimeSpan.FromMilliseconds(Math.Max(1, durationMilliseconds));
+            Easing = CubicEaseInOut.Shared;
+        }
+
+        public override IAnimationFrame? ComputeNextFrame(IAnimatable target)
+        {
+            var progress = SampleEasedProgress();
+            var factor = Math.Clamp(_startFactor * (1d - progress), 0d, 1d);
+            var finished = IsSampledProgressFinished;
+            return new ActionAnimationFrame(() =>
+            {
+                if (!_owner._dropDownAnimating || _owner._dropDownAnimationGeneration != _generation)
+                    return;
+                if (finished)
+                {
+                    _owner._dropDownAnimating = false;
+                    _owner._dropDownClosing = false;
+                    _root.RevealFactor = 0d;
+                    _owner.CompleteDropDownClose();
+                }
+                else
+                {
+                    _root.RevealFactor = factor;
+                }
+            });
+        }
     }
 
     private void UpdatePopupPlacement(object? sender, EventArgs e)
@@ -613,6 +952,17 @@ public class MyComboBox : ComboBox
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
+        // 在弹出宿主首次量测之前先收起面板，避免弹窗以完整高度闪现一帧后再缩回。
+        // 若折叠动画还在播放时重新打开，则从当前露出高度接着展开，不要先跳回 0。
+        if (change.Property == IsDropDownOpenProperty && change.GetNewValue<bool>() && _revealPanel is not null
+            && InputAnimation.CanAnimate(this))
+        {
+            if (_dropDownClosing)
+                ResumeDropDownExpand();
+            else
+                _revealPanel.RevealFactor = 0d;
+        }
+
         base.OnPropertyChanged(change);
 
         if (change.Property == TextProperty && IsEditable && !_isTextChanging)
@@ -651,6 +1001,9 @@ public class MyComboBox : ComboBox
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _hostWindow = TopLevel.GetTopLevel(this) as Window;
+        if (_hostWindow is not null)
+            _hostWindow.Closing += HostWindow_Closing;
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         // 仅切换主题色（不改深浅模式）时不会触发 ActualThemeVariantChanged，需监听 ColorThemeChanged
         ThemeService.ColorThemeChanged += OnColorThemeChanged;
@@ -659,6 +1012,9 @@ public class MyComboBox : ComboBox
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_hostWindow is not null)
+            _hostWindow.Closing -= HostWindow_Closing;
+        _hostWindow = null;
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         ThemeService.ColorThemeChanged -= OnColorThemeChanged;
         DetachPopup();
@@ -666,9 +1022,18 @@ public class MyComboBox : ComboBox
         base.OnDetachedFromVisualTree(e);
     }
 
+    /// <summary>
+    ///     所属窗口正在关闭时不再拦截弹窗关闭去播放折叠动画：窗口本身马上销毁，弹窗随宿主直接关闭即可。
+    /// </summary>
+    private void HostWindow_Closing(object? sender, WindowClosingEventArgs e)
+    {
+        _hostWindowClosing = true;
+        ResetDropDownAnimation(closePendingDropDown: true);
+    }
+
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        RefreshColor(false);
+        RefreshColor(true, ThemeTransition.DurationMilliseconds);
     }
 
     private void OnColorThemeChanged(ColorTheme theme)

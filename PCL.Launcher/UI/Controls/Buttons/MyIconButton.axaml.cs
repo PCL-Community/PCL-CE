@@ -81,7 +81,7 @@ public partial class MyIconButton : Border
 
             RefreshAnim(false);
         };
-        ActualThemeVariantChanged += (_, _) => RefreshAnim(false);
+        ActualThemeVariantChanged += (_, _) => RefreshAnim(true, ThemeTransition.DurationMilliseconds);
         ThemeRefreshWatcher.Watch(this, () => RefreshAnim(false));
         Unloaded += (_, _) =>
         {
@@ -235,11 +235,12 @@ public partial class MyIconButton : Border
     ///     非 Custom 主题在主题色之间做 120/150ms 的颜色过渡，Custom 主题按 Foreground 计算透明度；
     ///     <paramref name="animate" /> 为 false（加载、主题切换）时直接赋终值。
     /// </summary>
-    public void RefreshAnim(bool animate = true)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    public void RefreshAnim(bool animate = true, int? overrideTime = null)
     {
         try
         {
-            var time = IsPointerOver ? AnimationColorIn : AnimationColorOut;
+            var time = overrideTime ?? (IsPointerOver ? AnimationColorIn : AnimationColorOut);
             RefreshBackground(animate, time);
 
             if (_theme == Themes.Custom)
@@ -446,7 +447,7 @@ public partial class MyIconButton : Border
         _isDisposing = true;
         IsHitTestVisible = false;
 
-        if (AnimationService.Speed <= 0d
+        if (!AnimationService.IsEnabled
             || !IsLoaded
             || TopLevel.GetTopLevel(this) is null
             || AnimationService.IsSuspended)

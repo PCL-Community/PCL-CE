@@ -33,6 +33,31 @@ public class MyCard : Grid
     /// <summary>高度变化超过该值时直接完成布局，不再逐帧播放高度动画。</summary>
     private const double MaxAnimatedHeightDelta = 1200d;
 
+    // 卡片开合弹簧比下拉框的默认弹簧（ζ=0.69、ω=30、260ms）更慢、阻尼更大，但保留清晰可见的回弹：
+    // 固有角频率从 30 降到 24 rad/s，时长从 260ms 拉长到 320ms。
+
+    /// <summary>开合弹簧的固有角频率（弧度/秒）。</summary>
+    private const double SwapSpringAngularFrequency = 24d;
+
+    /// <summary>开合弹簧的归一化时长（秒）与（毫秒），传给 <see cref="SmoothSpringEasing" /> 与高度动画的值必须一致。</summary>
+    private const double SwapSpringDurationSeconds = 0.32d;
+
+    private const int SwapSpringDurationMilliseconds = 320;
+
+    /// <summary>
+    ///     卡片展开（内容向下露出）使用阻尼适中的轻欠阻尼弹簧：约 147ms 越过自然高度、191ms 到达 +3.3% 的峰值
+    ///     （260px 行程约 8.7px，此前 ζ=0.80 时只有约 3px 几乎看不出来），320ms 收回停稳。
+    /// </summary>
+    private static readonly SmoothSpringEasing ExpandHeightSpring =
+        new(0.73d, SwapSpringAngularFrequency, SwapSpringDurationSeconds);
+
+    /// <summary>
+    ///     卡片折叠使用略大一点的阻尼：约 167ms 收拢到标题高度（<see cref="SwapedHeight" />），约 209ms 越过终点并
+    ///     下探约 1.7% 行程（260px 行程约 4.4px，此前 ζ=0.82 时只有约 2px），随后回弹并在 320ms 停稳在标题高度。
+    /// </summary>
+    private static readonly SmoothSpringEasing CollapseHeightSpring =
+        new(0.78d, SwapSpringAngularFrequency, SwapSpringDurationSeconds);
+
     public static readonly StyledProperty<string> TitleProperty =
         AvaloniaProperty.Register<MyCard, string>(nameof(Title), string.Empty);
 
@@ -299,10 +324,21 @@ public class MyCard : Grid
         StartHeightAnimation(deltaHeight, e.PreviousSize.Height);
     }
 
-    /// <summary>启动卡片高度变化的动画效果。 根据变化距离的大小采用不同策略：短距离用简单缓动，长距离拆成匀速段 + 减速段。</summary>
+    /// <summary>
+    ///     启动卡片高度变化的动画效果。内容增减时根据变化距离的大小采用不同策略：短距离用简单缓动，长距离拆成匀速段 + 减速段；
+    ///     折叠与展开则传入各自的弹簧缓动，由底部收拢或向外回弹。
+    /// </summary>
     /// <param name="delta">高度变化量。</param>
     /// <param name="previousHeight">之前的高度。</param>
-    private void StartHeightAnimation(double delta, double previousHeight, double? endHeight = null)
+    /// <param name="endHeight">动画结束时恢复的高度，<see cref="double.NaN" /> 表示交还给内容自然撑开。</param>
+    /// <param name="spring">开合专用的弹簧缓动；为 <see langword="null" /> 时按内容增减处理。</param>
+    /// <param name="durationMilliseconds">弹簧动画时长（毫秒），仅当传入 <paramref name="spring" /> 时使用。</param>
+    private void StartHeightAnimation(
+        double delta,
+        double previousHeight,
+        double? endHeight = null,
+        SmoothSpringEasing? spring = null,
+        int durationMilliseconds = 0)
     {
         if (_isHeightAnimating || !ContainerAnimation.CanAnimate(this))
             return;
@@ -310,7 +346,17 @@ public class MyCard : Grid
         var animList = new List<IAnimation>();
         var absDelta = Math.Abs(delta);
 
-        if (absDelta <= 800d)
+        if (spring is not null)
+        {
+            // 欠阻尼弹簧的进度会短暂超过 1，HeightAnimation 按相对增量逐帧写入，最终由 ActionAnimation 恢复自然高度或折叠高度。
+            animList.Add(
+                new HeightAnimation(
+                    this,
+                    delta,
+                    durationMilliseconds,
+                    ease: spring));
+        }
+        else if (absDelta <= 800d)
         {
             // 短距离，直接使用 150 ms 的缓动动画
             animList.Add(
@@ -536,7 +582,12 @@ public class MyCard : Grid
                 }
                 else
                 {
-                    StartHeightAnimation(SwapedHeight - start, start, SwapedHeight);
+                    StartHeightAnimation(
+                        SwapedHeight - start,
+                        start,
+                        SwapedHeight,
+                        CollapseHeightSpring,
+                        SwapSpringDurationMilliseconds);
                 }
             }
             else
@@ -546,7 +597,12 @@ public class MyCard : Grid
                 if (full - start > MaxAnimatedHeightDelta)
                     TriggerForceResize();
                 else
-                    StartHeightAnimation(full - start, start, double.NaN);
+                    StartHeightAnimation(
+                        full - start,
+                        start,
+                        double.NaN,
+                        ExpandHeightSpring,
+                        SwapSpringDurationMilliseconds);
             }
         }
 

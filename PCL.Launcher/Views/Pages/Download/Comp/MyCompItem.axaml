@@ -12,6 +12,12 @@
       Height="{x:Static comp:MyCompItem.RowHeight}"
       RenderTransformOrigin="0.5,0.5"
       Background="{DynamicResource ColorBrushSemiTransparent}">
+    <Grid.Transitions>
+        <Transitions>
+            <BrushTransition Property="Background"
+                             Duration="0:0:0.3" />
+        </Transitions>
+    </Grid.Transitions>
     <Grid.ColumnDefinitions>
         <ColumnDefinition Width="7" />
         <ColumnDefinition Width="50" />

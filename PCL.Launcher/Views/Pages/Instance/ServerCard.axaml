@@ -32,7 +32,14 @@
             BorderThickness="1"
             CornerRadius="3"
             IsHitTestVisible="False"
-            Opacity="0" />
+            Opacity="0">
+        <Border.Transitions>
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="0:0:0.3" />
+            </Transitions>
+        </Border.Transitions>
+    </Border>
 
     <Border Grid.Row="1"
             Grid.RowSpan="2"

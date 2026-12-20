@@ -81,7 +81,7 @@ public partial class MyButton : Border
         KeyboardActivation.Attach(this, modifiers => PerformClick(modifiers));
 
         Loaded += (_, _) => RefreshColor(false);
-        ActualThemeVariantChanged += (_, _) => RefreshColor(false);
+        ActualThemeVariantChanged += (_, _) => RefreshColor(true, ThemeTransition.DurationMilliseconds);
         ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
         Unloaded += (_, _) => _StopAnimations();
     }
@@ -192,7 +192,8 @@ public partial class MyButton : Border
     }
 
     /// <summary>按当前悬停/按下/禁用状态刷新配色；<paramref name="animate" /> 为 false 时直接赋终值。</summary>
-    private void RefreshColor(bool animate)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    private void RefreshColor(bool animate, int? overrideTime = null)
     {
         if (!IsLoaded)
             return;
@@ -200,14 +201,14 @@ public partial class MyButton : Border
         try
         {
             var (background, border) = GetColorKeys();
-            var time = IsPointerOver ? AnimationColorIn : AnimationColorOut;
+            var time = overrideTime ?? (IsPointerOver ? AnimationColorIn : AnimationColorOut);
 
             ButtonAnimation.ApplyColor(
                 PanFore,
                 BackgroundProperty,
                 background,
                 null,
-                _isMouseDown ? 30 : time,
+                overrideTime ?? (_isMouseDown ? 30 : time),
                 animate,
                 BackgroundKey);
             ButtonAnimation.ApplyColor(

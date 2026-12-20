@@ -527,7 +527,8 @@ public partial class MyRadioButton : UserControl
     ///     重新计算当前状态的底色与前景色。
     /// </summary>
     /// <param name="animate">是否播放配色过渡；首次挂载或外部强制刷新时传 <c>false</c>。</param>
-    private void RefreshColor(bool animate = true)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    private void RefreshColor(bool animate = true, int? overrideTime = null)
     {
         try
         {
@@ -617,6 +618,7 @@ public partial class MyRadioButton : UserControl
                 background = WithAlpha(ColorType == ColorState.White ? Colors.White : accent, (byte)alpha);
             }
 
+            time = overrideTime ?? time;
             var effective = animate && InputAnimation.CanAnimate(this);
 
             InputAnimation.ColorLiteral(
@@ -722,7 +724,7 @@ public partial class MyRadioButton : UserControl
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        RefreshColor(false);
+        RefreshColor(true, ThemeTransition.DurationMilliseconds);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer()

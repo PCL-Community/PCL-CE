@@ -453,7 +453,8 @@ public class MyTextBox : TextBox
 
     // 颜色
 
-    private void RefreshColor(bool animate = true)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    private void RefreshColor(bool animate = true, int? overrideTime = null)
     {
         try
         {
@@ -516,6 +517,8 @@ public class MyTextBox : TextBox
                 time = AnimationTimeOfError;
             }
 
+            time = overrideTime ?? time;
+
             InputAnimation.Color(
                 this,
                 BorderBrushProperty,
@@ -564,7 +567,7 @@ public class MyTextBox : TextBox
         return brush is ISolidColorBrush solid ? solid.Color : Colors.Transparent;
     }
 
-    private void RefreshTextColor(bool animate = true)
+    private void RefreshTextColor(bool animate = true, int? overrideTime = null)
     {
         var key = IsEffectivelyEnabled ? InputTheme.TextKey : InputTheme.DisabledTextKey;
         var fallback = InputTheme.Brush(
@@ -576,7 +579,7 @@ public class MyTextBox : TextBox
             ForegroundProperty,
             key,
             fallback,
-            AnimationTimeOfDisabled,
+            overrideTime ?? AnimationTimeOfDisabled,
             TextColorKey,
             animate && !string.IsNullOrEmpty(Text));
     }
@@ -640,8 +643,8 @@ public class MyTextBox : TextBox
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        RefreshColor(false);
-        RefreshTextColor(false);
+        RefreshColor(true, ThemeTransition.DurationMilliseconds);
+        RefreshTextColor(true, ThemeTransition.DurationMilliseconds);
     }
 
     private enum ValidateState

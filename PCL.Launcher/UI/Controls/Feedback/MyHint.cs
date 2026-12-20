@@ -102,6 +102,9 @@ public class MyHint : Border
             _unwatchTheme?.Invoke();
             _unwatchTheme = null;
             AnimationService.CancelAnimationByName(DisposeKey);
+            AnimationService.CancelAnimationByName(ThemeColorKey + " Background");
+            AnimationService.CancelAnimationByName(ThemeColorKey + " Border");
+            AnimationService.CancelAnimationByName(ThemeColorKey + " Text");
         };
 
         PointerReleased += _OnPointerReleased;
@@ -110,6 +113,8 @@ public class MyHint : Border
     }
 
     #region 主题
+
+    private string ThemeColorKey => FeedbackAnimation.Name("MyHint Theme Color", Uuid);
 
     private void UpdateUi()
     {
@@ -124,9 +129,25 @@ public class MyHint : Border
         var background = NColor.FromHsl2(hue, 90d, tone.L7 * 100d);
         var foreground = NColor.FromHsl2(hue, 90d, tone.L2 * 100d);
 
-        Background = new SolidColorBrush(background);
-        BorderBrush = new SolidColorBrush(foreground);
-        _labText.Foreground = new SolidColorBrush(foreground);
+        var time = ThemeTransition.DurationMilliseconds;
+        FeedbackAnimation.ApplyBrush(
+            this,
+            BackgroundProperty,
+            new SolidColorBrush(background),
+            time,
+            ThemeColorKey + " Background");
+        FeedbackAnimation.ApplyBrush(
+            this,
+            BorderBrushProperty,
+            new SolidColorBrush(foreground),
+            time,
+            ThemeColorKey + " Border");
+        FeedbackAnimation.ApplyBrush(
+            _labText,
+            TextBlock.ForegroundProperty,
+            new SolidColorBrush(foreground),
+            time,
+            ThemeColorKey + " Text");
         _btnClose.Foreground = new SolidColorBrush(foreground);
         _btnClose.RefreshAnim();
 

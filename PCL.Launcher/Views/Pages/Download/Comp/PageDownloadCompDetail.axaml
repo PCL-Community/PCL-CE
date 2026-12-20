@@ -71,7 +71,14 @@
                                         VerticalAlignment="Top"
                                         CornerRadius="13.5"
                                         Background="{DynamicResource ColorBrush3}"
-                                        IsHitTestVisible="False" />
+                                        IsHitTestVisible="False">
+                                    <Border.Transitions>
+                                        <Transitions>
+                                            <BrushTransition Property="Background"
+                                                             Duration="0:0:0.3" />
+                                        </Transitions>
+                                    </Border.Transitions>
+                                </Border>
                                 <WrapPanel x:Name="PanInstanceFilter"
                                            ZIndex="1" />
                             </Grid>
@@ -83,7 +90,14 @@
                                         VerticalAlignment="Top"
                                         CornerRadius="13.5"
                                         Background="{DynamicResource ColorBrush3}"
-                                        IsHitTestVisible="False" />
+                                        IsHitTestVisible="False">
+                                    <Border.Transitions>
+                                        <Transitions>
+                                            <BrushTransition Property="Background"
+                                                             Duration="0:0:0.3" />
+                                        </Transitions>
+                                    </Border.Transitions>
+                                </Border>
                                 <WrapPanel x:Name="PanModLoaderFilter"
                                            ZIndex="1" />
                             </Grid>
