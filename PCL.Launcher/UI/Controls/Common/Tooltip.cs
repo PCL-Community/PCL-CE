@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -7,10 +8,14 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
+using System.Diagnostics;
+using System.Reflection;
 using PCL.Core.App;
 using PCL.Core.Logging;
 using PCL.Core.UI.Theme;
+using IAnimation = PCL.Core.UI.Animation.Core.IAnimation;
 
 namespace PCL.UI.Controls;
 
@@ -24,17 +29,28 @@ public sealed class Tooltip
     private const string Module = "UI.Tooltip";
 
     private const double ScaleClosed = 0.97d;
-    private const double ShadowBlur = 18d;
+    private const double ShadowBlur = 4d;
+    private const double ShadowSpread = 1d;
+    private const byte ShadowAlpha = 0x66;
+    private const double ShadowPad = ShadowBlur + ShadowSpread + 1d;
+    private const double GlowTransitionMilliseconds = 300d;
     private const int MaxContentWidth = 676;
     private const double TipFontSize = 12.5d;
     private const double TipLineHeight = 17d;
     private const int AnimLength = 80;
     private const int AnimExit = 80;
+    // 移动动画只借用动画服务的渲染帧回调，时长给足；实际由下面的弹簧在收敛后主动停止。
+    private const int MovePumpMilliseconds = 60_000;
+    // 临界阻尼弹簧的固有频率（弧度/秒）：位移余量平滑地衰减到 0，不会回弹。
+    private const double FollowOmega = 24d;
+    private const double FollowRestDistance = 0.35d;
+    private const double FollowRestSpeed = 8d;
+    private const double CursorGap = 12d;
+    private const double FlipHysteresis = 8d;
     private const string TooltipThemeKey = "Tooltip Theme Color";
-    private const double CursorGap = 15d;
+    private const string TooltipMoveKey = "Tooltip Move";
 
     private static readonly Thickness InnerPad = new(12d, 10d, 12d, 10d);
-
     private static bool _enabled;
     private static IDisposable? _openingSubscription;
     private static IDisposable? _pressSubscription;
@@ -48,6 +64,30 @@ public sealed class Tooltip
     private static Border? _shell;
     private static ScaleTransform? _scaler;
     private static bool _closing;
+
+    private static bool _scaleOriginReady;
+
+    // 光标跟随：落点由这里算好，再写进 Popup 的偏移，由 Avalonia 的位置器统一移动窗口，不再手动调原生 Move。
+    // 位置统一用设备像素表示，避免 DPI 缩放下的取整误差。
+    private static bool _followReady;
+    private static bool _moving;
+    private static double _followScaling = 1d;
+    // 以下位置均为设备像素下的弹窗窗口原点（透明外框左上角，壳体再向右下偏移一个发光留白）。
+    private static double _targetX;
+    private static double _targetY;
+    private static double _displayedX;
+    private static double _displayedY;
+    // 显示位置 = 最新落点 + 位移余量。落点跟着光标移动；翻转时把新旧落点之差留给临界阻尼弹簧消去。
+    // 这样光标途中折返只会改写落点或重新计算余量，动画不会重头开始，也就没有重启造成的顿挫。
+    private static double _offsetX;
+    private static double _offsetY;
+    private static double _offsetVelX;
+    private static double _offsetVelY;
+    private static long _moveStamp;
+    private static bool _sideReady;
+    private static bool _sideRight = true;
+    private static bool _sideBelow = true;
+    private static bool _revealPending;
 
     private static InputElement? _cursorOwner;
     private static Point _cursorPoint;
@@ -224,23 +264,28 @@ public sealed class Tooltip
             || target.IsSet(ToolTip.VerticalOffsetProperty)
                 ? ToolTip.GetVerticalOffset(target)
                 : 0d;
-        if (_FollowsPointer(target))
+        _ResetMotion();
+        var followsPointer = _FollowsPointer(target);
+        if (followsPointer)
         {
-            _ApplyFollowPlacement(_CursorFor(target));
-            _flyout.Opened += _OnFlyoutOpened;
+            _ConfigureFollowPlacement();
+            _revealPending = true;
         }
         else
         {
+            _flyout.PlacementConstraintAdjustment = PopupPositionerConstraintAdjustment.All;
             _flyout.PlacementRect = null;
             _flyout.Placement =
                 placement == PlacementMode.Pointer ? PlacementMode.Bottom : placement;
         }
 
+        _shell.LayoutUpdated += _OnShellLayoutUpdated;
         target.PointerExited += _OnTargetPointerExited;
         target.DetachedFromVisualTree += _OnTargetDetached;
         target.PointerCaptureLost += _OnTargetCaptureLost;
 
         _closing = false;
+        _scaleOriginReady = false;
         _shell.Opacity = 0d;
         _scaler!.ScaleX = ScaleClosed;
         _scaler.ScaleY = ScaleClosed;
@@ -256,14 +301,22 @@ public sealed class Tooltip
             return false;
         }
 
+        // 跟随光标的提示要等首次布局拿到实际尺寸、算好不遮挡光标的落点后再显现，避免先在错误位置闪一下。
+        if (!followsPointer)
+            _StartReveal();
+        return true;
+    }
+
+    private static void _StartReveal()
+    {
+        if (_shell is null) return;
         AnimationService.Run(
             new List<IAnimation>
             {
                 new OpacityAnimation(_shell, 1d, AnimLength),
-                new ScaleTransformAnimation(_shell, 1d - ScaleClosed, AnimLength)
+                _CreateScaleAnimation(ScaleClosed, 1d, AnimLength, true)
             },
             "Tooltip Open");
-        return true;
     }
 
     /// <summary>
@@ -292,18 +345,22 @@ public sealed class Tooltip
         return GetFollowCursor(target) && ToolTip.GetPlacement(target) == PlacementMode.Pointer;
     }
 
-    private static void _ApplyFollowPlacement(Point point)
+    /// <summary>
+    ///     光标跟随的定位全部交给 Avalonia：以目标控件左上角为锚点，用 HorizontalOffset / VerticalOffset
+    ///     指定可见浮层左上角相对它的偏移。关闭位置器的自动翻转/滑动，由这里自己算落点，
+    ///     这样窗口只有位置器这一个移动来源，也不会出现两套定位互相打架。
+    /// </summary>
+    private static void _ConfigureFollowPlacement()
     {
         if (_flyout is null) return;
 
         _flyout.Placement = PlacementMode.AnchorAndGravity;
         _flyout.PlacementAnchor = PopupAnchor.TopLeft;
         _flyout.PlacementGravity = PopupGravity.BottomRight;
-        _flyout.PlacementRect = new Rect(
-            point.X,
-            point.Y,
-            1d,
-            1d);
+        _flyout.PlacementRect = null;
+        _flyout.PlacementConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
+        _flyout.HorizontalOffset = 0d;
+        _flyout.VerticalOffset = 0d;
     }
 
     private static void _BuildUi()
@@ -317,13 +374,21 @@ public sealed class Tooltip
             UseLayoutRounding = true,
             RenderTransform = _scaler,
             RenderTransformOrigin = new RelativePoint(0d, 0d, RelativeUnit.Relative),
-            BoxShadow = BoxShadows.Parse("0 0 18 0 #26000000"),
-            IsHitTestVisible = false
+            BoxShadow = _CreateGlow(),
+            IsHitTestVisible = false,
+            Transitions = new Transitions
+            {
+                new BoxShadowsTransition
+                {
+                    Property = Border.BoxShadowProperty,
+                    Duration = TimeSpan.FromMilliseconds(GlowTransitionMilliseconds)
+                }
+            }
         };
 
         var wrap = new Grid
         {
-            Margin = new Thickness(ShadowBlur + 1d),
+            Margin = new Thickness(ShadowPad),
             Background = Brushes.Transparent
         };
         wrap.Children.Add(_shell);
@@ -338,6 +403,64 @@ public sealed class Tooltip
         _ApplyThemeBrushes();
     }
 
+    /// <summary>主题强调色；资源缺失时退回默认强调色。</summary>
+    private static Color _AccentColor()
+    {
+        if (Application.Current is { } application
+            && application.TryFindResource("ColorObject3", out var resource))
+        {
+            switch (resource)
+            {
+                case Color color:
+                    return color;
+                case ISolidColorBrush { Color: var brushColor }:
+                    return brushColor;
+            }
+        }
+
+        return Colors.DodgerBlue;
+    }
+
+    /// <summary>边缘发光：颜色取当前主题色，模糊更小、扩散更大。</summary>
+    private static BoxShadows _CreateGlow()
+    {
+        var accent = _AccentColor();
+        return new BoxShadows(
+            new BoxShadow
+            {
+                OffsetX = 0d,
+                OffsetY = 0d,
+                Blur = ShadowBlur,
+                Spread = ShadowSpread,
+                Color = Color.FromArgb(ShadowAlpha, accent.R, accent.G, accent.B),
+                IsInset = false
+            });
+    }
+
+    private static void _ApplyGlow()
+    {
+        if (_shell is null) return;
+
+        var glow = _CreateGlow();
+        if (_shell.BoxShadow.Equals(glow)) return;
+        if (AnimationService.IsInstant)
+        {
+            _shell.Transitions = null;
+            _shell.BoxShadow = glow;
+            return;
+        }
+        if (_shell.Transitions is null)
+            _shell.Transitions = new Transitions
+            {
+                new BoxShadowsTransition
+                {
+                    Property = Border.BoxShadowProperty,
+                    Duration = TimeSpan.FromMilliseconds(GlowTransitionMilliseconds)
+                }
+            };
+        _shell.BoxShadow = glow;
+    }
+
     private static void _ApplyThemeBrushes()
     {
         _ApplyThemeBrushes(false);
@@ -347,6 +470,7 @@ public sealed class Tooltip
     private static void _ApplyThemeBrushes(bool animate)
     {
         if (_shell is null) return;
+        _ApplyGlow();
 
         IBrush? background = null;
         if (!_TryFindBrush("ColorBrushWhite", out background))
@@ -454,27 +578,67 @@ public sealed class Tooltip
 
         if (sender.TranslatePoint(_cursorPoint, target) is not { } point) return;
         if (!new Rect(target.Bounds.Size).Contains(point))
+        {
+            _TryUpdateScaleOrigin(target);
             _WindDown();
+        }
         else if (_FollowsPointer(target))
-            _ApplyFollowPlacement(point);
+            _SyncFollow(target, point);
+        else
+            _TryUpdateScaleOrigin(target);
     }
 
-    private static void _OnFlyoutOpened(object? sender, EventArgs e)
+    /// <summary>
+    ///     浮层完成布局后窗口位置与内层尺寸才有效：此时解析缩放锚点，并记录光标跟随的起始位置。
+    ///     每次布局变化都重新解析，保证光标换到另一处角落时缩放仍在鼠标所在这一侧。
+    /// </summary>
+    private static void _OnShellLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_flyout is not null)
-            _flyout.Opened -= _OnFlyoutOpened;
+        if (_closing || _shell is null || _target is not { } target) return;
+        if (_shell.Bounds.Width <= 0d || _shell.Bounds.Height <= 0d) return;
 
-        if (_target is not { } opened || !_FollowsPointer(opened))
+        if (!_FollowsPointer(target))
+        {
+            _scaleOriginReady = _TryUpdateScaleOrigin(target);
             return;
+        }
 
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (_closing || _flyout is not { IsOpen: true }) return;
-                if (!ReferenceEquals(_target, opened)) return;
-                _ApplyFollowPlacement(_CursorFor(opened));
-            },
-            DispatcherPriority.Loaded);
+        _followScaling = _PopupScaling(target);
+        if (_target is null || !ReferenceEquals(_target, target)) return;
+        var cursor = target.PointToScreen(_CursorFor(target));
+
+        if (!_followReady)
+        {
+            if (!_TryPlaceFollow(target, cursor, out var x, out var y, out _)) return;
+            _targetX = x;
+            _targetY = y;
+            _displayedX = x;
+            _displayedY = y;
+            _followReady = true;
+            _ApplyFollowOffset(x, y);
+        }
+        else
+        {
+            _FollowTo(target, cursor);
+        }
+
+        _scaleOriginReady = _TryUpdateScaleOrigin(target);
+
+        // 首次定位完成后再开始淡入/缩放，保证显现的第一眼就在正确的一侧且不压住光标。
+        if (_followReady && _revealPending)
+        {
+            _revealPending = false;
+            _StartReveal();
+        }
+    }
+
+    /// <summary>弹窗位置器换算偏移时使用的缩放（窗口所在屏的缩放）。</summary>
+    private static double _PopupScaling(Control target)
+    {
+        var scaling = TopLevel.GetTopLevel(target)?.RenderScaling
+            ?? TopLevel.GetTopLevel(_shell)?.RenderScaling
+            ?? 1d;
+        return scaling > 0d && double.IsFinite(scaling) ? scaling : 1d;
     }
 
     private static Point _CursorFor(Control target)
@@ -484,6 +648,325 @@ public sealed class Tooltip
             return point;
 
         return new Rect(target.Bounds.Size).Center;
+    }
+
+    /// <summary>
+    ///     以浮层的实际屏幕位置与光标位置判断光标落在浮层的哪个象限，
+    ///     把缩放中心放到对应的那个角上。
+    /// </summary>
+    private static bool _TryUpdateScaleOrigin(Control target)
+    {
+        if (_shell is null || !_TryGetPopupPosition(out var position)) return false;
+
+        var width = _shell.Bounds.Width;
+        var height = _shell.Bounds.Height;
+        if (width <= 0d || height <= 0d) return false;
+
+        var scaling = (TopLevel.GetTopLevel(_shell) as PopupRoot)?.RenderScaling ?? 1d;
+        if (scaling <= 0d) scaling = 1d;
+
+        var cursor = target.PointToScreen(_CursorFor(target));
+        var left = position.X + ShadowPad * scaling;
+        var top = position.Y + ShadowPad * scaling;
+        var relativeX = (cursor.X - left) / (width * scaling);
+        var relativeY = (cursor.Y - top) / (height * scaling);
+
+        _shell.RenderTransformOrigin = new RelativePoint(
+            relativeX < 0.5d ? 0d : 1d,
+            relativeY < 0.5d ? 0d : 1d,
+            RelativeUnit.Relative);
+        return true;
+    }
+
+    private static DoubleAnimation _CreateScaleAnimation(double from, double to, int duration, bool resolveOrigin)
+    {
+        var progress = 0d;
+        var startProgress = 0d;
+        var anchored = !resolveOrigin;
+        return new DoubleAnimation(
+            delta =>
+            {
+                progress = Math.Min(1d, progress + delta);
+                if (!anchored)
+                {
+                    if (!_scaleOriginReady && _target is { } target)
+                        _scaleOriginReady = _TryUpdateScaleOrigin(target);
+                    if (!_scaleOriginReady && progress < 1d) return;
+
+                    anchored = true;
+                    startProgress = progress;
+                }
+
+                if (_scaler is null) return;
+                // 等布局确定锚点后才开始计数：此前保持收起值，避免从错误的角开始放大。
+                var local = startProgress >= 1d ? 1d : (progress - startProgress) / (1d - startProgress);
+                var value = from + (to - from) * Math.Max(0d, local);
+                _scaler.ScaleX = value;
+                _scaler.ScaleY = value;
+            },
+            1d,
+            duration);
+    }
+
+    private static readonly PropertyInfo? PositionProperty =
+        typeof(IWindowBaseImpl).GetProperty("Position");
+
+    private static IWindowBaseImpl? _PopupPlatform()
+    {
+        return TopLevel.GetTopLevel(_shell) is PopupRoot { PlatformImpl: { } platform }
+            ? platform
+            : null;
+    }
+
+    private static bool _TryGetPopupPosition(out PixelPoint position)
+    {
+        position = default;
+        if (_PopupPlatform() is not { } platform || PositionProperty is null)
+            return false;
+
+        try
+        {
+            if (PositionProperty.GetValue(platform) is not PixelPoint actual) return false;
+            position = actual;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Debug(ex, Module, "读取提示浮层位置失败");
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     计算光标跟随的落点。壳体（不含外发光留白）始终与光标保持 <see cref="CursorGap" /> 的间距：
+    ///     默认在光标右下，放不下时翻到上方/左侧；翻转带回差，避免在临界点来回抖动。
+    ///     返回的坐标是可见壳体左上角的屏幕位置，单位为设备像素。
+    /// </summary>
+    private static bool _TryPlaceFollow(
+        Control target,
+        PixelPoint cursor,
+        out double windowX,
+        out double windowY,
+        out bool sideChanged)
+    {
+        windowX = 0d;
+        windowY = 0d;
+        sideChanged = false;
+        if (_shell is null || _shell.Bounds.Width <= 0d || _shell.Bounds.Height <= 0d) return false;
+
+        var scale = _followScaling > 0d ? _followScaling : 1d;
+        var shellWidth = _shell.Bounds.Width * scale;
+        var shellHeight = _shell.Bounds.Height * scale;
+        var gap = CursorGap * scale;
+        // 四个候选落点（壳体左上角）：光标右侧/左侧、下方/上方，均保持壳体不覆盖光标。
+        var rightX = cursor.X + gap;
+        var leftX = cursor.X - gap - shellWidth;
+        var belowY = cursor.Y + gap;
+        var aboveY = cursor.Y - gap - shellHeight;
+
+        var screen = (TopLevel.GetTopLevel(target) ?? TopLevel.GetTopLevel(_shell))?.Screens?.ScreenFromPoint(cursor);
+        var right = true;
+        var below = true;
+        if (screen is { } display)
+        {
+            var area = display.WorkingArea;
+            var work = new Rect(area.X, area.Y, area.Width, area.Height);
+            var slack = FlipHysteresis * scale;
+            var fitsRight = rightX >= work.Left && rightX + shellWidth <= work.Right;
+            var fitsLeft = leftX >= work.Left && leftX + shellWidth <= work.Right;
+            var fitsBelow = belowY >= work.Top && belowY + shellHeight <= work.Bottom;
+            var fitsAbove = aboveY >= work.Top && aboveY + shellHeight <= work.Bottom;
+            var prefersRight = work.Right - cursor.X >= cursor.X - work.Left;
+            var prefersBelow = work.Bottom - cursor.Y >= cursor.Y - work.Top;
+
+            // 回差只加在“离开当前一侧”时：右侧/下方是默认侧，已经放不下但溢出不超过 slack 时仍留在原侧
+            // （壳体随后被钳制在工作区内，最多只吃掉一点间距），溢出更多才翻到左侧/上方。
+            // 反过来从左侧/上方回到默认侧时，只要默认侧按正常边界能放下就立刻回去——不要求额外余量，
+            // 这样鼠标回到原来的位置（哪怕原来就贴近边缘）时，浮层一定会跟着移回原侧。
+            if (_sideReady && _sideRight)
+                right = fitsRight
+                    || rightX + shellWidth <= work.Right + slack
+                    || !fitsLeft && prefersRight;
+            else
+                right = fitsRight || !fitsLeft && prefersRight;
+
+            if (_sideReady && _sideBelow)
+                below = fitsBelow
+                    || belowY + shellHeight <= work.Bottom + slack
+                    || !fitsAbove && prefersBelow;
+            else
+                below = fitsBelow || !fitsAbove && prefersBelow;
+
+            windowX = Math.Clamp(right ? rightX : leftX, work.Left, Math.Max(work.Left, work.Right - shellWidth));
+            windowY = Math.Clamp(below ? belowY : aboveY, work.Top, Math.Max(work.Top, work.Bottom - shellHeight));
+        }
+        else
+        {
+            right = !_sideReady || _sideRight;
+            below = !_sideReady || _sideBelow;
+            windowX = right ? rightX : leftX;
+            windowY = below ? belowY : aboveY;
+        }
+
+        sideChanged = _sideReady && (right != _sideRight || below != _sideBelow);
+        _sideRight = right;
+        _sideBelow = below;
+        _sideReady = true;
+        return true;
+    }
+
+    /// <summary>
+    ///     把壳体左上角应处的屏幕位置换算成目标控件坐标系下的偏移。位置器以目标控件左上角为锚点，
+    ///     先按偏移定位透明外框，再加上发光留白；因此偏移正好指向壳体的屏幕位置，窗口由位置器唯一驱动。
+    /// </summary>
+    private static void _ApplyFollowOffset(double x, double y)
+    {
+        if (_flyout is null || _target is not { } target) return;
+        var scale = _followScaling > 0d ? _followScaling : 1d;
+        var anchor = target.PointToScreen(default);
+        _flyout.HorizontalOffset = (x - anchor.X) / scale;
+        _flyout.VerticalOffset = (y - anchor.Y) / scale;
+    }
+
+    /// <summary>
+    ///     光标跟随。未翻转到另一侧时窗口直接跟手；发生翻转时从当前显示位置平滑滑到新落点。
+    ///     所有位移都只通过 Popup 的偏移交给 Avalonia 位置器执行，不再额外调用原生 Move。
+    /// </summary>
+    private static void _SyncFollow(Control target, Point point)
+    {
+        if (!_followReady || _closing || _shell is null) return;
+        var cursor = target.PointToScreen(point);
+        _FollowTo(target, cursor);
+    }
+
+    private static void _FollowTo(Control target, PixelPoint cursor)
+    {
+        if (!_TryPlaceFollow(target, cursor, out var nextX, out var nextY, out var sideChanged)) return;
+        _targetX = nextX;
+        _targetY = nextY;
+        if (sideChanged)
+        {
+            // 翻转让落点瞬移了；把“当前显示位置 − 新落点”记为弹簧的位移余量，并保留已有速度，
+            // 显示位置仍然连续，不会跳回起点，也不会因为光标中途折返而重启动画。
+            _offsetX = _displayedX - _targetX;
+            _offsetY = _displayedY - _targetY;
+            _StartFollowMove();
+        }
+        else if (_moving)
+        {
+            // 落点已更新；余量与速度原样延续，显示位置 = 最新落点 + 余量，动画期间照样跟手。
+            _SampleFollowOffset(Stopwatch.GetTimestamp());
+        }
+        else
+        {
+            _displayedX = nextX;
+            _displayedY = nextY;
+            _ApplyFollowOffset(nextX, nextY);
+        }
+        _scaleOriginReady = _TryUpdateScaleOrigin(target);
+    }
+
+    private static void _StartFollowMove()
+    {
+        AnimationService.CancelAnimationByName(TooltipMoveKey);
+        _moving = false;
+        if (Math.Abs(_offsetX) < FollowRestDistance && Math.Abs(_offsetY) < FollowRestDistance
+            && Math.Abs(_offsetVelX) < FollowRestSpeed && Math.Abs(_offsetVelY) < FollowRestSpeed)
+        {
+            _SettleFollow();
+            return;
+        }
+
+        if (AnimationService.IsInstant)
+        {
+            _SettleFollow();
+            return;
+        }
+
+        _moving = true;
+        _moveStamp = Stopwatch.GetTimestamp();
+        // 仅作为渲染帧泵：每来一帧按真实经过的时间解一次弹簧，不依赖固定帧数或帧间隔是否均匀。
+        AnimationService.Run(
+            new DoubleAnimation(
+                _ => _OnFollowFrame(),
+                1d,
+                MovePumpMilliseconds),
+            TooltipMoveKey);
+    }
+
+    private static void _OnFollowFrame()
+    {
+        if (!_moving || _closing) return;
+        _SampleFollowOffset(Stopwatch.GetTimestamp());
+    }
+
+    /// <summary>
+    ///     临界阻尼弹簧的解析解：余量 x(t) = (x₀ + (v₀ + ωx₀)t)·e^(−ωt)，v(t) = (v₀ − ω(v₀ + ωx₀)t)·e^(−ωt)。
+    ///     直接按经过的真实时间求值而不是逐帧累加，掉帧或帧间隔不匀时轨迹不变，起步速度为 0 且不会过冲。
+    /// </summary>
+    private static void _SampleFollowOffset(long stamp)
+    {
+        if (!_moving) return;
+        var dt = (stamp - _moveStamp) / (double)Stopwatch.Frequency;
+        if (dt <= 0d) return;
+        _moveStamp = stamp;
+
+        var omega = FollowOmega;
+        var decay = Math.Exp(-omega * dt);
+        var cx = _offsetVelX + omega * _offsetX;
+        var cy = _offsetVelY + omega * _offsetY;
+        _offsetX = (_offsetX + cx * dt) * decay;
+        _offsetY = (_offsetY + cy * dt) * decay;
+        _offsetVelX = (_offsetVelX - omega * cx * dt) * decay;
+        _offsetVelY = (_offsetVelY - omega * cy * dt) * decay;
+
+        if (Math.Abs(_offsetX) < FollowRestDistance && Math.Abs(_offsetY) < FollowRestDistance
+            && Math.Abs(_offsetVelX) < FollowRestSpeed && Math.Abs(_offsetVelY) < FollowRestSpeed)
+        {
+            _SettleFollow();
+            AnimationService.CancelAnimationByName(TooltipMoveKey);
+            return;
+        }
+
+        _displayedX = _targetX + _offsetX;
+        _displayedY = _targetY + _offsetY;
+        _ApplyFollowOffset(_displayedX, _displayedY);
+    }
+
+    private static void _SettleFollow()
+    {
+        _moving = false;
+        _offsetX = 0d;
+        _offsetY = 0d;
+        _offsetVelX = 0d;
+        _offsetVelY = 0d;
+        _displayedX = _targetX;
+        _displayedY = _targetY;
+        _ApplyFollowOffset(_targetX, _targetY);
+    }
+
+    private static void _StopFollowMove()
+    {
+        AnimationService.CancelAnimationByName(TooltipMoveKey);
+        _moving = false;
+        _offsetX = 0d;
+        _offsetY = 0d;
+        _offsetVelX = 0d;
+        _offsetVelY = 0d;
+    }
+
+    private static void _ResetMotion()
+    {
+        _StopFollowMove();
+        _followReady = false;
+        _sideReady = false;
+        _sideRight = true;
+        _sideBelow = true;
+        _revealPending = false;
+        _displayedX = 0d;
+        _displayedY = 0d;
+        _targetX = 0d;
+        _targetY = 0d;
     }
 
     private static void _OnTargetPointerExited(object? sender, PointerEventArgs e)
@@ -526,15 +1009,14 @@ public sealed class Tooltip
         }
 
         var shell = _shell;
+        var scaleFrom = _scaler?.ScaleX ?? 1d;
         AnimationService.CancelAnimationByName("Tooltip Open");
+        _StopFollowMove();
         AnimationService.Run(
             new List<IAnimation>
             {
                 new OpacityAnimation(shell, -shell.Opacity, AnimExit),
-                new ScaleTransformAnimation(
-                    shell,
-                    ScaleClosed - (_scaler?.ScaleX ?? 1d),
-                    AnimExit),
+                _CreateScaleAnimation(scaleFrom, ScaleClosed, AnimExit, false),
                 new ActionAnimation(_Hush, true)
             },
             "Tooltip Close");
@@ -555,16 +1037,19 @@ public sealed class Tooltip
         AnimationService.CancelAnimationByName("Tooltip Open");
         AnimationService.CancelAnimationByName("Tooltip Close");
         AnimationService.CancelAnimationByName(TooltipThemeKey);
+        _ResetMotion();
 
         _closing = false;
+        _scaleOriginReady = false;
         _DetachTarget();
+        if (_shell is not null)
+            _shell.LayoutUpdated -= _OnShellLayoutUpdated;
         // 过渡中途关闭或切换提示时直接落到当前主题的终值，避免浮层复用后残留中间色。
         _ApplyThemeBrushes();
 
         if (_flyout is not null)
             try
             {
-                _flyout.Opened -= _OnFlyoutOpened;
                 _flyout.IsOpen = false;
             }
             catch (Exception ex)
@@ -580,6 +1065,7 @@ public sealed class Tooltip
         {
             _shell.Opacity = 1d;
             _shell.Child = null;
+            _shell.RenderTransformOrigin = new RelativePoint(0d, 0d, RelativeUnit.Relative);
         }
 
         if (_scaler is not null)
