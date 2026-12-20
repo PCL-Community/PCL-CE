@@ -112,6 +112,12 @@
                                             BorderBrush="{TemplateBinding Foreground}"
                                             BorderThickness="1"
                                             CornerRadius="3">
+                                        <Border.Transitions>
+                                            <Transitions>
+                                                <BrushTransition Property="Background"
+                                                                 Duration="0:0:0.3" />
+                                            </Transitions>
+                                        </Border.Transitions>
                                         <ui:MyScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                                            IsScrollChainingEnabled="False"
                                                            VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
