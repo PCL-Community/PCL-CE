@@ -55,6 +55,7 @@ public class MyHint : Border
             IsHitTestVisible = false,
             LineHeight = 16d,
             Padding = new Thickness(12d, 9d),
+            Margin = new Thickness(0d, 0d, 0d, -1d),
             VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap
         };
@@ -77,6 +78,7 @@ public class MyHint : Border
 
         var grid = new Grid
         {
+            MinHeight = 32d,
             UseLayoutRounding = true
         };
         grid.ColumnDefinitions = new ColumnDefinitions("*,Auto");

@@ -403,8 +403,8 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">Recherche d'une instance applicable…</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">Saisissez le nom de l'instance</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">Installer le monde</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">Instance:</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">Chargeur de mods:</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">Version:</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">Chargeur:</sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MCMod</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">Téléchargement de modpack</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">Aucune instance applicable trouvée dans ce dossier Minecraft pour cette ressource!</sys:String>

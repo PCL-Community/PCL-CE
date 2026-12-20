@@ -8,6 +8,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PCL.Core.UI.Hints;
+using PCL.Core.UI.Theme;
+using PCL.Core.UI.Theming;
 using SvgIconControl = PCL.UI.Controls.SvgIcon.SvgIcon;
 
 namespace PCL.UI.Controls;
@@ -235,8 +237,8 @@ public class MyToast : Border
         Margin = new Thickness(0d, 0d, 16d, 4d);
 
         Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        _targetHeight = Math.Max(DesiredSize.Height, 45d);
-        _targetWidth = Math.Max(DesiredSize.Width, 1d);
+        _targetHeight = Math.Max(DesiredSize.Height - Margin.Top - Margin.Bottom, 45d);
+        _targetWidth = Math.Max(DesiredSize.Width - Margin.Left - Margin.Right, 1d);
 
         AnimationService.CancelAnimationByName(DragReturnKey);
 
@@ -521,7 +523,9 @@ public class MyToast : Border
             _ => 210d
         };
         var accent = new SolidColorBrush(NColor.FromHsl2(baseHue, 75d, 60d));
-        var background = FeedbackTheme.GetBrush(this, "ColorBrushBackground", Brushes.White);
+        var background = FeedbackTheme.IsDarkTheme(this)
+            ? new SolidColorBrush(OklabColor.FromLch(0.35d).ToAvaloniaColor())
+            : FeedbackTheme.GetBrush(this, "ColorBrushBackground", Brushes.White);
         var text = FeedbackTheme.GetBrush(this, "ColorBrushGray1", Brushes.Black);
 
         Background = background;

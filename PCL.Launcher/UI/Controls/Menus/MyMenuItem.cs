@@ -35,7 +35,8 @@ public class MyMenuItem : MenuItem
     static MyMenuItem()
     {
         SvgIconProperty.Changed.AddClassHandler<MyMenuItem>((item, _) => item.UpdateIcon());
-        IsEnabledProperty.Changed.AddClassHandler<MyMenuItem>((item, _) => item.RefreshColor());
+        IsEffectivelyEnabledProperty.Changed.AddClassHandler<MyMenuItem>((item, _) =>
+            item.RefreshColor());
     }
 
     public MyMenuItem()
@@ -161,9 +162,12 @@ public class MyMenuItem : MenuItem
 
     private (string Background, string Foreground, int Time) GetVisualState()
     {
-        return !IsEnabled ? ("ColorBrushTransparent", "ColorBrushGray5", AnimationTimeOut) :
-            IsPointerOver ? ("ColorBrush6", "ColorBrush2", AnimationTimeIn) :
-            ("ColorBrushTransparent", "ColorBrush1", AnimationTimeOut);
+        return (IsEffectivelyEnabled, IsPointerOver) switch
+        {
+            (false, _) => ("ColorBrushTransparent", "ColorBrushGray5", AnimationTimeOut),
+            (_, true) => ("ColorBrush6", "ColorBrush2", AnimationTimeIn),
+            _ => ("ColorBrushTransparent", "ColorBrush1", AnimationTimeOut)
+        };
     }
 
     private static bool ResourceExists(string key)

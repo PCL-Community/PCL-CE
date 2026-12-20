@@ -126,7 +126,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
 
     public McInstance? Instance { get; private set; }
 
-    public object? Page { get; private set; }
+    public ICompLocalPage? Page { get; private set; }
 
     public string? DatapacksPath =>
         string.IsNullOrEmpty(SaveFolder) ? null : Path.Combine(SaveFolder, "datapacks");
@@ -140,7 +140,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
         Instance = instance;
     }
 
-    public void SetPage(object? page)
+    public void SetPage(ICompLocalPage? page)
     {
         Page = page;
     }
@@ -264,7 +264,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
                 var data = new LocalComp.CompLocalLoaderData
                 {
                     gameVersion = instance,
-                    frm = Page,
+                    Page = Page,
                     loaders = [Comp.CompLoaderType.Minecraft],
                     compPath = path,
                     compType = Comp.CompType.DataPack
@@ -289,25 +289,17 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
 
     private static List<LocalComp.LocalCompFile> LoadEntriesDirectory(string path)
     {
-        var result = Directory
-            .EnumerateDirectories(path)
-            .Select(directory => new LocalComp.LocalCompFile(Path.Combine(directory, "__FOLDER__")))
-            .ToList();
-        foreach (var file in Directory.EnumerateFiles(path))
-            if (LocalComp.LocalCompFile.IsCompFile(file, Comp.CompType.DataPack))
-                try
-                {
-                    var entry = new LocalComp.LocalCompFile(file);
-                    entry.LoadBasicInfo();
-                    result.Add(entry);
-                }
-                catch (Exception ex)
-                {
-                    LauncherCommon.Log(
-                        ex,
-                        $"读取数据包元数据失败：{file}",
-                        LauncherLogLevel.Developer);
-                }
+        var result = new List<LocalComp.LocalCompFile>();
+        foreach (var entry in LocalComp.EnumerateDatapacks(path))
+            try
+            {
+                entry.LoadBasicInfo();
+                result.Add(entry);
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(ex, $"读取数据包元数据失败：{entry.path}", LauncherLogLevel.Developer);
+            }
 
         result.Sort((a, b) =>
             string.Compare(a.path, b.path, StringComparison.OrdinalIgnoreCase));
@@ -339,15 +331,15 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
         var sorted = (SortMethod switch
         {
             DatapackSortMethod.CompName => filtered.OrderBy(
-                entry => entry.IsFolder ? string.Empty : entry.Name,
+                entry => entry.Name,
                 StringComparer.OrdinalIgnoreCase),
             DatapackSortMethod.CreateTime => filtered.OrderByDescending(
-                LocalCompFileOperations.GetSafeWriteTime),
+                LocalCompFileOperations.GetSafeCreationTime),
             DatapackSortMethod.DatapackFileSize => filtered.OrderByDescending(
                 LocalCompFileOperations.GetSafeSize),
-            _ => filtered.OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            _ => filtered.OrderBy(entry => entry.FileName, StringComparer.OrdinalIgnoreCase)
         }).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase);
-        filtered = [.. sorted.OrderBy(entry => entry.IsFolder ? 0 : 1)];
+        filtered = [.. sorted];
 
         _selection.RemoveWhere(key =>
             !filtered.Any(entry => string.Equals(
@@ -481,9 +473,13 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
     {
         if (VisibleEntries.Count == 0)
             return;
-        var allSelected = VisibleEntries.All(entry => _selection.Contains(entry.path));
+        SetAllSelected(!VisibleEntries.All(entry => _selection.Contains(entry.path)));
+    }
+
+    public void SetAllSelected(bool selected)
+    {
         foreach (var entry in VisibleEntries)
-            if (allSelected)
+            if (!selected)
                 _selection.Remove(entry.path);
             else
                 _selection.Add(entry.path);
@@ -562,8 +558,8 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
             }
 
             var accepted = files
-                .Where(file => file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-                    || file.EndsWith(".zip.disabled", StringComparison.OrdinalIgnoreCase))
+                .Where(file => File.Exists(file)
+                    && LocalComp.LocalCompFile.IsCompFile(file, Comp.CompType.DataPack))
                 .ToList();
             if (accepted.Count == 0)
             {
@@ -954,12 +950,12 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
     {
         try
         {
-            var source = LocalCompFileOperations.GetEntryPath(entry);
-            var disabled = entry.State == LocalComp.LocalCompFile.LocalFileStatus.Disabled;
-            var target = disabled
-                ? source.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
-                    ? source[..^".disabled".Length]
-                    : source[..^".old".Length]
+            var source = entry.path;
+            if (!LocalComp.LocalCompFile.IsCompFile(source, Comp.CompType.DataPack)
+                || entry.State == LocalComp.LocalCompFile.LocalFileStatus.Unavailable)
+                return;
+            var target = source.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
+                ? source[..^".disabled".Length]
                 : $"{source}.disabled";
             if (File.Exists(target) || Directory.Exists(target))
             {
@@ -971,10 +967,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
                 return;
             }
 
-            if (entry.IsFolder)
-                Directory.Move(source, target);
-            else
-                File.Move(source, target);
+            File.Move(source, target);
             if (requestReload)
                 ReloadRequested?.Invoke();
         }
@@ -1038,6 +1031,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
     {
         try
         {
+            if (targets.Count == 0 || targets.Any(entry => entry.IsFolder)) return;
             var names = string.Join(", ", targets.Select(entry => entry.Name));
             var canRecycle = !permanentDelete
                 && targets.All(entry =>
@@ -1077,10 +1071,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
                         break;
 
                     case RecycleBinOutcome.Unsupported:
-                        if (entry.IsFolder)
-                            Directory.Delete(LocalCompFileOperations.GetEntryPath(entry), true);
-                        else
-                            File.Delete(LocalCompFileOperations.GetEntryPath(entry));
+                        File.Delete(entry.path);
                         permanent++;
                         break;
 

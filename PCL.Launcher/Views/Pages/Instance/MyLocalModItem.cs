@@ -14,32 +14,22 @@ namespace PCL.Views.Pages.Instance;
 /// </summary>
 public partial class MyLocalModItem : Grid
 {
-    private readonly ColumnDefinition _columnExtend;
     private readonly ColumnDefinition _columnPaddingRight;
-    private readonly ColumnDefinition _columnSubtitle;
-    private readonly ColumnDefinition _columnTitle;
     private readonly int _uuid = LauncherCommon.GetUuid();
     private StackPanel? _buttonStack;
-    private TranslateTransform? _buttonTransform;
     private IReadOnlyList<MyIconButton> _buttons = [];
     private bool _checked;
-    private GridLength _extendWidth = new(1d, GridUnitType.Star);
     private bool _isMouseDown;
     private DateTime _lastClick = DateTime.MinValue;
     private string? _pathHint;
     private string? _stateLast;
-    private GridLength _subtitleWidth = GridLength.Auto;
     private bool _suppressClick;
-    private GridLength _titleWidth = GridLength.Auto;
 
     public MyLocalModItem()
     {
         Entry = null!;
         ViewModel = null!;
         InitializeComponent();
-        _columnTitle = PanTitle.ColumnDefinitions[0];
-        _columnSubtitle = PanTitle.ColumnDefinitions[1];
-        _columnExtend = PanTitle.ColumnDefinitions[3];
         _columnPaddingRight = ColumnDefinitions[5];
     }
 
@@ -49,9 +39,6 @@ public partial class MyLocalModItem : Grid
         ViewModel = new MyLocalModItemViewModel();
         InitializeComponent();
 
-        _columnTitle = PanTitle.ColumnDefinitions[0];
-        _columnSubtitle = PanTitle.ColumnDefinitions[1];
-        _columnExtend = PanTitle.ColumnDefinitions[3];
         _columnPaddingRight = ColumnDefinitions[5];
 
         Cursor = new Cursor(StandardCursorType.Hand);
@@ -85,13 +72,13 @@ public partial class MyLocalModItem : Grid
             _isMouseDown = false;
             RefreshColors();
         };
-        SizeChanged += (_, _) => UpdateCompression();
+        Unloaded += (_, _) => Entry.OnCompUpdate -= OnEntryUpdated;
         Loaded += (_, _) =>
         {
+            Entry.OnCompUpdate += OnEntryUpdated;
             _stateLast = null;
             Refresh();
             RefreshColors();
-            UpdateCompression();
         };
         Refresh();
     }
@@ -131,11 +118,10 @@ public partial class MyLocalModItem : Grid
             }
 
             _buttons = value?.ToList() ?? [];
-            _columnPaddingRight.Width = new GridLength(ActionColumnWidth);
+            _columnPaddingRight.Width = new GridLength(4d);
             if (_buttons.Count == 0)
                 return;
 
-            _buttonTransform = new TranslateTransform(4d, 0d);
             _buttonStack = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -143,8 +129,7 @@ public partial class MyLocalModItem : Grid
                 IsHitTestVisible = false,
                 Margin = new Thickness(0d, 0d, 5d, 0d),
                 HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                RenderTransform = _buttonTransform
+                VerticalAlignment = VerticalAlignment.Center
             };
             foreach (var button in _buttons)
             {
@@ -152,13 +137,15 @@ public partial class MyLocalModItem : Grid
                     button.Height = 25d;
                 if (double.IsNaN(button.Width))
                     button.Width = 25d;
+                ToolTip.SetPlacement(button, PlacementMode.Center);
+                ToolTip.SetVerticalOffset(button, 30d);
+                ToolTip.SetHorizontalOffset(button, 2d);
                 _buttonStack.Children.Add(button);
             }
 
-            SetColumn(_buttonStack, 5);
+            SetColumnSpan(_buttonStack, ColumnDefinitions.Count);
             SetRowSpan(_buttonStack, 99);
             Children.Add(_buttonStack);
-            UpdateCompression();
             RefreshColors();
         }
     }
@@ -186,6 +173,11 @@ public partial class MyLocalModItem : Grid
         _suppressClick = true;
     }
 
+    private void OnEntryUpdated(LocalComp.LocalCompFile entry)
+    {
+        LauncherCommon.RunInUi(Refresh);
+    }
+
     public void Refresh()
     {
         ViewModel.Refresh();
@@ -210,7 +202,6 @@ public partial class MyLocalModItem : Grid
             : null;
         LabSubtitle.Text = ViewModel.SubTitleText;
         LabSubtitle.IsVisible = ViewModel.IsSubTitleVisible;
-        _columnSubtitle.Width = LabSubtitle.IsVisible ? _subtitleWidth : new GridLength(0d);
         LabInfo.Text = ViewModel.DescriptionText;
         UpdateToolTip();
 
@@ -231,7 +222,6 @@ public partial class MyLocalModItem : Grid
             string.IsNullOrEmpty(ViewModel.UpdateToolTip) ? null : ViewModel.UpdateToolTip);
 
         ApplyChecked(false);
-        UpdateCompression();
     }
 
     private void UpdateToolTip()
@@ -368,8 +358,7 @@ public partial class MyLocalModItem : Grid
         {
             _buttonStack.Opacity = showButtons ? 1d : 0d;
             _buttonStack.IsHitTestVisible = showButtons;
-            if (_buttonStack.RenderTransform is TranslateTransform transform)
-                transform.X = showButtons ? 0d : 4d;
+            _columnPaddingRight.Width = new GridLength(showButtons ? ActionColumnWidth : 4d);
         }
 
         var showBack = stateNew is not "Idle";
@@ -400,9 +389,6 @@ public partial class MyLocalModItem : Grid
             return;
 
         _buttonStack.IsHitTestVisible = showButtons;
-        _buttonTransform ??= new TranslateTransform(4d, 0d);
-        if (_buttonStack.RenderTransform is not TranslateTransform)
-            _buttonStack.RenderTransform = _buttonTransform;
 
         animations.Add(
             new OpacityAnimation(
@@ -411,9 +397,10 @@ public partial class MyLocalModItem : Grid
                 (int)Math.Round(time * (showButtons ? 0.7d : 0.4d)),
                 showButtons ? (int)Math.Round(time * 0.3d) : 0));
         animations.Add(
-            new TranslateXAnimation(
-                _buttonStack,
-                (showButtons ? 0d : 4d) - _buttonTransform.X,
+            new DoubleAnimation(
+                delta => _columnPaddingRight.Width =
+                    new GridLength(Math.Max(4d, _columnPaddingRight.Width.Value + delta)),
+                (showButtons ? ActionColumnWidth : 4d) - _columnPaddingRight.Width.Value,
                 (int)Math.Round(time * (showButtons ? 0.3d : 0.4d)),
                 showButtons ? (int)Math.Round(time * 0.7d) : 0));
     }
@@ -489,50 +476,6 @@ public partial class MyLocalModItem : Grid
         RectBack.RenderTransformOrigin = RelativePoint.Center;
         RectBack.RenderTransform = scale;
         return scale;
-    }
-
-    private void UpdateCompression()
-    {
-        if (!IsLoaded || Bounds.Width <= 0d)
-            return;
-        var titleWidth = LabTitle.DesiredSize.Width;
-        var subtitleWidth = LabSubtitle.IsVisible ? LabSubtitle.DesiredSize.Width : 0d;
-        var fixedWidth = 6d + 34d + 7d + 4d + ActionColumnWidth + 8d;
-        var available = Math.Max(0d, Bounds.Width - fixedWidth);
-
-        var level = 0;
-        if (titleWidth + subtitleWidth > available)
-            level = subtitleWidth > 0d ? 1 : 2;
-        if (level == 1 && titleWidth > available)
-            level = 2;
-
-        switch (level)
-        {
-            case 0:
-                _titleWidth = GridLength.Auto;
-                _subtitleWidth = GridLength.Auto;
-                _extendWidth = new GridLength(1d, GridUnitType.Star);
-                LabSubtitle.IsVisible = !string.IsNullOrEmpty(LabSubtitle.Text);
-                break;
-
-            case 1:
-                _titleWidth = GridLength.Auto;
-                _subtitleWidth = new GridLength(1d, GridUnitType.Star);
-                _extendWidth = new GridLength(0d, GridUnitType.Pixel);
-                LabSubtitle.IsVisible = false;
-                break;
-
-            default:
-                _titleWidth = new GridLength(1d, GridUnitType.Star);
-                _subtitleWidth = new GridLength(0d, GridUnitType.Pixel);
-                _extendWidth = new GridLength(0d, GridUnitType.Pixel);
-                LabSubtitle.IsVisible = false;
-                break;
-        }
-
-        _columnTitle.Width = _titleWidth;
-        _columnSubtitle.Width = _subtitleWidth;
-        _columnExtend.Width = _extendWidth;
     }
 
     private bool IsPointerOnActionButton(Visual? source)

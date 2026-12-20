@@ -476,9 +476,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">Looking for an applicable instance...</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">Enter instance name</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">Install world</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">Instance: </sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">Version: </sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">Got it</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">Mod loader: </sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">Loader: </sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MCMod</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">Modpack download</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">No applicable instance found in this Minecraft folder for this resource!</sys:String>
@@ -1698,7 +1698,8 @@
     <sys:String x:Key="Launch.Homepage.WpfMigrationToast">You are using a WPF custom homepage, which may have display issues.</sys:String>
     <sys:String x:Key="Launch.Homepage.News.Loading">Loading...</sys:String>
     <sys:String x:Key="Launch.Homepage.News.ViewDetail">View details</sys:String>
-    <sys:String x:Key="Launch.Homepage.Preset.EchoCave.Removed">The Echo Cave preset has been removed as it only had a shell. Please go to Settings and select another homepage preset.</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.OpenSettings">Open settings</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.Unavailable">This homepage preset is unavailable. Choose another homepage in Settings.</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">The homepage is loading too slowly ({0} seconds). Please report this issue to the homepage author, or temporarily stop using this homepage.</sys:String>
     <sys:String x:Key="Launch.Homepage.Task.Download">Download homepage</sys:String>
 
@@ -2849,6 +2850,7 @@
     <sys:String x:Key="Setup.Launch.Advanced.GameTail.ToolTip">The content in this text box will be directly appended to the end of the launch arguments.&#xA;For example, entering --demo will start the game in demo mode.&#xA;String replacement tokens from the Minecraft instance JSON, such as ${library_directory}, are supported.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference">Require Java to use the high-performance GPU</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip">Automatically set Java to use the high-performance GPU in Windows Settings → System → Display → Graphics.&#xA;If the computer has both integrated and dedicated graphics, this ensures that Minecraft uses the dedicated GPU for rendering, greatly improving performance.</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip.Posix">Requests Java to use the high-performance GPU through the Mesa PRIME environment variables.&#xA;If the computer has both integrated and dedicated graphics, this helps ensure that Minecraft renders on the dedicated GPU. This option has no effect if the system does not support PRIME.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead">JVM arguments head</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.Restore">Restore</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.ToolTip">Extra JVM arguments used when launching Minecraft. Do not change unless you are absolutely sure.&#xA;Supports string replacement tokens from Minecraft instance JSON, e.g. ${library_directory}.</sys:String>
@@ -3311,7 +3313,6 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset">Preset</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Bangumi">[WPF] Bangumi Anime (Author: wzyaeu)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.DailyModpack">[WPF] Daily Modpack Recommendation (Author: wkea)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.EchoCave">Echo Cave (removed)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.GitHub">[WPF] PCL GitHub Dashboard (Author: Deep-Dark-Forest)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Magazine">Magazine Homepage (Author: Neclyon)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McNews">[WPF] Minecraft News (Author: Nattiden)</sys:String>

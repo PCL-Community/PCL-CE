@@ -37,7 +37,6 @@ public partial class PageDownloadCompDetail : MyPageRight
         _modLoaderFilterIndicator = new RadioButtonSelectionIndicator(
             PanModLoaderFilter, ModLoaderFilterIndicator, PanModLoaderFilterSelect);
         PanScroll = PanBack;
-        ShowAlwaysWhileLoading = false;
         PageLoaderInit(
             Load,
             PanLoad,
@@ -478,7 +477,7 @@ public partial class PageDownloadCompDetail : MyPageRight
                     return item;
                 })
                 {
-                    Height = 64d
+                    Height = MyCompItem.RowHeight
                 });
         }
 

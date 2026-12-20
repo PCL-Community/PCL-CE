@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Configuration.Storage;
 using PCL.Core.Utils.Secret;
@@ -10,6 +11,42 @@ namespace PCL.Core.Test.App.Configuration.Storage;
 [TestClass]
 public class FileConfigStorageTest
 {
+    [TestMethod]
+    public void ReadsReflectLatestChangeDuringPendingSync()
+    {
+        using var started = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var provider = new TestFileProvider
+        {
+            OnSync = () =>
+            {
+                started.Set();
+                release.Wait(TimeSpan.FromSeconds(5));
+            }
+        };
+        var storage = new FileConfigStorage(provider);
+        try
+        {
+            storage.SetValue("preset", "old");
+            Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(15)));
+            storage.Delete("preset");
+            Assert.IsFalse(storage.Exists("preset"));
+            Assert.IsFalse(storage.GetValue<string>("preset", out _));
+
+            storage.SetValue("preset", "new");
+            Assert.IsTrue(storage.Exists("preset"));
+            Assert.IsTrue(storage.GetValue<string>("preset", out var value));
+            Assert.AreEqual("new", value);
+        }
+        finally
+        {
+            release.Set();
+            storage.Stop();
+        }
+
+        Assert.AreEqual("new", provider.Get<string>("preset"));
+    }
+
     [TestMethod]
     public void Stop_ShouldPersistQueuedWrite()
     {
@@ -231,8 +268,11 @@ public class FileConfigStorageTest
 
         public void Remove(string key) => _values.Remove(key);
 
+        public Action? OnSync { get; init; }
+
         public void Sync()
         {
+            OnSync?.Invoke();
         }
     }
 }

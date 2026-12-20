@@ -8,7 +8,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.Logging;
 using PCL.Core.UI.Theme;
@@ -80,6 +79,37 @@ public sealed class Tooltip
     public static bool GetFollowCursor(Control element)
     {
         return element.GetValue(FollowCursorProperty);
+    }
+
+    internal static void ShowWhenTrimmed(TextBlock label)
+    {
+        label.IsHitTestVisible = true;
+        label.Background = Brushes.Transparent;
+        SetFollowCursor(label, false);
+        ToolTip.SetPlacement(label, PlacementMode.Bottom);
+        label.Loaded += (_, _) => Update();
+        label.SizeChanged += (_, _) => Update();
+        label.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty && label.IsLoaded)
+                Dispatcher.UIThread.Post(Update, DispatcherPriority.Loaded);
+        };
+        if (label.IsLoaded)
+            Update();
+        return;
+
+        void Update()
+        {
+            var tip = label.Bounds.Width > 0d
+                && label.TextLayout.TextLines.Any(line => line.HasCollapsed)
+                    ? label.Text
+                    : null;
+            if (Equals(ToolTip.GetTip(label), tip))
+                return;
+            if (ReferenceEquals(_target, label))
+                Dismiss();
+            ToolTip.SetTip(label, tip);
+        }
     }
 
     public static void Enable()
@@ -188,10 +218,22 @@ public sealed class Tooltip
 
         _flyout.PlacementTarget = target;
         _flyout.HorizontalOffset = ToolTip.GetHorizontalOffset(target);
-        _flyout.VerticalOffset = ToolTip.GetVerticalOffset(target);
-        _flyout.Placement = _GetPlacement(target);
-        if (GetFollowCursor(target))
+        var placement = ToolTip.GetPlacement(target);
+        _flyout.VerticalOffset = placement == PlacementMode.Pointer
+            || target.IsSet(ToolTip.VerticalOffsetProperty)
+                ? ToolTip.GetVerticalOffset(target)
+                : 0d;
+        if (_FollowsPointer(target))
+        {
             _ApplyFollowPlacement(_CursorFor(target));
+            _flyout.Opened += _OnFlyoutOpened;
+        }
+        else
+        {
+            _flyout.PlacementRect = null;
+            _flyout.Placement =
+                placement == PlacementMode.Pointer ? PlacementMode.Bottom : placement;
+        }
 
         target.PointerExited += _OnTargetPointerExited;
         target.DetachedFromVisualTree += _OnTargetDetached;
@@ -212,9 +254,6 @@ public sealed class Tooltip
             _Hush();
             return false;
         }
-
-        if (GetFollowCursor(target))
-            _flyout.Opened += _OnFlyoutOpened;
 
         AnimationService.Run(
             new List<IAnimation>
@@ -247,33 +286,18 @@ public sealed class Tooltip
         ((ISetLogicalParent)_flyout).SetParent(null);
     }
 
-    private static PlacementMode _GetPlacement(Control target)
+    private static bool _FollowsPointer(Control target)
     {
-        var placement = ToolTip.GetPlacement(target);
-
-        if (GetFollowCursor(target) && placement == PlacementMode.Pointer)
-            return PlacementMode.AnchorAndGravity;
-
-        return placement == PlacementMode.Pointer ? PlacementMode.Bottom : placement;
+        return GetFollowCursor(target) && ToolTip.GetPlacement(target) == PlacementMode.Pointer;
     }
 
     private static void _ApplyFollowPlacement(Point point)
     {
         if (_flyout is null) return;
 
-        var placement = _target is null ? PlacementMode.Pointer : ToolTip.GetPlacement(_target);
-        var gravity = placement switch
-        {
-            PlacementMode.Left => PopupGravity.Left,
-            PlacementMode.Right => PopupGravity.Right,
-            PlacementMode.Top => PopupGravity.Top,
-            PlacementMode.Bottom => PopupGravity.Bottom,
-            _ => PopupGravity.BottomRight
-        };
-
         _flyout.Placement = PlacementMode.AnchorAndGravity;
         _flyout.PlacementAnchor = PopupAnchor.TopLeft;
-        _flyout.PlacementGravity = gravity;
+        _flyout.PlacementGravity = PopupGravity.BottomRight;
         _flyout.PlacementRect = new Rect(
             point.X,
             point.Y,
@@ -355,7 +379,9 @@ public sealed class Tooltip
                 Margin = InnerPad,
                 FontSize = TipFontSize,
                 LineHeight = TipLineHeight,
-                MaxWidth = MaxContentWidth
+                MaxWidth = _target is TextBlock label && label.Text == text
+                    ? Math.Clamp(label.Bounds.Width + 1d, 200d, MaxContentWidth)
+                    : MaxContentWidth
             };
             if (_TryFindBrush("ColorBrush1", out var foreground))
                 block.Foreground = foreground;
@@ -383,7 +409,7 @@ public sealed class Tooltip
         if (sender.TranslatePoint(_cursorPoint, target) is not { } point) return;
         if (!new Rect(target.Bounds.Size).Contains(point))
             _WindDown();
-        else if (GetFollowCursor(target))
+        else if (_FollowsPointer(target))
             _ApplyFollowPlacement(point);
     }
 
@@ -392,7 +418,8 @@ public sealed class Tooltip
         if (_flyout is not null)
             _flyout.Opened -= _OnFlyoutOpened;
 
-        if (_target is not { } opened || !GetFollowCursor(opened)) return;
+        if (_target is not { } opened || !_FollowsPointer(opened))
+            return;
 
         Dispatcher.UIThread.Post(
             () =>

@@ -336,7 +336,10 @@ public class MyScrollViewer : ScrollViewer
     {
         _realOffset = Offset.Y;
         if (e.ExtentDelta.Y != 0d || e.ViewportDelta.Y != 0d)
+        {
+            PseudoClasses.Set(":vertical-overflow", MaximumOffset > 0d);
             _RebaseOverscroll();
+        }
         if (e.OffsetDelta.Y != 0d || e.OffsetDelta.X != 0d)
         {
             if (e.OffsetDelta.Y != 0d) _verticalScrollBar?.NotifyScrolled();

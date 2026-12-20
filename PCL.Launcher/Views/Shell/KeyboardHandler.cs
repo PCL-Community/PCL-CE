@@ -1,8 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
@@ -44,6 +42,7 @@ public static class HiddenFeatureState
 /// <summary>主窗口级键盘与鼠标快捷键： Esc 返回、F11 切换隐藏实例、F12 切换功能隐藏、F5 刷新当前页、Enter 启动游戏、Alt 抑制系统菜单、鼠标侧键返回。</summary>
 public sealed class KeyboardHandler
 {
+    private readonly HashSet<Key> _pressedKeys = [];
     private readonly ContentControl? _leftHost;
     private readonly Window _window;
 
@@ -52,10 +51,9 @@ public sealed class KeyboardHandler
         _window = window;
         _leftHost = leftHost;
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
-        window.AddHandler(
-            InputElement.PointerPressedEvent,
-            OnPointerPressed,
-            RoutingStrategies.Tunnel);
+        window.AddHandler(InputElement.KeyUpEvent, (_, e) => _pressedKeys.Remove(e.Key), RoutingStrategies.Tunnel);
+        window.Deactivated += (_, _) => _pressedKeys.Clear();
+        window.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
     }
 
     private bool IsDialogLayerVisible =>
@@ -64,12 +62,15 @@ public sealed class KeyboardHandler
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         // Alt 在 Windows 会激活系统菜单；macOS/Linux 的 Option/Alt 是正常输入修饰键。
+        // 必须在重复判断前处理，否则长按 Alt 的重复按下会放行到系统菜单。
         if (ApplicationRuntime.Current.Platform.Capabilities.SuppressAltMenu
             && e.Key is Key.LeftAlt or Key.RightAlt)
         {
             e.Handled = true;
             return;
         }
+
+        if (!_pressedKeys.Add(e.Key)) return;
 
         if (DialogService.Instance.IsShowing
             || DialogService.Instance.HasPending
@@ -82,7 +83,7 @@ public sealed class KeyboardHandler
         switch (e.Key)
         {
             case Key.Escape:
-                if (HasOpenComboBox()) return;
+                if (KeyboardActivation.IsFromOpenComboBox(e)) return;
                 PageRouter.Back();
                 e.Handled = true;
                 break;
@@ -108,15 +109,6 @@ public sealed class KeyboardHandler
                 e.Handled = true;
                 break;
         }
-    }
-
-    private bool HasOpenComboBox()
-    {
-        var focused = _window.FocusManager?.GetFocusedElement();
-        if (focused is ComboBox { IsDropDownOpen: true })
-            return true;
-        return focused is Visual visual
-            && visual.FindAncestorOfType<ComboBox>() is { IsDropDownOpen: true };
     }
 
     private bool HasInteractiveFocus()

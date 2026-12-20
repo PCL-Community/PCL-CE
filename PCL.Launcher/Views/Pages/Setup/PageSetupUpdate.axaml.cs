@@ -17,7 +17,6 @@ public partial class PageSetupUpdate : MyPageRight
     public PageSetupUpdate()
     {
         InitializeComponent();
-        Current = this;
         PanScroll = PanBack;
         DataContext = ViewModel;
 
@@ -41,8 +40,6 @@ public partial class PageSetupUpdate : MyPageRight
             await ViewModel.CheckUpdateAsync();
         };
     }
-
-    public static PageSetupUpdate? Current { get; private set; }
 
     public PageSetupUpdateViewModel ViewModel { get; } = new();
 

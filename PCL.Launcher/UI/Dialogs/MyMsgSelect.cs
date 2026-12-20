@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Layout;
 using PCL.Core.UI.Dialogs;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Common;
@@ -16,23 +15,14 @@ public sealed class MyMsgSelect : MyMsgDialogBase
 
     public MyMsgSelect(DialogViewModel dialog) : base(dialog)
     {
-        var list = new StackPanel
-        {
-            Orientation = Orientation.Vertical,
-            Spacing = 2d
-        };
-
-        // 同一弹窗内只用一种选项控件：不同控件的互斥范围各自独立，混用会出现多项同时勾选
-        var useListItems = dialog.MultiSelect
-            || dialog.Options.Any(option =>
-                option.Description is not null
-                || option.Image is not null
-                || !string.IsNullOrWhiteSpace(option.SvgIcon));
-
+        var list = new RadioGroupPanel();
         foreach (var state in dialog.Options)
         {
             IMyRadio selection;
-            if (useListItems)
+            if (dialog.MultiSelect
+                || state.Description is not null
+                || state.Image is not null
+                || !string.IsNullOrWhiteSpace(state.SvgIcon))
             {
                 var item = new MyListItem
                 {

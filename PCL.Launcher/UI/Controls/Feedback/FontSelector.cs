@@ -31,6 +31,7 @@ public class FontSelector : ContentControl
     private bool _isInitializing;
     private bool _isListeningLanguageChanged;
     private string? _pendingFontTag;
+    private LocalizationFontProfile? _previewProfile;
 
     public FontSelector()
     {
@@ -127,7 +128,7 @@ public class FontSelector : ContentControl
         if (CustomFontCollection.Count == 0)
             LoadFonts();
         else
-            RefreshDefaultFont();
+            RefreshFonts();
     }
 
     private void FontSelector_Unloaded()
@@ -153,20 +154,26 @@ public class FontSelector : ContentControl
 
     private void LocalizationService_LanguageChanged()
     {
-        RefreshDefaultFont();
+        RefreshFonts();
     }
 
-    private void RefreshDefaultFont()
+    private void RefreshFonts()
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(RefreshDefaultFont);
+            Dispatcher.UIThread.Post(RefreshFonts);
             return;
         }
 
         var defaultFont = GetDefaultFont();
         defaultFont?.NotifyNameChanged();
-        defaultFont?.Font = LaunchFonts.ForCurrentLanguage();
+        if (_previewProfile == LocalizationService.CurrentLanguage.FontProfile) return;
+
+        _previewProfile = LocalizationService.CurrentLanguage.FontProfile;
+        defaultFont?.Font = LaunchFonts.Default;
+        foreach (var item in CustomFontCollection)
+            if (!string.IsNullOrEmpty(item.RawName))
+                item.Font = LaunchFonts.BuildPreviewFont(item.RawName);
     }
 
     private void LoadFonts()
@@ -197,6 +204,7 @@ public class FontSelector : ContentControl
             });
         _comboFont.SelectedIndex = 0;
 
+        _previewProfile = LocalizationService.CurrentLanguage.FontProfile;
         var availableFonts = new List<(string Name, FontFamily Font)>();
 
         foreach (var font in FontManager.Current.SystemFonts)
@@ -228,7 +236,7 @@ public class FontSelector : ContentControl
             new CustomFontProperties
             {
                 NameKey = "Common.Option.Default",
-                Font = LaunchFonts.ForCurrentLanguage(),
+                Font = LaunchFonts.Default,
                 Tag = string.Empty
             });
 
@@ -285,7 +293,7 @@ public class FontSelector : ContentControl
         {
             get;
             set => SetField(ref field, value);
-        } = LaunchFonts.Default;
+        } = FontFamily.Default;
 
         public string Tag
         {

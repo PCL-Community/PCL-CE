@@ -92,20 +92,22 @@
 
                     <StackPanel x:Name="PanResults" />
                 </StackPanel>
+
+                <ui:MyCard x:Name="PanLoad"
+                           Grid.Row="1"
+                           Margin="0,0,0,8"
+                           UseAnimation="False"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="False">
+                    <ui:MyLoading x:Name="Load"
+                                  Margin="20,20,20,17"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  AutoRun="False"
+                                  Text="{loc:Loc Download.Version.LoadingList}" />
+                </ui:MyCard>
             </Grid>
         </ui:MyScrollViewer>
-
-        <ui:MyCard x:Name="PanLoad"
-                   Margin="40"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   IsVisible="False">
-            <ui:MyLoading x:Name="Load"
-                          Margin="20,20,20,17"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center"
-                          AutoRun="False"
-                          Text="{loc:Loc Download.Version.LoadingList}" />
-        </ui:MyCard>
     </Grid>
 </ui:MyPageRight>

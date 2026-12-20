@@ -102,12 +102,9 @@
                           ColumnDefinitions="*,Auto,Auto,*">
                         <TextBlock Grid.Row="0"
                                    Grid.ColumnSpan="4"
-                                   Margin="0,0,0,9"
-                                   HorizontalAlignment="Center"
                                    Text="{loc:Loc Download.Comp.Favorites.Empty.Title}"
-                                   FontSize="19"
-                                   UseLayoutRounding="True"
-                                   Foreground="{DynamicResource ColorBrush3}" />
+                                   Classes="EmptyStateTitle"
+                                   UseLayoutRounding="True" />
                         <Rectangle Grid.Row="1"
                                    Grid.ColumnSpan="4"
                                    HorizontalAlignment="Stretch"
@@ -117,7 +114,7 @@
                                    Grid.ColumnSpan="4"
                                    Margin="10,15,10,5"
                                    Text="{loc:Loc Download.Comp.Favorites.Empty.Description}"
-                                   TextWrapping="Wrap" />
+                                   Classes="EmptyStateDescription" />
                     </Grid>
                 </ui:MyCard>
             </Grid>

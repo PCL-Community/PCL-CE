@@ -426,7 +426,7 @@ public partial class MyListItem : Grid, IMyRadio
             EnsureSingleChecked();
             RefreshCheckedVisual(change.NewValue is true, true);
         }
-        else if (change.Property == IsEnabledProperty
+        else if (change.Property == IsEffectivelyEnabledProperty
                  || change.Property == IsVisibleProperty
                  || change.Property == IsHitTestVisibleProperty
                  || change.Property == CommandProperty
@@ -1006,6 +1006,12 @@ public partial class MyListItem : Grid, IMyRadio
             return;
         if (Parent is not Panel panel)
             return;
+        if (panel is RadioGroupPanel group)
+        {
+            if (Checked)
+                group.SelectItem(this);
+            return;
+        }
 
         var radioBoxList = panel
             .Children
@@ -1053,7 +1059,6 @@ public partial class MyListItem : Grid, IMyRadio
         }
     }
 
-    /// <summary>切换选中时竖条从上一项滑到当前项；没有可用起点时仅淡入。</summary>
     private void RefreshCheckedVisual(bool value, bool anime)
     {
         var animationKey = "MyListItem Checked " + Uuid;
@@ -1074,76 +1079,84 @@ public partial class MyListItem : Grid, IMyRadio
 
         check.IsVisible = true;
         PrepareCheckBar(check);
-        var translate = check.RenderTransform as TranslateTransform ?? new TranslateTransform();
-        check.RenderTransform = translate;
-
-        if (!value)
+        var source = _checkedSource;
+        _checkedSource = null;
+        if (!canAnimate)
         {
-            translate.Y = 0d;
-            if (!canAnimate)
-            {
-                check.Opacity = 0d;
-                ApplyCheckedForeground();
-                return;
-            }
-
-            var animations = new List<IAnimation>();
-            if (Type == CheckType.CheckBox)
-            {
-                var scale = ContainerAnimation.EnsureScale(check);
-                animations.Add(new DoubleAnimation(
-                    d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120, ease: new FluentEaseIn(EasePower.Weak)));
-                animations.Add(new OpacityAnimation(check, -check.Opacity, 70, 40));
-            }
-            else
-            {
-                check.Opacity = 0d;
-            }
-
-            animations.Add(new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120));
-            animations.Add(new ActionAnimation(ApplyCheckedForeground, after: true));
-            AnimationService.Run(animations, animationKey);
+            check.RenderTransform = null;
+            check.Opacity = value ? 1d : 0d;
+            ApplyCheckedForeground();
             return;
         }
 
-        var source = _checkedSource;
-        _checkedSource = null;
-        var sourcePoint = canAnimate ? source?.TranslatePoint(default, this) : null;
-        var canSlide = sourcePoint is not null
-            && source!.Bounds.Height > 0d
-            && Bounds.Height > 0d;
+        var multiple = Type == CheckType.CheckBox;
+        if (multiple)
+            AnimateCheckBar(check, value, animationKey);
+        else if (value)
+            SlideRadioBar(check, source, animationKey);
+        else
+            check.Opacity = 0d;
 
-        translate.X = 0d;
-        translate.Y = canSlide
-            ? sourcePoint!.Value.Y + (source!.Bounds.Height - Bounds.Height) * 0.5d
-            : 0d;
+        var foreground = value ? CheckedForegroundKey : "ColorBrush1";
+        var duration = value ? multiple ? 200 : 180 : 120;
+        AnimationService.Run(
+            new List<IAnimation>
+            {
+                new ColorAnimation(this, ForegroundProperty, foreground, duration),
+                new ActionAnimation(ApplyCheckedForeground, true)
+            },
+            colorKey);
+    }
 
-        check.Opacity = 1d;
-        if (!canAnimate)
+    private static void AnimateCheckBar(Border check, bool value, string animationKey)
+    {
+        var scale = ContainerAnimation.EnsureScale(check, 1d, check.Opacity);
+        if (value)
         {
-            translate.Y = 0d;
+            check.Opacity = 1d;
+            AnimationService.Run(
+                new DoubleAnimation(
+                    delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
+                    1d - scale.ScaleY,
+                    300,
+                    ease: new BackEaseWithPowerOut(EasePower.Weak)),
+                animationKey);
         }
-        else if (canSlide)
+        else
         {
+            AnimationService.Run(
+                new List<IAnimation>
+                {
+                    new DoubleAnimation(
+                        delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
+                        -scale.ScaleY,
+                        120,
+                        ease: new FluentEaseIn(EasePower.Weak)),
+                    new OpacityAnimation(check, -check.Opacity, 70, 40)
+                },
+                animationKey);
+        }
+    }
+
+    private void SlideRadioBar(Border check, MyListItem? source, string animationKey)
+    {
+        var translate = check.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        check.RenderTransform = translate;
+        translate.X = 0d;
+        if (source?.TranslatePoint(default, this) is { } point
+            && source.Bounds.Height > 0d
+            && Bounds.Height > 0d)
+        {
+            translate.Y = point.Y + (source.Bounds.Height - Bounds.Height) * 0.5d;
+            check.Opacity = 1d;
             RadioButtonSelectionIndicator.SlideTo(check, translate, default, animationKey, true, 180);
         }
         else
         {
-            // 首次出现或无法确定起点：只淡入
+            translate.Y = 0d;
             check.Opacity = 0d;
             AnimationService.Run(new OpacityAnimation(check, 1d, 160), animationKey);
         }
-
-        if (canAnimate)
-            AnimationService.Run(
-                new List<IAnimation>
-                {
-                    new ColorAnimation(this, ForegroundProperty, CheckedForegroundKey, 180),
-                    new ActionAnimation(ApplyCheckedForeground, after: true)
-                },
-                colorKey);
-        else
-            ApplyCheckedForeground();
     }
 
     private static void PrepareCheckBar(Border check)
@@ -1343,7 +1356,7 @@ public partial class MyListItem : Grid, IMyRadio
         KeyModifiers modifiers = KeyModifiers.None,
         PointerReleasedEventArgs? pointerArgs = null)
     {
-        if (!IsEnabled)
+        if (!IsEffectivelyEnabled)
             return;
         LastClickKeyModifiers = modifiers;
         Click?.Invoke(this, pointerArgs);
@@ -1447,7 +1460,8 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void UpdateInteractivity()
     {
-        var interactive = IsEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
+        var interactive =
+            IsEffectivelyEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
 
         Focusable = interactive;
         IsTabStop = interactive;
