@@ -181,10 +181,13 @@ public sealed partial class ExtractionDirectory : IDisposable
         throw error;
     }
 
-    private static IOException _Error(string path)
+    private static Exception _Error(string path)
     {
         var error = new Win32Exception(Marshal.GetLastPInvokeError());
-        return new IOException($"{path}: {error.Message}", error);
+        var message = $"{path}: {error.Message}";
+        return !_Windows && error.NativeErrorCode is OperationNotPermitted or PermissionDenied
+            ? new UnauthorizedAccessException(message, error)
+            : new IOException(message, error);
     }
 
     public void Dispose()
@@ -195,7 +198,9 @@ public sealed partial class ExtractionDirectory : IDisposable
             handle.Dispose();
     }
 
+    private const int OperationNotPermitted = 1;
     private const int NotFound = 2;
+    private const int PermissionDenied = 13;
     private const int AlreadyExists = 17;
     private const int DirectoryMode = 0x1FF;
     private const int FileModeBits = 0x1B6;

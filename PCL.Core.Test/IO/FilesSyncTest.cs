@@ -211,6 +211,32 @@ public sealed class FilesSyncTest
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void ReadOnlyDirectoryReportsAccessDeniedForNativeFiles()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        if (Environment.IsPrivilegedProcess)
+            Assert.Inconclusive("需要普通用户的 Unix 文件权限。");
+
+        using var destination = new ExtractionDirectory(_root);
+        var path = Path.Combine(_root, "library.so");
+        File.WriteAllText(path, "keep");
+        var mode = File.GetUnixFileMode(_root);
+        try
+        {
+            File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() => destination.CreateFile("new.so"));
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() => destination.CreateFile("library.so"));
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() => destination.DeleteFile("library.so"));
+            Assert.AreEqual("keep", File.ReadAllText(path));
+        }
+        finally
+        {
+            File.SetUnixFileMode(_root, mode);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public void DeleteFileRemovesSymlinkWithoutTouchingTarget()
     {
         using var destination = new ExtractionDirectory(Path.Combine(_root, "dest"));
