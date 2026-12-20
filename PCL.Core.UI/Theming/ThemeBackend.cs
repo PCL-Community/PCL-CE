@@ -35,8 +35,19 @@ public sealed class ThemeBackend : IThemeBackend
     {
         SetResource(key, new SolidColorBrush(_CreateColor(alpha, red, green, blue)));
 
-        if (key == "ColorBrush4")
-            SetResource("ColorBrushSelection", new SolidColorBrush(_CreateColor(SelectionAlpha, red, green, blue)));
+        switch (key)
+        {
+            case "ColorBrush3":
+                SetResource(
+                    "ColorBrushTextBoxSelection",
+                    new SolidColorBrush(_CreateColor(0.4f, red, green, blue)));
+                break;
+            case "ColorBrush4":
+                SetResource(
+                    "ColorBrushSelection",
+                    new SolidColorBrush(_CreateColor(SelectionAlpha, red, green, blue)));
+                break;
+        }
     }
 
     private static float SelectionAlpha => ThemeService.IsDarkMode ? 0.28f : 0.45f;

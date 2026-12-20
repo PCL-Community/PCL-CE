@@ -169,7 +169,7 @@ public partial class MyExtraButton : Grid
             ApplyLogoScale();
         else if (change.Property == ShowProperty)
             _ApplyShow(change.GetNewValue<bool>());
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
             RefreshColor();
     }
 
@@ -191,9 +191,9 @@ public partial class MyExtraButton : Grid
         if (!IsLoaded)
             return;
 
-        var key = !IsEnabled
+        var key = !IsEffectivelyEnabled
             ? "ColorBrushGray4"
-            : IsPointerOver
+            : PanClick.IsPointerOver
                 ? "ColorBrush4"
                 : "ColorBrush3";
 
@@ -202,7 +202,7 @@ public partial class MyExtraButton : Grid
             Border.BackgroundProperty,
             key,
             null,
-            !IsEnabled || IsPointerOver ? AnimationColorIn : AnimationColorOut,
+            !IsEffectivelyEnabled || PanClick.IsPointerOver ? AnimationColorIn : AnimationColorOut,
             animate,
             ColorKey);
     }
@@ -481,7 +481,7 @@ public partial class MyExtraButton : Grid
     /// <summary>执行点击语义；鼠标释放、键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick()
     {
-        if (!IsEnabled) return;
+        if (!IsEffectivelyEnabled) return;
         var tipText = ToolTip.GetTip(this) as string;
         LogWrapper.Debug(
             $"[Control] 按下附加按钮{(string.IsNullOrEmpty(tipText) ? "" : $"：{tipText}")}");

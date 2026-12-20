@@ -5,9 +5,11 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using PCL.Core.Logging;
 using PCL.UI.Controls.Common;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -82,6 +84,7 @@ public class MyCard : Grid
     private static int _uuidSeed;
 
     private readonly BlurBorder _mainBorder;
+    private bool _hovered;
     private readonly Grid _mainGrid;
 
     public readonly int uuid = Interlocked.Increment(ref _uuidSeed);
@@ -111,12 +114,18 @@ public class MyCard : Grid
             IsHitTestVisible = true
         };
         Children.Insert(1, _mainBorder);
-        _mainGrid = new Grid();
+        _mainGrid = new Grid
+        {
+            Height = SwapedHeight,
+            VerticalAlignment = VerticalAlignment.Top
+        };
         Children.Add(_mainGrid);
 
         Loaded += (_, _) => Init();
         SizeChanged += _OnSizeChanged;
-        PointerEntered += _OnPointerEntered;
+        PointerEntered += (_, _) => SetHovered(true);
+        AddHandler(PointerMovedEvent, TrackCapturedPointer, RoutingStrategies.Bubble, true);
+        AddHandler(PointerReleasedEvent, TrackCapturedPointer, RoutingStrategies.Bubble, true);
         PointerExited += _OnPointerExited;
         PointerPressed += _OnPointerPressed;
         PointerReleased += _OnPointerReleased;
@@ -191,8 +200,8 @@ public class MyCard : Grid
             _mainTextBlock = new TextBlock
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(15d, 12d, 0d, 0d),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(15d, 0d, 0d, 0d),
                 FontWeight = FontWeight.Bold,
                 FontSize = 13d,
                 IsHitTestVisible = false,
@@ -217,11 +226,11 @@ public class MyCard : Grid
                 _mainSwap = new Path
                 {
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Stretch = Stretch.Uniform,
                     Height = 6d,
                     Width = 10d,
-                    Margin = new Thickness(0d, 17d, 16d, 0d),
+                    Margin = new Thickness(0d, 0d, 16d, 0d),
                     Data = Geometry.Parse("M2,4 l-2,2 10,10 10,-10 -2,-2 -8,8 -8,-8 z"),
                     RenderTransform = new RotateTransform(180d),
                     RenderTransformOrigin = new RelativePoint(0.5d, 0.5d, RelativeUnit.Relative),
@@ -629,21 +638,31 @@ public class MyCard : Grid
         Children[Children.IndexOf(placeholder)] = SwapControl = content;
     }
 
-    private void _OnPointerEntered(object? sender, PointerEventArgs e)
+    private void SetHovered(bool hovered)
     {
+        if (_hovered == hovered)
+            return;
+        _hovered = hovered;
         if (HasMouseAnimation)
-            AnimateShadow(true);
-
+            AnimateShadow(hovered);
         AnimateTitleColors(true);
+    }
+
+    private bool HasCapturedChild(PointerEventArgs e)
+    {
+        return e.Pointer.Captured is Visual captured && this.IsVisualAncestorOf(captured);
+    }
+
+    private void TrackCapturedPointer(object? sender, PointerEventArgs e)
+    {
+        if (HasCapturedChild(e))
+            SetHovered(new Rect(Bounds.Size).Contains(e.GetPosition(this)));
     }
 
     private void _OnPointerExited(object? sender, PointerEventArgs e)
     {
         _isSwapMouseDown = false;
-        if (HasMouseAnimation)
-            AnimateShadow(false);
-
-        AnimateTitleColors(true);
+        SetHovered(HasCapturedChild(e) && new Rect(Bounds.Size).Contains(e.GetPosition(this)));
     }
 
     private void _OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -799,7 +818,7 @@ public class MyCard : Grid
     private bool HasSharedSizeScope()
     {
         for (IStyleHost? host = this; host is not null; host = host.StylingParent)
-            if (host is Control control && Grid.GetIsSharedSizeScope(control))
+            if (host is Control control && GetIsSharedSizeScope(control))
                 return true;
         return false;
     }
@@ -846,7 +865,7 @@ public class MyCard : Grid
     /// <summary>标题与折叠箭头的颜色：悬停时为强调色，其余情况跟随主题文本色。 悬停与主题切换调用同一段逻辑，后发起的过渡会接管正在进行的过渡。</summary>
     private void AnimateTitleColors(bool animate)
     {
-        var hover = IsPointerOver && HasMouseAnimation;
+        var hover = _hovered && HasMouseAnimation;
         var brush = ContainerTheme.Brush(
             this,
             hover ? "ColorBrush2" : "ColorBrush1",

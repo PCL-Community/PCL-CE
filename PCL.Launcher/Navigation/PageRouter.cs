@@ -24,7 +24,7 @@ public static class PageRouter
     private static ContentControl? _leftHost;
     private static ContentControl? _rightHost;
     private static Control? _leftPage;
-    private static Control? _mountedLeft;
+    private static Control? _enteredLeft;
     private static Control? _mountedRight;
     private static int _transitionGeneration;
     private static readonly PageNavigationStateMachine NavigationState = new();
@@ -70,7 +70,7 @@ public static class PageRouter
         }
 
         _rightHost.Content = page;
-        _mountedLeft = null;
+        _enteredLeft = null;
         _mountedRight = page;
     }
 
@@ -200,7 +200,7 @@ public static class PageRouter
         var generation = ++_transitionGeneration;
         AnimationService.CancelAnimationByName(TransitionAnimationKey);
 
-        var oldLeft = _mountedLeft;
+        var oldLeft = _enteredLeft;
         var oldRight = _mountedRight;
         var animateLeft = !ReferenceEquals(oldLeft, left);
         _leftPage = left;
@@ -214,9 +214,14 @@ public static class PageRouter
             return;
         }
 
-        if (oldLeft is IPageView oldLeftView) oldLeftView.OnNavigatedFrom();
-        if (animateLeft && oldLeft is IPageLeftContainer oldLeftPage)
-            oldLeftPage.TriggerHideAnimation();
+        if (oldLeft is IPageView oldLeftView)
+            oldLeftView.OnNavigatedFrom();
+        if (animateLeft)
+        {
+            _enteredLeft = null;
+            if (oldLeft is IPageLeftContainer oldLeftPage)
+                oldLeftPage.TriggerHideAnimation();
+        }
         if (oldRight is IPageView oldRightView) oldRightView.OnNavigatedFrom();
         if (oldRight is IPageRightContainer oldRightPage) oldRightPage.PageOnExit();
 
@@ -274,7 +279,6 @@ public static class PageRouter
         if (!ReferenceEquals(_rightHost?.Content, right))
             _rightHost!.Content = right;
         right.Opacity = 0d;
-        _mountedLeft = left;
         _mountedRight = right;
     }
 
@@ -287,13 +291,15 @@ public static class PageRouter
         try
         {
             right.Opacity = 1d;
+            if (left is IPageView leftView)
+                leftView.OnNavigatedTo(route.Parameter);
+            _enteredLeft = left;
             if (animateLeft && left is IPageLeftContainer newLeftPage)
             {
                 left.Opacity = 1d;
                 newLeftPage.TriggerShowAnimation();
             }
 
-            if (left is IPageView leftView) leftView.OnNavigatedTo(route.Parameter);
             if (right is IPageView rightView) rightView.OnNavigatedTo(route.Parameter);
             if (right is IPageRightContainer newRightPage) newRightPage.PageOnEnter();
             LayoutProbe.CheckAfterLayout(right, $"{route.Page}/{route.SubPage}");

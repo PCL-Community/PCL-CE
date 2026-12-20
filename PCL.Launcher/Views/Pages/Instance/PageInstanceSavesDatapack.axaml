@@ -21,12 +21,6 @@
                     <ui:MyCard x:Name="PanManage"
                                Margin="0,0,0,15">
                         <WrapPanel Margin="15,8,0,15">
-                            <ui:MyButton x:Name="BtnManageRefresh"
-                                         MinWidth="110"
-                                         Margin="0,7,15,0"
-                                         Padding="13,7"
-                                         HorizontalAlignment="Left"
-                                         Text="{loc:Loc Common.Action.Refresh}" />
                             <ui:MyButton x:Name="BtnManageOpen"
                                          MinWidth="110"
                                          Margin="0,7,15,0"
@@ -59,7 +53,7 @@
                                          Padding="13,7"
                                          HorizontalAlignment="Left"
                                          Text="{loc:Loc Instance.Resource.ExportInfo}"
-                                         ToolTip.Tip="{loc:Loc Instance.Resource.ExportInfo.ToolTip}" />
+                                         ToolTip.Tip="{loc:Loc Instance.Resource.Datapack.ExportInfo.ToolTip}" />
                         </WrapPanel>
                     </ui:MyCard>
 
@@ -78,6 +72,7 @@
                                 <ui:MyRadioButton x:Name="BtnFilterAll"
                                                   Tag="0"
                                                   ColorType="Highlight"
+                                                  LabTextMargin="10,0,8,0"
                                                   VerticalAlignment="Center"
                                                   Margin="2,0"
                                                   Checked="True"
@@ -85,6 +80,7 @@
                                 <ui:MyRadioButton x:Name="BtnFilterEnabled"
                                                   Tag="1"
                                                   ColorType="Highlight"
+                                                  LabTextMargin="10,0,8,0"
                                                   VerticalAlignment="Center"
                                                   Margin="2,0"
                                                   IsVisible="False"
@@ -92,6 +88,7 @@
                                 <ui:MyRadioButton x:Name="BtnFilterDisabled"
                                                   Tag="2"
                                                   ColorType="Highlight"
+                                                  LabTextMargin="10,0,8,0"
                                                   VerticalAlignment="Center"
                                                   Margin="2,0"
                                                   IsVisible="False"
@@ -99,6 +96,7 @@
                                 <ui:MyRadioButton x:Name="BtnFilterUpdatable"
                                                   Tag="3"
                                                   ColorType="Highlight"
+                                                  LabTextMargin="10,0,8,0"
                                                   VerticalAlignment="Center"
                                                   Margin="2,0"
                                                   IsVisible="False"
@@ -106,6 +104,7 @@
                                 <ui:MyRadioButton x:Name="BtnFilterError"
                                                   Tag="4"
                                                   ColorType="Highlight"
+                                                  LabTextMargin="10,0,8,0"
                                                   VerticalAlignment="Center"
                                                   Margin="2,0"
                                                   IsVisible="False"
@@ -133,18 +132,13 @@
                        Margin="40"
                        IsVisible="False">
                 <StackPanel Margin="20,17">
-                    <TextBlock Margin="0,0,0,9"
-                               HorizontalAlignment="Center"
-                               FontSize="19"
-                               Foreground="{DynamicResource ColorBrush3}"
+                    <TextBlock Classes="EmptyStateTitle"
                                Text="{loc:Loc Instance.Resource.Datapack.Empty.Title}" />
                     <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock Margin="10,10,10,0"
-                               HorizontalAlignment="Center"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap"
+                               Classes="EmptyStateDescription"
                                Text="{loc:Loc Instance.Resource.Datapack.Empty.Description}" />
                     <WrapPanel Margin="10,20,10,5"
                                HorizontalAlignment="Center"

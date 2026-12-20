@@ -292,46 +292,20 @@ internal static class UiInteraction
         else Dispatcher.UIThread.Post(action);
     }
 
-    internal static void WarnMissing(string feature, string todoId)
+    internal static void RunWithShell(Action<ExtraButtonsPanel> action)
     {
-        LogWrapper.Warn(
-            "UI",
-            $"UI {feature} 的界面宿主尚未接入（{todoId}），本次调用已跳过；需要页面/壳登记对应 页面/壳契约 接口");
-    }
-
-    internal static void NotImplemented(string feature, string todoId)
-    {
-        LogWrapper.Warn(
-            "UI",
-            $"UI {feature} 尚未实现（TODO({todoId})），本次调用已忽略");
-    }
-
-    internal static bool TryShellAction(
-        string feature,
-        string todoId,
-        Action<ExtraButtonsPanel> action)
-    {
-        var shell = ExtraButtonsPanel.Current;
-        if (shell is not null)
+        RunOnUi(() =>
         {
-            RunOnUi(() => action(shell));
-            return true;
-        }
-
-        WarnMissing(feature, todoId);
-        return false;
+            if (ExtraButtonsPanel.Current is { } panel)
+                action(panel);
+            else
+                Lifecycle.When(LifecycleState.WindowCreated, () => RunWithShell(action));
+        });
     }
 
-    internal static void RefreshDownloadButton(string feature)
+    internal static void RefreshDownloadButton()
     {
-        var panel = ExtraButtonsPanel.Current;
-        if (panel is not null)
-        {
-            RunOnUi(panel.RefreshDownloadButton);
-            return;
-        }
-
-        WarnMissing(feature, "SHELL");
+        RunWithShell(panel => panel.RefreshDownloadButton());
     }
 }
 
@@ -410,28 +384,22 @@ public sealed class UpdateUiBridge : IUpdateUi
 
     public void ShowUpdateRestartButton(string tooltipKey, params object?[] args)
     {
-        UiInteraction.TryShellAction(
-            nameof(ShowUpdateRestartButton),
-            "SHELL",
-            shell => shell.ShowUpdateRestartButton(tooltipKey, args));
+        UiInteraction.RunWithShell(shell => shell.ShowUpdateRestartButton(tooltipKey, args));
     }
 
     public void RefreshDownloadButton()
     {
-        UiInteraction.RefreshDownloadButton(nameof(RefreshDownloadButton));
+        UiInteraction.RefreshDownloadButton();
     }
 
     public void UpdateSetupButton(string textKey, bool enabled, params object?[] args)
     {
-        var page = PageSetupUpdate.Current
-            ?? PageRouter.CurrentPage as PageSetupUpdate;
-        if (page is null)
+        UiInteraction.RunOnUi(() =>
         {
-            UiInteraction.WarnMissing(nameof(UpdateSetupButton), "SETUP");
-            return;
-        }
-
-        UiInteraction.RunOnUi(() => page.SetUpdateButton(textKey, enabled, args));
+            var route = new PageRoute(PageIds.Setup, SubPageIds.SetupUpdate);
+            if (PageRegistry.GetHost(route.Page)?.GetRight(route) is PageSetupUpdate page)
+                page.SetUpdateButton(textKey, enabled, args);
+        });
     }
 
     public void ExitApplication(bool restart)
@@ -522,97 +490,59 @@ public sealed class LaunchUiBridge : ILaunchUi
         PageRouter.Navigate(PageIds.Launch);
     }
 
+    private static void WithLaunchPage(Action<PageLaunchHost> action)
+    {
+        UiInteraction.RunOnUi(() =>
+        {
+            if (PageRegistry.GetHost(PageIds.Launch) is PageLaunchHost host)
+                action(host);
+        });
+    }
+
     public void RefreshLaunchButtons()
     {
-        if (PageLaunchLeft.Current is { } page)
-        {
-            UiInteraction.RunOnUi(page.RefreshLaunchButtons);
-            return;
-        }
-
-        UiInteraction.WarnMissing(nameof(RefreshLaunchButtons), "LAUNCH");
+        WithLaunchPage(host => host.Left.RefreshLaunchButtons());
     }
 
     public void RefreshLaunchPage(bool show)
     {
-        if (PageLaunchLeft.Current is { } page)
-        {
-            UiInteraction.RunOnUi(() => page.RefreshLaunchPage(show));
-            return;
-        }
-
-        UiInteraction.WarnMissing(nameof(RefreshLaunchPage), "LAUNCH");
+        WithLaunchPage(host => host.Left.RefreshLaunchPage(show));
     }
 
     public void AppendLaunchLog(string text)
     {
         LogWrapper.Info("Launch", text);
-        if (PageLaunchRight.Current is { } sink)
-        {
-            UiInteraction.RunOnUi(() => sink.AppendLaunchLog(text));
-            return;
-        }
-
-        UiInteraction.WarnMissing(nameof(AppendLaunchLog), "LAUNCH");
+        WithLaunchPage(host => host.Right.AppendLaunchLog(text));
     }
 
     public void ClearLaunchLog()
     {
-        if (PageLaunchRight.Current is { } sink)
-        {
-            UiInteraction.RunOnUi(sink.ClearLaunchLog);
-            return;
-        }
-
-        UiInteraction.WarnMissing(nameof(ClearLaunchLog), "LAUNCH");
+        WithLaunchPage(host => host.Right.ClearLaunchLog());
     }
 
     public void ShowLoginPage()
     {
-        if (PageLaunchLeft.Current is { } page)
-        {
-            UiInteraction.RunOnUi(page.ShowLogin);
-            return;
-        }
-
-        UiInteraction.WarnMissing(nameof(ShowLoginPage), "LAUNCH");
+        WithLaunchPage(host => host.Left.ShowLogin());
     }
 
     public void ShowLaunchingPage()
     {
-        if (PageLaunchLeft.Current is { } page)
-        {
-            UiInteraction.RunOnUi(page.ShowLaunching);
-            return;
-        }
-
-        UiInteraction.WarnMissing(nameof(ShowLaunchingPage), "LAUNCH");
+        WithLaunchPage(host => host.Left.ShowLaunching());
     }
 
     public void RefreshLaunching()
     {
-        if (PageLaunchLeft.Current is { } page)
-        {
-            UiInteraction.RunOnUi(page.RefreshLaunching);
-            return;
-        }
-
-        UiInteraction.WarnMissing(nameof(RefreshLaunching), "LAUNCH");
+        WithLaunchPage(host => host.Left.RefreshLaunching());
     }
 
     public void AttachLogPage(GameSession session)
     {
-        // 导航与页面创建必须同处 UI 线程；PageLogLeft.Current 在宿主创建左页时同步赋值。
         UiInteraction.RunOnUi(() =>
         {
-            PageRouter.Navigate(PageIds.GameLog);
-            if (PageLogLeft.Current is { } sink)
-            {
-                sink.AttachSession(session);
-                return;
-            }
-
-            UiInteraction.WarnMissing(nameof(AttachLogPage), "LOG");
+            var route = new PageRoute(PageIds.GameLog);
+            if (PageRegistry.GetHost(route.Page)?.GetLeft(route) is PageLogLeft page)
+                page.AttachSession(session);
+            PageRouter.Navigate(route);
         });
     }
 
@@ -667,7 +597,7 @@ public sealed class CompUiBridge : ICompUi
 
     public void RefreshDownloadButton()
     {
-        UiInteraction.RefreshDownloadButton(nameof(RefreshDownloadButton));
+        UiInteraction.RefreshDownloadButton();
     }
 
     public void LoaderStateChangedHintOnly(Loading.LoaderBase loader)

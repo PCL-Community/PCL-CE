@@ -8,6 +8,16 @@ public sealed class MemorySettingsBridge : IMemorySettings
 {
     private const double BytesPerGigabyte = 1024d * 1024d * 1024d;
 
+    public (double Maximum, double? Initial) GetGlobalPreview(McInstance? version, bool is32BitJava)
+    {
+        var maximum = _GetGlobalRam(version);
+        if (is32BitJava) maximum = Math.Min(maximum, 1d);
+        var initial = Config.Launch.LockMemory || _HasCustomXms(null)
+            ? null
+            : _GetGlobalInitialRam(version, is32BitJava, maximum);
+        return (maximum, initial);
+    }
+
     public double GetRam(McInstance? version, bool? is32BitJava = null)
     {
         var instancePath = version?.PathInstance;
@@ -55,12 +65,15 @@ public sealed class MemorySettingsBridge : IMemorySettings
     }
 
     /// <summary>全局内存方案（MemorySolution == 2）的初始堆：使用全局设置，仅在手动分配模式下生效。</summary>
-    private double? _GetGlobalInitialRam(McInstance? version, bool? is32BitJava)
+    private double? _GetGlobalInitialRam(
+        McInstance? version,
+        bool? is32BitJava,
+        double? maximum = null)
     {
         if (Config.Launch.MemoryAllocationMode != 1) return null;
         var initialTick = Config.Launch.CustomInitialMemorySize;
         if (initialTick <= 0) return null;
-        return Math.Min(_GetRamFromTick(initialTick), GetRam(version, is32BitJava));
+        return Math.Min(_GetRamFromTick(initialTick), maximum ?? GetRam(version, is32BitJava));
     }
 
     private double? _GetInstanceInitialRam(McInstance? version, bool? is32BitJava)

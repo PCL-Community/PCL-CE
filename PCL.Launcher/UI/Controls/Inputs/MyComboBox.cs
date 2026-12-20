@@ -69,7 +69,6 @@ public class MyComboBox : ComboBox
     public MyComboBox()
     {
         FontSize = 13d;
-        MaxDropDownHeight = 160d;
         BorderThickness = new Thickness(1d);
 
         DropDownOpened += MyComboBox_DropDownOpened;
@@ -246,6 +245,7 @@ public class MyComboBox : ComboBox
         // 这里改为安全回退，避免模板与代码类型不一致时直接让整个界面线程崩溃。
         _contentPresenter = e.NameScope.Find("PART_ContentPresenter") as ContentPresenter
             ?? this.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault();
+        // 模板重套前先收尾旧的动画与事件订阅，并解除旧 Popup 的放置监听。
         ResetDropDownAnimation(closePendingDropDown: true);
         if (_popup is not null)
         {
@@ -253,6 +253,7 @@ public class MyComboBox : ComboBox
             _popup.Opened -= Popup_Opened;
             _popup.Closed -= Popup_Closed;
         }
+        DetachPopup();
         _popup = e.NameScope.Find<Popup>("PART_Popup");
         if (_popup is not null)
         {
@@ -262,7 +263,6 @@ public class MyComboBox : ComboBox
             AttachPopupClosing();
         }
         _revealPanel = e.NameScope.Find<DropDownRevealPanel>("PanPopup");
-        _popupContent = _revealPanel;
         _dropDownGlyph = e.NameScope.Find<Path>("DropDownGlyph");
         RefreshGlyphRotation(false);
 
@@ -315,7 +315,7 @@ public class MyComboBox : ComboBox
         IBrush backgroundFallback;
         int time;
 
-        if (IsEnabled)
+        if (IsEffectivelyEnabled)
         {
             if (_isMouseDown
                 || IsDropDownOpen
@@ -398,7 +398,7 @@ public class MyComboBox : ComboBox
         // 由键盘打开时直接采用键盘高亮，由指针打开时采用悬停高亮。
         SetKeyboardNavigation(_lastInputFromKeyboard);
 
-        AttachPopupOpacity();
+        AttachPopup();
         RefreshColor();
     }
 
@@ -406,7 +406,7 @@ public class MyComboBox : ComboBox
     {
         Width = _realWidth;
         SetKeyboardNavigation(false);
-        DetachPopupOpacity();
+        DetachPopup();
         RefreshColor();
     }
 
@@ -704,6 +704,18 @@ public class MyComboBox : ComboBox
         }
     }
 
+    private void UpdatePopupPlacement(object? sender, EventArgs e)
+    {
+        if (_popupContent is not { } content
+            || !content.IsAttachedToVisualTree()
+            || !this.IsAttachedToVisualTree())
+            return;
+
+        var above = content.PointToScreen(default).Y < this.PointToScreen(default).Y;
+        PseudoClasses.Set(":popup-above", above);
+        PseudoClasses.Set(":popup-below", !above);
+    }
+
     private void MyComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (IsEditable && SelectedItem is not null)
@@ -798,30 +810,36 @@ public class MyComboBox : ComboBox
     ///     下内容已位于主窗口的浮层中，随窗口一起透明，不重复设置。
     ///     Popup 宿主会绑定主题变体，主题切换时内容随主窗口一起更新。
     /// </summary>
-    private void AttachPopupOpacity()
+    private void AttachPopup()
     {
-        DetachPopupOpacity();
+        DetachPopup();
 
-        if (_popup is null || _popup.IsUsingOverlayLayer || _popup.Child is not Control content)
+        if (_popup?.Child is not { } content)
             return;
 
-        var owner = TopLevel.GetTopLevel(this);
-        if (owner is null)
+        _popupContent = content;
+        content.LayoutUpdated += UpdatePopupPlacement;
+        UpdatePopupPlacement(content, EventArgs.Empty);
+        if (_popup.IsUsingOverlayLayer || TopLevel.GetTopLevel(this) is not { } owner)
             return;
 
         _popupOpacitySource = owner;
-        _popupContent = content;
         owner.PropertyChanged += OwnerTopLevel_PropertyChanged;
         content.Opacity = owner.Opacity;
     }
 
-    private void DetachPopupOpacity()
+    private void DetachPopup()
     {
         if (_popupOpacitySource is not null)
             _popupOpacitySource.PropertyChanged -= OwnerTopLevel_PropertyChanged;
 
+        if (_popupContent is not null)
+            _popupContent.LayoutUpdated -= UpdatePopupPlacement;
+
         _popupOpacitySource = null;
         _popupContent = null;
+        PseudoClasses.Set(":popup-above", false);
+        PseudoClasses.Set(":popup-below", false);
     }
 
     private void OwnerTopLevel_PropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -961,7 +979,7 @@ public class MyComboBox : ComboBox
             IsTabStop = !IsEditable;
             RefreshColor();
         }
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
         {
             RefreshColor();
         }
@@ -996,7 +1014,7 @@ public class MyComboBox : ComboBox
         _hostWindow = null;
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         ThemeService.ColorThemeChanged -= OnColorThemeChanged;
-        DetachPopupOpacity();
+        DetachPopup();
         StopAnimations();
         base.OnDetachedFromVisualTree(e);
     }

@@ -18,7 +18,6 @@ public partial class PageSpeedLeft : MyPageLeft, IRefreshable
     public PageSpeedLeft()
     {
         InitializeComponent();
-        Current = this;
         DataContext = ViewModel;
         _timer = new DispatcherTimer
         {
@@ -28,28 +27,11 @@ public partial class PageSpeedLeft : MyPageLeft, IRefreshable
         ApplyDebugRowVisibility();
     }
 
-    public static PageSpeedLeft? Current { get; private set; }
-
     public PageSpeedLeftViewModel ViewModel { get; } = new();
 
     public void Refresh()
     {
         RefreshStatistics();
-    }
-
-    public static void OnTaskAdded(Loading.LoaderBase loader)
-    {
-        PageSpeedRight.Current?.RefreshNow();
-    }
-
-    public static void OnTaskRemoved(Loading.LoaderBase loader)
-    {
-        PageSpeedRight.Current?.RemoveTask(loader);
-    }
-
-    public static void OnTaskRefreshed(Loading.LoaderBase loader)
-    {
-        PageSpeedRight.Current?.RefreshNow();
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)

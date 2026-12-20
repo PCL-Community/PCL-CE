@@ -112,6 +112,8 @@ public partial class PageSetupLauncherLanguageViewModel : ViewModelBase
     public static int ResolveFormatCultureIndex(string? configValue)
     {
         var value = NormalizeConfigValue(configValue);
+        if (string.Equals(value, LocalizationService.Auto, StringComparison.OrdinalIgnoreCase))
+            return 0;
         if (string.Equals(
                 value,
                 LocalizationService.FormatCultureFollowLanguage,

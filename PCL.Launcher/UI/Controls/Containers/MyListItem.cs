@@ -439,7 +439,7 @@ public partial class MyListItem : Grid, IMyRadio
             EnsureSingleChecked();
             RefreshCheckedVisual(change.NewValue is true, true);
         }
-        else if (change.Property == IsEnabledProperty
+        else if (change.Property == IsEffectivelyEnabledProperty
                  || change.Property == IsVisibleProperty
                  || change.Property == IsHitTestVisibleProperty
                  || change.Property == CommandProperty
@@ -1033,6 +1033,12 @@ public partial class MyListItem : Grid, IMyRadio
             return;
         if (Parent is not Panel panel)
             return;
+        if (panel is RadioGroupPanel group)
+        {
+            if (Checked)
+                group.SelectItem(this);
+            return;
+        }
 
         var radioBoxList = panel
             .Children
@@ -1083,6 +1089,7 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>
     ///     切换选中时竖条的前缘沿贝塞尔曲线从上一项滑到当前项并精确停靠，
     ///     行进中纵向只向后缘方向拉伸、到站后速度单调递减地平滑回收；没有可用起点时仅淡入。
+    ///     复选框沿用弹出式缩放动画；瞬时同步时直接落到静止终态。
     /// </summary>
     private void RefreshCheckedVisual(bool value, bool anime)
     {
@@ -1108,39 +1115,85 @@ public partial class MyListItem : Grid, IMyRadio
 
         check.IsVisible = true;
         PrepareCheckBar(check);
-        var (translate, scale) = PrepareCheckTransforms(check);
-
-        if (!value)
+        if (!canAnimate)
         {
-            translate.X = 0d;
-            translate.Y = 0d;
-            if (!canAnimate)
-            {
-                scale.ScaleY = 1d;
-                check.Opacity = 0d;
-                ApplyCheckedForeground();
-                return;
-            }
-
-            var animations = new List<IAnimation>();
-            if (Type == CheckType.CheckBox)
-            {
-                animations.Add(new DoubleAnimation(
-                    d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120, ease: new FluentEaseIn(EasePower.Weak)));
-                animations.Add(new OpacityAnimation(check, -check.Opacity, 70, 40));
-            }
-            else
-            {
-                scale.ScaleY = 1d;
-                check.Opacity = 0d;
-            }
-
-            animations.Add(new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120));
-            animations.Add(new ActionAnimation(ApplyCheckedForeground, after: true));
-            AnimationService.Run(animations, animationKey);
+            // 瞬时同步：取消进行中的缩放/滑动并把指示条复位到静止终态，不能残留半截缩放或位移。
+            _checkedSource = null;
+            _checkedSourcePose = null;
+            ResetCheckTransforms();
+            check.Opacity = value ? 1d : 0d;
+            ApplyCheckedForeground();
             return;
         }
 
+        var multiple = Type == CheckType.CheckBox;
+        if (multiple)
+        {
+            _checkedSource = null;
+            _checkedSourcePose = null;
+            AnimateCheckBar(check, value, animationKey);
+        }
+        else if (value)
+        {
+            SlideRadioBar(check, animationKey);
+        }
+        else
+        {
+            // 取消选中单选项：复位可能残留的伸缩/位移，清除起点并直接隐藏指示条。
+            _checkedSource = null;
+            _checkedSourcePose = null;
+            ResetCheckTransforms();
+            check.Opacity = 0d;
+        }
+
+        var foreground = value ? CheckedForegroundKey : "ColorBrush1";
+        var duration = value ? multiple ? 200 : 180 : 120;
+        AnimationService.Run(
+            new List<IAnimation>
+            {
+                new ColorAnimation(this, ForegroundProperty, foreground, duration),
+                new ActionAnimation(ApplyCheckedForeground, true)
+            },
+            colorKey);
+    }
+
+    private static void AnimateCheckBar(Border check, bool value, string animationKey)
+    {
+        var scale = ContainerAnimation.EnsureScale(check, 1d, check.Opacity);
+        if (value)
+        {
+            check.Opacity = 1d;
+            AnimationService.Run(
+                new DoubleAnimation(
+                    delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
+                    1d - scale.ScaleY,
+                    300,
+                    ease: new BackEaseWithPowerOut(EasePower.Weak)),
+                animationKey);
+        }
+        else
+        {
+            AnimationService.Run(
+                new List<IAnimation>
+                {
+                    new DoubleAnimation(
+                        delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
+                        -scale.ScaleY,
+                        120,
+                        ease: new FluentEaseIn(EasePower.Weak)),
+                    new OpacityAnimation(check, -check.Opacity, 70, 40)
+                },
+                animationKey);
+        }
+    }
+
+    /// <summary>
+    ///     单选指示条：前缘沿行程曲线从源项滑到目标项并精确停靠，纵向只拉伸后缘并按回收曲线收回。
+    ///     起点取自 <see cref="_checkedSourcePose" />（在旧项复位前捕获），使快速连续切选从当前可见中心与可见长度接续。
+    /// </summary>
+    private void SlideRadioBar(Border check, string animationKey)
+    {
+        var (translate, scale) = PrepareCheckTransforms(check);
         scale.ScaleX = 1d;
         scale.ScaleY = 1d;
         var source = _checkedSource;
@@ -1160,8 +1213,7 @@ public partial class MyListItem : Grid, IMyRadio
             : double.NaN;
         var initialTranslateY = 0d;
         var initialStretch = 0d;
-        var canSlide = canAnimate
-            && source is not null
+        var canSlide = source is not null
             && sourcePose is { } pose
             && coordinateHost is not null
             && Bounds.Height > 0d
@@ -1177,11 +1229,7 @@ public partial class MyListItem : Grid, IMyRadio
             scale.ScaleY = 1d + initialStretch;
 
         check.Opacity = 1d;
-        if (!canAnimate)
-        {
-            translate.Y = 0d;
-        }
-        else if (canSlide)
+        if (canSlide)
         {
             AnimationService.Run(
                 new LeadingEdgeStretchAnimation(
@@ -1195,17 +1243,6 @@ public partial class MyListItem : Grid, IMyRadio
             check.Opacity = 0d;
             AnimationService.Run(new OpacityAnimation(check, 1d, 160), animationKey);
         }
-
-        if (canAnimate)
-            AnimationService.Run(
-                new List<IAnimation>
-                {
-                    new ColorAnimation(this, ForegroundProperty, CheckedForegroundKey, 180),
-                    new ActionAnimation(ApplyCheckedForeground, after: true)
-                },
-                colorKey);
-        else
-            ApplyCheckedForeground();
     }
 
     /// <summary>
@@ -1222,7 +1259,21 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>把选中标记的位移与缩放恢复到静止状态，动画被取消或控件卸载时调用。</summary>
     private void ResetCheckTransforms()
     {
-        LeadingEdgeStretchTransforms.Reset(RectCheckElement);
+        var check = RectCheckElement;
+        switch (check.RenderTransform)
+        {
+            case TransformGroup:
+                LeadingEdgeStretchTransforms.Reset(check);
+                break;
+            case ScaleTransform scale:
+                scale.ScaleX = 1d;
+                scale.ScaleY = 1d;
+                break;
+            case TranslateTransform translate:
+                translate.X = 0d;
+                translate.Y = 0d;
+                break;
+        }
     }
 
     private static void PrepareCheckBar(Border check)
@@ -1422,7 +1473,7 @@ public partial class MyListItem : Grid, IMyRadio
         KeyModifiers modifiers = KeyModifiers.None,
         PointerReleasedEventArgs? pointerArgs = null)
     {
-        if (!IsEnabled)
+        if (!IsEffectivelyEnabled)
             return;
         LastClickKeyModifiers = modifiers;
         Click?.Invoke(this, pointerArgs);
@@ -1526,7 +1577,8 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void UpdateInteractivity()
     {
-        var interactive = IsEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
+        var interactive =
+            IsEffectivelyEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
 
         Focusable = interactive;
         IsTabStop = interactive;

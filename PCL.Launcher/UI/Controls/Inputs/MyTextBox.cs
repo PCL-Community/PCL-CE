@@ -33,7 +33,6 @@ public class MyTextBox : TextBox
     private const int AnimationTimeOfDisabled = 200;
     private const int AnimationTimeOfValidate = 150;
     private const int ValidateDebounceMilliseconds = 200;
-    private const double ErrorLayerHeight = 21d;
 
     public static readonly StyledProperty<string> ValidateResultProperty =
         AvaloniaProperty.Register<MyTextBox, string>(
@@ -90,7 +89,7 @@ public class MyTextBox : TextBox
             MinHeight = 28d;
             CornerRadius = new CornerRadius(3d);
             VerticalContentAlignment = VerticalAlignment.Center;
-            ContainerTheme.BindDynamic(this, SelectionBrushProperty, "ColorBrushSelection");
+            ContainerTheme.BindDynamic(this, SelectionBrushProperty, "ColorBrushTextBoxSelection");
         }
 
         TextChanged += OnTextChanged;
@@ -214,8 +213,6 @@ public class MyTextBox : TextBox
 
         _scrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
 
-        // 错误文本由 ControlTheme 的 PART_Error 承载：与输入区一同参与模板测量，
-        // 高度在 0 与 21 之间切换，布局随模板自动更新。
         _errorText = e.NameScope.Find<TextBlock>("PART_Error");
         _isErrorVisible = false;
         UpdateErrorLayer(false);
@@ -375,20 +372,25 @@ public class MyTextBox : TextBox
         if (_errorText is not { } errorText)
             return;
 
-        if (_isErrorVisible && Math.Abs(errorText.Height - ErrorLayerHeight) < 0.01d)
-            return;
+        if (_isErrorVisible) return;
 
         _isErrorVisible = true;
+        var startHeight = errorText.IsVisible ? errorText.Bounds.Height : 0d;
         errorText.IsVisible = true;
+        errorText.Height = double.NaN;
 
         if (!animate || !InputAnimation.CanAnimate(this))
         {
             AnimationService.CancelAnimationByName(ErrorLayerKey);
             errorText.Opacity = 1d;
-            errorText.Height = ErrorLayerHeight;
             return;
         }
 
+        errorText.Measure(new Size(Bounds.Width, double.PositiveInfinity));
+        var targetHeight = errorText.DesiredSize.Height
+            - errorText.Margin.Top
+            - errorText.Margin.Bottom;
+        errorText.Height = startHeight;
         AnimationService.Run(
             new List<IAnimation>
             {
@@ -398,9 +400,10 @@ public class MyTextBox : TextBox
                     AnimationTimeOfValidate),
                 new HeightAnimation(
                     errorText,
-                    ErrorLayerHeight - errorText.Height,
+                    targetHeight - startHeight,
                     AnimationTimeOfValidate,
-                    ease: new FluentEaseOut())
+                    ease: new FluentEaseOut()),
+                new ActionAnimation(() => errorText.Height = double.NaN, true)
             },
             ErrorLayerKey);
     }
@@ -440,7 +443,7 @@ public class MyTextBox : TextBox
                 new OpacityAnimation(errorText, -errorText.Opacity, AnimationTimeOfValidate),
                 new HeightAnimation(
                     errorText,
-                    -errorText.Height,
+                    -errorText.Bounds.Height,
                     AnimationTimeOfValidate,
                     ease: new FluentEaseOut()),
                 new ActionAnimation(() => errorText.IsVisible = false, true)
@@ -462,7 +465,7 @@ public class MyTextBox : TextBox
             var transparentBackground = false;
             int time;
 
-            if (!IsEnabled)
+            if (!IsEffectivelyEnabled)
             {
                 borderKey = InputTheme.DisabledBorderKey;
                 borderFallback = InputTheme.TextSecondary(this);
@@ -548,7 +551,7 @@ public class MyTextBox : TextBox
                     BackgroundColorKey,
                     animate);
 
-            ContainerTheme.BindDynamic(this, SelectionBrushProperty, "ColorBrushSelection");
+            ContainerTheme.BindDynamic(this, SelectionBrushProperty, "ColorBrushTextBoxSelection");
         }
         catch (Exception ex)
         {
@@ -563,8 +566,11 @@ public class MyTextBox : TextBox
 
     private void RefreshTextColor(bool animate = true)
     {
-        var key = IsEnabled ? InputTheme.TextKey : InputTheme.TextSecondaryKey;
-        var fallback = IsEnabled ? InputTheme.Text(this) : InputTheme.TextSecondary(this);
+        var key = IsEffectivelyEnabled ? InputTheme.TextKey : InputTheme.DisabledTextKey;
+        var fallback = InputTheme.Brush(
+            this,
+            key,
+            IsEffectivelyEnabled ? Brushes.Black : Brushes.Gray);
         InputAnimation.Color(
             this,
             ForegroundProperty,
@@ -608,7 +614,7 @@ public class MyTextBox : TextBox
         {
             UpdateHintText();
         }
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
         {
             RefreshColor();
             RefreshTextColor();

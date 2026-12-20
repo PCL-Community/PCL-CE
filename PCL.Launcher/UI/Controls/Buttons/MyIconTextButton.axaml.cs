@@ -186,7 +186,7 @@ public partial class MyIconTextButton : Border
             _ApplyColorClasses();
             RefreshColor(false);
         }
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
         {
             RefreshColor(false);
         }
@@ -202,13 +202,13 @@ public partial class MyIconTextButton : Border
         if (!IsLoaded)
             return;
 
-        var foreground = !IsEnabled
+        var foreground = !IsEffectivelyEnabled
             ? "ColorBrushGray5"
             : IsPointerOver || ColorType == ColorState.Highlight
                 ? "ColorBrush3"
                 : "ColorBrush1";
 
-        var background = !IsEnabled
+        var background = !IsEffectivelyEnabled
             ? "ColorBrushTransparent"
             : _isMouseDown
                 ? "ColorBrush6"
@@ -310,7 +310,7 @@ public partial class MyIconTextButton : Border
     /// <summary>执行点击语义，并记录本次点击的修饰键。</summary>
     public void PerformClick(KeyModifiers modifiers)
     {
-        if (!IsEnabled) return;
+        if (!IsEffectivelyEnabled) return;
         LastClickKeyModifiers = modifiers;
         LogWrapper.Debug("[Control] 按下带图标按钮：" + Text);
         ButtonAnimation.AnimateSpin(

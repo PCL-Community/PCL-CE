@@ -47,6 +47,11 @@
         </ControlTheme>
     </Styles.Resources>
 
+        <Style Selector=":is(Control)">
+                <Setter Property="ToolTip.ShowDelay"
+                        Value="100" />
+        </Style>
+
     <Style Selector="Label">
         <Setter Property="Padding"
                 Value="0" />
@@ -119,6 +124,15 @@
         <Setter Property="ScrollBarMargin"
                 Value="2,1,1,1" />
     </Style>
+
+        <Style Selector="ui|MyScrollViewer.FullMargin:vertical-overflow ui|MyListItem > Grid#PanBackElement">
+                <Setter Property="Margin"
+                        Value="0,0,11,0" />
+                <Style Selector="^ > Border.ListItemBack">
+                        <Setter Property="Margin"
+                                Value="0,0,-11,0" />
+                </Style>
+        </Style>
 
     <Style Selector="ui|MyScrollViewer.NoMargin">
         <Setter Property="ScrollBarMargin"
