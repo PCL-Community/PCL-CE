@@ -137,6 +137,42 @@ public sealed class AnimationEngineTest
         Assert.AreEqual(200d, AnimationService.MapSpeedValue(30), 1e-6d);
     }
 
+    [TestMethod]
+    public void NonFiniteAnimationSpeedIsRejectedAndFiniteSpeedsStayConsistent()
+    {
+        AnimationService.Speed = 2d;
+        var duration = TimeSpan.FromSeconds(1d);
+
+        // NaN 与 ±∞ 不是合法速度：入口直接拒绝，且不改变此前的有效速度。
+        foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AnimationService.Speed = invalid);
+            Assert.AreEqual(2d, AnimationService.Speed);
+            Assert.IsFalse(AnimationService.IsInstant, $"拒绝 {invalid} 后不应切换到瞬时模式");
+            Assert.IsTrue(AnimationService.IsEnabled);
+            Assert.AreEqual(TimeSpan.FromMilliseconds(500d), AnimationService.ScaleDuration(duration));
+        }
+
+        // 所有有限值仍可设置，瞬时判定与时长缩放保持同一套规则（≤ 0 或 ≥ 200 为瞬时）。
+        foreach (var speed in new[] { 0d, -0d, -1d, -200d, 1d, 3d, 199.9d, 200d, 500d, double.MaxValue })
+        {
+            AnimationService.Speed = speed;
+            Assert.AreEqual(speed, AnimationService.Speed);
+            var instant = speed is <= 0d or >= 200d;
+            Assert.AreEqual(instant, AnimationService.IsInstant, $"速度 {speed} 的瞬时判定应一致");
+            Assert.AreEqual(!instant, AnimationService.IsEnabled);
+            var scaled = AnimationService.ScaleDuration(duration);
+            if (instant)
+                Assert.AreEqual(TimeSpan.Zero, scaled);
+            else
+                Assert.AreEqual(TimeSpan.FromTicks((long)Math.Round(duration.Ticks / speed)), scaled);
+        }
+
+        // 配置映射只产生有限值，不会把 NaN 带进 Speed。
+        for (var value = -5; value <= 40; value++)
+            Assert.IsTrue(double.IsFinite(AnimationService.MapSpeedValue(value)));
+    }
+
     private static ClrAnimatable<NumberOwner, double> CreateTarget(NumberOwner owner)
     {
         return new ClrAnimatable<NumberOwner, double>(
@@ -147,7 +183,8 @@ public sealed class AnimationEngineTest
 
     private static void RunFrames(
         FromToAnimationBase<double> animation,
-        IAnimatable target)
+        IAnimatable target,
+        Action<int, double>? onFrame = null)
     {
         animation.PrepareForTest(target);
         for (var frameIndex = 0; frameIndex < animation.TotalFrames; frameIndex++)
@@ -156,6 +193,7 @@ public sealed class AnimationEngineTest
             var frame = animation.ComputeNextFrame(target);
             Assert.IsNotNull(frame);
             frame.GetAction()();
+            onFrame?.Invoke(frameIndex, frameIndex / (double)(animation.TotalFrames - 1));
         }
     }
 
@@ -743,8 +781,110 @@ public sealed class AnimationEngineTest
             Easing = ease
         };
 
-        RunFrames(animation, target);
+        var samples = new List<double>();
+        RunFrames(animation, target, (_, _) => samples.Add(owner.Value));
+
+        // 不仅终点正确：整条轨迹必须逐帧符合弹簧曲线，中途越过目标约 5% 再回落，而不是线性爬到 160。
+        Assert.AreEqual(animation.TotalFrames, samples.Count);
         Assert.AreEqual(160d, owner.Value, 1e-6d);
+        var peakIndex = 0;
+        for (var i = 1; i < samples.Count; i++)
+        {
+            if (samples[i] > samples[peakIndex])
+                peakIndex = i;
+        }
+        Assert.IsTrue(samples[peakIndex] > 160d * 1.03d, $"中途应明显越过目标，实际峰值 {samples[peakIndex]:0.0000}");
+        Assert.IsTrue(samples[peakIndex] <= 160d * SmoothSpringEasing.DefaultOvershootFactor, $"峰值不应越过预留上限，实际 {samples[peakIndex]:0.0000}");
+        var expectedPeakIndex = (int)Math.Round(0.56d * (animation.TotalFrames - 1));
+        Assert.IsTrue(Math.Abs(peakIndex - expectedPeakIndex) <= 1, $"峰值应出现在约 56% 进度处，实际第 {peakIndex}/{animation.TotalFrames - 1} 帧");
+        for (var i = 1; i < samples.Count; i++)
+        {
+            var expected = 160d * ease.Ease(i / (double)(animation.TotalFrames - 1));
+            Assert.AreEqual(expected, samples[i], 1e-6d, $"第 {i} 帧应等于弹簧曲线在对应进度处的取值");
+        }
+        // 峰值之后持续向终点回落，末帧收回到 160。
+        for (var i = peakIndex + 1; i < samples.Count; i++)
+            Assert.IsTrue(samples[i] < samples[i - 1] + 1e-9d, $"峰值后第 {i} 帧不应再上升");
+        Assert.IsTrue(samples[samples.Count - 2] > 160d, "倒数第二帧应仍略高于目标，随后在末帧收回");
+    }
+
+    [TestMethod]
+    public void SmoothSpringEasingStaysFiniteForExtremeButValidParameters()
+    {
+        // 全部参数都是正的有限值，构造函数必须接受，且任意进度下的缓动值、任意时刻的物理位移都必须是有限数。
+        var cases = new (double Damping, double AngularFrequency, double Duration)[]
+        {
+            (1e10d, 30d, 0.26d),
+            (1e200d, 30d, 0.26d),
+            (double.MaxValue, 30d, 0.26d),
+            (double.MaxValue, 1e300d, 0.26d),
+            (double.MaxValue, 30d, 1e-300d),
+            (0.69d, 1e200d, 1e200d),
+            (0.69d, 1e200d, 1d),
+            (1e200d, 1e200d, 1d),
+            (10d, 1e-200d, 0.26d),
+            (0.69d, 30d, 1e-12d),
+            (0.69d, 30d, 1e-100d),
+            (1e-200d, 1e-200d, 1e-200d),
+            (1.2d, 1e-200d, 0.26d),
+            (1e10d, 30d, 1e-200d),
+            (1e10d, 1e-8d, 1d),
+            (1d, 30d, 1e300d),
+            (0.69d, 30d, 1e300d),
+            (2.5d, 30d, 1e300d),
+            (1e-300d, 30d, 0.26d),
+            (1e-300d, 1e300d, 1d),
+        };
+
+        foreach (var (damping, angularFrequency, duration) in cases)
+        {
+            var ease = new SmoothSpringEasing(damping, angularFrequency, duration);
+            Assert.AreEqual(0d, ease.Ease(0d), 0d);
+            Assert.AreEqual(1d, ease.Ease(1d), 0d);
+            for (var i = 1; i < 100; i++)
+            {
+                var progress = i / 100d;
+                var value = ease.Ease(progress);
+                var raw = ease.EvaluateAt(progress * duration);
+                Assert.IsTrue(double.IsFinite(value), $"ζ={damping:G6} ω={angularFrequency:G6} T={duration:G6} 在进度 {progress:0.00} 处缓动值非有限：{value}");
+                Assert.IsTrue(double.IsFinite(raw), $"ζ={damping:G6} ω={angularFrequency:G6} T={duration:G6} 在进度 {progress:0.00} 处位移非有限：{raw}");
+            }
+            Assert.IsTrue(double.IsFinite(ease.EvaluateAt(duration)));
+            Assert.AreEqual(0d, ease.EvaluateAt(0d), 0d);
+        }
+
+        // 极大阻尼比在可见时长内物理上已无回弹，退化为匀速直达；不应出现 NaN 或全程卡在 0。
+        foreach (var damping in new[] { 1e10d, 1e200d, double.MaxValue })
+        {
+            var ease = new SmoothSpringEasing(damping);
+            for (var i = 1; i < 100; i++)
+            {
+                var progress = i / 100d;
+                Assert.AreEqual(progress, ease.Ease(progress), 1e-6d, $"ζ={damping:G6} 应退化为线性进度");
+            }
+        }
+
+        // 时长极短时位移按 ½(ωT)²·p² 归一化，缓动应趋于二次曲线 p²，而不是 0/0。
+        foreach (var duration in new[] { 1e-12d, 1e-100d })
+        {
+            var ease = new SmoothSpringEasing(durationSeconds: duration);
+            for (var i = 1; i < 100; i++)
+            {
+                var progress = i / 100d;
+                Assert.AreEqual(progress * progress, ease.Ease(progress), 1e-3d, $"T={duration:G3} 应趋于 p²");
+            }
+        }
+
+        // 阻尼比极大且时间极短（指数都来不及明显变化）同样退化为有限、单调的曲线。
+        var stiff = new SmoothSpringEasing(1e10d, 30d, 1e-200d);
+        Assert.AreEqual(0.25d, stiff.Ease(0.5d), 1e-3d);
+        Assert.IsTrue(stiff.Ease(0.5d) is > 0d and < 1d);
+
+        // 寻常参数的结果不受稳定化改写影响：仍与解析解一致（含回弹与单调过阻尼）。
+        var spring = new SmoothSpringEasing();
+        Assert.IsTrue(spring.Ease(0.145d / 0.26d) > 1.05d, "默认弹簧仍应越过终点约 5%");
+        Assert.IsTrue(new SmoothSpringEasing(2.5d).Ease(0.5d) is > 0d and < 1d);
+        Assert.IsTrue(new SmoothSpringEasing(0.1d).Ease(0.5d) > 1d, "轻阻尼仍应明显回弹");
     }
 
     private sealed class SynchronousUiAccessProvider : IUiAccessProvider

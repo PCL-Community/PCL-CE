@@ -43,7 +43,7 @@ public partial class MyListItem : Grid, IMyRadio
     private bool _isSyncingGroup;
     private bool _isUserInteraction;
     private MyListItem? _checkedSource;
-    private double _checkedSourceOffsetY;
+    private LeadingEdgeStretchVisiblePose? _checkedSourcePose;
     private bool _showButtonsOnKeyboardFocus;
 
     private string? _stateLast;
@@ -931,15 +931,13 @@ public partial class MyListItem : Grid, IMyRadio
                         && item.IsVisible
                         && item.Checked
                         && !ReferenceEquals(item, this));
-                    // 在旧项被取消选中（其变换随即复位、隐藏）之前记录它当前可见的指示条位置：
-                    // 旧项的指示条可能正在滑动或拉伸，必须把进行中的平移量算进去，下一次动画才能从原地接续。
-                    _checkedSourceOffsetY = 0d;
-                    if (_checkedSource is { } source)
-                    {
-                        var sourceTop = source.TranslatePoint(default, this)?.Y;
-                        if (sourceTop is { } top)
-                            _checkedSourceOffsetY = top + ReadCheckTranslateY(source.RectCheckElement);
-                    }
+                    // 在旧项被取消选中（其变换随即复位、隐藏）之前记录它当前可见的指示条位姿：
+                    // 旧项的指示条可能正在滑动或拉伸，必须把进行中的平移、缩放及两项高度差一起算进去，
+                    // 下一次动画才能从同一可见位置与可见长度原地接续。
+                    var coordinateHost = LeadingEdgeStretchRetarget.ResolveCoordinateHost(this);
+                    _checkedSourcePose = _checkedSource is { } source && coordinateHost is not null
+                        ? LeadingEdgeStretchRetarget.TryCapture(source.RectCheckElement, coordinateHost)
+                        : null;
                 }
 
                 if (IsInitialized && value != Checked)
@@ -1011,6 +1009,7 @@ public partial class MyListItem : Grid, IMyRadio
     private void RevertChecked(bool rawValue)
     {
         _checkedSource = null;
+        _checkedSourcePose = null;
         SetCheckedValue(rawValue);
         RefreshCheckedVisual(rawValue, false);
     }
@@ -1100,6 +1099,7 @@ public partial class MyListItem : Grid, IMyRadio
         if (Type is CheckType.None or CheckType.Clickable)
         {
             _checkedSource = null;
+            _checkedSourcePose = null;
             check.IsVisible = false;
             check.Opacity = 0d;
             ApplyCheckedForeground();
@@ -1144,18 +1144,37 @@ public partial class MyListItem : Grid, IMyRadio
         scale.ScaleX = 1d;
         scale.ScaleY = 1d;
         var source = _checkedSource;
+        var sourcePose = _checkedSourcePose;
         _checkedSource = null;
-        Point? sourcePoint = canAnimate && source is not null
-            ? new Point(0d, _checkedSourceOffsetY + (source.Bounds.Height - Bounds.Height) * 0.5d)
-            : null;
-        var canSlide = sourcePoint is not null
-            && source!.Bounds.Height > 0d
-            && Bounds.Height > 0d;
+        _checkedSourcePose = null;
+        // 所有位置都换算到源项与目标项共同的父容器坐标（通常是承载单选项的 Panel）：
+        // 目标指示条在 PanBackElement 内纵向居中，取容器中心映射后的可见中心（含目标项自身的悬停缩放）；
+        // 源可见中心与其之差除以该项内层容器当前的纵向缩放，才是指示条的局部平移量。
+        // 源与目标的高度差、间距、列表滚动与祖先变换都已完整体现在两个根坐标的差里，不会再额外叠加。
+        var targetLayoutExtent = check.Height;
+        var targetAncestorScale = LeadingEdgeStretchRetarget.ReadVerticalScale(PanBackElement);
+        var coordinateHost = LeadingEdgeStretchRetarget.ResolveCoordinateHost(this);
+        var targetRestCenter = coordinateHost is not null && PanBackElement.Bounds.Height > 0d
+            ? PanBackElement.TranslatePoint(
+                new Point(0d, PanBackElement.Bounds.Height * 0.5d), coordinateHost)?.Y ?? double.NaN
+            : double.NaN;
+        var initialTranslateY = 0d;
+        var initialStretch = 0d;
+        var canSlide = canAnimate
+            && source is not null
+            && sourcePose is { } pose
+            && coordinateHost is not null
+            && Bounds.Height > 0d
+            && targetLayoutExtent > 0d
+            && LeadingEdgeStretchRetarget.TryResolveInitialPose(
+                pose, targetRestCenter, targetLayoutExtent, targetAncestorScale,
+                out initialTranslateY, out initialStretch);
 
         translate.X = 0d;
-        translate.Y = canSlide
-            ? sourcePoint!.Value.Y + (source!.Bounds.Height - Bounds.Height) * 0.5d
-            : 0d;
+        // 先把目标写成与源当前一致的可见位姿，避免新动画第一帧到来前闪回未拉伸的静止尺寸。
+        translate.Y = canSlide ? initialTranslateY : 0d;
+        if (canSlide)
+            scale.ScaleY = 1d + initialStretch;
 
         check.Opacity = 1d;
         if (!canAnimate)
@@ -1167,7 +1186,7 @@ public partial class MyListItem : Grid, IMyRadio
             AnimationService.Run(
                 new LeadingEdgeStretchAnimation(
                     LeadingEdgeStretchMotion.Default, translate, scale, StretchAxis.Vertical,
-                    translate.Y, 0d, check.Height),
+                    translate.Y, 0d, check.Height, fromStretch: initialStretch),
                 animationKey);
         }
         else
@@ -1204,14 +1223,6 @@ public partial class MyListItem : Grid, IMyRadio
     private void ResetCheckTransforms()
     {
         LeadingEdgeStretchTransforms.Reset(RectCheckElement);
-    }
-
-    /// <summary>读取选中标记变换组上当前生效的纵向平移量（没有变换组时为 0）。</summary>
-    private static double ReadCheckTranslateY(Border check)
-    {
-        return check.RenderTransform is TransformGroup group
-            ? group.Children.OfType<TranslateTransform>().FirstOrDefault()?.Y ?? 0d
-            : check.RenderTransform is TranslateTransform translate ? translate.Y : 0d;
     }
 
     private static void PrepareCheckBar(Border check)
