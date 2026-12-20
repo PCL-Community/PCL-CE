@@ -27,7 +27,9 @@ internal static class LocalArchiveIconExtractor
             if (iconEntry is null || iconEntry.Length <= 0)
                 return null;
 
-            var md5 = LauncherCommon.GetStringMd5($"{iconEntry.Length}{iconEntry.CompressedLength}{archivePath}");
+            var archiveStamp = File.GetLastWriteTimeUtc(archivePath).Ticks;
+            var md5 = LauncherCommon.GetStringMd5(
+                $"{archivePath}|{stream.Length}|{archiveStamp}|{iconEntry.Length}|{iconEntry.CompressedLength}");
             var targetPath = Path.Combine(LauncherPaths.Temp, "Cache", "Images", $"{md5}.png");
             if (File.Exists(targetPath))
                 return targetPath;

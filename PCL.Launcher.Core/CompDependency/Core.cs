@@ -102,8 +102,13 @@ public static partial class CompDependency
             try
             {
                 var localFile = entry.File;
+                if (!entry.Root.Enabled)
+                    continue;
                 var applicable = selections.Where(item => item.Selection.IsSelected(entry.Root, entry.Root.Jar)).ToArray();
-                if (applicable.Length == 0)
+                var compatibleRoots = entry.Root.Jar.Mods.Where(mod => targets.Any(target =>
+                    JijDependencySemantics.EvaluateTarget(mod, target) == JijVersionMatch.Satisfied)
+                    && JijVersionSemantics.Evaluate(mod.Version, "*", mod.Loader) == JijVersionMatch.Satisfied).ToArray();
+                if (applicable.Length == 0 && compatibleRoots.Length == 0)
                     continue;
 
                 var source = localFile.Comp is null
@@ -141,10 +146,8 @@ public static partial class CompDependency
                     resolvedSource = GetSource(localFile.CompFile.FromCurseForge);
                 }
 
-                var primary = LocalModParser.SelectPrimaryMod(entry.Root.Jar.Mods, targetLoaders);
-                if (primary is not null && (!applicable.Any(item =>
-                        JijDependencySemantics.EvaluateTarget(primary, item.Target) == JijVersionMatch.Satisfied)
-                    || JijVersionSemantics.Evaluate(primary.Version, "*", primary.Loader) != JijVersionMatch.Satisfied))
+                var primary = LocalModParser.SelectPrimaryMod(compatibleRoots, targetLoaders);
+                if (primary is null && entry.Root.Jar.Mods.Count > 0)
                     continue;
 
                 result.Add(
@@ -152,17 +155,18 @@ public static partial class CompDependency
                     {
                         SourceProjectId = sourceProjectId,
                         Source = resolvedSource,
-                        ModId = localFile.ModId,
+                        ModId = primary?.Id ?? localFile.ModId,
                         GameVersions = gameVersions,
-                        Loaders = loaders
+                        Loaders = primary is null ? loaders : [LocalModParser.ToLoaderName(primary.Loader)]
                     });
 
                 if (localFile.JarTree is null)
                     continue;
 
                 var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (!string.IsNullOrWhiteSpace(localFile.ModId))
-                    seenIds.Add(localFile.ModId);
+                var primaryId = primary?.Id ?? localFile.ModId;
+                if (!string.IsNullOrWhiteSpace(primaryId))
+                    seenIds.Add(primaryId);
 
                 var providers = applicable.SelectMany(item => item.Selection.Candidates
                         .Where(candidate => ReferenceEquals(candidate.Root, entry.Root)
@@ -170,6 +174,7 @@ public static partial class CompDependency
                         .SelectMany(candidate => candidate.Jar.Mods
                             .Where(mod => JijDependencySemantics.EvaluateTarget(mod, item.Target) == JijVersionMatch.Satisfied)
                             .Select(mod => new JijProvider(candidate.Jar, mod))))
+                    .Concat(compatibleRoots.Select(mod => new JijProvider(entry.Root.Jar, mod)))
                     .Distinct();
                 foreach (var provider in providers)
                 {

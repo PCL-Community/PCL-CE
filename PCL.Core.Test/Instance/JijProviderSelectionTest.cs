@@ -67,14 +67,14 @@ public sealed class JijProviderSelectionTest
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
         {
             using (var output = zip.CreateEntry("fabric.mod.json").Open())
-                output.Write(Encoding.UTF8.GetBytes("""{"schemaVersion":1,"id":"fabric","version":"1"}"""));
+                output.Write(Encoding.UTF8.GetBytes("""{"schemaVersion":1,"id":"fabric_mod","version":"1"}"""));
             using (var output = zip.CreateEntry("META-INF/mods.toml").Open())
                 output.Write(Encoding.UTF8.GetBytes("""
                     modLoader="javafml"
                     loaderVersion="[1,)"
                     license="MIT"
                     [[mods]]
-                    modId="forge"
+                    modId="forge_mod"
                     version="1"
                     """));
         }
@@ -83,6 +83,27 @@ public sealed class JijProviderSelectionTest
         Assert.IsTrue(root.Mods.Count > 1);
         Assert.AreEqual(JijSelectionStatus.Unknown,
             JijProviderSelection.Select([new(root)], new(ModLoader.Fabric)).Candidates.Single().Status);
+        var directory = Path.Combine(Path.GetTempPath(), "jij-mixed-" + System.Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "mixed.jar");
+            File.WriteAllBytes(path, stream.ToArray());
+            var fabric = CompDependency.ScanInstalledMods(directory, targetLoaders: [Comp.CompLoaderType.Fabric]);
+            CollectionAssert.AreEquivalent(new[] { "fabric_mod" }, fabric.Select(item => item.ModId).ToArray());
+            var forge = CompDependency.ScanInstalledMods(directory, targetLoaders: [Comp.CompLoaderType.Forge]);
+            CollectionAssert.AreEquivalent(new[] { "forge_mod" }, forge.Select(item => item.ModId).ToArray());
+            var both = CompDependency.ScanInstalledMods(directory,
+                targetLoaders: [Comp.CompLoaderType.Fabric, Comp.CompLoaderType.Forge]);
+            CollectionAssert.AreEquivalent(new[] { "fabric_mod", "forge_mod" }, both.Select(item => item.ModId).ToArray());
+            File.Move(path, path + ".disabled");
+            Assert.AreEqual(0, CompDependency.ScanInstalledMods(directory,
+                targetLoaders: [Comp.CompLoaderType.Fabric]).Count);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [TestMethod]
