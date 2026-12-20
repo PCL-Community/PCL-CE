@@ -3843,4 +3843,14 @@
     <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">If enabled, the background cannot be refreshed while the game is running</sys:String>
     <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">Use hardware-accelerated decoding for video backgrounds</sys:String>
     <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration.ToolTip">Prefer FFmpeg hardware decoding to reduce CPU usage. Falls back to software decoding when unavailable. Hardware decoding may increase VRAM usage.</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Title">View disable/removal impact</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.ReadOnly">Read-only simulation: no files are disabled or deleted, and no cascading actions run. This conservative dependency analysis is not an actual loader diagnosis.</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Target">Target: Minecraft {0}, loader {1} {2} (? means unknown)</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Removed">Simulated disable/removal:</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Affected">Confirmed dependency impact:</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Unknown">Unknown or incomplete:</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.None">None found</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Incomplete">{0}: parsing is pending, shallow, or has problems; additional impact cannot be ruled out.</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Dependency">{0}: {1} requires {2} {3}</sys:String>
+
 </ResourceDictionary>

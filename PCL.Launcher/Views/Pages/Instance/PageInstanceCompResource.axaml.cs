@@ -243,6 +243,7 @@ public partial class PageInstanceCompResource
 
     public override void OnNavigatedFrom()
     {
+        LocalComp.MetadataCoordinator.Cancel(this);
         _searchTimer.Stop();
         UpdateSelection(ViewModel.ClearSelection);
     }
@@ -448,7 +449,7 @@ public partial class PageInstanceCompResource
         ViewModel.ApplySchematicEmptyState();
     }
 
-    private void BuildList()
+    private void BuildList(bool rebuildMetadata = true)
     {
         if (_isBuilding || PanList is null)
             return;
@@ -456,7 +457,8 @@ public partial class PageInstanceCompResource
         try
         {
             _swipeSelector.Cancel();
-            ViewModel.RebuildVisibleEntries();
+            if (rebuildMetadata)
+                ViewModel.RebuildVisibleEntries();
             PanList.Children.Clear();
             foreach (var placeholder in ViewModel.VisibleEntries.Select(entry =>
                          new MyVirtualizingElement<MyLocalModItem>(() => CreateEntryItem(entry))
@@ -727,7 +729,7 @@ public partial class PageInstanceCompResource
             this,
             ViewModel.GetShareIds,
             ViewModel.ClearSelection,
-            BuildList);
+            () => BuildList());
     }
 
     private async void ShowEntryInfo(LocalComp.LocalCompFile entry)
@@ -1166,6 +1168,20 @@ public partial class PageInstanceCompResource
 
     public string? CurrentFolderPath =>
         string.IsNullOrEmpty(_currentFolderPath) ? null : _currentFolderPath;
+
+    public bool IsMetadataTarget(LocalComp.CompLocalLoaderData data) =>
+        ReferenceEquals(LocalComp.CompResourceListLoader.input, data)
+        && ReferenceEquals(data.frm, this)
+        && data.compType == _compType
+        && string.Equals(data.compPath, CurrentLoaderFolder, StringComparison.Ordinal)
+        && string.Equals(data.gameVersion.PathInstance, PageInstanceLeft.ResolveInstance()?.PathInstance,
+            StringComparison.Ordinal);
+
+    public void RefreshMetadata()
+    {
+        ViewModel.RefreshMetadata();
+        BuildList(false);
+    }
 
     public void RefreshModList()
     {

@@ -30,14 +30,18 @@ public static class LocalModParser
 
     /// <summary>解析单个本地模组文件（含 JiJ 树）。</summary>
     public static JarNode Parse(string path, CancellationToken cancellationToken = default)
-        => FullParser.Parse(path, cancellationToken);
+        => BudgetedJarParser.Full.Parse(path, cancellationToken);
 
     /// <summary>并发批量解析多个本地模组文件（含 JiJ 树），单文件失败不会中断整批解析。</summary>
     public static Task<IReadOnlyList<JarParseResult>> ParseManyAsync(
         IEnumerable<string> paths,
         int? maxDegreeOfParallelism = null,
-        CancellationToken cancellationToken = default)
-        => FullParser.ParseManyAsync(paths, maxDegreeOfParallelism, cancellationToken);
+        CancellationToken cancellationToken = default,
+        string? instancePath = null,
+        string? completedScanDirectory = null,
+        bool completedScanRecursive = false)
+        => (instancePath is null ? BudgetedJarParser.Full : BudgetedJarParser.ForInstance(instancePath))
+            .ParseManyAsync(paths, maxDegreeOfParallelism, cancellationToken, completedScanDirectory, completedScanRecursive);
 
     /// <summary>从多个模组声明中选择最符合当前实例加载器的主模组。</summary>
     public static ModInfo? SelectPrimaryMod(
@@ -85,7 +89,7 @@ public static class LocalModParser
         var url = SanitizeHttpUrl(primary.Url)
             ?? jar.Mods.Select(mod => SanitizeHttpUrl(mod.Url)).FirstOrDefault(static u => u is not null);
 
-        var externalDeps = CollectExternalDependencies(jar, primary, links);
+        var externalDeps = CollectExternalDependencies(jar, primary);
         var loaders = jar.Mods.Select(static mod => mod.Loader).Distinct().ToArray();
 
         return new ParsedModSummary(
@@ -169,12 +173,11 @@ public static class LocalModParser
 
     private static Dictionary<string, string?> CollectExternalDependencies(
         JarNode root,
-        ModInfo primary,
-        IReadOnlyList<DependencyLink> links)
+        ModInfo primary)
     {
         var deps = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var link in links)
+        foreach (var link in JijDependencySemantics.Analyze(root, new JijTarget(primary.Loader)).Dependencies)
         {
             if (link.IsResolved)
                 continue;

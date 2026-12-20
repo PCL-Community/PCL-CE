@@ -1,6 +1,7 @@
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using McModInfo.Parser;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
@@ -278,6 +279,16 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         Entries.AddRange(entries);
         _fileInfoCache.Clear();
         RebuildVisibleEntries();
+    }
+
+    public void RefreshMetadata()
+    {
+        var selected = _selection.Keys.ToArray();
+        _fileInfoCache.Clear();
+        RebuildVisibleEntries();
+        var available = Entries.Select(entry => entry.RawPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _selection.SetSelected(selected.Where(available.Contains), true);
+        UpdateSelectionState();
     }
 
     public void RebuildVisibleEntries()
@@ -586,6 +597,99 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             ToggleEntry(entry, false);
         _selection.Clear();
         ReloadRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    public async Task ViewRemovalImpactAsync(LocalComp.LocalCompFile entry)
+    {
+        if (CompType != Comp.CompType.Mod || entry.IsFolder)
+            return;
+
+        var snapshot = Entries.Where(item => !item.IsFolder).Select(item => new
+        {
+            Entry = item,
+            Tree = item.JarTree,
+            Complete = item.IsJarTreeComplete && !item.IsMetadataPending,
+            Enabled = !item.RawPath.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
+                && !item.RawPath.EndsWith(".old", StringComparison.OrdinalIgnoreCase)
+        }).ToArray();
+        var roots = snapshot.Where(item => item.Tree is not null)
+            .Select(item => (item.Entry, Root: new JijInstanceRoot(item.Tree!, item.Enabled, item.Complete)))
+            .ToArray();
+        var removed = roots.Where(item => ReferenceEquals(item.Entry, entry)).Select(item => item.Root).ToArray();
+        var incomplete = snapshot.Where(item => item.Enabled && (!item.Complete || item.Tree is null))
+            .Select(item => Path.GetFileName(item.Entry.RawPath)).ToArray();
+        var target = CreateRemovalImpactTarget(PageInstanceLeft.ResolveInstance()?.Info);
+        var report = await Task.Run(() => JijRemovalImpactAnalysis.Analyze(
+            roots.Select(item => item.Root), removed, target));
+        await DialogService.Instance.ShowAsync(new TextDialogRequest
+        {
+            Title = Lang.Text("Instance.Resource.Impact.Title"),
+            Content = FormatRemovalImpactReport(report, incomplete, target,
+                (key, args) => Lang.Text(key, args)),
+            Buttons = DialogButtons.Ok
+        });
+    }
+
+    public static JijTarget CreateRemovalImpactTarget(McInstanceInfo? info)
+    {
+        if (info is null)
+            return new JijTarget();
+        var loaders = new List<(ModLoader Loader, string? Version)>();
+        if (info.HasFabric) loaders.Add((ModLoader.Fabric, info.Fabric));
+        if (info.HasLegacyFabric) loaders.Add((ModLoader.LegacyFabric, info.LegacyFabric));
+        if (info.HasQuilt) loaders.Add((ModLoader.Quilt, info.Quilt));
+        if (info.HasForge) loaders.Add((ModLoader.Forge, info.Forge));
+        if (info.HasNeoForge) loaders.Add((ModLoader.NeoForge, info.NeoForge));
+        var minecraft = info.Reliable && info.VanillaName != McInstanceInfo.UnknownVanillaName
+            ? info.VanillaName : null;
+        return loaders.Count == 1
+            ? new JijTarget(loaders[0].Loader, minecraft, loaders[0].Version)
+            : new JijTarget(MinecraftVersion: minecraft);
+    }
+
+    public static string FormatRemovalImpactReport(
+        JijRemovalImpactReport report,
+        IReadOnlyList<string> incomplete,
+        JijTarget target,
+        Func<string, object[], string> text)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine(text("Instance.Resource.Impact.ReadOnly", []));
+        builder.AppendLine(text("Instance.Resource.Impact.Target",
+            [target.MinecraftVersion ?? "?", target.Loader?.ToString() ?? "?", target.LoaderVersion ?? "?"]));
+        builder.AppendLine(text("Instance.Resource.Impact.Removed", []));
+        foreach (var root in report.RemovedRoots)
+            builder.AppendLine(Path.GetFileName(root.Jar.FullPath));
+        builder.AppendLine(text("Instance.Resource.Impact.Affected", []));
+        var uncertain = incomplete.Count > 0 || target.Loader is null || target.MinecraftVersion is null;
+        var affected = uncertain ? [] : report.Affected;
+        AppendImpacts(affected);
+        builder.AppendLine(text("Instance.Resource.Impact.Unknown", []));
+        var unknown = uncertain ? report.Unknown.Concat(report.Affected).ToArray() : report.Unknown;
+        if (unknown.Count == 0 && incomplete.Count == 0)
+            builder.AppendLine(text("Instance.Resource.Impact.None", []));
+        else
+        {
+            foreach (var impact in unknown)
+                AppendImpact(impact);
+            foreach (var file in incomplete.Distinct(StringComparer.OrdinalIgnoreCase))
+                builder.AppendLine(text("Instance.Resource.Impact.Incomplete", [file]));
+        }
+        return builder.ToString();
+
+        void AppendImpacts(IReadOnlyList<JijRemovalImpact> impacts)
+        {
+            if (impacts.Count == 0)
+                builder.AppendLine(text("Instance.Resource.Impact.None", []));
+            foreach (var impact in impacts)
+                AppendImpact(impact);
+        }
+
+        void AppendImpact(JijRemovalImpact impact) => builder.AppendLine(text(
+            "Instance.Resource.Impact.Dependency",
+            [Path.GetFileName(impact.Root.Jar.FullPath), impact.Dependency.Mod.Id,
+                impact.Dependency.Dependency.ModId, impact.Dependency.Dependency.VersionRange ?? "*"]));
     }
 
     [RelayCommand]
@@ -1458,33 +1562,22 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             if (string.IsNullOrWhiteSpace(savePath))
                 return;
 
-            var builder = new StringBuilder();
-            if (isCsv)
-                builder.AppendLine(
-                    "文件名,资源名称,资源版本,此版本更新时间,Mod ID,对应平台工程 ID,文件大小（字节）,文件路径");
-            foreach (var entry in Entries)
-                if (isCsv)
-                {
-                    var fields = new[]
-                    {
-                        entry.FileName,
-                        entry.Comp?.TranslatedName ?? entry.Name ?? string.Empty,
-                        entry.Version ?? string.Empty,
-                        entry.CompFile?.ReleaseDate.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty,
-                        entry.ModId ?? string.Empty,
-                        entry.Comp?.Id ?? string.Empty,
-                        LocalCompFileOperations.GetSafeSize(entry).ToString(),
-                        entry.path
-                    };
-                    builder.AppendLine(
-                        string.Join(',', fields.Select(LocalCompFileOperations.CsvEscape)));
-                }
-                else
-                {
-                    builder.AppendLine(entry.FileName);
-                }
+            var entries = Entries.Select(entry => new LocalCompReportEntry(
+                entry.FileName,
+                entry.Comp?.TranslatedName ?? entry.Name ?? string.Empty,
+                entry.Version ?? string.Empty,
+                entry.CompFile?.ReleaseDate.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty,
+                entry.ModId ?? string.Empty,
+                entry.Comp?.Id ?? string.Empty,
+                LocalCompFileOperations.GetSafeSize(entry),
+                entry.path,
+                entry.JarTree,
+                CompType != Comp.CompType.Mod || entry.IsJarTreeComplete && !entry.IsMetadataPending));
+            var report = isCsv
+                ? LocalCompReportFormatter.FormatCsv(entries)
+                : LocalCompReportFormatter.FormatTxt(entries);
 
-            await File.WriteAllTextAsync(savePath, builder.ToString(), Encoding.UTF8);
+            await File.WriteAllTextAsync(savePath, report, Encoding.UTF8);
             InstancePageHelper.OpenFolder(savePath);
         }
         catch (Exception ex)

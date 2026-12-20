@@ -34,6 +34,7 @@
             <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
         </PackageReference>
         <PackageReference Include="JAJ.Packages.MiniAudioEx" Version="4.0.1" />
+        <PackageReference Include="McModInfo.Parser" Version="1.0.0" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
         <PackageReference Include="PlainToolkit.ObjectiveC" Version="0.1.1" />
     </ItemGroup>

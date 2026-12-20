@@ -3834,4 +3834,14 @@
     <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">若啟用此項設定，遊戲時將無法重新整理背景</sys:String>
     <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">影片背景使用硬體加速解碼</sys:String>
     <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration.ToolTip">優先使用 FFmpeg 硬體解碼以降低 CPU 使用率；硬體不可用時自動回退到軟體解碼。硬體解碼可能增加顯示記憶體使用量。</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Title">查看停用/刪除影響</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.ReadOnly">唯讀模擬：不停用或刪除檔案，不自動執行連帶操作。這是保守的相依影響分析，並非真實載入器的診斷結論。</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Target">目標：Minecraft {0}，載入器 {1} {2}（? 表示未知）</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Removed">模擬停用/刪除：</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Affected">確定的相依影響：</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Unknown">未知或不完整：</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.None">未發現</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Incomplete">{0}：解析尚未完成、僅淺層解析或解析存在問題；無法排除其他影響。</sys:String>
+    <sys:String x:Key="Instance.Resource.Impact.Dependency">{0}：{1} 需要 {2} {3}</sys:String>
+
 </ResourceDictionary>

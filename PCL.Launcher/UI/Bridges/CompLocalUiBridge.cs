@@ -52,6 +52,29 @@ public sealed class CompLocalUiBridge : ICompLocalUi
         UiInteraction.RunOnUi(localPage.UpdateOnly);
     }
 
+    public Task ApplyMetadataAsync(LocalComp.CompLocalLoaderData data, Action apply)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        UiInteraction.RunOnUi(() =>
+        {
+            try
+            {
+                if (ReferenceEquals(PageRouter.CurrentPage, data.frm)
+                    && data.frm is ICompLocalPage page && page.IsMetadataTarget(data))
+                {
+                    apply();
+                    page.RefreshMetadata();
+                }
+                completion.SetResult();
+            }
+            catch (Exception error)
+            {
+                completion.SetException(error);
+            }
+        });
+        return completion.Task;
+    }
+
     public string? GetCurrentFolderPath(object? page)
     {
         if (page is ICompLocalPage localPage) return localPage.CurrentFolderPath;

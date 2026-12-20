@@ -14,6 +14,10 @@ public interface ICompLocalPage
     void UpdateOnly();
 
     void RefreshModList();
+
+    bool IsMetadataTarget(LocalComp.CompLocalLoaderData data) => false;
+
+    void RefreshMetadata() { }
 }
 
 /// <summary>本地资源加载与 UI 的交互。</summary>
@@ -25,6 +29,7 @@ public interface ICompLocalUi
     void SetLoadText(object? page, string key);
     void UpdateOnly(object? page);
     string? GetCurrentFolderPath(object? page);
+    Task ApplyMetadataAsync(LocalComp.CompLocalLoaderData data, Action apply);
 }
 
 public static class CompLocalUi

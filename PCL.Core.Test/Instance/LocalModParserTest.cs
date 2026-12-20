@@ -236,6 +236,193 @@ public sealed class LocalModParserTest
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void DependenciesExcludeEmbeddedModOnlyWhenALaterCandidateSatisfiesVersion(bool includeSatisfyingCandidate)
+    {
+        var entries = new List<(string Name, object Content)>
+        {
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "hostmod",
+                  "version": "1.0.0",
+                  "depends": {
+                    "bundled-lib": ">=2.0.0",
+                    "external-api": ">=1.0.0"
+                  },
+                  "jars": [{ "file": "META-INF/jars/01-old.jar" }]
+                }
+                """),
+            ("META-INF/jars/01-old.jar", BuildZipBytes(
+                ("fabric.mod.json", """
+                    {
+                      "schemaVersion": 1,
+                      "id": "bundled-lib",
+                      "version": "1.0.0"
+                    }
+                    """)))
+        };
+        if (includeSatisfyingCandidate)
+        {
+            entries[0] = ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "hostmod",
+                  "version": "1.0.0",
+                  "depends": {
+                    "bundled-lib": ">=2.0.0",
+                    "external-api": ">=1.0.0"
+                  },
+                  "jars": [
+                    { "file": "META-INF/jars/01-old.jar" },
+                    { "file": "META-INF/jars/02-new.jar" }
+                  ]
+                }
+                """);
+            entries.Add(("META-INF/jars/02-new.jar", BuildZipBytes(
+                ("fabric.mod.json", """
+                    {
+                      "schemaVersion": 1,
+                      "id": "bundled-lib",
+                      "version": "2.1.0"
+                    }
+                    """))));
+        }
+
+        var modPath = Path.Combine(_root, "versioned-host.jar");
+        WriteZip(modPath, entries.ToArray());
+
+        var file = new LocalComp.LocalCompFile(modPath);
+        file.Load();
+
+        Assert.AreEqual(LocalComp.LocalCompFile.LocalFileStatus.Fine, file.State);
+        Assert.AreEqual("hostmod", file.ModId);
+        Assert.AreEqual(includeSatisfyingCandidate ? 2 : 1, file.EmbeddedJarCount);
+        Assert.AreEqual("1.0.0", file.NestedJars[0].Mods.Single().Version);
+        Assert.IsTrue(file.ContainsModId("bundled-lib"));
+        Assert.AreEqual(!includeSatisfyingCandidate, file.Dependencies.ContainsKey("bundled-lib"));
+        if (includeSatisfyingCandidate)
+            Assert.AreEqual("2.1.0", file.NestedJars[1].Mods.Single().Version);
+        else
+            Assert.AreEqual(">=2.0.0", file.Dependencies["bundled-lib"]);
+        Assert.AreEqual(">=1.0.0", file.Dependencies["external-api"]);
+    }
+
+    [TestMethod]
+    public void ScanInstalledModsExcludesDisabledHostAndItsEmbeddedMods()
+    {
+        var nestedBytes = BuildZipBytes(
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "disabled-lib",
+                  "version": "1.0.0",
+                  "provides": ["disabled-alias"]
+                }
+                """));
+        var modPath = Path.Combine(_root, "disabled-host.jar.disabled");
+        WriteZip(
+            modPath,
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "disabled-host",
+                  "version": "1.0.0",
+                  "jars": [{ "file": "META-INF/jars/disabled-lib.jar" }]
+                }
+                """),
+            ("META-INF/jars/disabled-lib.jar", nestedBytes));
+        WriteZip(
+            Path.Combine(_root, "enabled.jar"),
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "enabled-mod",
+                  "version": "1.0.0"
+                }
+                """));
+
+        var file = new LocalComp.LocalCompFile(modPath);
+        file.Load();
+
+        Assert.AreEqual(LocalComp.LocalCompFile.LocalFileStatus.Disabled, file.State);
+        Assert.AreEqual("disabled-host", file.ModId);
+        Assert.AreEqual(1, file.EmbeddedJarCount);
+        Assert.IsTrue(file.ContainsModId("disabled-lib"));
+
+        var installed = CompDependency.ScanInstalledMods(_root);
+
+        Assert.HasCount(1, installed);
+        Assert.AreEqual("enabled-mod", installed.Single().ModId);
+        Assert.IsFalse(installed.Any(m => m.ModId == "disabled-host"));
+        Assert.IsFalse(installed.Any(m => m.ModId == "disabled-lib"));
+        Assert.IsFalse(installed.Any(m => m.ModId == "disabled-alias"));
+    }
+
+    [TestMethod]
+    [DataRow(Comp.CompLoaderType.Fabric)]
+    [DataRow(Comp.CompLoaderType.NeoForge)]
+    public void ScanInstalledModsExcludesMinecraftMismatchedHostAndItsDescendants(Comp.CompLoaderType loader)
+    {
+        var grandchild = BuildTargetedModZip(loader, "grandchild");
+        var child = BuildTargetedModZip(loader, "child", nestedBytes: grandchild);
+        File.WriteAllBytes(
+            Path.Combine(_root, "host.jar"),
+            BuildTargetedModZip(loader, "host", "1.20.1", child));
+        File.WriteAllBytes(
+            Path.Combine(_root, "compatible.jar"),
+            BuildTargetedModZip(loader, "compatible"));
+
+        var matching = CompDependency.ScanInstalledMods(_root, "1.20.1", [loader]);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "host", "child", "grandchild", "compatible" },
+            matching.Select(mod => mod.ModId).ToArray());
+
+        var installed = CompDependency.ScanInstalledMods(_root, "1.21.1", [loader]);
+
+        Assert.HasCount(1, installed);
+        Assert.AreEqual("compatible", installed.Single().ModId);
+        Assert.IsFalse(installed.Any(mod => mod.ModId == "host"));
+        Assert.IsFalse(installed.Any(mod => mod.ModId == "child"));
+        Assert.IsFalse(installed.Any(mod => mod.ModId == "grandchild"));
+    }
+
+    [TestMethod]
+    [DataRow(Comp.CompLoaderType.Fabric)]
+    [DataRow(Comp.CompLoaderType.NeoForge)]
+    public void ScanInstalledModsExcludesLoaderMismatchedHostAndItsDescendants(Comp.CompLoaderType hostLoader)
+    {
+        var targetLoader = hostLoader == Comp.CompLoaderType.Fabric
+            ? Comp.CompLoaderType.NeoForge
+            : Comp.CompLoaderType.Fabric;
+        var grandchild = BuildTargetedModZip(targetLoader, "grandchild");
+        var child = BuildTargetedModZip(targetLoader, "child", nestedBytes: grandchild);
+        File.WriteAllBytes(
+            Path.Combine(_root, "host.jar"),
+            BuildTargetedModZip(hostLoader, "host", nestedBytes: child));
+
+        var unfiltered = CompDependency.ScanInstalledMods(_root);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "host", "child", "grandchild" },
+            unfiltered.Select(mod => mod.ModId).ToArray());
+
+        File.WriteAllBytes(
+            Path.Combine(_root, "compatible.jar"),
+            BuildTargetedModZip(targetLoader, "compatible"));
+
+        var installed = CompDependency.ScanInstalledMods(_root, "1.21.1", [targetLoader]);
+
+        Assert.HasCount(1, installed);
+        Assert.AreEqual("compatible", installed.Single().ModId);
+        Assert.IsFalse(installed.Any(mod => mod.ModId == "host"));
+        Assert.IsFalse(installed.Any(mod => mod.ModId == "child"));
+        Assert.IsFalse(installed.Any(mod => mod.ModId == "grandchild"));
+    }
+
+    [TestMethod]
     public void ScanInstalledModsIncludesJarInJarMods()
     {
         var nestedBytes = BuildZipBytes(
@@ -303,6 +490,59 @@ public sealed class LocalModParserTest
 
         var infoLines = PageInstanceCompResourceViewModel.BuildInfoLines(entry);
         Assert.IsTrue(infoLines.Any(line => line.Contains("Special Embedded Lib", StringComparison.Ordinal)));
+    }
+
+    private static byte[] BuildTargetedModZip(
+        Comp.CompLoaderType loader,
+        string modId,
+        string minecraftRange = "*",
+        byte[]? nestedBytes = null)
+    {
+        var entries = new List<(string Name, object Content)>();
+        if (loader == Comp.CompLoaderType.Fabric)
+        {
+            entries.Add(("fabric.mod.json", $$"""
+                {
+                  "schemaVersion": 1,
+                  "id": "{{modId}}",
+                  "version": "1.0.0",
+                  "depends": { "minecraft": "{{minecraftRange}}" },
+                  "jars": {{(nestedBytes is null ? "[]" : "[{\"file\":\"META-INF/jars/nested.jar\"}]")}}
+                }
+                """));
+            if (nestedBytes is not null)
+                entries.Add(("META-INF/jars/nested.jar", nestedBytes));
+        }
+        else
+        {
+            entries.Add(("META-INF/neoforge.mods.toml", $$"""
+                modLoader="javafml"
+                loaderVersion="[4,)"
+                license="MIT"
+                [[mods]]
+                modId="{{modId}}"
+                version="1.0.0"
+                [[dependencies.{{modId}}]]
+                modId="minecraft"
+                type="required"
+                versionRange="{{(minecraftRange == "*" ? "[1,)" : $"[{minecraftRange}]")}}"
+                """));
+            if (nestedBytes is not null)
+            {
+                entries.Add(("META-INF/jarjar/metadata.json", $$"""
+                    {
+                      "jars": [{
+                        "identifier": { "group": "com.example", "artifact": "{{modId}}-nested" },
+                        "version": { "range": "[1,)", "artifactVersion": "1.0.0" },
+                        "path": "META-INF/jarjar/nested.jar"
+                      }]
+                    }
+                    """));
+                entries.Add(("META-INF/jarjar/nested.jar", nestedBytes));
+            }
+        }
+
+        return BuildZipBytes(entries.ToArray());
     }
 
     private static void WriteZip(string path, params (string Name, object Content)[] entries)

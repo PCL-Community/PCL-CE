@@ -13,7 +13,8 @@ public static partial class CompDependency
         CompProject project,
         string targetMinecraftVersion,
         List<CompLoaderType> targetLoaders,
-        string targetModsFolder)
+        string targetModsFolder,
+        string? instancePath = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(project);
@@ -45,12 +46,16 @@ public static partial class CompDependency
             TargetMinecraftVersion = targetMinecraftVersion,
             TargetLoaders = ToLoaderNames(targetLoaders),
             RequiredDependencies = dependencies,
-            InstalledMods = ScanInstalledMods(targetModsFolder),
+            InstalledMods = ScanInstalledMods(targetModsFolder, targetMinecraftVersion, targetLoaders, instancePath),
             ProjectResolver = ResolveProjectFiles
         };
     }
 
-    public static List<InstalledModIdentity> ScanInstalledMods(string targetModsFolder)
+    public static List<InstalledModIdentity> ScanInstalledMods(
+        string targetModsFolder,
+        string? minecraftVersion = null,
+        IReadOnlyList<CompLoaderType>? targetLoaders = null,
+        string? instancePath = null)
     {
         var result = new List<InstalledModIdentity>();
         if (string.IsNullOrWhiteSpace(targetModsFolder) || !Directory.Exists(targetModsFolder))
@@ -64,17 +69,42 @@ public static partial class CompDependency
             return result;
 
         var parseResults = LocalModParser
-            .ParseManyAsync(modPaths)
+            .ParseManyAsync(modPaths, instancePath: instancePath)
             .GetAwaiter()
             .GetResult();
 
+        var files = new List<(string Path, LocalCompFile File, JijInstanceRoot Root)>();
         for (var i = 0; i < modPaths.Length; i++)
         {
-            var path = modPaths[i];
             try
             {
-                var localFile = new LocalCompFile(path);
-                localFile.ApplyParseResult(parseResults[i]);
+                var file = new LocalCompFile(modPaths[i]);
+                file.ApplyParseResult(parseResults[i]);
+                if (file.JarTree is not null)
+                    files.Add((modPaths[i], file, new JijInstanceRoot(file.JarTree,
+                        file.State == LocalCompFile.LocalFileStatus.Fine)));
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(ex, $"[CompDeps] 读取已安装 Mod 失败：{modPaths[i]}", LauncherLogLevel.Developer);
+            }
+        }
+        var targets = targetLoaders is { Count: > 0 }
+            ? targetLoaders.Distinct().Select(requested => new JijTarget(
+                Enum.TryParse<McModInfo.Parser.ModLoader>(requested.ToString(), out var parsedLoader)
+                    ? parsedLoader : null, minecraftVersion)).ToArray()
+            : [new JijTarget(MinecraftVersion: minecraftVersion)];
+        var selections = targets.Select(target => (Target: target,
+            Selection: JijProviderSelection.Select(files.Select(item => item.Root), target))).ToArray();
+        foreach (var entry in files)
+        {
+            var path = entry.Path;
+            try
+            {
+                var localFile = entry.File;
+                var applicable = selections.Where(item => item.Selection.IsSelected(entry.Root, entry.Root.Jar)).ToArray();
+                if (applicable.Length == 0)
+                    continue;
 
                 var source = localFile.Comp is null
                     ? null
@@ -111,6 +141,12 @@ public static partial class CompDependency
                     resolvedSource = GetSource(localFile.CompFile.FromCurseForge);
                 }
 
+                var primary = LocalModParser.SelectPrimaryMod(entry.Root.Jar.Mods, targetLoaders);
+                if (primary is not null && (!applicable.Any(item =>
+                        JijDependencySemantics.EvaluateTarget(primary, item.Target) == JijVersionMatch.Satisfied)
+                    || JijVersionSemantics.Evaluate(primary.Version, "*", primary.Loader) != JijVersionMatch.Satisfied))
+                    continue;
+
                 result.Add(
                     new InstalledModIdentity
                     {
@@ -128,28 +164,33 @@ public static partial class CompDependency
                 if (!string.IsNullOrWhiteSpace(localFile.ModId))
                     seenIds.Add(localFile.ModId);
 
-                foreach (var node in localFile.JarTree.DescendantsAndSelf())
+                var providers = applicable.SelectMany(item => item.Selection.Candidates
+                        .Where(candidate => ReferenceEquals(candidate.Root, entry.Root)
+                            && candidate.Status == JijSelectionStatus.Selected)
+                        .SelectMany(candidate => candidate.Jar.Mods
+                            .Where(mod => JijDependencySemantics.EvaluateTarget(mod, item.Target) == JijVersionMatch.Satisfied)
+                            .Select(mod => new JijProvider(candidate.Jar, mod))))
+                    .Distinct();
+                foreach (var provider in providers)
                 {
-                    foreach (var mod in node.Mods)
+                    var mod = provider.Mod;
+                    if (JijVersionSemantics.Evaluate(mod.Version, "*", mod.Loader) != JijVersionMatch.Satisfied)
+                        continue;
+                    var modLoaderList = new List<string> { LocalModParser.ToLoaderName(mod.Loader) };
+                    foreach (var candidateId in mod.Provides.Prepend(mod.Id))
                     {
-                        var modLoaderList = new List<string> { LocalModParser.ToLoaderName(mod.Loader) };
-                        foreach (var candidateId in mod.Provides.Prepend(mod.Id))
-                        {
-                            if (string.IsNullOrWhiteSpace(candidateId)
-                                || DependencyIds.IsPlatform(candidateId)
-                                || !seenIds.Add(candidateId))
-                                continue;
+                        if (string.IsNullOrWhiteSpace(candidateId)
+                            || DependencyIds.IsPlatform(candidateId)
+                            || !seenIds.Add(candidateId))
+                            continue;
 
-                            result.Add(
-                                new InstalledModIdentity
-                                {
-                                    SourceProjectId = sourceProjectId,
-                                    Source = resolvedSource,
-                                    ModId = candidateId,
-                                    GameVersions = gameVersions,
-                                    Loaders = modLoaderList
-                                });
-                        }
+                        result.Add(
+                            new InstalledModIdentity
+                            {
+                                ModId = candidateId,
+                                GameVersions = gameVersions,
+                                Loaders = modLoaderList
+                            });
                     }
                 }
             }
