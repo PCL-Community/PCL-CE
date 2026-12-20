@@ -1,6 +1,4 @@
 using Avalonia;
-using PCL.Core.App.Localization;
-using PCL.Core.UI.Hints;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Navigation;

@@ -48,7 +48,7 @@ public partial class MyExtraTextButton : Grid
         PanClick.PointerExited += _OnPointerExited;
         KeyboardActivation.Attach(this, PerformClick);
         Loaded += (_, _) => RefreshColor(false);
-        ActualThemeVariantChanged += (_, _) => RefreshColor(false);
+        ActualThemeVariantChanged += (_, _) => RefreshColor(true, PanClick.IsPointerOver, ThemeTransition.DurationMilliseconds);
         ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
         Unloaded += (_, _) =>
         {
@@ -173,7 +173,7 @@ public partial class MyExtraTextButton : Grid
 
         if (change.Property == TextProperty)
             LabText.Text = change.NewValue as string ?? string.Empty;
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
             RefreshColor(false);
     }
 
@@ -299,15 +299,16 @@ public partial class MyExtraTextButton : Grid
     /// <summary>按当前悬停/禁用状态刷新底色。</summary>
     public void RefreshColor(bool animate = true)
     {
-        RefreshColor(animate, IsPointerOver);
+        RefreshColor(animate, PanClick.IsPointerOver);
     }
-    
-    public void RefreshColor(bool animate, bool isPointerOver)
+
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    public void RefreshColor(bool animate, bool isPointerOver, int? overrideTime = null)
     {
         if (!IsLoaded)
             return;
 
-        var key = !IsEnabled
+        var key = !IsEffectivelyEnabled
             ? "ColorBrushGray4"
             : isPointerOver
                 ? "ColorBrush4"
@@ -318,7 +319,8 @@ public partial class MyExtraTextButton : Grid
             Border.BackgroundProperty,
             key,
             null,
-            !IsEnabled || isPointerOver ? AnimationColorIn : AnimationColorOut,
+            overrideTime
+                ?? (!IsEffectivelyEnabled || isPointerOver ? AnimationColorIn : AnimationColorOut),
             animate,
             ColorKey);
     }
@@ -346,14 +348,14 @@ public partial class MyExtraTextButton : Grid
         PerformClick();
         e.Handled = true;
         ExtraButtonInteraction.ReleaseScale(this, PanScale, ScaleKey);
-        if (!IsPointerOver)
+        if (!PanClick.IsPointerOver)
             RefreshColor(false, false);
     }
 
     /// <summary>执行点击语义；鼠标释放、键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick()
     {
-        if (!Show || !IsEnabled) return;
+        if (!Show || !IsEffectivelyEnabled) return;
         LogWrapper.Debug("[Control] 按下附加图标按钮：" + Text);
         ButtonAnimation.AnimateSpin(
             IsUsingSvgIcon ? ShapeSvgIcon : Path,

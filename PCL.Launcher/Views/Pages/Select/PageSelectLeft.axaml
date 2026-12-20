@@ -31,7 +31,14 @@
                                 Margin="0,0,2,0"
                                 VerticalAlignment="Center"
                                 Background="{DynamicResource ColorBrush3}"
-                                CornerRadius="1" />
+                                CornerRadius="1">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background"
+                                                     Duration="0:0:0.3" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
                     </Grid>
                 </Canvas>
             </Panel>
@@ -50,6 +57,12 @@
                     CornerRadius="6"
                     Background="{DynamicResource ColorBrushWhite}"
                     BoxShadow="0 4 16 0 #40000000">
+                <Border.Transitions>
+                    <Transitions>
+                        <BrushTransition Property="Background"
+                                         Duration="0:0:0.3" />
+                    </Transitions>
+                </Border.Transitions>
                 <Border CornerRadius="6"
                         ClipToBounds="True">
                     <ui:MyListItem x:Name="DragGhostItem"

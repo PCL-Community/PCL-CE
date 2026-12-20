@@ -479,14 +479,15 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         if (Instance is null)
             return;
 
-        var basic = AddOption(
+        AddOption(
             Options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Game",
+                Description = Instance.GetDefaultDescription(),
+                IsEnabled = false,
                 DefaultChecked = true
             });
-        basic.IsEnabled = false;
 
         AddOption(
             Options,
@@ -917,8 +918,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             if (string.IsNullOrEmpty(option.Rules) && string.IsNullOrEmpty(option.ShowRules))
             {
                 option.IsVisible = true;
-                if (option.IsEnabled)
-                    option.IsChecked = option.DefaultChecked;
+                option.IsChecked = option.DefaultChecked;
                 continue;
             }
 

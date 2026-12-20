@@ -13,7 +13,7 @@
             <ui:MyCard Margin="0,0,0,15"
                        Title="{loc:Loc Setup.Launch.Options.Title}">
                 <StackPanel Margin="25,40,25,15">
-                    <Grid RowDefinitions="28,9,28,9,28,9,28,9,28,9,28,9,28,9,28,Auto">
+                    <Grid RowDefinitions="28,9,28,9,Auto,9,28,9,28,9,Auto,9,28,9,28,Auto">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"
                                               SharedSizeGroup="Name" />
@@ -64,7 +64,8 @@
                         </ui:MyComboBox>
 
                         <TextBlock Grid.Row="4"
-                                   VerticalAlignment="Center"
+                                   VerticalAlignment="Top"
+                                   LineHeight="28"
                                    HorizontalAlignment="Left"
                                    Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.CustomInfo.Label}" />
@@ -121,7 +122,8 @@
                         </ui:MyComboBox>
 
                         <TextBlock Grid.Row="10"
-                                   VerticalAlignment="Center"
+                                   VerticalAlignment="Top"
+                                   LineHeight="28"
                                    HorizontalAlignment="Left"
                                    Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.WindowSize.Label}" />
@@ -131,6 +133,8 @@
                               Grid.ColumnSpan="2"
                               ColumnDefinitions="*,Auto,Auto,Auto">
                             <ui:MyComboBox x:Name="ComboArgumentWindowType"
+                                           VerticalAlignment="Top"
+                                           Height="28"
                                            Grid.Column="0"
                                            HorizontalAlignment="Stretch"
                                            SelectedIndex="{Binding WindowTypeIndex, Mode=TwoWay}"
@@ -143,6 +147,7 @@
                                 <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.WindowSize.Maximized}" />
                             </ui:MyComboBox>
                             <ui:MyTextBox x:Name="TextArgumentWindowWidth"
+                                          VerticalAlignment="Top"
                                           Grid.Column="1"
                                           Width="60"
                                           Margin="50,0,0,0"
@@ -152,11 +157,15 @@
                                           IsVisible="{Binding ShowWindowSize}" />
                             <TextBlock x:Name="LabArgumentWindowMiddle"
                                        Grid.Column="2"
-                                       VerticalAlignment="Center"
+                                       VerticalAlignment="Top"
+                                       LineHeight="28"
                                        FontSize="18"
                                        IsVisible="{Binding ShowWindowSize}"
-                                       Text=" × " />
+                                       Width="19"
+                                       TextAlignment="Center"
+                                       Text="×" />
                             <ui:MyTextBox x:Name="TextArgumentWindowHeight"
+                                          VerticalAlignment="Top"
                                           Grid.Column="3"
                                           Width="60"
                                           Padding="0,0,5,0"
@@ -265,73 +274,9 @@
                                      ToolTip.Tip="{loc:Loc Setup.Launch.Memory.Initial.ToolTip}" />
                     </Grid>
 
-                    <Grid x:Name="PanRamDisplay"
-                          Margin="0,11,2,0"
-                          ColumnDefinitions="4.7*,2.5*,0.7*"
-                          RowDefinitions="*,4,*">
-                        <Rectangle x:Name="RectRamUsed"
-                                   Grid.Row="1"
-                                   Grid.Column="0"
-                                   StrokeThickness="0">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0%,50%"
-                                                     EndPoint="100%,50%">
-                                    <GradientStop Offset="0"
-                                                  Color="{DynamicResource ColorObject3}" />
-                                    <GradientStop Offset="0.5"
-                                                  Color="{DynamicResource ColorObject2}" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                        <Rectangle x:Name="RectRamGame"
-                                   Grid.Row="1"
-                                   Grid.Column="1"
-                                   Fill="{DynamicResource ColorBrush3}"
-                                   Opacity="0.5"
-                                   StrokeThickness="0" />
-                        <Rectangle x:Name="RectRamEmpty"
-                                   Grid.Row="1"
-                                   Grid.Column="2"
-                                   Fill="{DynamicResource ColorBrush6}"
-                                   Opacity="0.7"
-                                   StrokeThickness="0" />
-                        <TextBlock x:Name="LabRamUsedTitle"
-                                   Grid.ColumnSpan="3"
-                                   Margin="2,0,0,5"
-                                   FontSize="11"
-                                   Opacity="0.7"
-                                   HorizontalAlignment="Left"
-                                   Text="{loc:Loc Setup.Launch.Memory.UsedTotal}" />
-                        <TextBlock x:Name="LabRamGameTitle"
-                                   Grid.ColumnSpan="3"
-                                   Margin="2,0,0,5"
-                                   FontSize="11"
-                                   Opacity="0.7"
-                                   HorizontalAlignment="Left"
-                                   Text="{loc:Loc Setup.Launch.Memory.GameAllocation}" />
-                        <StackPanel Grid.Row="2"
-                                    Grid.ColumnSpan="3"
-                                    Margin="2,3,0,0"
-                                    HorizontalAlignment="Left"
-                                    Orientation="Horizontal">
-                            <TextBlock x:Name="LabRamUsed"
-                                       FontSize="16"
-                                       Foreground="{DynamicResource ColorBrushMemory}"
-                                       Text="{Binding RamUsedText}" />
-                            <TextBlock x:Name="LabRamTotal"
-                                       FontSize="16"
-                                       Foreground="{DynamicResource ColorBrushMemory}"
-                                       Text="{Binding RamTotalText}" />
-                        </StackPanel>
-                        <TextBlock x:Name="LabRamGame"
-                                   Grid.Row="2"
-                                   Grid.ColumnSpan="3"
-                                   Margin="2,3,0,0"
-                                   FontSize="16"
-                                   Foreground="{DynamicResource ColorBrushMemory}"
-                                   HorizontalAlignment="Left"
-                                   Text="{Binding RamGameText}" />
-                    </Grid>
+                    <ui:RamBar x:Name="PanRamDisplay"
+                               Margin="0,11,2,0"
+                               UsedTitle="{loc:Loc Setup.Launch.Memory.UsedTotal}" />
                 </StackPanel>
             </ui:MyCard>
 

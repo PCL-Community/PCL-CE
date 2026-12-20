@@ -52,6 +52,12 @@
                     <ControlTemplate>
                         <Border Background="{DynamicResource ColorBrushSemiTransparent}"
                                 CornerRadius="2">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background"
+                                                     Duration="0:0:0.3" />
+                                </Transitions>
+                            </Border.Transitions>
                             <Track Name="PART_Track"
                                    Minimum="{TemplateBinding Minimum}"
                                    Maximum="{TemplateBinding Maximum}"
@@ -96,6 +102,12 @@
                     <ControlTemplate>
                         <Border Background="{DynamicResource ColorBrushSemiTransparent}"
                                 CornerRadius="2">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background"
+                                                     Duration="0:0:0.3" />
+                                </Transitions>
+                            </Border.Transitions>
                             <Track Name="PART_Track"
                                    Minimum="{TemplateBinding Minimum}"
                                    Maximum="{TemplateBinding Maximum}"

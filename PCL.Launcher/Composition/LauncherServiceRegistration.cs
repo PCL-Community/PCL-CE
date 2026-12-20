@@ -49,12 +49,6 @@ public static class LauncherServiceRegistration
             PlatformKind.Windows => new WindowsUpdatePolicy(),
             _ => new ManualUpdatePolicy()
         });
-        services.AddSingleton<IPlatformFontProvider>(_ => kind switch
-        {
-            PlatformKind.Windows => new WindowsFontProvider(),
-            PlatformKind.MacOs => new MacOsFontProvider(),
-            _ => new LinuxFontProvider()
-        });
         services.AddSingleton<ITaskbarProgressBackend>(_ => kind switch
         {
             PlatformKind.Windows => WindowsTaskbarProgress.Instance,

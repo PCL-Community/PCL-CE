@@ -5,6 +5,7 @@ namespace PCL;
 /// <summary>实例内存设置读取。</summary>
 public interface IMemorySettings
 {
+    (double Maximum, double? Initial) GetGlobalPreview(McInstance? version, bool is32BitJava);
     double GetRam(McInstance version, bool? is32BitJava = null);
     double? GetInitialRam(McInstance version, bool? is32BitJava = null);
 }

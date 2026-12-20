@@ -20,10 +20,7 @@
                       ColumnDefinitions="*,Auto,Auto,Auto,*">
                     <TextBlock Grid.Row="0"
                                Grid.ColumnSpan="4"
-                               Margin="0,0,0,9"
-                               HorizontalAlignment="Center"
-                               FontSize="19"
-                               Foreground="{DynamicResource ColorBrush3}"
+                               Classes="EmptyStateTitle"
                                Text="{loc:Loc Instance.Saves.Empty.Title}" />
                     <Rectangle Grid.Row="1"
                                Grid.ColumnSpan="4"
@@ -34,7 +31,7 @@
                                Grid.ColumnSpan="4"
                                Margin="10,15,10,5"
                                HorizontalAlignment="Center"
-                               TextWrapping="Wrap"
+                               Classes="EmptyStateDescription"
                                Text="{loc:Loc Instance.Saves.Empty.Message}" />
                     <ui:MyButton x:Name="BtnEmptyOpen"
                                  Grid.Row="3"
