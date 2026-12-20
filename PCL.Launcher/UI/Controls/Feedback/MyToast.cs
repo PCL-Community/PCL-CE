@@ -168,6 +168,10 @@ public class MyToast : Border
             _hideTimer = null;
             StopAnimations(ShowKey, HideKey, DismissKey, EmphasizeKey, DragReturnKey);
             AnimationService.CancelAnimationByName(ProgressKey);
+            var themeKey = FeedbackAnimation.Name("MyToast Theme Color", Uuid);
+            AnimationService.CancelAnimationByName(themeKey + " Background");
+            AnimationService.CancelAnimationByName(themeKey + " Border");
+            AnimationService.CancelAnimationByName(themeKey + " Text");
         };
     }
 
@@ -519,9 +523,11 @@ public class MyToast : Border
             : FeedbackTheme.GetBrush(this, "ColorBrushBackground", Brushes.White);
         var text = FeedbackTheme.GetBrush(this, "ColorBrushGray1", Brushes.Black);
 
-        Background = background;
-        BorderBrush = background;
-        _titleText.Foreground = text;
+        var time = ThemeTransition.DurationMilliseconds;
+        var key = FeedbackAnimation.Name("MyToast Theme Color", Uuid);
+        FeedbackAnimation.ApplyBrush(this, BackgroundProperty, background, time, key + " Background");
+        FeedbackAnimation.ApplyBrush(this, BorderBrushProperty, background, time, key + " Border");
+        FeedbackAnimation.ApplyBrush(_titleText, TextBlock.ForegroundProperty, text, time, key + " Text");
         _progressBar.Fill = accent;
         _btnClose.Foreground = text;
         _toastIcon.Icon = Hint.Icon;

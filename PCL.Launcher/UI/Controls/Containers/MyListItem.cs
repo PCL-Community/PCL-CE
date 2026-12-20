@@ -73,7 +73,7 @@ public partial class MyListItem : Grid, IMyRadio
         LostFocus += (_, _) => OnFocusLost();
         KeyboardActivation.Attach(this, modifiers => PerformClick(modifiers), null, false);
         Loaded += (_, _) => MyListItem_Loaded();
-        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        ActualThemeVariantChanged += (_, _) => OnActualThemeModeChanged();
         ThemeRefreshWatcher.Watch(this, () => OnActualThemeVariantChanged(this, EventArgs.Empty));
     }
 
@@ -410,7 +410,11 @@ public partial class MyListItem : Grid, IMyRadio
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        // 主题过渡中途离树时先恢复各颜色属性到动态资源，避免复用控件残留插值中的一次性颜色。
+        if (AnimationService.IsAnimationRunning(ThemeAnimationKey))
+            RestoreThemeAnimatedProperties();
         AnimationService.CancelAnimationByName("ListItem Color " + Uuid);
+        AnimationService.CancelAnimationByName("MyListItem Theme " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid + " Color");
         ResetCheckTransforms();
@@ -421,13 +425,82 @@ public partial class MyListItem : Grid, IMyRadio
         base.OnDetachedFromVisualTree(e);
     }
 
+    /// <summary>深浅色切换：从当前颜色平滑过渡到新主题色；动画不可用时直接落到终态。</summary>
+    private void OnActualThemeModeChanged()
+    {
+        if (AnimateThemeColors())
+            return;
+
+        RestoreThemeAnimatedProperties();
+    }
+
+    /// <summary>主题色变化（不改变深浅）：沿用直接赋终值的处理。</summary>
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
+        RestoreThemeAnimatedProperties();
+    }
+
+    private string ThemeAnimationKey => "MyListItem Theme " + Uuid;
+
+    /// <summary>
+    ///     深浅色切换时只让背景、边框、选中条与文字颜色平滑过渡，不触碰悬停/选中的缩放与位移状态。
+    ///     控件尚不可动画或动画关闭时返回 <see langword="false" />，由调用方直接落到终态。
+    /// </summary>
+    private bool AnimateThemeColors()
+    {
+        if (!ContainerAnimation.CanAnimate(this))
+            return false;
+
+        var state = RectBackElement.Opacity <= 0d ? "Idle" : _stateLast ?? "Idle";
+        var backKey = state switch
+        {
+            "MouseDown" => "ColorBrush6",
+            "MouseOver" => "ColorBrushBg1",
+            _ => "ColorBrush7"
+        };
+        var foregroundKey = Checked && Type is CheckType.RadioBox or CheckType.CheckBox
+            ? CheckedForegroundKey
+            : "ColorBrush1";
+        var time = ThemeTransition.DurationMilliseconds;
+
+        AnimationService.CancelAnimationByName(ThemeAnimationKey);
+        AnimationService.Run(
+            new List<IAnimation>
+            {
+                new ColorAnimation(RectBackElement, Border.BackgroundProperty, backKey, time),
+                new ColorAnimation(RectBackElement, Border.BorderBrushProperty, "ColorBrush6", time),
+                new ColorAnimation(this, ForegroundProperty, foregroundKey, time),
+                new ColorAnimation(this, BackgroundProperty, "ColorBrushSemiTransparent", time),
+                new ColorAnimation(RectCheckElement, Border.BackgroundProperty, "ColorBrush3", time)
+            },
+            ThemeAnimationKey);
+        return true;
+    }
+
+    /// <summary>
+    ///     停止主题过渡并把被它驱动的颜色恢复为动态资源绑定，随后由调用方写入当前状态对应的终态。
+    ///     避免过渡中途发生状态切换时颜色停留在中间值。
+    /// </summary>
+    private void RestoreThemeAnimatedProperties()
+    {
+        AnimationService.CancelAnimationByName(ThemeAnimationKey);
         ApplyCheckedForeground();
-        if (RectBackElement.Opacity <= 0d)
-            BindRectBackIdle();
-        else
-            ApplyColorStateInstant(_stateLast ?? "Idle");
+        ContainerTheme.BindDynamic(this, BackgroundProperty, "ColorBrushSemiTransparent");
+        ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrush7");
+        ContainerTheme.BindDynamic(RectBackElement, Border.BorderBrushProperty, "ColorBrush6");
+        ContainerTheme.BindDynamic(RectCheckElement, Border.BackgroundProperty, "ColorBrush3");
+        var state = RectBackElement.Opacity <= 0d ? "Idle" : _stateLast ?? "Idle";
+        if (state == "MouseDown")
+            ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrush6");
+        else if (state == "MouseOver")
+            ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrushBg1");
+    }
+
+    /// <summary>主题过渡进行中若发生悬停/选中/禁用等状态切换，先收尾受影响的颜色再播放状态动画。</summary>
+    private void FinishThemeTransitionIfRunning()
+    {
+        if (AnimationService.IsAnimationRunning(ThemeAnimationKey))
+            RestoreThemeAnimatedProperties();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -491,6 +564,7 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>悬停/按下/离开时的颜色、背景缩放与右侧按钮过渡。</summary>
     public void RefreshColor(object? sender, EventArgs e)
     {
+        FinishThemeTransitionIfRunning();
         string stateNew;
         int time;
         if (_isMouseDown && !(Type == CheckType.RadioBox && Checked))
@@ -595,6 +669,7 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>无动画路径：直接写入悬停/按下/离开的终态。</summary>
     private void ApplyColorStateInstant(string stateNew)
     {
+        FinishThemeTransitionIfRunning();
         var showButtons = ShouldShowButtons(stateNew);
         if (buttonStack is not null)
         {
@@ -1093,6 +1168,7 @@ public partial class MyListItem : Grid, IMyRadio
     /// </summary>
     private void RefreshCheckedVisual(bool value, bool anime)
     {
+        FinishThemeTransitionIfRunning();
         var animationKey = "MyListItem Checked " + Uuid;
         var colorKey = animationKey + " Color";
         var check = RectCheckElement;

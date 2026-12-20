@@ -623,7 +623,11 @@ public partial class MyCheckBox : UserControl
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        SyncUI(false);
+        // 深浅色切换时只改变颜色：保留已勾选形状，只让背景、边框与文字颜色平滑过渡。
+        if (InputAnimation.CanAnimate(this))
+            AnimateColors(ThemeTransition.DurationMilliseconds);
+        else
+            SyncUI(false);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer()

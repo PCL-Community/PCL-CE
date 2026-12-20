@@ -30,6 +30,7 @@ public sealed class Tooltip
     private const double TipLineHeight = 17d;
     private const int AnimLength = 80;
     private const int AnimExit = 80;
+    private const string TooltipThemeKey = "Tooltip Theme Color";
     private const double CursorGap = 15d;
 
     private static readonly Thickness InnerPad = new(12d, 10d, 12d, 10d);
@@ -339,12 +340,57 @@ public sealed class Tooltip
 
     private static void _ApplyThemeBrushes()
     {
+        _ApplyThemeBrushes(false);
+    }
+
+    /// <summary>按当前主题写入浮层底色；<paramref name="animate" /> 为 true 时从当前底色过渡到新主题色。</summary>
+    private static void _ApplyThemeBrushes(bool animate)
+    {
         if (_shell is null) return;
 
-        if (_TryFindBrush("ColorBrushWhite", out var background))
-            _shell.Background = background;
-        else if (_TryFindBrush("ColorBrushToolTip", out var fallback))
-            _shell.Background = fallback;
+        IBrush? background = null;
+        if (!_TryFindBrush("ColorBrushWhite", out background))
+            _TryFindBrush("ColorBrushToolTip", out background);
+
+        if (background is null)
+        {
+            AnimationService.CancelAnimationByName(TooltipThemeKey);
+            _shell.Background = null;
+            _shell.BorderBrush = null;
+            return;
+        }
+
+        if (animate
+            && FeedbackAnimation.CanAnimate(_shell)
+            && background is ISolidColorBrush target
+            && _shell.Background is ISolidColorBrush current)
+        {
+            var delta = new NColor(target) - new NColor(current);
+            if (Math.Abs(delta.A) > 0.001d
+                || Math.Abs(delta.R) > 0.001d
+                || Math.Abs(delta.G) > 0.001d
+                || Math.Abs(delta.B) > 0.001d)
+            {
+                AnimationService.Run(
+                    new List<IAnimation>
+                    {
+                        new ColorAnimation(_shell, Border.BackgroundProperty, delta, ThemeTransition.DurationMilliseconds),
+                        new ActionAnimation(
+                            () =>
+                            {
+                                if (_shell is not null)
+                                    _shell.Background = background;
+                            },
+                            true)
+                    },
+                    TooltipThemeKey);
+                _shell.BorderBrush = null;
+                return;
+            }
+        }
+
+        AnimationService.CancelAnimationByName(TooltipThemeKey);
+        _shell.Background = background;
         _shell.BorderBrush = null;
     }
 
@@ -458,7 +504,7 @@ public sealed class Tooltip
 
     private static void _OnThemeVariantChanged(object? sender, EventArgs e)
     {
-        _ApplyThemeBrushes();
+        _ApplyThemeBrushes(true);
     }
 
     private static void _OnColorThemeChanged(ColorTheme theme)
@@ -508,9 +554,12 @@ public sealed class Tooltip
     {
         AnimationService.CancelAnimationByName("Tooltip Open");
         AnimationService.CancelAnimationByName("Tooltip Close");
+        AnimationService.CancelAnimationByName(TooltipThemeKey);
 
         _closing = false;
         _DetachTarget();
+        // 过渡中途关闭或切换提示时直接落到当前主题的终值，避免浮层复用后残留中间色。
+        _ApplyThemeBrushes();
 
         if (_flyout is not null)
             try

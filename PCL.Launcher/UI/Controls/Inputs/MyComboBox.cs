@@ -307,7 +307,8 @@ public class MyComboBox : ComboBox
     /// <summary>
     ///     重新计算当前状态的前景/背景色。
     /// </summary>
-    public void RefreshColor(bool animate = true)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    public void RefreshColor(bool animate = true, int? overrideTime = null)
     {
         string foregroundKey;
         IBrush foregroundFallback;
@@ -352,6 +353,8 @@ public class MyComboBox : ComboBox
             backgroundFallback = InputTheme.DisabledBackground(this);
             time = 200;
         }
+
+        time = overrideTime ?? time;
 
         InputAnimation.Color(
             this,
@@ -1030,7 +1033,7 @@ public class MyComboBox : ComboBox
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        RefreshColor(false);
+        RefreshColor(true, ThemeTransition.DurationMilliseconds);
     }
 
     private void OnColorThemeChanged(ColorTheme theme)

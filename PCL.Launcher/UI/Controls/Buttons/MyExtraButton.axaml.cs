@@ -77,7 +77,7 @@ public partial class MyExtraButton : Grid
         PanClick.PointerExited += _OnPointerExited;
         KeyboardActivation.Attach(this, PerformClick);
         Loaded += (_, _) => RefreshColor();
-        ActualThemeVariantChanged += (_, _) => RefreshColor();
+        ActualThemeVariantChanged += (_, _) => RefreshColor(true, ThemeTransition.DurationMilliseconds);
         ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
         Unloaded += (_, _) => _StopAnimations();
         ApplyLogoScale();
@@ -186,7 +186,10 @@ public partial class MyExtraButton : Grid
         RefreshColor(true);
     }
 
-    public void RefreshColor(bool animate)
+    public void RefreshColor(bool animate) => RefreshColor(animate, null);
+
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    private void RefreshColor(bool animate, int? overrideTime)
     {
         if (!IsLoaded)
             return;
@@ -202,7 +205,8 @@ public partial class MyExtraButton : Grid
             Border.BackgroundProperty,
             key,
             null,
-            !IsEffectivelyEnabled || PanClick.IsPointerOver ? AnimationColorIn : AnimationColorOut,
+            overrideTime
+                ?? (!IsEffectivelyEnabled || PanClick.IsPointerOver ? AnimationColorIn : AnimationColorOut),
             animate,
             ColorKey);
     }
