@@ -29,7 +29,6 @@ public static class UiServiceRegistration
         typeof(ICrashAnalysisService),
         typeof(ICompNavigationService),
         typeof(ICompUi),
-        typeof(ICompLocalUi),
         typeof(IMemorySettings),
         typeof(ILaunchUi),
         typeof(IProfileUi),
@@ -63,7 +62,6 @@ public static class UiServiceRegistration
         services.AddSingleton<ICrashAnalysisService, CrashAnalysisBridge>();
         services.AddSingleton<ICompNavigationService, CompNavigationBridge>();
         services.AddSingleton<ICompUi, CompUiBridge>();
-        services.AddSingleton<ICompLocalUi, CompLocalUiBridge>();
         services.AddSingleton<IMemorySettings, MemorySettingsBridge>();
         services.AddSingleton<ILaunchUi, LaunchUiBridge>();
         services.AddSingleton<IProfileUi, ProfileUiBridge>();

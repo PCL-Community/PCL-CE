@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using SvgIconControl = PCL.UI.Controls.SvgIcon.SvgIcon;
 
 namespace PCL.UI.Controls;
@@ -97,16 +98,27 @@ public class MySearchBox : MyCard
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0d, 0d, 10d, 0d),
-            Spacing = 4d
+            Spacing = 6d
         };
         _rightPanel.Children.Add(BtnClear);
         _rightPanel.Children.Add(BtnSearch);
 
+        var searchIcon = new Border
+        {
+            Background = Brushes.Transparent,
+            Child = _iconSearch
+        };
+        searchIcon.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(searchIcon).Properties.IsLeftButtonPressed) return;
+            TextBox.Focus(NavigationMethod.Pointer);
+            e.Handled = true;
+        };
         var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         SetColumn(TextBox, 1);
         SetColumn(_rightPanel, 2);
         layout.Children.Add(TextBox);
-        layout.Children.Add(_iconSearch);
+        layout.Children.Add(searchIcon);
         layout.Children.Add(_rightPanel);
         Children.Add(layout);
 
@@ -142,7 +154,7 @@ public class MySearchBox : MyCard
         set
         {
             BtnSearch.IsVisible = value;
-            _rightPanel.Margin = new Thickness(0d, 0d, value ? 4d : 10d, 0d);
+            _rightPanel.Margin = new Thickness(0d, 0d, value ? 0d : 10d, 0d);
         }
     }
 

@@ -79,6 +79,8 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
         FileDragHandler.CustomHomepageDropped += _ => ForceRefresh();
 
         _panHint.IsVisible = States.Hint.CEMessage;
+        _panCustom.SizeChanged += (_, e) =>
+            _panHint.Margin = new Thickness(0d, e.NewSize.Height > 0d ? 15d : 0d, 0d, 15d);
         _labHint1.SetLocalizedValue(TextBlock.TextProperty, "Launch.Right.CommunityHint.Message");
         _labHint2.SetLocalizedValue(
             TextBlock.TextProperty,
@@ -200,7 +202,6 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
                     {
                         // 新下载没有可复用的缓存：按 WPF 行为先清空旧页。
                         _panCustom.Children.Clear();
-                        _panHint.Margin = new Thickness(0d, 0d, 0d, 15d);
                         return;
                     }
 
@@ -305,7 +306,6 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
             case HomepageSourceKind.Blank:
                 LogWrapper.Info("Launch", "[Page] 实例化：清空主页 UI，来源为空");
                 _panCustom.Children.Clear();
-                _panHint.Margin = new Thickness(0d, 0d, 0d, 15d);
                 break;
 
             case HomepageSourceKind.Unavailable:

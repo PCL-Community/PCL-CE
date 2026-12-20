@@ -151,6 +151,8 @@ public partial class PageLogRight : MyPageRight, IRefreshable
                 FontFamily = new FontFamily(
                     "Consolas,Menlo,DejaVu Sans Mono,Liberation Mono,monospace"),
                 FontSize = 14d,
+                LineHeight = 17d,
+                ClipToBounds = false,
                 Foreground = GetLevelBrush(line.Level)
             }
         };

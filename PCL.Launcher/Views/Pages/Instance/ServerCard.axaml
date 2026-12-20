@@ -52,42 +52,40 @@
                ClipToBounds="True" />
     </Border>
 
-    <TextBlock x:Name="ServerName"
-               Grid.Row="1"
-               Grid.Column="3"
-               Margin="0,0,0,-2"
-               HorizontalAlignment="Left"
-               VerticalAlignment="Bottom"
-               FontSize="14"
-               Foreground="{DynamicResource ColorBrush1}"
-               TextTrimming="CharacterEllipsis" />
-
-    <Grid Grid.Row="2"
+    <Grid Grid.RowSpan="4"
           Grid.Column="3"
           VerticalAlignment="Center"
-          ColumnDefinitions="Auto,Auto,*">
-        <svg:SvgIcon x:Name="Signal"
-                     Grid.Column="0"
-                     Width="18"
-                     Height="18"
-                     VerticalAlignment="Center"
-                     IconBrush="{DynamicResource ColorBrushGray4}" />
-        <TextBlock x:Name="ServerPlayer"
-                   Grid.Column="1"
-                   Margin="5,0,0,0"
-                   VerticalAlignment="Center"
-                   FontSize="12"
-                   Foreground="{DynamicResource ColorBrushGray3}"
-                   IsVisible="False"
+          RowDefinitions="Auto,Auto">
+        <TextBlock x:Name="ServerName"
+                   Background="Transparent"
+                   ui:Tooltip.FollowCursor="False"
+                   ToolTip.Placement="Top"
+                   FontSize="14"
+                   Foreground="{DynamicResource ColorBrush1}"
                    TextTrimming="CharacterEllipsis" />
-        <TextBlock x:Name="ServerAddress"
-                   Grid.Column="2"
-                   Margin="10,0,0,0"
-                   VerticalAlignment="Center"
-                   FontSize="12"
-                   Foreground="{DynamicResource ColorBrushGray4}"
-                   Opacity="0.65"
-                   TextTrimming="CharacterEllipsis" />
+        <Grid Grid.Row="1"
+              ColumnDefinitions="Auto,*">
+            <Border x:Name="SignalArea"
+                    Width="18"
+                    Height="18"
+                    Background="Transparent"
+                    ui:Tooltip.FollowCursor="False"
+                    ToolTip.Placement="Top">
+                <svg:SvgIcon x:Name="Signal"
+                             IconBrush="{DynamicResource ColorBrushGray4}" />
+            </Border>
+            <TextBlock x:Name="ServerPlayer"
+                       Background="Transparent"
+                       ui:Tooltip.FollowCursor="False"
+                       ToolTip.Placement="Top"
+                       Grid.Column="1"
+                       Margin="5,0,0,0"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="{DynamicResource ColorBrushGray3}"
+                       IsVisible="False"
+                       TextTrimming="CharacterEllipsis" />
+        </Grid>
     </Grid>
 
     <TextBlock x:Name="ServerMotD"

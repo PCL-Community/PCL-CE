@@ -443,9 +443,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">Looking for an applicable instance...</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">Enter instance name</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">Install world</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">Instance: </sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">Version: </sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">Got it</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">Mod loader: </sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">Loader: </sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MCMod</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">Modpack download</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">No applicable instance found in this Minecraft folder for this resource!</sys:String>

@@ -374,7 +374,7 @@ public partial class MyIconButton : Border
     /// <summary>执行点击语义；鼠标释放、键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick(KeyModifiers modifiers = KeyModifiers.None)
     {
-        if (!IsEnabled) return;
+        if (!IsEffectivelyEnabled) return;
         LastClickKeyModifiers = modifiers;
         LogWrapper.Debug($"[Control] 按下图标按钮{(string.IsNullOrEmpty(Name) ? "" : $"：{Name}")}");
 

@@ -12,6 +12,15 @@ public sealed record PageNavigationListResult(
 /// <summary>根据页面描述构建左栏分组与导航项。</summary>
 public static class PageNavigationListBuilder
 {
+    private static void SetActionTip(MyIconButton button, string key)
+    {
+        button.SetLocalizedValue(ToolTip.TipProperty, key);
+        Tooltip.SetFollowCursor(button, false);
+        ToolTip.SetPlacement(button, PlacementMode.Right);
+        ToolTip.SetVerticalOffset(button, -1d);
+        ToolTip.SetShowDelay(button, 200);
+    }
+
     /// <summary>
     /// 同步导航列表的单选状态。先选中目标项，让它在取消其他项之前仍能取到旧的选中项作为滑动起点；
     /// 目标项不存在时取消全部，避免保留过期选中。调用方负责在同步期间抑制选中回调。
@@ -84,8 +93,6 @@ public static class PageNavigationListBuilder
             {
                 var title = new TextBlock
                 {
-                    Opacity = 0.6d,
-                    FontSize = 12d,
                     Margin = categoryMargin ?? new Thickness(13d, 5d, 5d, 3d)
                 };
                 title.SetLocalizedValue(TextBlock.TextProperty, group.TitleKey);
@@ -125,7 +132,7 @@ public static class PageNavigationListBuilder
                         SvgIcon = "lucide/rotate-ccw",
                         LogoScale = 0.9d
                     };
-                    reset.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Initialize");
+                    SetActionTip(reset, "Common.Action.Initialize");
                     reset.Click += (_, _) => onReset(sub.Id);
                     buttons.Add(reset);
                 }
@@ -137,7 +144,7 @@ public static class PageNavigationListBuilder
                         SvgIcon = "lucide/refresh-cw",
                         LogoScale = 0.85d
                     };
-                    refresh.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Refresh");
+                    SetActionTip(refresh, "Common.Action.Refresh");
                     refresh.Click += (_, _) => onRefresh(sub.Id);
                     buttons.Add(refresh);
                 }

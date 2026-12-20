@@ -21,7 +21,7 @@
             <Setter Property="MinHeight"
                     Value="0" />
             <Setter Property="MaxDropDownHeight"
-                    Value="160" />
+                    Value="166" />
             <Setter Property="Padding"
                     Value="0" />
             <Setter Property="FocusAdorner"
@@ -97,7 +97,6 @@
                             </Path>
 
                             <Popup Name="PART_Popup"
-                                   VerticalOffset="-1.5"
                                    Placement="Bottom"
                                    PlacementTarget="Background"
                                    WindowManagerAddShadowHint="False"
@@ -107,12 +106,10 @@
                                    IsLightDismissEnabled="True"
                                    InheritsTransform="True">
                                 <Grid x:Name="PanPopup">
-                                    <Border Background="{DynamicResource ColorBrushWhite}"
-                                            CornerRadius="3" />
                                     <Border x:Name="dropDownBorder"
                                             Width="{Binding Width, RelativeSource={RelativeSource TemplatedParent}}"
                                             MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                            Background="Transparent"
+                                            Background="{DynamicResource ColorBrushWhite}"
                                             BorderBrush="{TemplateBinding Foreground}"
                                             BorderThickness="1"
                                             CornerRadius="3">
@@ -130,6 +127,27 @@
                     </DataValidationErrors>
                 </ControlTemplate>
             </Setter>
+
+            <Style Selector="^:popup-below /template/ Border#Background">
+                <Setter Property="CornerRadius"
+                        Value="3,3,0,0" />
+                <Setter Property="BorderThickness"
+                        Value="1,1,1,0" />
+            </Style>
+            <Style Selector="^:popup-below /template/ Border#dropDownBorder">
+                <Setter Property="CornerRadius"
+                        Value="0,0,3,3" />
+            </Style>
+            <Style Selector="^:popup-above /template/ Border#Background">
+                <Setter Property="CornerRadius"
+                        Value="0,0,3,3" />
+                <Setter Property="BorderThickness"
+                        Value="1,0,1,1" />
+            </Style>
+            <Style Selector="^:popup-above /template/ Border#dropDownBorder">
+                <Setter Property="CornerRadius"
+                        Value="3,3,0,0" />
+            </Style>
 
             <Style Selector="^:empty /template/ Border#dropDownBorder">
                 <Setter Property="MinHeight"

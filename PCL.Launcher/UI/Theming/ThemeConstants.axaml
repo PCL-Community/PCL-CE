@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Thickness x:Key="ListItemBorderThickness">1</Thickness>
     <SolidColorBrush x:Key="ColorBrushRedLight">#ff4c4c</SolidColorBrush>
     <SolidColorBrush x:Key="ColorBrushRedDark">#ce2111</SolidColorBrush>
     <SolidColorBrush x:Key="ColorBrushError">#e74c3c</SolidColorBrush>

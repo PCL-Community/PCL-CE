@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace PCL.Core.Test.Instance;
@@ -27,6 +28,73 @@ public class ResourceSearchTest
     {
         if (Directory.Exists(_root))
             Directory.Delete(_root, true);
+    }
+
+    [TestMethod]
+    public void DatapackListOnlyIncludesTopLevelArchives()
+    {
+        var nested = Directory.CreateDirectory(Path.Combine(_root, "random"));
+        Directory.CreateDirectory(Path.Combine(_root, "main.disabled.disabled"));
+        Directory.CreateDirectory(Path.Combine(_root, "folder.zip"));
+        File.WriteAllText(Path.Combine(nested.FullName, "Nested.zip"), "");
+        foreach (
+            var file in new[]
+            {
+                "Alpha.zip",
+                "Beta.ZIP.DISABLED",
+                "Gamma.zip.old",
+                "Delta.zip.disabled.disabled"
+            })
+            File.WriteAllText(Path.Combine(_root, file), "");
+
+        var files = LocalComp
+            .EnumerateDatapacks(_root)
+            .Select(entry => entry.FileName)
+            .Order()
+            .ToArray();
+        Assert.AreSequenceEqual(
+            [
+                "Alpha.zip",
+                "Beta.ZIP.DISABLED"
+            ],
+            files);
+    }
+
+    [TestMethod]
+    public void FolderSelectionDoesNotOfferEnableOrDisable()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "sub"));
+        var entry = new LocalComp.LocalCompFile(Path.Combine(folder.FullName, "__FOLDER__"));
+        var vm = new PageInstanceCompResourceViewModel();
+        vm.Entries.Add(entry);
+        vm.SetSelected(entry, true);
+
+        Assert.IsTrue(vm.IsSelected(entry));
+        Assert.IsFalse(vm.CanUpdateSelected);
+        Assert.IsFalse(vm.CanEnableSelected);
+        Assert.IsFalse(vm.CanDisableSelected);
+    }
+
+    [TestMethod]
+    public void BackNavigationStopsAtResourceRoot()
+    {
+        var vm = new PageInstanceCompResourceViewModel
+        {
+            RootFolderPath = _root + Path.DirectorySeparatorChar
+        };
+        var sub = Path.Combine(_root, "sub");
+        vm.SetCurrentFolder(Path.Combine(sub, "nested"));
+        vm.GoBackToParentFolder();
+        Assert.AreEqual(sub, vm.CurrentFolderPath);
+        Assert.IsTrue(vm.ShowManageBack);
+
+        vm.GoBackToParentFolder();
+        vm.GoBackToParentFolder();
+        Assert.IsFalse(vm.IsFolderView);
+        Assert.IsFalse(vm.ShowManageBack);
+
+        vm.SetCurrentFolder(_root + "-other");
+        Assert.IsFalse(vm.IsFolderView);
     }
 
     [TestMethod]
