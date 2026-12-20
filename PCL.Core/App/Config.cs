@@ -389,9 +389,11 @@ public static partial class Config
             [ConfigItem<int>("UiCustomType", 0, ConfigSource.Local)] public partial int Type { get; set; }
 
             /// <summary>
-            /// 预设选项。
+            /// 当前主页预设的 ID。空字符串使用预设清单中的默认项。
             /// </summary>
-            [ConfigItem<int>("UiCustomPreset", 0, ConfigSource.Local)] public partial int SelectedPreset { get; set; }
+            [ConfigItem<string>("UiCustomPresetId", "", ConfigSource.Local)] public partial string SelectedPresetId { get; set; }
+
+            [ConfigItem<int>("UiCustomPreset", 0, ConfigSource.Local)] public partial int LegacyPreset { get; set; }
 
             /// <summary>
             /// 自定义 URL。

@@ -5,7 +5,7 @@ public interface IShortcutService
 {
     string GetPreferredExtension(string target);
     string GetDesktopPath(string fileName);
-    string GetStartMenuPath(string fileName);
+    string? GetStartMenuPath(string fileName);
 
     void Create(
         string shortcutPath,
