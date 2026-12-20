@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 using PCL.Core.UI.Animation.Motion;
-using PCL.UI.Animation;
+using PCL.Core.UI.Animation;
 
 namespace PCL.UI.Controls;
 

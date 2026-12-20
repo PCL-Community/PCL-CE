@@ -3,7 +3,7 @@ using PCL.Core.UI.Animation.Animatable;
 using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Animation.Motion;
 
-namespace PCL.UI.Animation;
+namespace PCL.Core.UI.Animation;
 
 /// <summary>
 ///     两端静止宽度不同的横向“前缘滑动 + 后缘拉伸回收”动画，供无法使用合成器时逐帧驱动
@@ -13,7 +13,7 @@ namespace PCL.UI.Animation;
 ///         缩放比例按目标布局宽度换算，因此胶囊可以从较窄的标签平滑拉伸/回缩到不同宽度的目标标签。
 ///     </para>
 /// </summary>
-internal sealed class LeadingEdgeStretchSpanAnimation : FromToAnimationBase<double>
+public sealed class LeadingEdgeStretchSpanAnimation : FromToAnimationBase<double>
 {
     private readonly LeadingEdgeStretchMotion _motion;
     private readonly TranslateTransform _translate;
@@ -36,7 +36,7 @@ internal sealed class LeadingEdgeStretchSpanAnimation : FromToAnimationBase<doub
     /// <param name="toLength">目标标签宽度，同时也是指示块本次布局宽度。</param>
     /// <param name="toTop">目标纵向平移。</param>
     /// <param name="durationMilliseconds">总时长（毫秒）。</param>
-    internal LeadingEdgeStretchSpanAnimation(
+    public LeadingEdgeStretchSpanAnimation(
         LeadingEdgeStretchMotion motion,
         TranslateTransform translate,
         ScaleTransform scale,

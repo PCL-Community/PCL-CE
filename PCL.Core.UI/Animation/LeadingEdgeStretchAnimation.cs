@@ -3,10 +3,10 @@ using PCL.Core.UI.Animation.Animatable;
 using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Animation.Motion;
 
-namespace PCL.UI.Animation;
+namespace PCL.Core.UI.Animation;
 
 /// <summary>前缘滑动并沿轴向拉伸回收时所沿的坐标轴。</summary>
-internal enum StretchAxis
+public enum StretchAxis
 {
     /// <summary>沿 X 轴运动（横向滑块、标签栏下划线等）。</summary>
     Horizontal,
@@ -28,7 +28,7 @@ internal enum StretchAxis
 ///         让控件在自身局部坐标系内始终沿水平或竖直轴运动，适配器无需感知旋转。
 ///     </para>
 /// </summary>
-internal class LeadingEdgeStretchAnimation : FromToAnimationBase<double>
+public class LeadingEdgeStretchAnimation : FromToAnimationBase<double>
 {
     /// <summary>默认时长（毫秒）：由前缘行程与后缘回收共同用尽，不回弹。</summary>
     internal const int DefaultDurationMilliseconds = 460;
@@ -55,7 +55,7 @@ internal class LeadingEdgeStretchAnimation : FromToAnimationBase<double>
     ///     起点处已经具有的相对伸长量（缩放比例 − 1，默认 0 表示从静止长度开始）。
     ///     用于在上一次动画尚未结束时重新指定目标：新动画从当前的拉伸状态接续，而不是先复位到未拉伸的长度。
     /// </param>
-    internal LeadingEdgeStretchAnimation(
+    public LeadingEdgeStretchAnimation(
         LeadingEdgeStretchMotion motion,
         TranslateTransform translate,
         ScaleTransform scale,

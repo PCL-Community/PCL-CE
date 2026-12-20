@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.UI.Animation.Motion;
+using PCL.Core.UI.Animation;
 using PCL.UI.Animation;
 using PCL.UI.Controls.Common;
 using Path = Avalonia.Controls.Shapes.Path;

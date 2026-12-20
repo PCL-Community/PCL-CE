@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 
-namespace PCL.UI.Animation;
+namespace PCL.Core.UI.Animation;
 
 /// <summary>
 ///     为“前缘滑动 + 轴向拉伸回收”准备与复原控件上的变换组，竖向指示条与横向滑块等可共用。
@@ -10,10 +10,10 @@ namespace PCL.UI.Animation;
 ///         这样位移量始终是原始像素，不会被缩放放大；已有的同结构变换组会直接复用，不会打断进行中的动画。
 ///     </para>
 /// </summary>
-internal static class LeadingEdgeStretchTransforms
+public static class LeadingEdgeStretchTransforms
 {
     /// <summary>在 <paramref name="target" /> 上准备（或复用）平移与缩放变换，并返回两者以驱动动画。</summary>
-    internal static (TranslateTransform Translate, ScaleTransform Scale) Prepare(Visual target)
+    public static (TranslateTransform Translate, ScaleTransform Scale) Prepare(Visual target)
     {
         ArgumentNullException.ThrowIfNull(target);
 
@@ -52,7 +52,7 @@ internal static class LeadingEdgeStretchTransforms
     }
 
     /// <summary>把位移与缩放恢复到静止状态，动画被取消或控件卸载时调用。</summary>
-    internal static void Reset(Visual target)
+    public static void Reset(Visual target)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.RenderTransform is not TransformGroup group)

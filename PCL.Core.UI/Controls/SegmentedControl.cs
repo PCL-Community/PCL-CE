@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -10,7 +11,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using PCL.Core.UI.Animation;
 using PCL.Core.UI.Animation.Core;
-using PCL.Core.UI.Animation.Easings;
+using PCL.Core.UI.Animation.Motion;
 
 namespace PCL.Core.UI.Controls;
 
@@ -28,8 +29,17 @@ public sealed class SegmentedControl : UserControl
             defaultBindingMode: BindingMode.TwoWay);
 
     private static int _uuidSeed;
+    /// <summary>与顶栏主标签胶囊一致的运动模型：保留默认行程/回收节奏，仅调小横向拉伸幅度。</summary>
+    private static readonly LeadingEdgeStretchMotion IndicatorMotion = new(
+        minimumDistanceStretch: 0.015d,
+        maximumAmplitudeDistance: 100d);
+    /// <summary>滑块动画基准时长（毫秒），与顶栏主标签一致，实际时长按全局动画速度缩放。</summary>
+    private const int IndicatorDurationMilliseconds = 720;
+    /// <summary>轨道、滑块底色随主题切换的过渡时长（毫秒），与其他控件的主题色过渡一致。</summary>
+    private const int ThemeTransitionMilliseconds = 300;
     private readonly string _indicatorKey;
-    private readonly TranslateTransform _indicatorTransform = new(0d, 0d);
+    private readonly TranslateTransform _indicatorTransform;
+    private readonly ScaleTransform _indicatorScale;
 
     private readonly Dictionary<SegmentedItem, EventHandler<PointerPressedEventArgs>>
         _itemHandlers = [];
@@ -39,6 +49,9 @@ public sealed class SegmentedControl : UserControl
     private readonly UniformGrid _segmentHost;
 
     private bool _animateNextSelection;
+    private SegmentedItem? _targetItem;
+    private Rect _targetBounds;
+    private double _layoutWidth;
 
     public SegmentedControl()
     {
@@ -58,7 +71,8 @@ public sealed class SegmentedControl : UserControl
             CornerRadius = new CornerRadius(5d),
             IsHitTestVisible = false
         };
-        _panSelect.RenderTransform = _indicatorTransform;
+        // 先以控件中心缩放、再平移；位移量始终是原始像素，拉伸只沿运动轴展开。
+        (_indicatorTransform, _indicatorScale) = LeadingEdgeStretchTransforms.Prepare(_panSelect);
         _panSelect.Bind(
             Border.BackgroundProperty,
             new DynamicResourceExtension("ColorBrushWhite"));
@@ -76,6 +90,17 @@ public sealed class SegmentedControl : UserControl
         _panBack.Bind(
             Border.BackgroundProperty,
             new DynamicResourceExtension("ColorBrush8"));
+        // 两个 Border 在 C# 中构造，无法在 XAML 里写 Transitions；深浅色切换时底色与边框色平滑过渡。
+        var themeTransition = TimeSpan.FromMilliseconds(ThemeTransitionMilliseconds);
+        _panSelect.Transitions = new Transitions
+        {
+            new BrushTransition { Property = Border.BackgroundProperty, Duration = themeTransition },
+            new BrushTransition { Property = Border.BorderBrushProperty, Duration = themeTransition }
+        };
+        _panBack.Transitions = new Transitions
+        {
+            new BrushTransition { Property = Border.BackgroundProperty, Duration = themeTransition }
+        };
 
         var grid = new Grid();
         grid.Children.Add(_panSelect);
@@ -93,7 +118,12 @@ public sealed class SegmentedControl : UserControl
             UpdateIndicator(false);
         };
         _panBack.SizeChanged += (_, _) => UpdateIndicator(false);
-        Unloaded += (_, _) => AnimationService.CancelAnimationByName(_indicatorKey);
+        Unloaded += (_, _) =>
+        {
+            AnimationService.CancelAnimationByName(_indicatorKey);
+            _targetItem = null;
+            _layoutWidth = 0d;
+        };
     }
 
     public ObservableCollection<SegmentedItem> Items { get; } = [];
@@ -219,36 +249,89 @@ public sealed class SegmentedControl : UserControl
 
         var index = Math.Clamp(SelectedIndex, 0, Items.Count - 1);
         var item = Items[index];
-        var width = item.Bounds.Width;
-        if (width <= 0d) return;
+        var bounds = item.Bounds;
+        if (bounds.Width <= 0d) return;
 
-        var targetX = item.Bounds.X;
-        var currentWidth = double.IsNaN(_panSelect.Width) ? 0d : _panSelect.Width;
-        var currentX = _indicatorTransform.X;
+        var canAnimate = animate && CanAnimate();
+        // 同一目标且几何未变（重复点击当前项、布局事件重复回调）：不打断正在播放的动画。
+        if (canAnimate && _targetItem == item && _targetBounds == bounds)
+            return;
 
-        if (!animate || !CanAnimate())
+        // 不同目标切选，且能读到上一次的可见位姿（包括动画尚未结束时快速连续切换）：从当前位姿接续拉伸动画。
+        if (canAnimate
+            && _targetItem is not null
+            && _targetItem != item
+            && TryReadCurrentVisibleSpan(out var fromPosition, out var fromLength))
         {
-            AnimationService.CancelAnimationByName(_indicatorKey);
-            _panSelect.Width = width;
-            _indicatorTransform.X = targetX;
+            StartStretch(item, bounds, fromPosition, fromLength);
             return;
         }
 
-        AnimationService.Run(
-            new List<IAnimation>
-            {
-                new WidthAnimation(
-                    _panSelect,
-                    width - currentWidth,
-                    180,
-                    ease: new FluentEaseOut(EasePower.Weak)),
-                new TranslateXAnimation(
-                    _panSelect,
-                    targetX - currentX,
-                    180,
-                    ease: new FluentEaseOut(EasePower.Weak))
-            },
-            _indicatorKey);
+        // 首次出现、同一目标仅因重排改变几何、动画关闭或控件不可动画：直接落到静止目标。
+        Snap(item, bounds);
+    }
+
+    /// <summary>读取滑块当前实际可见的静止基准：横向左缘与宽度（不含额外拉伸）。</summary>
+    private bool TryReadCurrentVisibleSpan(out double position, out double length)
+    {
+        position = 0d;
+        length = 0d;
+        var layoutWidth = _layoutWidth;
+        if (layoutWidth <= 0d)
+            return false;
+
+        // 变换值由 UI 线程逐帧写入，直接读取即当前可见状态。
+        // 使用上次赋给滑块的目标布局宽度，而不是 Bounds.Width：同一 UI 回合快速连续切选时布局可能尚未更新。
+        length = layoutWidth * _indicatorScale.ScaleX;
+        position = layoutWidth * 0.5d + _indicatorTransform.X - length * 0.5d;
+        return double.IsFinite(position) && double.IsFinite(length) && length > 0d;
+    }
+
+    /// <summary>停止所有动画并把滑块精确落到目标矩形（无过渡）。</summary>
+    private void Snap(SegmentedItem item, Rect bounds)
+    {
+        AnimationService.CancelAnimationByName(_indicatorKey);
+        _layoutWidth = bounds.Width;
+        _panSelect.Width = bounds.Width;
+        _indicatorTransform.X = bounds.X;
+        _indicatorTransform.Y = 0d;
+        _indicatorScale.ScaleX = 1d;
+        _indicatorScale.ScaleY = 1d;
+        _targetItem = item;
+        _targetBounds = bounds;
+    }
+
+    /// <summary>
+    ///     横向“前缘滑动 + 后缘拉伸回收”：前缘沿行程曲线精确滑向新项并停靠，
+    ///     多出的长度只向后缘展开并在到站后收回；滑块布局宽度直接改为目标项宽度，
+    ///     起始宽度与位姿由变换组表达。
+    /// </summary>
+    private void StartStretch(SegmentedItem item, Rect bounds, double fromPosition, double fromLength)
+    {
+        _layoutWidth = bounds.Width;
+        _panSelect.Width = bounds.Width;
+        _targetItem = item;
+        _targetBounds = bounds;
+
+        // 先把变换组写成与动画第 0 帧一致的起始位姿，避免布局宽度生效后、首个帧回调前闪现旧值。
+        var fromCenter = fromPosition + fromLength * 0.5d;
+        _indicatorTransform.X = fromCenter - bounds.Width * 0.5d;
+        _indicatorTransform.Y = 0d;
+        _indicatorScale.ScaleX = fromLength / bounds.Width;
+        _indicatorScale.ScaleY = 1d;
+
+        var animation = new LeadingEdgeStretchSpanAnimation(
+            IndicatorMotion,
+            _indicatorTransform,
+            _indicatorScale,
+            fromPosition,
+            fromLength,
+            0d,
+            bounds.X,
+            bounds.Width,
+            0d,
+            IndicatorDurationMilliseconds);
+        AnimationService.Run(animation, _indicatorKey);
     }
 
     private bool CanAnimate()

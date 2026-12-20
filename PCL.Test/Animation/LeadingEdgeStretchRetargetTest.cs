@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.UI.Animation.Motion;
+using PCL.Core.UI.Animation;
 using PCL.UI.Animation;
 
 namespace PCL.Test.Animation;
