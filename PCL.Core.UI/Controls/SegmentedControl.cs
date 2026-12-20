@@ -9,9 +9,12 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.VisualTree;
+using PCL.Core.App;
 using PCL.Core.UI.Animation;
 using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Animation.Motion;
+using PCL.Core.UI.Theme;
 
 namespace PCL.Core.UI.Controls;
 
@@ -37,6 +40,10 @@ public sealed class SegmentedControl : UserControl
     private const int IndicatorDurationMilliseconds = 720;
     /// <summary>轨道、滑块底色随主题切换的过渡时长（毫秒），与其他控件的主题色过渡一致。</summary>
     private const int ThemeTransitionMilliseconds = 300;
+    /// <summary>滑块外发光的模糊半径、扩散半径与不透明度（0-255）。</summary>
+    private const double GlowBlur = 4d;
+    private const double GlowSpread = 0d;
+    private const byte GlowAlpha = 0x77;
     private readonly string _indicatorKey;
     private readonly TranslateTransform _indicatorTransform;
     private readonly ScaleTransform _indicatorScale;
@@ -67,7 +74,6 @@ public sealed class SegmentedControl : UserControl
             Width = 0d,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Stretch,
-            BorderThickness = new Thickness(1d),
             CornerRadius = new CornerRadius(5d),
             IsHitTestVisible = false
         };
@@ -76,31 +82,30 @@ public sealed class SegmentedControl : UserControl
         _panSelect.Bind(
             Border.BackgroundProperty,
             new DynamicResourceExtension("ColorBrushWhite"));
-        _panSelect.Bind(
-            Border.BorderBrushProperty,
-            new DynamicResourceExtension("ColorBrushGray5"));
 
+        // 轨道与内部 Grid 都不裁剪，否则滑块的外发光会在轨道边缘被切掉。
         _panBack = new Border
         {
             Height = 28d,
             Padding = new Thickness(2d),
             CornerRadius = new CornerRadius(6d),
-            ClipToBounds = true
+            ClipToBounds = false
         };
         _panBack.Bind(
             Border.BackgroundProperty,
             new DynamicResourceExtension("ColorBrush8"));
-        // 两个 Border 在 C# 中构造，无法在 XAML 里写 Transitions；深浅色切换时底色与边框色平滑过渡。
+        // 两个 Border 在 C# 中构造，无法在 XAML 里写 Transitions；深浅色或主题色切换时底色与发光颜色平滑过渡。
         var themeTransition = TimeSpan.FromMilliseconds(ThemeTransitionMilliseconds);
         _panSelect.Transitions = new Transitions
         {
             new BrushTransition { Property = Border.BackgroundProperty, Duration = themeTransition },
-            new BrushTransition { Property = Border.BorderBrushProperty, Duration = themeTransition }
+            new BoxShadowsTransition { Property = Border.BoxShadowProperty, Duration = themeTransition }
         };
         _panBack.Transitions = new Transitions
         {
             new BrushTransition { Property = Border.BackgroundProperty, Duration = themeTransition }
         };
+        UpdateGlow();
 
         var grid = new Grid();
         grid.Children.Add(_panSelect);
@@ -110,6 +115,8 @@ public sealed class SegmentedControl : UserControl
 
         MinHeight = 28d;
         Focusable = true;
+        // UserControl 默认 ClipToBounds=true，会把滑块的向外发光裁掉；轨道与内部 Grid 均不裁剪，仅由本控件放开。
+        ClipToBounds = false;
 
         Items.CollectionChanged += OnItemsChanged;
         Loaded += (_, _) =>
@@ -135,6 +142,60 @@ public sealed class SegmentedControl : UserControl
     }
 
     public event SelectionChangedEventHandler? SelectionChanged;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ThemeService.ColorModeChanged += OnThemeModeChanged;
+        ThemeService.ColorThemeChanged += OnColorThemeChanged;
+        UpdateGlow();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ThemeService.ColorModeChanged -= OnThemeModeChanged;
+        ThemeService.ColorThemeChanged -= OnColorThemeChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnThemeModeChanged(bool isDarkMode, ColorTheme theme)
+    {
+        UpdateGlow();
+    }
+
+    private void OnColorThemeChanged(ColorTheme theme)
+    {
+        UpdateGlow();
+    }
+
+    /// <summary>
+    ///     滑块外发光跟随当前主题色（<c>ColorObject3</c>），颜色变化由原生
+    ///     <see cref="BoxShadowsTransition" /> 平滑过渡；资源缺失时退回默认强调色。
+    /// </summary>
+    private void UpdateGlow()
+    {
+        object? resource = null;
+        if (!this.TryFindResource("ColorObject3", out resource)
+            && Application.Current is { } application)
+            application.TryFindResource("ColorObject3", out resource);
+        var accent = resource switch
+        {
+            Color color => color,
+            ISolidColorBrush { Color: var brushColor } => brushColor,
+            _ => Colors.DodgerBlue
+        };
+
+        _panSelect.BoxShadow = new BoxShadows(
+            new BoxShadow
+            {
+                OffsetX = 0d,
+                OffsetY = 0d,
+                Blur = GlowBlur,
+                Spread = GlowSpread,
+                Color = Color.FromArgb(GlowAlpha, accent.R, accent.G, accent.B),
+                IsInset = false
+            });
+    }
 
     /// <summary>设置当前选项。由页面同步外部状态时使用，不触发 <see cref="SelectionChanged" />。</summary>
     public void Select(int index, bool animate)
