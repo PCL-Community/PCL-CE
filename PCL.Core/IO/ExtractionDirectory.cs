@@ -111,9 +111,11 @@ public sealed partial class ExtractionDirectory : IDisposable
 
     public void DeleteFile(string name)
     {
-        if (name != Path.GetFileName(name) || name.Contains('\\'))
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (name is null or "" or "." or ".."
+            || name.AsSpan().ContainsAny('/', '\\', '\0')
+            || (_Windows && (name.Contains(':') || name.EndsWith(' ') || name.EndsWith('.'))))
             throw new InvalidDataException($"无效的文件名：{name}");
-        GetPath(name);
         _Delete(name);
     }
 

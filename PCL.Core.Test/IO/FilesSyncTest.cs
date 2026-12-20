@@ -211,6 +211,32 @@ public sealed class FilesSyncTest
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void DeleteFileRemovesSymlinkWithoutTouchingTarget()
+    {
+        using var destination = new ExtractionDirectory(Path.Combine(_root, "dest"));
+        var target = Path.Combine(_root, "library.so");
+        File.WriteAllText(target, "keep");
+        File.CreateSymbolicLink(Path.Combine(destination.FullName, "stale.so"), target);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => destination.CreateFile("stale.so"));
+        destination.DeleteFile("stale.so");
+
+        Assert.IsEmpty(Directory.GetFileSystemEntries(destination.FullName));
+        Assert.AreEqual("keep", File.ReadAllText(target));
+    }
+
+    [TestMethod]
+    [DataRow("../library.so")]
+    [DataRow(@"..\library.so")]
+    [DataRow("library.so\0suffix")]
+    public void DeleteFileRejectsInvalidNames(string name)
+    {
+        using var destination = new ExtractionDirectory(_root);
+        Assert.ThrowsExactly<InvalidDataException>(() => destination.DeleteFile(name));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public void ReplacingRootCannotRedirectWritesOrDeletes()
     {
         var root = Path.Combine(_root, "dest");
