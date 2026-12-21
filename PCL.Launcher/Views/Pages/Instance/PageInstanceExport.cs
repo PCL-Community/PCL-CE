@@ -111,12 +111,18 @@ public partial class PageInstanceExport : MyPageRight, IRefreshable
 
     private async Task RefreshOptionsAsync(bool reset)
     {
-        await _refresh?.CancelAsync();
+        var previous = _refresh;
         using var refresh = new CancellationTokenSource();
         _refresh = refresh;
         BtnAdvancedExport.IsEnabled = BtnExport.IsEnabled = false;
         try
         {
+            if (previous is not null)
+            {
+                await previous.CancelAsync();
+                refresh.Token.ThrowIfCancellationRequested();
+            }
+
             var loading = ViewModel.RefreshOptionsAsync(reset, refresh.Token);
             ClearOptionTree();
             SyncUiFromViewModel();
