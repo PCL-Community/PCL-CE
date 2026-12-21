@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-11-26T06:27:55. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-21T09:27:56. -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -60,6 +60,8 @@
     <sys:String x:Key="Common.Validate.Blacklisted">La saisie ne peut pas contenir {0}!</sys:String>
     <sys:String x:Key="Common.Validate.Empty">La saisie ne peut pas être vide!</sys:String>
     <sys:String x:Key="Common.Validate.FolderName.Duplicate">Un dossier portant ce nom existe déjà!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.EndsWithDot">Le nom du dossier ne peut pas se terminer par un point !</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.EndsWithSpace">Le nom du dossier ne peut pas se terminer par un espace !</sys:String>
 
     <!-- Common.Action -->
 
