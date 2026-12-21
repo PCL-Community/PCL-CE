@@ -34,6 +34,7 @@ public partial class PageInstanceExport : MyPageRight, IRefreshable
                 Source = ViewModel
             });
 
+        BtnRetryOptions.Click += (_, _) => _ = RefreshOptionsAsync(false);
         BtnExport.Click += (_, _) => _ = StartExportAsync();
         BtnOverrideCancel.Click += (_, _) => ResetConfigOverrides();
         CardOptions.PointerPressed += (_, _) =>
@@ -114,6 +115,7 @@ public partial class PageInstanceExport : MyPageRight, IRefreshable
         var previous = _refresh;
         using var refresh = new CancellationTokenSource();
         _refresh = refresh;
+        PanOptionsError.IsVisible = false;
         BtnAdvancedExport.IsEnabled = BtnExport.IsEnabled = false;
         try
         {
@@ -138,6 +140,11 @@ public partial class PageInstanceExport : MyPageRight, IRefreshable
         }
         catch (Exception ex)
         {
+            if (_refresh == refresh && !refresh.IsCancellationRequested)
+            {
+                ClearOptionTree();
+                PanOptionsError.IsVisible = true;
+            }
             LauncherCommon.Log(ex, "加载实例导出选项失败");
         }
         finally
@@ -273,7 +280,7 @@ public partial class PageInstanceExport : MyPageRight, IRefreshable
         }
         finally
         {
-            BtnExport.IsEnabled = _refresh is null;
+            BtnExport.IsEnabled = BtnAdvancedExport.IsEnabled;
         }
     }
 
