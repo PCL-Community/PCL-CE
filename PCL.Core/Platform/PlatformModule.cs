@@ -19,7 +19,6 @@ public sealed class PlatformModule : IDisposable
     public ISystemFacts SystemFacts => _Get<ISystemFacts>();
     public IHardwareInfo Hardware => _Get<IHardwareInfo>();
     public IShellLauncher Shell => _Get<IShellLauncher>();
-    public IRegionSignalProvider Region => _Get<IRegionSignalProvider>();
     public IRecycleBinService RecycleBin => _Get<IRecycleBinService>();
     public IFatalDialogService FatalDialog => _Get<IFatalDialogService>();
 

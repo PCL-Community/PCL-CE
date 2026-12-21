@@ -105,12 +105,6 @@ public static class PlatformServiceRegistration
             PlatformKind.MacOs => new PosixShellLauncher("open"),
             _ => throw _Throw(kind)
         });
-        services.AddSingleton<IRegionSignalProvider>(_ => kind switch
-        {
-            PlatformKind.Windows => new WindowsRegionSignalProvider(),
-            PlatformKind.Linux or PlatformKind.MacOs => new PosixRegionSignalProvider(),
-            _ => throw _Throw(kind)
-        });
         services.AddSingleton<IRecycleBinService>(_ => kind switch
         {
             PlatformKind.Windows => new WindowsRecycleBinService(),
