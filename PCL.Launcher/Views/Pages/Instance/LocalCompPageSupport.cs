@@ -33,12 +33,29 @@ internal static class LocalCompPageSupport
             item.SetChecked(isSelected(item.Entry), true);
     }
 
+    public static void SyncFilter(Panel panel, int index)
+    {
+        foreach (var button in panel.Children.OfType<MyRadioButton>())
+            if (button.Tag is string tag
+                && int.TryParse(tag, out var value)
+                && value == index)
+            {
+                if (!button.Checked)
+                    button.SetChecked(true, false, false);
+                return;
+            }
+    }
+
     public static void ShowSortMenu(
         Control anchor,
         IReadOnlyList<string> names,
         Action<int> applySort)
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu
+        {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            PlacementTarget = anchor
+        };
         for (var i = 0; i < names.Count; i++)
         {
             var index = i;

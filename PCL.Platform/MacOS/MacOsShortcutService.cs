@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Text;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
 using PlainToolkit.ObjectiveC.Runtime;
@@ -10,34 +9,26 @@ namespace PCL.Platform;
 [SupportedOSPlatform("macos")]
 public sealed class MacOsShortcutService : IShortcutService
 {
-    private static readonly ObjCSel DefaultManager =
-        ObjCSel.FromString("defaultManager");
+    private const nuint BookmarkCreationSuitableForBookmarkFile = 1u << 10;
 
-    private static readonly ObjCSel CreateSymbolicLink =
-        ObjCSel.FromString("createSymbolicLinkAtPath:withDestinationPath:error:");
-
+    private static readonly ObjCSel Alloc = ObjCSel.FromString("alloc");
+    private static readonly ObjCSel Init = ObjCSel.FromString("init");
+    private static readonly ObjCSel Drain = ObjCSel.FromString("drain");
     private static readonly ObjCSel Release = ObjCSel.FromString("release");
+    private static readonly ObjCSel FileUrlWithPathIsDirectory = ObjCSel.FromString("fileURLWithPath:isDirectory:");
+    private static readonly ObjCSel BookmarkDataWithOptions =
+        ObjCSel.FromString("bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:");
+    private static readonly ObjCSel WriteBookmarkData = ObjCSel.FromString("writeBookmarkData:toURL:options:error:");
+    private static readonly ObjCSel LocalizedDescription = ObjCSel.FromString("localizedDescription");
+    private static readonly ObjCSel Utf8String = ObjCSel.FromString("UTF8String");
     private static bool _frameworksLoaded;
 
-    public string GetPreferredExtension(string target)
-    {
-        return FindAppBundle(target) is not null ? ".app" : ".command";
-    }
+    public string GetPreferredExtension(string target) => string.Empty;
 
-    public string GetDesktopPath(string fileName)
-    {
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-            fileName);
-    }
+    public string GetDesktopPath(string fileName) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
 
-    public string GetStartMenuPath(string fileName)
-    {
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Applications",
-            fileName);
-    }
+    public string? GetStartMenuPath(string fileName) => null;
 
     public void Create(
         string shortcutPath,
@@ -52,59 +43,42 @@ public sealed class MacOsShortcutService : IShortcutService
         if (string.IsNullOrWhiteSpace(target))
             throw new ArgumentException("targetFilePath 不能为空", nameof(target));
 
-        var appBundle = FindAppBundle(target);
-        if (appBundle is not null)
+        var appBundle = FindAppBundle(target)
+            ?? throw new PlatformNotSupportedException("仅支持为 macOS .app 应用包创建快捷方式。");
+        if (!Directory.Exists(appBundle))
+            throw new DirectoryNotFoundException($"找不到 macOS 应用包：{appBundle}");
+
+        var fullShortcutPath = Path.GetFullPath(shortcutPath);
+        var destinationDirectory = Path.GetDirectoryName(fullShortcutPath)
+            ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (string.IsNullOrWhiteSpace(Path.GetFileName(fullShortcutPath)))
+            fullShortcutPath = Path.Combine(destinationDirectory, "PCL CE");
+
+        Directory.CreateDirectory(destinationDirectory);
+        if (new FileInfo(fullShortcutPath).LinkTarget is not null || File.Exists(fullShortcutPath))
+            File.Delete(fullShortcutPath);
+        else if (Directory.Exists(fullShortcutPath))
+            throw new IOException($"目标路径已存在同名目录：{fullShortcutPath}");
+
+        if (!TryCreateFinderAlias(fullShortcutPath, appBundle, out var error))
         {
-            var destinationDirectory = Path.GetDirectoryName(shortcutPath)
-                ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            Directory.CreateDirectory(destinationDirectory);
-
-            if (!TryCreateSymbolicLink(shortcutPath, appBundle))
-                throw new IOException($"创建 macOS 快捷方式失败：{shortcutPath}");
-
-            LogWrapper.Info("Files", $"已创建 macOS 应用快捷方式：{shortcutPath}");
-            return;
+            throw new IOException(string.IsNullOrWhiteSpace(error)
+                ? $"创建 macOS 快捷方式失败：{fullShortcutPath}"
+                : $"创建 macOS 快捷方式失败：{error}");
         }
 
-        var commandFile = shortcutPath.EndsWith(".command", StringComparison.OrdinalIgnoreCase)
-            ? shortcutPath
-            : Path.ChangeExtension(shortcutPath, ".command");
-        var commandDirectory = Path.GetDirectoryName(commandFile);
-
-        if (!string.IsNullOrEmpty(commandDirectory))
-            Directory.CreateDirectory(commandDirectory);
-
-        var builder = new StringBuilder();
-
-        builder.AppendLine("#!/bin/sh");
-
-        if (!string.IsNullOrWhiteSpace(workingDirectory))
-            builder.Append("cd ").AppendLine(_QuoteShell(workingDirectory));
-
-        builder.Append("exec ").Append(_QuoteShell(target));
-        if (!string.IsNullOrWhiteSpace(arguments))
-            builder.Append(' ').Append(arguments);
-
-        builder.AppendLine(" \"$@\"");
-
-        File.WriteAllText(commandFile, builder.ToString());
-        File.SetUnixFileMode(
-            commandFile,
-            UnixFileMode.UserRead
-            | UnixFileMode.UserWrite
-            | UnixFileMode.UserExecute
-            | UnixFileMode.GroupRead
-            | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead
-            | UnixFileMode.OtherExecute);
-        LogWrapper.Info("Files", $"已创建 macOS .command 快捷方式：{commandFile}");
+        LogWrapper.Info("Files", $"已创建 macOS 应用快捷方式：{fullShortcutPath}");
     }
 
     public static string? FindAppBundle(string target)
     {
         try
         {
-            var directory = new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(target))!);
+            var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
+            if (fullPath.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
+                return fullPath;
+
+            var directory = new DirectoryInfo(Path.GetDirectoryName(fullPath)!);
             while (directory is not null)
             {
                 if (directory.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
@@ -114,67 +88,68 @@ public sealed class MacOsShortcutService : IShortcutService
         }
         catch
         {
-            // 路径异常时按裸可执行文件处理
+            // 路径异常时按非 .app 包处理
         }
 
         return null;
     }
 
-
-    private static bool TryCreateSymbolicLink(string linkPath, string destinationPath)
+    private static unsafe bool TryCreateFinderAlias(string aliasPath, string appBundlePath, out string? error)
     {
-        EnsureFrameworks();
+        if (!_frameworksLoaded)
+        {
+            NativeLibrary.Load("/System/Library/Frameworks/Foundation.framework/Foundation");
+            _frameworksLoaded = true;
+        }
 
-        ObjCString? linkString = null;
-        ObjCString? destinationString = null;
+        error = null;
+        var pool = ObjCObject.GetClass("NSAutoreleasePool").SendMessage<ObjCObject>(Alloc).SendMessage<ObjCObject>(Init);
+        ObjCString? bundleStr = null;
+        ObjCString? aliasStr = null;
         try
         {
-            linkString = ObjCString.FromString(linkPath);
-            destinationString = ObjCString.FromString(destinationPath);
+            var nsUrl = ObjCObject.GetClass("NSURL");
+            bundleStr = ObjCString.FromString(appBundlePath);
+            aliasStr = ObjCString.FromString(aliasPath);
 
-            var fileManager = ObjCObject
-                .GetClass("NSFileManager")
-                .SendMessage<ObjCObject>(DefaultManager);
-            if (fileManager.IsNull) return false;
+            var bundleUrl = nsUrl.SendMessage<ObjCString, byte, ObjCObject>(FileUrlWithPathIsDirectory, bundleStr.Value, 1);
+            var aliasUrl = nsUrl.SendMessage<ObjCString, byte, ObjCObject>(FileUrlWithPathIsDirectory, aliasStr.Value, 0);
+            if (bundleUrl.IsNull || aliasUrl.IsNull)
+                return false;
 
-            return fileManager.SendMessage<ObjCString, ObjCString, nint, bool>(
-                CreateSymbolicLink,
-                linkString.Value,
-                destinationString.Value,
-                0);
+            nint errorPtr = 0;
+            var data = bundleUrl.SendMessage<nuint, nint, nint, nint, ObjCObject>(
+                BookmarkDataWithOptions, BookmarkCreationSuitableForBookmarkFile, 0, 0, (nint)(&errorPtr));
+            if (data.IsNull)
+            {
+                error = ReadError(errorPtr);
+                return false;
+            }
+
+            errorPtr = 0;
+            if (nsUrl.SendMessage<ObjCObject, ObjCObject, nuint, nint, byte>(
+                    WriteBookmarkData, data, aliasUrl, 0, (nint)(&errorPtr)) == 0)
+            {
+                error = ReadError(errorPtr);
+                return false;
+            }
+
+            return true;
         }
         finally
         {
-            if (linkString is { } linkValue) ReleaseString(linkValue);
-            if (destinationString is { } destinationValue) ReleaseString(destinationValue);
+            if (bundleStr is { } b && !b.IsNull) new ObjCObject(b.Value).SendMessage(Release);
+            if (aliasStr is { } a && !a.IsNull) new ObjCObject(a.Value).SendMessage(Release);
+            if (!pool.IsNull) pool.SendMessage(Drain);
         }
     }
 
-    private static void EnsureFrameworks()
+    private static string? ReadError(nint errorPtr)
     {
-        if (_frameworksLoaded) return;
-
-        NativeLibrary.Load(
-            "/System/Library/Frameworks/Foundation.framework/Foundation");
-        NativeLibrary.Load(
-            "/System/Library/Frameworks/AppKit.framework/AppKit");
-        _frameworksLoaded = true;
-    }
-
-    private static void ReleaseString(ObjCString value)
-    {
-        if (!value.IsNull)
-            new ObjCObject(value.Value).SendMessage(Release);
-    }
-
-    private static string _QuoteShell(string value)
-    {
-        return "\""
-            + value
-                .Replace("\\", "\\\\", StringComparison.Ordinal)
-                .Replace("\"", "\\\"", StringComparison.Ordinal)
-                .Replace("$", "\\$", StringComparison.Ordinal)
-                .Replace("`", "\\`", StringComparison.Ordinal)
-            + "\"";
+        if (errorPtr == 0) return null;
+        var desc = new ObjCObject(errorPtr).SendMessage<ObjCObject>(LocalizedDescription);
+        if (desc.IsNull) return null;
+        var utf8 = desc.SendMessage<nint>(Utf8String);
+        return utf8 == 0 ? null : Marshal.PtrToStringUTF8(utf8);
     }
 }

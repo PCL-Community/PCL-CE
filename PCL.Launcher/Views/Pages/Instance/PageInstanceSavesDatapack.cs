@@ -16,7 +16,7 @@ using Path = System.IO.Path;
 namespace PCL.Views.Pages.Instance;
 
 /// <summary>
-/// 存档数据包页：列出存档 <c>datapacks</c> 目录下的数据包文件与目录。
+/// 存档数据包页：列出存档 <c>datapacks</c> 目录下的顶层数据包压缩文件。
 /// 支持搜索、按启用状态/可读性筛选、排序、全选与批量启用/禁用/删除、从文件安装与下载新数据包； 删除优先移入系统回收站，回收站不可用时明确提示永久删除。
 /// </summary>
 public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICompLocalPage
@@ -87,14 +87,11 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             ViewModel.SetSearch(SearchBox.Text ?? string.Empty);
             BuildList();
         };
-        BtnManageRefresh.Click += (_, _) => Reload();
         BtnManageOpen.Click += (_, _) => ViewModel.OpenFolderCommand.Execute(null);
         BtnManageInstall.Click += (_, _) => _ = InstallFromFilesAsync();
         BtnManageDownload.Click += (_, _) => ViewModel.DownloadNewCommand.Execute(null);
-        BtnManageDownload.IsVisible =
-            HiddenFeatureState.ForceShow || !Config.Preference.Hide.PageDownload;
         BtnManageSelectAll.Click += (_, _) => UpdateSelection(ViewModel.ToggleSelectAll);
-        BtnManageInfoExport.Click += (_, _) => _ = ViewModel.ExportInfoAsync();
+        BtnManageInfoExport.Click += (_, _) => _ = ExportInfoAsync();
 
         foreach (var button in new[]
                  {
@@ -106,6 +103,8 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
                  })
             button.Check += (sender, _) =>
             {
+                if (_building)
+                    return;
                 if (sender.Tag is string tag && int.TryParse(tag, out var index))
                     ViewModel.SetFilter(index);
                 BuildList();
@@ -134,7 +133,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         BtnHintDownload.Click += (_, _) => ViewModel.DownloadNewCommand.Execute(null);
         BtnHintOpen.Click += (_, _) => ViewModel.OpenFolderCommand.Execute(null);
 
-        ViewModel.ReloadRequested += Reload;
+        ViewModel.ReloadRequested += () => _ = LoadAsync();
         BtnErrorRetry.Click += (_, _) => Reload();
         AttachedToVisualTree += (_, _) => FileDragHandler.FileDropped += OnFileDropped;
         DetachedFromVisualTree += (_, _) => FileDragHandler.FileDropped -= OnFileDropped;
@@ -147,7 +146,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
                     return;
                 if (SearchBox.IsKeyboardFocusWithin && !string.IsNullOrEmpty(SearchBox.Text))
                     return;
-                UpdateSelection(ViewModel.ToggleSelectAll);
+                UpdateSelection(() => ViewModel.SetAllSelected(true));
                 e.Handled = true;
             },
             RoutingStrategies.Tunnel);
@@ -159,21 +158,31 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
 
     private string? DatapacksPath => ViewModel.DatapacksPath;
 
-    public bool LoadProgressVisible { get; set; }
+    public bool LoadProgressVisible
+    {
+        get => Load.ShowProgress;
+        set
+        {
+            if (value) Load.State = LocalComp.CompResourceListLoader;
+            Load.ShowProgress = value;
+        }
+    }
 
     public string? CurrentFolderPath => DatapacksPath;
 
     public void SetLoadText(string key)
     {
+        Load.SetLocalizedValue(MyLoading.TextProperty, key);
     }
 
-    public void UpdateOnly()
+    public void RefreshUpdateInfo()
     {
+        BuildList(true);
     }
 
     public void RefreshModList()
     {
-        BuildList();
+        Reload();
     }
 
     public void Refresh()
@@ -188,9 +197,9 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             saveFolder = PageInstanceSavesLeft.CurrentSave;
         ViewModel.SetInstance(PageInstanceLeft.ResolveInstance());
         ViewModel.SetSaveFolder(saveFolder ?? string.Empty);
-        ViewModel.ResetListViewState();
-        SearchBox.Text = string.Empty;
-        PanBack.ScrollToHome();
+        BtnManageDownload.IsVisible = BtnHintDownload.IsVisible =
+            HiddenFeatureState.ForceShow
+            || !Config.Preference.Hide.PageDownload;
         PanLoad.Opacity = 1d;
         PanLoad.RenderTransform = null;
         PanLoad.IsHitTestVisible = true;
@@ -199,7 +208,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
 
     public override void OnNavigatedFrom()
     {
-        _swipeSelector.Cancel();
+        UpdateSelection(ViewModel.ClearSelection);
     }
 
     public void Reload() => _ = ReloadAsync();
@@ -220,6 +229,8 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         PanEmpty.IsVisible = false;
         PanMain.IsVisible = false;
         PanSelect.UpdateSelection(false, 0, ViewModel.SelectedText);
+        Load.ShowProgress = false;
+        SetLoadText("Instance.Resource.Datapack.Loading");
         Load.State = new MyLoadingStateSimulator
         {
             LoadingState = LoadingState.Run
@@ -236,8 +247,10 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         finally
         {
             PanLoad.IsVisible = false;
-            if (Load.State is MyLoadingStateSimulator simulator)
-                simulator.LoadingState = LoadingState.Stop;
+            Load.State = new MyLoadingStateSimulator
+            {
+                LoadingState = LoadingState.Stop
+            };
         }
 
         BuildList();
@@ -246,21 +259,33 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
 
     private void BuildList()
     {
+        BuildList(false);
+    }
+
+    private void BuildList(bool reuseUnchangedRows)
+    {
         if (_building)
             return;
         _building = true;
         try
         {
-            _swipeSelector.Cancel();
+            var previous = reuseUnchangedRows
+                ? ViewModel.VisibleEntries.ToArray()
+                : null;
             ViewModel.Rebuild();
-            PanList.Children.Clear();
-            foreach (var placeholder in ViewModel.VisibleEntries.Select(entry =>
-                         new MyVirtualizingElement<MyLocalModItem>(() => CreateItem(entry))
-                         {
-                             Height = 44d,
-                             RecycleOffscreen = true
-                         }))
-                PanList.Children.Add(placeholder);
+            PanList.IsVisible = ViewModel.VisibleEntries.Count > 0;
+            if (previous is null || !previous.SequenceEqual(ViewModel.VisibleEntries))
+            {
+                _swipeSelector.Cancel();
+                PanList.Children.Clear();
+                foreach (var entry in ViewModel.VisibleEntries)
+                    PanList.Children.Add(
+                        new MyVirtualizingElement<MyLocalModItem>(() => CreateItem(entry))
+                        {
+                            Height = 44d,
+                            RecycleOffscreen = true
+                        });
+            }
 
             RefreshFilterTexts();
             RefreshSelectBar();
@@ -277,6 +302,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         BtnFilterError.IsVisible = ViewModel.ShowFilterError;
         BtnFilterEnabled.IsVisible = ViewModel.ShowFilterEnabled;
         BtnFilterDisabled.IsVisible = ViewModel.ShowFilterDisabled;
+        LocalCompPageSupport.SyncFilter(PanFilter, (int)ViewModel.Filter);
     }
 
     private void SetSwipeSelected(int index, bool selected, bool animate)
@@ -377,14 +403,16 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             ViewModel.SetSelected(entry, value);
             RefreshSelectBar();
         };
-        item.InfoRequested += i => _ = ShowInfoAsync(entry);
+        item.InfoRequested += sender => _ = ShowInfoAsync(entry);
+        item.UpdateRequested += sender => _ = ShowUpdateConfirmAsync(entry);
+        item.ChangelogRequested += _ => PageInstanceCompResourceViewModel.ShowUpdateLog(entry);
 
         var toggle = new MyIconButton
         {
             SvgIcon = entry.State == LocalComp.LocalCompFile.LocalFileStatus.Disabled
-                ? "lucide/check"
-                : "lucide/x",
-            LogoScale = 0.9d
+                ? "lucide/circle-check"
+                : "lucide/circle-minus",
+            LogoScale = 1d
         };
         toggle.SetLocalizedValue(
             ToolTip.TipProperty,
@@ -392,34 +420,28 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
                 ? "Instance.Resource.Enable"
                 : "Instance.Resource.Disable");
         toggle.Click += (_, _) => ViewModel.Toggle(entry);
-        toggle.IsVisible = !entry.IsFolder
-            && entry.State != LocalComp.LocalCompFile.LocalFileStatus.Unavailable;
+        toggle.IsVisible = entry.State != LocalComp.LocalCompFile.LocalFileStatus.Unavailable;
 
         var info = new MyIconButton
         {
             SvgIcon = "lucide/info",
             LogoScale = 1d
         };
-        info.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.Details");
+        info.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.Detail");
         info.Click += (_, _) => _ = ShowInfoAsync(entry);
 
         var open = new MyIconButton
         {
             SvgIcon = "lucide/folder-open",
-            LogoScale = 0.9d
+            LogoScale = 1.05d
         };
-        open.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.OpenFolder");
-        open.Click += (_, _) =>
-        {
-            var path = LocalCompFileOperations.GetEntryPath(entry);
-            InstancePageHelper.OpenFolder(
-                entry.IsFolder ? path : Path.GetDirectoryName(path) ?? path);
-        };
+        open.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.OpenFileLocation");
+        open.Click += (_, _) => InstancePageHelper.OpenFolder(Path.GetDirectoryName(entry.path)!);
 
         var delete = new MyIconButton
         {
             SvgIcon = "lucide/trash-2",
-            LogoScale = 0.9d
+            LogoScale = 1d
         };
         delete.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Delete");
         delete.Click += (_, _) => _ = ViewModel.DeleteAsync(
@@ -560,28 +582,31 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         if (!ReferenceEquals(PageRouter.CurrentPage, this))
             return false;
         var accepted = paths
-            .Where(path => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith(".zip.disabled", StringComparison.OrdinalIgnoreCase))
+            .Where(path => File.Exists(path)
+                && LocalComp.LocalCompFile.IsCompFile(path, Comp.CompType.DataPack))
             .ToList();
         if (accepted.Count == 0)
             return false;
-        _ = ViewModel.InstallFilesAsync(accepted);
+        _ = InstallFromFilesAsync(accepted);
         return true;
     }
 
     #region 安装与导出
 
-    private async Task InstallFromFilesAsync()
+    private async Task InstallFromFilesAsync(IReadOnlyList<string>? files = null)
     {
+        if (!BtnManageInstall.IsEnabled)
+            return;
+        BtnManageInstall.IsEnabled = BtnHintInstall.IsEnabled = false;
         try
         {
             var path = DatapacksPath;
             if (path is null)
                 return;
-            var files = await SystemDialogs.SelectFilesAsync(
+            files ??= await SystemDialogs.SelectFilesAsync(
                 Lang.Text("Instance.Saves.Datapack.Install.FileDialog.Filter"),
                 Lang.Text("Instance.Saves.Datapack.Install.FileDialog.Title"));
-            if (files.Length != 0)
+            if (files.Count != 0)
             {
                 await ViewModel.InstallFilesAsync(files);
                 BuildList();
@@ -592,11 +617,23 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         {
             InstancePageHelper.ReportError("Instance.Resource.Error.OperationFailed", ex);
         }
+        finally
+        {
+            BtnManageInstall.IsEnabled = BtnHintInstall.IsEnabled = true;
+        }
     }
 
-    private Task ExportInfoAsync()
+    private async Task ExportInfoAsync()
     {
-        return ViewModel.ExportInfoAsync();
+        BtnManageInfoExport.IsEnabled = false;
+        try
+        {
+            await ViewModel.ExportInfoAsync();
+        }
+        finally
+        {
+            BtnManageInfoExport.IsEnabled = true;
+        }
     }
 
     #endregion

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -78,6 +79,8 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
         FileDragHandler.CustomHomepageDropped += _ => ForceRefresh();
 
         _panHint.IsVisible = States.Hint.CEMessage;
+        _panCustom.SizeChanged += (_, e) =>
+            _panHint.Margin = new Thickness(0d, e.NewSize.Height > 0d ? 15d : 0d, 0d, 15d);
         _labHint1.SetLocalizedValue(TextBlock.TextProperty, "Launch.Right.CommunityHint.Message");
         _labHint2.SetLocalizedValue(
             TextBlock.TextProperty,
@@ -199,7 +202,6 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
                     {
                         // 新下载没有可复用的缓存：按 WPF 行为先清空旧页。
                         _panCustom.Children.Clear();
-                        _panHint.Margin = new Thickness(0d, 0d, 0d, 15d);
                         return;
                     }
 
@@ -304,17 +306,28 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
             case HomepageSourceKind.Blank:
                 LogWrapper.Info("Launch", "[Page] 实例化：清空主页 UI，来源为空");
                 _panCustom.Children.Clear();
-                _panHint.Margin = new Thickness(0d, 0d, 0d, 15d);
                 break;
 
-            case HomepageSourceKind.Removed:
-                DialogService.Instance.ShowNotification(
-                    new TextDialogRequest
-                    {
-                        Title = Lang.Text("Common.Dialog.Title"),
-                        Content = Lang.Text("Launch.Homepage.Preset.EchoCave.Removed"),
-                        Buttons = DialogButtons.Ok
-                    });
+            case HomepageSourceKind.Unavailable:
+                _panCustom.Children.Clear();
+                var hint = new MyHint
+                {
+                    Theme = MyHint.Themes.Yellow
+                };
+                hint.SetLocalizedValue(MyHint.TextProperty, "Launch.Homepage.Preset.Unavailable");
+                var settings = new MyButton
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 10, 0, 15),
+                    Height = 35,
+                    Padding = new Thickness(13, 0)
+                };
+                settings.SetLocalizedValue(
+                    MyButton.TextProperty,
+                    "Launch.Homepage.Preset.OpenSettings");
+                settings.Click += (_, _) => PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUi);
+                _panCustom.Children.Add(hint);
+                _panCustom.Children.Add(settings);
                 break;
 
             case HomepageSourceKind.Trivia:

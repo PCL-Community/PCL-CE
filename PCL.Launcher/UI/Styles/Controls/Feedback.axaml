@@ -9,14 +9,10 @@
     <Style Selector="ui|MyHint">
         <Setter Property="ClipToBounds"
                 Value="False" />
-        <Setter Property="MinHeight"
-                Value="32" />
     </Style>
     <Style Selector="ui|MyToast">
         <Setter Property="ClipToBounds"
                 Value="False" />
-        <Setter Property="MinHeight"
-                Value="45" />
     </Style>
     <Style Selector="ui|MyLoading">
         <Setter Property="ClipToBounds"

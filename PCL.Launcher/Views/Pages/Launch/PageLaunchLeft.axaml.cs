@@ -271,19 +271,35 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
         _loadLaunching.State.LoadingState = LoadingState.Run;
         _panLaunching.IsVisible = true;
 
+        const int preflightDelay = 50;
         AnimationService.Run(
             new List<IAnimation>
             {
-                new OpacityAnimation(_panInput, -_panInput.Opacity, 110, ease: new FluentEaseIn()),
-                new ScaleTransformAnimation(_panInput, 1.2d - GetScale(_panInput).ScaleX, 160),
-                new OpacityAnimation(_panLaunching, 1d - _panLaunching.Opacity, 150, 100),
+                new OpacityAnimation(
+                    _panInput,
+                    -_panInput.Opacity,
+                    110,
+                    preflightDelay,
+                    new FluentEaseIn()),
+                new ScaleTransformAnimation(
+                    _panInput,
+                    1.2d - GetScale(_panInput).ScaleX,
+                    160,
+                    preflightDelay),
+                new OpacityAnimation(
+                    _panLaunching,
+                    1d - _panLaunching.Opacity,
+                    150,
+                    preflightDelay + 100),
                 new ScaleTransformAnimation(
                     _panLaunching,
                     1d - GetScale(_panLaunching).ScaleX,
                     500,
-                    100,
+                    preflightDelay + 100,
                     new BackEaseWithPowerOut(EasePower.Weak)),
-                new ActionAnimation(() => _panLaunching.IsHitTestVisible = true, 150)
+                new ActionAnimation(
+                    () => _panLaunching.IsHitTestVisible = true,
+                    preflightDelay + 150)
             },
             "Launch State Page");
     }

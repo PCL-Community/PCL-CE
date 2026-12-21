@@ -1,0 +1,93 @@
+{
+  "defaultId": "trivia",
+  "presets": [
+    {
+      "id": "trivia",
+      "nameKey": "Setup.Ui.Homepage.Preset.Trivia",
+      "kind": "trivia"
+    },
+    {
+      "id": "minecraft-news",
+      "nameKey": "Setup.Ui.Homepage.Preset.McNews",
+      "kind": "remote",
+      "url": "https://news.bugjump.net"
+    },
+    {
+      "id": "daily-modpack",
+      "nameKey": "Setup.Ui.Homepage.Preset.DailyModpack",
+      "kind": "remote",
+      "url": "https://pclsub.sodamc.com/"
+    },
+    {
+      "id": "minecraft-skin",
+      "nameKey": "Setup.Ui.Homepage.Preset.McSkin",
+      "kind": "remote",
+      "url": "https://forgepixel.com/pcl_sub_file"
+    },
+    {
+      "id": "open-bmclapi",
+      "nameKey": "Setup.Ui.Homepage.Preset.OpenBmclapi",
+      "kind": "remote",
+      "url": "https://pcl-bmcl.milu.ink/"
+    },
+    {
+      "id": "pcl-manual",
+      "nameKey": "Setup.Ui.Homepage.Preset.PclManual",
+      "kind": "remote",
+      "url": "https://raw.gitcode.com/WForst-Breeze/WhatsNewPCL/raw/main/Custom.xaml"
+    },
+    {
+      "id": "magazine",
+      "nameKey": "Setup.Ui.Homepage.Preset.Magazine",
+      "kind": "remote",
+      "url": "https://magazine.neclyon.dev"
+    },
+    {
+      "id": "github-dashboard",
+      "nameKey": "Setup.Ui.Homepage.Preset.GitHub",
+      "kind": "remote",
+      "url": "https://ddf.pcl-community.org/Custom.xaml"
+    },
+    {
+      "id": "minecraft-update-summary",
+      "nameKey": "Setup.Ui.Homepage.Preset.McUpdateSummary",
+      "kind": "remote",
+      "url": "https://raw.gitcode.com/ENC_Euphony/PCL-AI-Summary-HomePage/raw/master/Custom.xaml"
+    },
+    {
+      "id": "news-today",
+      "nameKey": "Setup.Ui.Homepage.Preset.NewsToday",
+      "kind": "remote",
+      "url": "https://pcl.wyc-w.top/index.xaml"
+    },
+    {
+      "id": "minecraft-knowledge",
+      "nameKey": "Setup.Ui.Homepage.Preset.MinecraftKnowledge",
+      "kind": "remote",
+      "url": "https://www.xxag.top/mkss"
+    },
+    {
+      "id": "modpack-recommendation",
+      "nameKey": "Setup.Ui.Homepage.Preset.ModpackRecommendation",
+      "kind": "remote",
+      "url": "https://qawsedrftgyhujiko.fun/pcl2/Custom.xaml"
+    },
+    {
+      "id": "bangumi",
+      "nameKey": "Setup.Ui.Homepage.Preset.Bangumi",
+      "kind": "remote",
+      "url": "https://bangumi.p.kaphia.qzz.io"
+    },
+    {
+      "id": "pcl-announcement",
+      "nameKey": "Setup.Ui.Homepage.Preset.PclAnnouncement",
+      "kind": "remote",
+      "url": "https://s3.pysio.online/pcl2-ce/apiv2/pages/announce.xaml"
+    },
+    {
+      "id": "minecraft-official-feed",
+      "nameKey": "Setup.Ui.Homepage.Preset.McOfficialFeed",
+      "kind": "newsFeed"
+    }
+  ]
+}

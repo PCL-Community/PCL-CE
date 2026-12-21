@@ -12,7 +12,7 @@ namespace PCL.Views.Pages.Instance;
 
 /// <summary>
 ///     服务器列表行：与资源页保持一致的 44px 紧凑布局。
-///     左侧 34px 图标，中间名称/地址/MotD，右侧固定操作按钮。
+///     左侧 34px 图标，中间显示名称、人数与服务器简介，右侧固定操作按钮。
 /// </summary>
 public partial class ServerCard : Grid
 {
@@ -47,7 +47,6 @@ public partial class ServerCard : Grid
         BtnConnect.Click += (_, _) => ConnectRequested?.Invoke(this);
         BtnSetting.Click += (_, _) => BtnSetting.ContextMenu?.Open(BtnSetting);
         ContextMenuHelper.Attach(BtnSetting, () => BtnSetting.ContextMenu);
-        ToolTip.SetPlacement(ServerName, PlacementMode.Top);
 
         PointerEntered += (_, _) => RefreshColor();
         PointerExited += (_, _) =>
@@ -150,20 +149,17 @@ public partial class ServerCard : Grid
     private void ApplyState()
     {
         ServerName.Text = ViewModel.NameText;
-        ToolTip.SetTip(ServerName, ViewModel.NameText);
-        ServerAddress.Text = ViewModel.Address;
+        var tip = string.IsNullOrWhiteSpace(Address) || Address == ViewModel.NameText
+            ? ViewModel.NameText
+            : $"{ViewModel.NameText}\n{Address}";
+        ToolTip.SetTip(ServerName, tip);
+        ToolTip.SetTip(ServerPlayer, tip);
         ServerPlayer.Text = ViewModel.PlayerText;
         ServerPlayer.IsVisible = !string.IsNullOrWhiteSpace(ViewModel.PlayerText);
         Signal.Icon = ViewModel.SignalIcon;
-        if (string.IsNullOrEmpty(ViewModel.SignalTooltip))
-        {
-            ToolTip.SetTip(Signal, null);
-        }
-        else
-        {
-            ToolTip.SetTip(Signal, ViewModel.SignalTooltip);
-            ToolTip.SetPlacement(Signal, PlacementMode.Top);
-        }
+        ToolTip.SetTip(
+            SignalArea,
+            string.IsNullOrEmpty(ViewModel.SignalTooltip) ? null : ViewModel.SignalTooltip);
 
         if (ViewModel is { IsOnline: true, LastPingResult: { } result })
             MotdTextRenderer.Render(
