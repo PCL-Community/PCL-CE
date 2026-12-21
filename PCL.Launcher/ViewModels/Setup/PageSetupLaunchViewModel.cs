@@ -225,14 +225,44 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
         }
     }
 
-    /// <summary>计算内存显示文本与 32 位 Java / 内存过高警告；返回供视图绘制宽度条的数据。</summary>
-    public RamVisualState? BuildRamVisual()
+    private int _ramRequest;
+    private readonly SemaphoreSlim _ramPreviewLock = new(1, 1);
+
+    internal void CancelRamPreview()
+    {
+        _ramRequest++;
+    }
+
+    public async Task<RamVisualState?> BuildRamVisualAsync()
     {
         try
         {
             var instance = InstanceList.McMcInstanceSelected;
             var is32BitJava = !JavaRuntime.IsGameSet64BitJava();
-            var preview = MemorySettings.Current?.GetGlobalPreview(instance, is32BitJava);
+            var request = ++_ramRequest;
+            var settings = MemorySettings.Current;
+            (double Maximum, double? Initial)? preview;
+            if (instance is not null && Config.Launch.MemoryAllocationMode == 0)
+            {
+                await _ramPreviewLock.WaitAsync();
+                try
+                {
+                    if (request != _ramRequest) return null;
+                    preview =
+                        await Task.Run(() => settings?.GetGlobalPreview(instance, is32BitJava));
+                    if (request != _ramRequest || instance != InstanceList.McMcInstanceSelected)
+                        return null;
+                }
+                finally
+                {
+                    _ramPreviewLock.Release();
+                }
+            }
+            else
+            {
+                preview = settings?.GetGlobalPreview(instance, is32BitJava);
+            }
+
             var ramGame = Math.Round(preview?.Maximum ?? 0d, 5);
             var phyRam = LauncherCommon.GetMemoryInfo();
             var ramTotal = Math.Round(phyRam.TotalBytes / 1024d / 1024d / 1024d, 1);

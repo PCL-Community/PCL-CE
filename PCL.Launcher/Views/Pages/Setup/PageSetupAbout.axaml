@@ -134,6 +134,7 @@
                                 Margin="3"
                                 CornerRadius="17"
                                 VerticalAlignment="Center"
+                                DecodeWidth="160"
                                 Source="avares://PCL.Launcher/Assets/Images/Heads/Pysio.jpg" />
                     <ui:MyListItem Grid.Row="2"
                                    Grid.Column="1"
@@ -154,6 +155,7 @@
                                 Margin="3"
                                 CornerRadius="17"
                                 VerticalAlignment="Center"
+                                DecodeWidth="160"
                                 Source="avares://PCL.Launcher/Assets/Images/Heads/Yunmoan.jpg" />
                     <ui:MyListItem Grid.Row="3"
                                    Grid.Column="1"

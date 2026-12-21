@@ -237,7 +237,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             ThemeService.ColorModeChanged += OnThemeColorModeChanged;
             if (_loaded) return;
             _loaded = true;
-            Reload();
+            if (!_navigated) Reload();
             ViewModel.ShowLauncherHint();
         };
         Loaded += (_, _) => SubscribeBackgroundState();
@@ -293,18 +293,13 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         _ = RefreshBackgroundStateAsync();
     }
 
+    private bool _navigated;
+
     public override void OnNavigatedTo(PageParameter? parameter)
     {
-        ThemeService.ColorModeChanged -= OnThemeColorModeChanged;
-        ThemeService.ColorModeChanged += OnThemeColorModeChanged;
         PanBack.ScrollToHome();
-        if (_loaded) Reload();
-        _ = RefreshBackgroundStateAsync();
-        RefreshMusicState();
-    }
-
-    public override void OnNavigatedFrom()
-    {
+        if (_navigated || !_loaded) Reload();
+        _navigated = true;
     }
 
     public void Reload()
