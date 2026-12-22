@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using PCL.Core.App;
 using PCL.Core.Logging;
@@ -108,6 +109,8 @@ public sealed class MemorySettingsBridge : IMemorySettings
 
     private sealed class ModCount
     {
+        private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(5);
+        private long _countedAt;
         private string? _path;
         private DateTime _lastWrite;
         private int _count;
@@ -123,10 +126,14 @@ public sealed class MemorySettingsBridge : IMemorySettings
                 }
 
                 var lastWrite = directory.LastWriteTimeUtc;
-                if (_path == directory.FullName && _lastWrite == lastWrite) return _count;
+                if (_path == directory.FullName && _lastWrite == lastWrite
+                    && Stopwatch.GetElapsedTime(_countedAt) < CacheLifetime)
+                    return _count;
+
                 _count = Directory.EnumerateFiles(directory.FullName).Count();
                 _path = directory.FullName;
                 _lastWrite = lastWrite;
+                _countedAt = Stopwatch.GetTimestamp();
                 return _count;
             }
         }
