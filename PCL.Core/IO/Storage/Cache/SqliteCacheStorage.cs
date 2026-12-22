@@ -10,6 +10,7 @@ namespace PCL.Core.IO.Storage.Cache;
 
 public class SqliteCacheStorage(string dbPath) : IDisposable
 {
+    internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
     private readonly string _connectionString = $"Data Source={dbPath};Pooling=True";
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private bool _disposed;
@@ -36,7 +37,9 @@ public class SqliteCacheStorage(string dbPath) : IDisposable
         await using var conn = await _CreateConnectionAsync().ConfigureAwait(false);
         await using var cmd = conn.CreateCommand();
 
-        cmd.CommandText = "DELETE FROM cache_entries WHERE expires_at IS NOT NULL AND expires_at < datetime('now')";
+        cmd.CommandText =
+            "DELETE FROM cache_entries WHERE expires_at IS NOT NULL AND expires_at < @now";
+        cmd.Parameters.AddWithValue("@now", TimeProvider.GetUtcNow().UtcDateTime.ToString("O"));
         await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
 
         await using var walCmd = conn.CreateCommand();
@@ -214,7 +217,15 @@ public class SqliteCacheStorage(string dbPath) : IDisposable
     {
         await using var conn = await _CreateConnectionAsync().ConfigureAwait(false);
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) AS total, COALESCE(SUM(data_size), 0) AS total_size, COALESCE(SUM(CASE WHEN expires_at < datetime('now') THEN 1 ELSE 0 END), 0) AS expired, COALESCE(SUM(CASE WHEN entry_type = 0 THEN 1 ELSE 0 END), 0) AS inline, COALESCE(SUM(CASE WHEN entry_type = 1 THEN 1 ELSE 0 END), 0) AS file_ref FROM cache_entries";
+        cmd.CommandText = """
+                          SELECT COUNT(*) AS total,
+                                 COALESCE(SUM(data_size), 0) AS total_size,
+                                 COALESCE(SUM(CASE WHEN expires_at < @now THEN 1 ELSE 0 END), 0) AS expired,
+                                 COALESCE(SUM(CASE WHEN entry_type = 0 THEN 1 ELSE 0 END), 0) AS inline,
+                                 COALESCE(SUM(CASE WHEN entry_type = 1 THEN 1 ELSE 0 END), 0) AS file_ref
+                          FROM cache_entries
+                          """;
+        cmd.Parameters.AddWithValue("@now", TimeProvider.GetUtcNow().UtcDateTime.ToString("O"));
         await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         if (await reader.ReadAsync(ct).ConfigureAwait(false))
         {

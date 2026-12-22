@@ -4,10 +4,10 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using PCL.Diagnostics;
 
-namespace PCL.Core.SourceGenerators;
+namespace PCL.SourceGenerators;
 
 [Generator(LanguageNames.CSharp)]
 public class LifecycleServiceTypesGenerator : IIncrementalGenerator
@@ -25,11 +25,12 @@ public class LifecycleServiceTypesGenerator : IIncrementalGenerator
             .Where(static states => states?.Count > 0)
             .Collect();
 
-        // 查找带有 LifecycleService 属性的类
-        var serviceClassProvider = context.SyntaxProvider.CreateSyntaxProvider(
-                predicate: static (s, _) => s is ClassDeclarationSyntax { AttributeLists.Count: > 0 },
-                transform: static (ctx, _) => _GetLifecycleServiceInfo(ctx))
-            .Where(static x => x is not null);
+        var serviceClassProvider = context
+            .SyntaxProvider.ForAttributeWithMetadataName(
+                AttributeNames.LifecycleService,
+                static (node, _) => node is ClassDeclarationSyntax,
+                static (ctx, _) => _GetLifecycleServiceInfo(ctx))
+            .Where(static service => service != null);
 
         // 收集所有服务信息
         var servicesProvider = serviceClassProvider.Collect();
@@ -91,104 +92,30 @@ public class LifecycleServiceTypesGenerator : IIncrementalGenerator
         return validStates.Count > 0 ? validStates : null;
     }
 
-    private static LifecycleServiceInfo? _GetLifecycleServiceInfo(GeneratorSyntaxContext context)
+    private static LifecycleServiceInfo? _GetLifecycleServiceInfo(
+        GeneratorAttributeSyntaxContext context)
     {
-        var classDeclaration = (ClassDeclarationSyntax)context.Node;
-
-        // 查找 LifecycleService 属性
-        var lifecycleAttribute = classDeclaration.AttributeLists
-            .SelectMany(al => al.Attributes)
-            .FirstOrDefault(a => a.Name.ToString().Contains("LifecycleService"));
-
-        if (lifecycleAttribute is null)
+        var attribute = context.Attributes[0];
+        if (attribute.ConstructorArguments.Length != 1
+            || attribute.ConstructorArguments[0] is not
+                { Type: INamedTypeSymbol stateType, Value: { } value })
             return null;
 
-        // 获取语义模型信息
-        var semanticModel = context.SemanticModel;
-        var classSymbol = semanticModel.GetDeclaredSymbol(classDeclaration);
-        if (classSymbol is null)
-            return null;
-
-        // 解析属性参数
-        var state = "Unknown";
-        var priority = 0;
-
-        if (lifecycleAttribute.ArgumentList?.Arguments.Count > 0)
-        {
-            // 解析第一个参数（状态）
-            var firstArg = lifecycleAttribute.ArgumentList.Arguments[0];
-            if (firstArg.Expression is MemberAccessExpressionSyntax memberAccess)
-            {
-                state = memberAccess.Name.Identifier.ValueText;
-            }
-
-            // 查找 Priority 参数（支持命名参数和位置参数）
-            var priorityArg = lifecycleAttribute.ArgumentList.Arguments
-                .FirstOrDefault(arg => arg.NameEquals?.Name.Identifier.ValueText == "Priority");
-
-            // 如果没有找到命名的Priority参数，检查第二个位置参数
-            if (priorityArg is null && lifecycleAttribute.ArgumentList.Arguments.Count > 1)
-            {
-                priorityArg = lifecycleAttribute.ArgumentList.Arguments[1];
-            }
-
-            if (priorityArg is not null)
-            {
-                priority = _ParsePriorityExpression(priorityArg.Expression, semanticModel);
-            }
-        }
-
+        var state = stateType
+            .GetMembers()
+            .OfType<IFieldSymbol>()
+            .FirstOrDefault(field => field.HasConstantValue && value.Equals(field.ConstantValue));
+        if (state == null) return null;
+        var priority =
+            attribute.NamedArguments.FirstOrDefault(arg => arg.Key == "Priority")
+                .Value.Value as int?
+            ?? 0;
+        var service = context.TargetSymbol;
         return new LifecycleServiceInfo(
-            classSymbol.ToDisplayString(),
-            classSymbol.Name,
-            state,
+            service.ToDisplayString(),
+            service.Name,
+            state.Name,
             priority);
-    }
-
-    private static int _ParsePriorityExpression(ExpressionSyntax expression, SemanticModel semanticModel)
-    {
-        switch (expression)
-        {
-            case LiteralExpressionSyntax literal:
-                if (int.TryParse(literal.Token.ValueText, out var literalValue))
-                    return literalValue;
-                break;
-
-            case MemberAccessExpressionSyntax memberAccess:
-                var memberName = memberAccess.ToString();
-                if (memberName == "int.MaxValue")
-                    return int.MaxValue;
-                if (memberName == "int.MinValue")
-                    return int.MinValue;
-                break;
-
-            case PrefixUnaryExpressionSyntax unary when unary.IsKind(SyntaxKind.UnaryMinusExpression):
-                // 处理负数
-                if (unary.Operand is LiteralExpressionSyntax negLiteral &&
-                    int.TryParse(negLiteral.Token.ValueText, out var negValue))
-                {
-                    return -negValue;
-                }
-                break;
-
-            case BinaryExpressionSyntax binary:
-                // 简单的数学表达式支持
-                var left = _ParsePriorityExpression(binary.Left, semanticModel);
-                var right = _ParsePriorityExpression(binary.Right, semanticModel);
-                    
-                return binary.OperatorToken.Kind() switch
-                {
-                    SyntaxKind.PlusToken => left + right,
-                    SyntaxKind.MinusToken => left - right,
-                    SyntaxKind.AsteriskToken => left * right,
-                    SyntaxKind.SlashToken => right != 0 ? left / right : 0,
-                    _ => 0
-                };
-        }
-
-        // 尝试获取常量值
-        var constantValue = semanticModel.GetConstantValue(expression);
-        return constantValue is { HasValue: true, Value: int intValue } ? intValue : 0;
     }
 
     private static void _Execute(SourceProductionContext context, List<string> validStates, ImmutableArray<LifecycleServiceInfo> services)
@@ -282,7 +209,6 @@ public class LifecycleServiceTypesGenerator : IIncrementalGenerator
     }
 }
 
-// 破烂 .NET Standard 用不了 init 修饰没法 record，先这样吧
 public class LifecycleServiceInfo(string fullName, string className, string state, int priority)
 {
     public string FullName { get; } = fullName;

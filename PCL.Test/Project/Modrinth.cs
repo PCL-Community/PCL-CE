@@ -1,7 +1,5 @@
-using System;
-using System.Net.Http;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System.Threading.Tasks;
 
 namespace PCL.Test.Project;
 
@@ -9,23 +7,34 @@ namespace PCL.Test.Project;
 public class Modrinth
 {
     [TestMethod]
-    public async Task GetProjectTest()
+    [DataRow("id")]
+    [DataRow("project_id")]
+    public void ProjectDetailsAndSearchResultsResolveTheSameProject(string idField)
     {
-        IntegrationTestGate.RequireNetwork("需要访问 Modrinth API");
+        var response = JsonNode.Parse(
+            """
+            {
+                "project_type": "mod",
+                "slug": "example-mod",
+                "title": "Example",
+                "loaders": ["fabric"],
+                "categories": ["fabric", "forge"]
+            }
+            """)!.AsObject();
+        response[idField] = "test1234";
 
-        using var c = new HttpClient();
-        using var req = new HttpRequestMessage();
-        req.RequestUri = new Uri("https://api.modrinth.com/v2/project/sodium");
-        req.Method = HttpMethod.Get;
-        var ret = await c.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
-        Assert.IsNotNull(ret);
-        ret.EnsureSuccessStatusCode();
-        var s = await ret!.Content.ReadAsStreamAsync();
-        Assert.IsNotNull(s);
-        // var instance = (ModrinthProject)(await JsonSerializer.DeserializeAsync(
-        //     s,
-        //     typeof(ModrinthProject),
-        //     JsonSerializerOptions.Web) ?? throw new NullReferenceException());
-        // Assert.AreEqual("sodium", instance.slug);
+        var project = new Comp.CompProject(response);
+
+        Assert.IsFalse(project.FromCurseForge);
+        Assert.AreEqual("test1234", project.Id);
+        Assert.AreEqual("example-mod", project.Slug);
+        Assert.AreEqual("https://modrinth.com/mod/example-mod", project.Website);
+        Assert.AreSequenceEqual(
+            [
+                Comp.CompLoaderType.Fabric,
+                Comp.CompLoaderType.Forge
+            ],
+            project.ModLoaders,
+            SequenceOrder.InAnyOrder);
     }
 }

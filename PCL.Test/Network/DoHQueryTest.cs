@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Ae.Dns.Protocol.Enums;
@@ -24,7 +23,19 @@ public class DoHQueryTest
             TestContext.CancellationToken);
         Assert.IsNotNull(addr);
         Assert.IsGreaterThan(0, addr.Length);
-        Console.WriteLine(string.Join(", ", addr.Select(x => x.ToString())));
+    }
+
+    [TestMethod]
+    public void SrvRecordReadsNetworkByteOrderAndDomainLabels()
+    {
+        byte[] data = [0, 1, 0, 2, 0x63, 0xdd, 2, 109, 99, 4, 116, 101, 115, 116, 0];
+        var offset = 0;
+        var record = new DnsSrvResource();
+        record.ReadBytes(data, ref offset, data.Length);
+
+        Assert.AreEqual("mc.test", record.Target);
+        Assert.AreEqual(25565, record.Port);
+        Assert.AreEqual(data.Length, offset);
     }
 
     [TestMethod]
@@ -45,7 +56,7 @@ public class DoHQueryTest
         var srvRecord = new DnsSrvResource();
         var offset = 0;
         srvRecord.ReadBytes(record.Raw, ref offset, record.Raw.Length);
-        Console.WriteLine(srvRecord.Target);
-        Console.WriteLine(srvRecord.Port);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(srvRecord.Target));
+        Assert.IsTrue(srvRecord.Port is > 0 and <= 65535);
     }
 }

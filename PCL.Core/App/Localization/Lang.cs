@@ -93,6 +93,12 @@ public static class Lang
         return string.Format(Culture, Text(key), args);
     }
 
+    /// <summary>读取保留格式占位符的本地化模板，供调用方稍后填入参数。</summary>
+    public static string Template(string key)
+    {
+        return Text(key);
+    }
+
     /// <summary>
     ///     <p>使用当前展示区域性格式化日期时间。</p>
     /// </summary>

@@ -7,6 +7,7 @@ namespace PCL.Core.Utils.Caching;
 public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
 {
     private readonly int _capacity;
+    private readonly TimeProvider _timeProvider;
     private readonly Dictionary<TKey, LinkedListNode<(TKey Key, TValue Value, DateTime ExpiresAt)>> _nodes;
     private readonly Action<TValue>? _onEvicted;
     private readonly LinkedList<(TKey Key, TValue Value, DateTime ExpiresAt)> _order = new();
@@ -16,8 +17,21 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
     public BoundedLruCache(
         int capacity,
         TimeSpan? timeToLive = null,
-        Action<TValue>? onEvicted = null)
+        Action<TValue>? onEvicted = null) : this(
+        capacity,
+        timeToLive,
+        onEvicted,
+        TimeProvider.System)
     {
+    }
+
+    internal BoundedLruCache(
+        int capacity,
+        TimeSpan? timeToLive,
+        Action<TValue>? onEvicted,
+        TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         if (timeToLive is { } ttl && ttl <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(timeToLive), timeToLive, null);
@@ -47,7 +61,7 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
             List<TValue>? evicted = null;
             lock (_sync)
             {
-                var now = DateTime.UtcNow;
+                var now = _timeProvider.GetUtcNow().UtcDateTime;
                 var expiry = _timeToLive is { } ttl ? Saturate(now, ttl) : DateTime.MaxValue;
                 if (_nodes.TryGetValue(key, out var node))
                 {
@@ -85,7 +99,7 @@ public sealed class BoundedLruCache<TKey, TValue> where TKey : notnull
                 return false;
             }
 
-            if (node.Value.ExpiresAt > DateTime.UtcNow)
+            if (node.Value.ExpiresAt > _timeProvider.GetUtcNow().UtcDateTime)
             {
                 _order.Remove(node);
                 _order.AddFirst(node);
