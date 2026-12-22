@@ -20,14 +20,16 @@ public class DohConnection
                 ConnectCallback = HostConnectionHandler.Instance.GetConnectionAsync
             }
         );
-        var request = new HttpRequestMessage(HttpMethod.Get, "https://www.cloudflare.com/cdn-cgi/trace")
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "https://www.cloudflare.com/cdn-cgi/trace")
         {
             Version = HttpVersion.Version30
         };
         using var response = await client.SendAsync(request, TestContext.CancellationTokenSource.Token);
         Assert.IsTrue(response.IsSuccessStatusCode);
-        Assert.IsTrue(response.Content.Headers.ContentLength > 0);
-        Console.WriteLine(await response.Content.ReadAsStringAsync(TestContext.CancellationTokenSource.Token));
+        var trace = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
+        Assert.IsTrue(trace.Contains("h=www.cloudflare.com", StringComparison.Ordinal));
     }
 
     public TestContext TestContext { get; set; }

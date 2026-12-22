@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.Versioning;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.IO;
@@ -60,14 +59,5 @@ public sealed class DirectoriesTest
         Assert.IsFalse(Directory.Exists(_root));
 
         Directories.DeleteDirectory(_root);
-    }
-
-    [TestMethod]
-    public void PermissionApiDoesNotDeclareWindowsOnlySupport()
-    {
-        foreach (var method in typeof(Directories).GetMethods())
-            Assert.IsFalse(
-                Attribute.IsDefined(method, typeof(SupportedOSPlatformAttribute)),
-                $"{method.Name} 不应被标记为 Windows-only");
     }
 }

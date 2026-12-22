@@ -16,6 +16,7 @@ using PCL.Core.UI.Animation.UIAccessProvider;
 namespace PCL.Test.Animation;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class AnimationEngineTest
 {
     [TestInitialize]

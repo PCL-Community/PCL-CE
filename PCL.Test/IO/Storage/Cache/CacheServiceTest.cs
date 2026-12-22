@@ -2,41 +2,25 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.IO.Storage.Cache;
-using SQLitePCL;
 
 namespace PCL.Test.IO.Storage.Cache;
 
-/// <summary>
-/// Unit tests for the CacheService class. Tests focus on basic cache operations,
-/// expiration handling, and the new TODO implementations. NOTE: SQLite tests require proper
-/// SQLitePCL initialization. If SQLite tests fail with "sqlite3_malloc not implemented", add
-/// SQLitePCL.Batteries_V2.Init() to your test setup or ensure the SQLite native libraries are
-/// properly deployed.
-/// </summary>
 [TestClass]
 public class CacheServiceTest
 {
+    private readonly FakeTimeProvider _clock = new();
     private CacheService _cache = null!;
     private CacheOptions _options = null!;
     private string _testCacheDir = null!;
 
+    public TestContext TestContext { get; set; }
+
     [TestInitialize]
     public async Task Setup()
     {
-        try
-        {
-            // Initialize SQLitePCL if needed (for SQLite native library binding)
-            Batteries_V2.Init();
-        }
-        catch
-        {
-            // SQLitePCL may already be initialized or not available, continue anyway
-        }
-
-        // Create a temporary test cache directory
         _testCacheDir = Path.Combine(
             Path.GetTempPath(),
             "pcl_cache_test_" + Guid.NewGuid().ToString("N")[..8]);
@@ -44,6 +28,8 @@ public class CacheServiceTest
 
         _options = new CacheOptions
         {
+            TimeProvider = _clock,
+            ReserveBytes = 0,
             DatabasePath = Path.Combine(_testCacheDir, "test_cache.db"),
             FileCacheRoot = Path.Combine(_testCacheDir, "files"),
             MaxCacheSize = 100 * 1024 * 1024, // 100 MB for testing
@@ -58,27 +44,21 @@ public class CacheServiceTest
     [TestCleanup]
     public async Task Cleanup()
     {
-        if (_cache != null) await _cache.DisposeAsync().ConfigureAwait(false);
-
-        SqliteConnection.ClearAllPools();
-
-        for (var attempt = 0; attempt < 10 && Directory.Exists(_testCacheDir); attempt++)
-            try
-            {
-                Directory.Delete(_testCacheDir, true);
-            }
-            catch (IOException) when (attempt < 9)
-            {
-                await Task.Delay(50).ConfigureAwait(false);
-            }
+        try
+        {
+            if (_cache != null)
+                await _cache.DisposeAsync();
+        }
+        finally
+        {
+            if (_options != null)
+                await SqliteTestCleanup.DeleteDirectoryAsync(_options.DatabasePath);
+        }
     }
-
-    #region Tag Operations Tests
 
     [TestMethod]
     public async Task DeleteByTagAsync_ShouldRemoveItemsWithTag()
     {
-        // Arrange
         const string tag = "test_tag";
         var policy1 = new CachePolicy
         {
@@ -93,10 +73,8 @@ public class CacheServiceTest
         await _cache.SetAsync("tagged_key_2", "value2", policy1, TestContext.CancellationToken);
         await _cache.SetAsync("untagged_key", "value3", policy2, TestContext.CancellationToken);
 
-        // Act
         var deletedCount = await _cache.DeleteByTagAsync(tag);
 
-        // Assert
         Assert.IsGreaterThanOrEqualTo(2, deletedCount, "Should delete at least 2 items");
         Assert.IsFalse(
             (await _cache.GetAsync<string>("tagged_key_1", TestContext.CancellationToken)).Found);
@@ -106,14 +84,9 @@ public class CacheServiceTest
             (await _cache.GetAsync<string>("untagged_key", TestContext.CancellationToken)).Found);
     }
 
-    #endregion
-
-    #region Expiration Management Tests
-
     [TestMethod]
     public async Task DeleteExpiredAsync_ShouldRemoveExpiredItems()
     {
-        // Arrange
         var expiredPolicy = new CachePolicy
         {
             AbsoluteExpiration = TimeSpan.FromMilliseconds(100)
@@ -131,13 +104,10 @@ public class CacheServiceTest
             activePolicy,
             TestContext.CancellationToken);
 
-        // Wait for expiration
-        await Task.Delay(200, TestContext.CancellationToken);
+        _clock.Advance(TimeSpan.FromMilliseconds(200));
 
-        // Act
         var deletedCount = await _cache.DeleteExpiredAsync();
 
-        // Assert
         Assert.IsGreaterThanOrEqualTo(1, deletedCount, "Should delete at least 1 expired item");
         Assert.IsFalse(
             (await _cache.GetAsync<string>("expired_key", TestContext.CancellationToken)).Found);
@@ -145,14 +115,9 @@ public class CacheServiceTest
             (await _cache.GetAsync<string>("active_key", TestContext.CancellationToken)).Found);
     }
 
-    #endregion
-
-    #region Concurrent Operations Tests
-
     [TestMethod]
     public async Task ConcurrentSetGet_ShouldBeThreadSafe()
     {
-        // Arrange
         var tasks = new List<Task>();
         const int itemsPerTask = 10;
 
@@ -183,52 +148,19 @@ public class CacheServiceTest
 
         await Task.WhenAll(tasks);
 
-        // Assert
         var stats = await _cache.GetStatsAsync();
-        Assert.IsGreaterThanOrEqualTo(
-            50,
-            stats.TotalEntries,
-            "Should have at least 50 cached items");
+        Assert.AreEqual(50L, stats.TotalEntries);
     }
-
-    #endregion
-
-    #region Test Models
-
-    private class TestModel
-    {
-        public int Id { get; set; }
-        public string? Name { get; set; }
-        public double Value { get; set; }
-
-        public override bool Equals(object? obj)
-        {
-            if (obj is not TestModel other) return false;
-            return Id == other.Id && Name == other.Name && Value == other.Value;
-        }
-
-        public override int GetHashCode()
-        {
-            return HashCode.Combine(Id, Name, Value);
-        }
-    }
-
-    #endregion
-
-    #region Basic Set/Get Tests
 
     [TestMethod]
     public async Task SetAndGetString_ShouldReturnCachedValue()
     {
-        // Arrange
         const string key = "test_key_1";
         const string value = "Hello, Cache!";
 
-        // Act
         await _cache.SetAsync(key, value, ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result.Found, "Cache should find the key");
         Assert.AreEqual(value, result.Value, "Cache should return the correct value");
     }
@@ -236,15 +168,12 @@ public class CacheServiceTest
     [TestMethod]
     public async Task SetAndGetInt_ShouldReturnCachedValue()
     {
-        // Arrange
         const string key = "test_int_key";
         const int value = 42;
 
-        // Act
         await _cache.SetAsync(key, value, ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<int>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result.Found);
         Assert.AreEqual(value, result.Value);
     }
@@ -252,7 +181,6 @@ public class CacheServiceTest
     [TestMethod]
     public async Task SetAndGetObject_ShouldReturnCachedValue()
     {
-        // Arrange
         const string key = "test_obj_key";
         var value = new TestModel
         {
@@ -261,11 +189,9 @@ public class CacheServiceTest
             Value = 123.45
         };
 
-        // Act
         await _cache.SetAsync(key, value, ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<TestModel>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result.Found);
         Assert.AreEqual(value.Id, result.Value!.Id);
         Assert.AreEqual(value.Name, result.Value!.Name);
@@ -275,23 +201,16 @@ public class CacheServiceTest
     [TestMethod]
     public async Task GetNonExistentKey_ShouldReturnMiss()
     {
-        // Act
         var result = await _cache.GetAsync<string>(
             "non_existent_key",
             TestContext.CancellationToken);
 
-        // Assert
         Assert.IsFalse(result.Found, "Should return Miss for non-existent key");
     }
-
-    #endregion
-
-    #region Expiration Tests
 
     [TestMethod]
     public async Task SetWithAbsoluteExpiration_ShouldExpireAfterTimeout()
     {
-        // Arrange
         const string key = "expiring_key";
         const string value = "This will expire";
         var policy = new CachePolicy
@@ -299,13 +218,11 @@ public class CacheServiceTest
             AbsoluteExpiration = TimeSpan.FromSeconds(2)
         };
 
-        // Act
         await _cache.SetAsync(key, value, policy, TestContext.CancellationToken);
         var resultBefore = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
-        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.CancellationToken);
+        _clock.Advance(TimeSpan.FromSeconds(3));
         var resultAfter = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(resultBefore.Found, "Should find key before expiration");
         Assert.IsFalse(resultAfter.Found, "Should not find key after expiration");
     }
@@ -313,25 +230,20 @@ public class CacheServiceTest
     [TestMethod]
     public async Task SetWithNeverExpirePolicy_ShouldNotExpire()
     {
-        // Arrange
         const string key = "never_expire_key";
         const string value = "This will never expire";
 
-        // Act
         await _cache.SetAsync(key, value, CachePolicy.NeverExpire, TestContext.CancellationToken);
+        await _cache.SetAsync("control", value, CachePolicy.Default, TestContext.CancellationToken);
         var result1 = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
-        await Task.Delay(200, TestContext.CancellationToken);
+        _clock.Advance(TimeSpan.FromHours(2));
+        Assert.IsFalse(await _cache.ExistsAsync("control"));
         var result2 = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result1.Found);
         Assert.IsTrue(result2.Found);
         Assert.AreEqual(value, result2.Value);
     }
-
-    #endregion
-
-    #region Inline vs FileRef Storage Tests
 
     [TestMethod]
     public async Task SetSmallData_ShouldUseInlineStorage()
@@ -340,11 +252,9 @@ public class CacheServiceTest
         const string key = "small_data_key";
         const string value = "Small data that should be stored inline";
 
-        // Act
         await _cache.SetAsync(key, value, ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result.Found);
         Assert.AreEqual(value, result.Value);
     }
@@ -357,11 +267,9 @@ public class CacheServiceTest
         var largeData = new byte[500 * 1024]; // 500 KB
         Random.Shared.NextBytes(largeData);
 
-        // Act
         await _cache.SetAsync(key, largeData, ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<byte[]>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result.Found);
         Assert.AreSequenceEqual(
             largeData,
@@ -369,23 +277,16 @@ public class CacheServiceTest
             "Large data should be retrieved correctly");
     }
 
-    #endregion
-
-    #region Delete Tests
-
     [TestMethod]
     public async Task DeleteExistingKey_ShouldRemoveFromCache()
     {
-        // Arrange
         const string key = "delete_test_key";
         const string value = "To be deleted";
         await _cache.SetAsync(key, value, ct: TestContext.CancellationToken);
 
-        // Act
         var deleted = await _cache.DeleteAsync(key);
         var result = await _cache.GetAsync<string>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(deleted, "Delete should return true");
         Assert.IsFalse(result.Found, "Key should be removed");
     }
@@ -393,35 +294,25 @@ public class CacheServiceTest
     [TestMethod]
     public async Task DeleteNonExistentKey_ShouldReturnFalse()
     {
-        // Act
         var deleted = await _cache.DeleteAsync("non_existent");
 
-        // Assert
         Assert.IsFalse(deleted, "Delete should return false for non-existent key");
     }
-
-    #endregion
-
-    #region Exists Tests
 
     [TestMethod]
     public async Task ExistsForValidKey_ShouldReturnTrue()
     {
-        // Arrange
         const string key = "exists_test_key";
         await _cache.SetAsync(key, "test value", ct: TestContext.CancellationToken);
 
-        // Act
         var exists = await _cache.ExistsAsync(key);
 
-        // Assert
         Assert.IsTrue(exists);
     }
 
     [TestMethod]
     public async Task ExistsForExpiredKey_ShouldReturnFalse()
     {
-        // Arrange
         const string key = "expired_exists_key";
         var policy = new CachePolicy
         {
@@ -429,39 +320,29 @@ public class CacheServiceTest
         };
         await _cache.SetAsync(key, "expiring value", policy, TestContext.CancellationToken);
 
-        // Act
-        await Task.Delay(200, TestContext.CancellationToken);
+        _clock.Advance(TimeSpan.FromMilliseconds(200));
         var exists = await _cache.ExistsAsync(key);
 
-        // Assert
         Assert.IsFalse(exists);
     }
 
     [TestMethod]
     public async Task ExistsForNonExistentKey_ShouldReturnFalse()
     {
-        // Act
         var exists = await _cache.ExistsAsync("non_existent");
 
-        // Assert
         Assert.IsFalse(exists);
     }
-
-    #endregion
-
-    #region Group Operations Tests
 
     [TestMethod]
     public async Task SetMultipleItemsInGroup_ShouldAllHaveSameGroup()
     {
-        // Arrange
         const string groupName = "test_group";
         var policy = new CachePolicy
         {
             Group = groupName
         };
 
-        // Act
         await _cache.SetAsync("group_key_1", "value1", policy, TestContext.CancellationToken);
         await _cache.SetAsync("group_key_2", "value2", policy, TestContext.CancellationToken);
         await _cache.SetAsync("group_key_3", "value3", policy, TestContext.CancellationToken);
@@ -479,7 +360,6 @@ public class CacheServiceTest
     [TestMethod]
     public async Task DeleteByGroupAsync_ShouldRemoveAllItemsInGroup()
     {
-        // Arrange
         const string groupName = "delete_group";
         var policy = new CachePolicy
         {
@@ -500,10 +380,8 @@ public class CacheServiceTest
             },
             TestContext.CancellationToken);
 
-        // Act
         var deletedCount = await _cache.DeleteByGroupAsync(groupName);
 
-        // Assert
         Assert.AreEqual(3, deletedCount, "Should delete 3 items");
 
         Assert.IsFalse(
@@ -538,20 +416,14 @@ public class CacheServiceTest
         Assert.IsTrue(
             (await _cache.GetAsync<byte[]>("file_item_1", TestContext.CancellationToken)).Found);
 
-        // Act
         var deletedCount = await _cache.DeleteByGroupAsync(groupName);
 
-        // Assert
         Assert.AreEqual(2, deletedCount);
         Assert.IsFalse(
             (await _cache.GetAsync<byte[]>("file_item_1", TestContext.CancellationToken)).Found);
         Assert.IsFalse(
             (await _cache.GetAsync<byte[]>("file_item_2", TestContext.CancellationToken)).Found);
     }
-
-    #endregion
-
-    #region Clear All Tests
 
     [TestMethod]
     public async Task ClearAsync_ShouldRemoveAllCachedItems()
@@ -575,7 +447,6 @@ public class CacheServiceTest
         Assert.IsTrue((await _cache.GetAsync<string>("key1", TestContext.CancellationToken)).Found);
         Assert.IsTrue((await _cache.GetAsync<int>("key2", TestContext.CancellationToken)).Found);
 
-        // Act
         await _cache.ClearAsync();
 
         // Assert - All items should be gone
@@ -598,7 +469,6 @@ public class CacheServiceTest
         await _cache.SetAsync("file_key_1", largeData, ct: TestContext.CancellationToken);
         await _cache.SetAsync("file_key_2", largeData, ct: TestContext.CancellationToken);
 
-        // Act
         await _cache.ClearAsync();
 
         // Assert - Items should be gone
@@ -608,14 +478,9 @@ public class CacheServiceTest
             (await _cache.GetAsync<byte[]>("file_key_2", TestContext.CancellationToken)).Found);
     }
 
-    #endregion
-
-    #region Statistics Tests
-
     [TestMethod]
     public async Task GetStatsAsync_ShouldReturnAccurateStats()
     {
-        // Arrange
         await _cache.SetAsync("stat_key_1", "value1", ct: TestContext.CancellationToken);
         await _cache.SetAsync("stat_key_2", "value2", ct: TestContext.CancellationToken);
 
@@ -624,10 +489,8 @@ public class CacheServiceTest
         await _cache.GetAsync<string>("stat_key_1", TestContext.CancellationToken); // Hit
         await _cache.GetAsync<string>("non_existent", TestContext.CancellationToken); // Miss
 
-        // Act
         var stats = await _cache.GetStatsAsync();
 
-        // Assert
         Assert.IsGreaterThanOrEqualTo(2, stats.TotalEntries, "Should have at least 2 entries");
         Assert.IsGreaterThan(0, stats.TotalSizeBytes, "Should have non-zero total size");
         Assert.AreEqual(2L, stats.CacheHits, "Should have 2 cache hits");
@@ -637,7 +500,6 @@ public class CacheServiceTest
     [TestMethod]
     public async Task GetStatsAsync_HitRate_ShouldBeCalculatedCorrectly()
     {
-        // Arrange
         await _cache.SetAsync("hit_key", "value", ct: TestContext.CancellationToken);
 
         // Create 10 hits
@@ -648,32 +510,23 @@ public class CacheServiceTest
         for (var i = 0; i < 5; i++)
             await _cache.GetAsync<string>("miss_" + i, TestContext.CancellationToken);
 
-        // Act
         var stats = await _cache.GetStatsAsync();
 
-        // Assert
         Assert.AreEqual(10L, stats.CacheHits);
         Assert.AreEqual(5L, stats.CacheMisses);
         Assert.AreEqual(10.0 / 15.0, stats.HitRate, 0.0001, "Hit rate should be 10/15");
     }
 
-    #endregion
-
-    #region CacheFileAsync Tests
-
     [TestMethod]
     public async Task CacheFileAsync_ShouldCacheFileStream()
     {
-        // Arrange
         const string key = "file_cache_key";
         var fileContent = "This is file content for caching"u8.ToArray();
         var stream = new MemoryStream(fileContent);
 
-        // Act
         var hash = await _cache.CacheFileAsync(key, stream, ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<byte[]>(key, TestContext.CancellationToken);
 
-        // Assert
         Assert.IsNotNull(hash);
         Assert.IsFalse(string.IsNullOrEmpty(hash));
         Assert.IsTrue(result.Found);
@@ -683,22 +536,33 @@ public class CacheServiceTest
     [TestMethod]
     public async Task GetCachedFilePathAsync_ShouldReturnFilePath()
     {
-        // Arrange
         const string key = "file_path_key";
         var fileContent = "Test file content"u8.ToArray();
         var stream = new MemoryStream(fileContent);
 
         await _cache.CacheFileAsync(key, stream, ct: TestContext.CancellationToken);
 
-        // Act
         var filePath = await _cache.GetCachedFilePathAsync(key);
 
-        // Assert
         Assert.IsNotNull(filePath);
         Assert.IsTrue(File.Exists(filePath), "Cached file should exist on disk");
     }
 
-    public TestContext TestContext { get; set; }
+    private class TestModel
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+        public double Value { get; set; }
 
-    #endregion
+        public override bool Equals(object? obj)
+        {
+            if (obj is not TestModel other) return false;
+            return Id == other.Id && Name == other.Name && Value == other.Value;
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Id, Name, Value);
+        }
+    }
 }

@@ -18,6 +18,9 @@ internal sealed class FakeGameProcess : IGameProcess
 
     public bool Disposed { get; private set; }
 
+    public TaskCompletionSource ExitObserved { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public int Id { get; init; } = 4242;
 
     public bool HasExited { get; private set; }
@@ -34,9 +37,10 @@ internal sealed class FakeGameProcess : IGameProcess
     {
     }
 
-    public Task WaitForExitAsync(CancellationToken cancellationToken = default)
+    public async Task WaitForExitAsync(CancellationToken cancellationToken = default)
     {
-        return _exitSource.Task.WaitAsync(cancellationToken);
+        await _exitSource.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        ExitObserved.TrySetResult();
     }
 
     public bool WaitForExit(TimeSpan timeout)

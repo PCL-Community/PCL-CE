@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Utils.OS;
 
@@ -16,6 +17,10 @@ public static class SystemInfo
     public static readonly bool IsArm64System =
         RuntimeInformation.OSArchitecture == Architecture.Arm64;
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "仅在 Windows 上读取系统代码页。")]
     private static readonly Lazy<bool> _IsGbkEncoding = new(static () =>
         OperatingSystem.IsWindows() && KernelInterop.GetACP() == 936);
 

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using PCL.Core.Platform;
 using PCL.Core.Utils.OS;
 
 namespace PCL.Core.IO;
@@ -228,6 +229,7 @@ public sealed partial class ExtractionDirectory : IDisposable
             true);
     }
 
+    [AllowNativeImport("取得文件系统根目录的句柄，作为逐级校验解压路径的起点。")]
     [LibraryImport(
         "libc",
         EntryPoint = "open",
@@ -235,6 +237,7 @@ public sealed partial class ExtractionDirectory : IDisposable
         StringMarshalling = StringMarshalling.Utf8)]
     private static partial int _OpenRoot(string path, int flags);
 
+    [AllowNativeImport("依据已校验的父目录句柄打开子目录或创建文件，禁止跟随符号链接。")]
     [LibraryImport(
         "libc",
         EntryPoint = "openat",
@@ -246,6 +249,7 @@ public sealed partial class ExtractionDirectory : IDisposable
         int flags,
         int mode = 0);
 
+    [AllowNativeImport("在 macOS ARM64 上按 openat 的可变参数调用约定传递新文件的权限位。")]
     [LibraryImport(
         "libc",
         EntryPoint = "openat",
@@ -262,6 +266,7 @@ public sealed partial class ExtractionDirectory : IDisposable
         nint x7,
         int mode);
 
+    [AllowNativeImport("在已校验的父目录中创建子目录，避免重新解析完整路径。")]
     [LibraryImport(
         "libc",
         EntryPoint = "mkdirat",
@@ -269,6 +274,7 @@ public sealed partial class ExtractionDirectory : IDisposable
         StringMarshalling = StringMarshalling.Utf8)]
     private static partial int _MkdirAt(SafeFileHandle parent, string name, int mode);
 
+    [AllowNativeImport("通过父目录句柄删除指定的目录项，避免跟随符号链接删除目标文件。")]
     [LibraryImport(
         "libc",
         EntryPoint = "unlinkat",
@@ -276,6 +282,7 @@ public sealed partial class ExtractionDirectory : IDisposable
         StringMarshalling = StringMarshalling.Utf8)]
     private static partial int _UnlinkAt(SafeFileHandle parent, string name, int flags);
 
+    [AllowNativeImport("在 Windows 上打开目录本身，通过句柄检查重解析点并防止目录在解压时被替换。")]
     [LibraryImport(
         "kernel32.dll",
         EntryPoint = "CreateFileW",
