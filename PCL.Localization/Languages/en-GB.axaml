@@ -3810,8 +3810,6 @@
     <sys:String x:Key="Main.April.Hint2">See that little white flag in the bottom right?</sys:String>
     <sys:String x:Key="Main.April.Hint3">Might I suggest clicking the little white flag in the bottom right to surrender.jpg</sys:String>
     <sys:String x:Key="Main.April.Hint4">The little white flag in the bottom right will always be waiting for you…</sys:String>
-    <sys:String x:Key="Region.Feature.Restricted">Minecraft downloads, repairs, and modpack installation are unavailable in your country or region.</sys:String>
-    <sys:String x:Key="Region.Feature.Unknown">Could not determine region info. Minecraft downloads, repairs, and modpack installation are temporarily unavailable.</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FileConnections">Max connections per file</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FileConnections.ToolTip">The most connections a large file may use at once. A higher value can help sources that cap each connection, but may also trigger source throttling.</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.HttpProtocol">File download protocol</sys:String>

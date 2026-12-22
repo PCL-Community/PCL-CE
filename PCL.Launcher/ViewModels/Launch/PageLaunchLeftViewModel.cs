@@ -472,8 +472,6 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             installPath = zipPath;
         if (File.Exists(mrpackPath))
             installPath = mrpackPath;
-        if (installPath is not null && !RestrictedFeatures.Check("auto-modpack-install"))
-            installPath = null;
         return installPath;
     }
 
