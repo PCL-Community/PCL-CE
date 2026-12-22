@@ -244,7 +244,6 @@ public partial class PageInstanceCompResource
 
     public override void OnNavigatedFrom()
     {
-        LocalComp.MetadataCoordinator.Cancel(this);
         _searchTimer.Stop();
         UpdateSelection(ViewModel.ClearSelection);
     }
@@ -450,7 +449,7 @@ public partial class PageInstanceCompResource
         ViewModel.ApplySchematicEmptyState();
     }
 
-    private void BuildList(bool reuseUnchangedRows = false, bool rebuildMetadata = true)
+    private void BuildList(bool reuseUnchangedRows = false)
     {
         if (_isBuilding || PanList is null)
             return;
@@ -458,8 +457,7 @@ public partial class PageInstanceCompResource
         try
         {
             var previous = reuseUnchangedRows ? ViewModel.VisibleEntries.ToArray() : null;
-            if (rebuildMetadata)
-                ViewModel.RebuildVisibleEntries();
+            ViewModel.RebuildVisibleEntries();
             if (previous is null
                 || previous.Length != PanList.Children.Count
                 || !previous.SequenceEqual(ViewModel.VisibleEntries))
@@ -1161,21 +1159,6 @@ public partial class PageInstanceCompResource
     public void RefreshUpdateInfo()
     {
         BuildList(true);
-    }
-
-    public bool IsMetadataTarget(LocalComp.CompLocalLoaderData data) =>
-        ReferenceEquals(LocalComp.CompResourceListLoader.input, data)
-        && ReferenceEquals(data.Page, this)
-        && ReferenceEquals(PageRouter.CurrentPage, this)
-        && data.compType == _compType
-        && string.Equals(data.compPath, CurrentLoaderFolder, StringComparison.Ordinal)
-        && string.Equals(data.gameVersion.PathInstance, PageInstanceLeft.ResolveInstance()?.PathInstance,
-            StringComparison.Ordinal);
-
-    public void RefreshMetadata()
-    {
-        ViewModel.RefreshMetadata();
-        BuildList(reuseUnchangedRows: false, rebuildMetadata: false);
     }
 
     public void RefreshModList()

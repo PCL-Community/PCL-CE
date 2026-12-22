@@ -16,7 +16,6 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Dapper" Version="2.1.89" />
-        <PackageReference Include="McModInfo.Parser" Version="1.0.0" />
         <PackageReference Include="protobuf-net" Version="3.4.40" />
     </ItemGroup>
     <ItemGroup>

@@ -178,10 +178,42 @@ public static class McInstallRecovery
 
         DeleteFileQuietly(GetJarPath(folder, instanceName));
         DeleteFileQuietly(Path.Combine(folder, ".pclignore"));
-        TryDeleteEmptyFolder(folder);
+        if (!TryDeleteInstallArtifacts(folder, instanceName))
+            TryDeleteEmptyFolder(folder);
         InvalidateInstanceCache(folder);
         LauncherCommon.Log($"[Install] 已清理未完成的实例目录：{folder}", LauncherLogLevel.Developer);
         return true;
+    }
+
+    private static bool TryDeleteInstallArtifacts(string folder, string instanceName)
+    {
+        try
+        {
+            if (!Directory.Exists(folder))
+                return true;
+            string[] userDataNames =
+            [
+                "mods", "saves", "resourcepacks", "shaderpacks", "config",
+                "PCL", "logs", "crash-reports", "screenshots", "options.txt", "servers.dat"
+            ];
+            if (userDataNames.Any(name =>
+                    File.Exists(Path.Combine(folder, name))
+                    || Directory.Exists(Path.Combine(folder, name))))
+            {
+                LauncherCommon.Log(
+                    $"[Install] 未完成目录中存在用户数据，保留目录并只清理安装残留：{folder}",
+                    LauncherLogLevel.Developer);
+                return false;
+            }
+
+            Directories.DeleteDirectory(folder);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, $"删除未完成实例目录失败：{folder}");
+            return false;
+        }
     }
 
     private static void RestoreOrCleanup(string instanceFolder)

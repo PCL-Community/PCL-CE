@@ -321,33 +321,25 @@ internal sealed class CrashReportExporter
 
             var modFilePaths = scanFolders
                 .SelectMany(Directory.GetFiles)
-                .Where(LocalComp.LocalCompFile.IsModFile)
+                .Where(static path => LocalComp.LocalCompFile.IsModFile(path)
+                    && !path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
+                    && !path.EndsWith(".old", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
 
             var parseResults = modFilePaths.Length == 0
                 ? []
-                : LocalModParser.ParseManyAsync(modFilePaths, instancePath: instance.PathInstance)
+                : LocalModParser.ParseManyAsync(modFilePaths)
                     .GetAwaiter()
                     .GetResult();
 
             var activeMods = new List<LocalComp.LocalCompFile>(modFilePaths.Length);
-            var diagnosticRoots = new List<JijInstanceRoot>();
-            var parseFailures = new List<string>();
             for (var i = 0; i < modFilePaths.Length; i++)
             {
                 var mod = new LocalComp.LocalCompFile(modFilePaths[i]);
                 mod.ApplyParseResult(parseResults[i]);
                 if (mod.State == LocalComp.LocalCompFile.LocalFileStatus.Fine)
                     activeMods.Add(mod);
-                if (mod.JarTree is { } tree)
-                    diagnosticRoots.Add(new JijInstanceRoot(tree,
-                        Enabled: !modFilePaths[i].EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
-                            && !modFilePaths[i].EndsWith(".old", StringComparison.OrdinalIgnoreCase)));
-                else
-                    parseFailures.Add($"Unparsed archive: {modFilePaths[i]}; {parseResults[i].Error?.Message}");
             }
-            if (parseFailures.Count > 0)
-                diagnosticRoots = diagnosticRoots.Select(root => root with { IsComplete = false }).ToList();
 
             activeMods = activeMods
                 .OrderBy(m => m.Name ?? m.FileName, StringComparer.OrdinalIgnoreCase)
@@ -366,9 +358,6 @@ internal sealed class CrashReportExporter
                 if (mod.Name != mod.FileName)
                     line += $" [{mod.FileName}]";
                 sb.AppendLine(line);
-
-                if (mod.JarTree is null)
-                    continue;
 
                 if (mod.JarTree is not { NestedJars.Count: > 0 })
                     continue;
@@ -394,12 +383,6 @@ internal sealed class CrashReportExporter
                 }
             }
 
-            var diagnostics = JijInstanceDiagnostics.Analyze(
-                diagnosticRoots,
-                _GetJijTarget(instance.Info));
-            foreach (var diagnosticLine in diagnostics.FormatLines().Concat(parseFailures))
-                sb.AppendLine("|  " + diagnosticLine);
-
             CrashFileIo.WriteText(
                 Path.Combine(reportFolder, ModInfoFileName),
                 sb.ToString(),
@@ -410,24 +393,6 @@ internal sealed class CrashReportExporter
         {
             LogWrapper.Warn(ex, "Crash", "导出模组信息失败");
         }
-    }
-
-    private static JijTarget _GetJijTarget(McInstanceInfo info)
-    {
-        var minecraft = info.VanillaName == McInstanceInfo.UnknownVanillaName ? null : info.VanillaName;
-        if (info.HasQuilt)
-            return new(McModInfo.Parser.ModLoader.Quilt, minecraft, info.Quilt);
-        if (info.HasNeoForge)
-            return new(McModInfo.Parser.ModLoader.NeoForge, minecraft, info.NeoForge);
-        if (info.HasForge || info.HasCleanroom)
-            return new(McModInfo.Parser.ModLoader.Forge, minecraft, info.Forge);
-        if (info.HasLegacyFabric)
-            return new(McModInfo.Parser.ModLoader.LegacyFabric, minecraft, info.LegacyFabric);
-        if (info.HasFabric || info.HasLabyMod)
-            return new(McModInfo.Parser.ModLoader.Fabric, minecraft, info.Fabric);
-        if (info.HasLiteLoader)
-            return new(McModInfo.Parser.ModLoader.LiteLoader, minecraft);
-        return new(MinecraftVersion: minecraft);
     }
 
     private static string? _CleanVersion(string? version)

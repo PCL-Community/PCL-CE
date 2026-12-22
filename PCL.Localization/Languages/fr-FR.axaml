@@ -423,14 +423,4 @@
     <sys:String x:Key="Launch.Homepage.LoadFailed.Retry">Réessayer</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">Le chargement de la page d'accueil est trop lent ({0} secondes). Veuillez signaler ce problème à l'auteur de la page d'accueil, ou cesser temporairement d'utiliser cette page.</sys:String>
 
-    <sys:String x:Key="Instance.Resource.Impact.Title">Voir l’impact de la désactivation/suppression</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.ReadOnly">Simulation en lecture seule : aucun fichier désactivé ou supprimé, aucune action en cascade. Cette analyse prudente des dépendances ne constitue pas un diagnostic du chargeur réel.</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Target">Cible : Minecraft {0}, chargeur {1} {2} (? signifie inconnu)</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Removed">Désactivation/suppression simulée :</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Affected">Impact confirmé sur les dépendances :</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Unknown">Inconnu ou incomplet :</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.None">Aucun résultat</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Incomplete">{0} : analyse en attente, superficielle ou présentant des problèmes ; d’autres impacts restent possibles.</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Dependency">{0} : {1} nécessite {2} {3}</sys:String>
-
 </ResourceDictionary>

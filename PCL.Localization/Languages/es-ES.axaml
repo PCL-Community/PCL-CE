@@ -10,14 +10,4 @@
     <sys:String x:Key="Meta.Code">es-ES</sys:String>
     <sys:String x:Key="Meta.Name">Español (España)</sys:String>
 
-    <sys:String x:Key="Instance.Resource.Impact.Title">Ver impacto de desactivar/eliminar</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.ReadOnly">Simulación de solo lectura: no desactiva ni elimina archivos y no realiza acciones en cascada. Este análisis conservador de dependencias no es un diagnóstico del cargador real.</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Target">Destino: Minecraft {0}, cargador {1} {2} (? indica desconocido)</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Removed">Desactivación/eliminación simulada:</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Affected">Impacto confirmado en dependencias:</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Unknown">Desconocido o incompleto:</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.None">No se encontró ninguno</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Incomplete">{0}: análisis pendiente, superficial o con problemas; no se descartan otros impactos.</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Dependency">{0}: {1} requiere {2} {3}</sys:String>
-
 </ResourceDictionary>

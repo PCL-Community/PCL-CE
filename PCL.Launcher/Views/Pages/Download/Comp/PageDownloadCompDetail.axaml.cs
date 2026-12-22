@@ -995,8 +995,7 @@ public partial class PageDownloadCompDetail : MyPageRight
                 project,
                 mcVersion,
                 loaders,
-                targetDir,
-                targetInstance?.PathInstance);
+                targetDir);
             var result = await Task.Run(() => new ModDependencyResolver().Resolve(request));
 
             if (result.Unresolved.Count == 0 && result.ToInstall.Count == 0)

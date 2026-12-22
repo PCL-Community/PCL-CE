@@ -23,14 +23,4 @@
     <sys:String x:Key="Application.EnvironmentWarning.Title">環境警報</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.WindowsVersion">- Windows 版本は推奨要件を満たしておらず、少なくともWindows 10 21H2が推奨されており、Windowsシステムのアップグレードを検討することをお勧めします</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- macOS 版本は推奨要件を満たしておらず、少なくともmacOS 15 Sequoiaが推奨されており、macOSのアップグレードを検討することをお勧めします</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Title">無効化/削除の影響を確認</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.ReadOnly">読み取り専用のシミュレーションです。ファイルの無効化・削除や連動操作は行いません。保守的な依存関係分析であり、実際のローダーの診断結果ではありません。</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Target">対象：Minecraft {0}、ローダー {1} {2}（? は不明）</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Removed">無効化/削除のシミュレーション：</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Affected">確定した依存関係への影響：</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Unknown">不明または不完全：</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.None">見つかりませんでした</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Incomplete">{0}：解析待ち、浅い解析、または解析に問題があります。その他の影響は否定できません。</sys:String>
-    <sys:String x:Key="Instance.Resource.Impact.Dependency">{0}：{1} は {2} {3} を必要とします</sys:String>
-
 </ResourceDictionary>

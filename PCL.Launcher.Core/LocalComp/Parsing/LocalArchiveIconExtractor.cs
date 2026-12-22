@@ -157,14 +157,21 @@ internal static class LocalArchiveIconExtractor
                     continue;
 
                 var rawValue = line[(eq + 1)..].Trim();
-                var commentIdx = rawValue.IndexOf('#');
-                if (commentIdx >= 0 && !rawValue.StartsWith('"') && !rawValue.StartsWith('\''))
-                    rawValue = rawValue[..commentIdx].Trim();
-
-                if (rawValue.Length >= 2
-                    && ((rawValue[0] == '"' && rawValue[^1] == '"')
-                        || (rawValue[0] == '\'' && rawValue[^1] == '\'')))
-                    rawValue = rawValue[1..^1].Trim();
+                if (rawValue.Length >= 2 && rawValue[0] is '"' or '\'')
+                {
+                    var quote = rawValue[0];
+                    var closeIdx = rawValue.IndexOf(quote, 1);
+                    if (closeIdx > 1)
+                        rawValue = rawValue[1..closeIdx].Trim();
+                    else
+                        continue;
+                }
+                else
+                {
+                    var commentIdx = rawValue.IndexOf('#');
+                    if (commentIdx >= 0)
+                        rawValue = rawValue[..commentIdx].Trim();
+                }
 
                 return string.IsNullOrWhiteSpace(rawValue) ? null : rawValue;
             }

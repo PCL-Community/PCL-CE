@@ -12,8 +12,4 @@ public interface ICompLocalPage
     void RefreshUpdateInfo();
 
     void RefreshModList();
-
-    bool IsMetadataTarget(LocalComp.CompLocalLoaderData data) => false;
-
-    void RefreshMetadata() { }
 }

@@ -1,5 +1,5 @@
-﻿using McModInfo.Parser;
-using PCL.Core.IO;
+﻿using PCL.Core.IO;
+using PCL.Core.Minecraft.ModParser;
 using PCL.Core.Utils;
 
 namespace PCL;
@@ -417,10 +417,33 @@ public static partial class LocalComp
                 return false;
 
             Load();
-            foreach (var modId in modIds)
+            var targets = modIds as HashSet<string>;
+            if (targets is null || targets.Comparer != StringComparer.OrdinalIgnoreCase)
             {
-                if (ContainsModId(modId))
-                    return true;
+                targets = new HashSet<string>(modIds.Count, StringComparer.OrdinalIgnoreCase);
+                foreach (var id in modIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(id))
+                        targets.Add(id);
+                }
+
+                if (targets.Count == 0)
+                    return false;
+            }
+
+            if (_modId is not null && targets.Contains(_modId))
+                return true;
+
+            if (JarTree is null)
+                return false;
+
+            foreach (var node in JarTree.DescendantsAndSelf())
+            {
+                foreach (var mod in node.Mods)
+                {
+                    if (targets.Contains(mod.Id) || mod.Provides.Any(targets.Contains))
+                        return true;
+                }
             }
 
             return false;

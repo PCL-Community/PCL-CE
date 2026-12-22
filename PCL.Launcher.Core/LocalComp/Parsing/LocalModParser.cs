@@ -1,47 +1,35 @@
 using System.Collections.Frozen;
-using McModInfo.Parser;
+using PCL.Core.Minecraft.ModParser;
 using CompLoaderType = PCL.Comp.CompLoaderType;
 
 namespace PCL;
 
 /// <summary>
-/// 基于 <see cref="McModInfo.Parser"/> 的本地模组与 Jar-in-Jar 解析服务。
+/// 基于 <see cref="PCL.Core.Minecraft.ModParser"/> 的本地模组与 Jar-in-Jar 解析服务。
 /// 负责集中配置解析器、并发批量解析以及将 <see cref="JarNode"/> 投影为启动器所需的模组摘要信息。
 /// </summary>
 public static class LocalModParser
 {
-    private static readonly IReadOnlyList<IJarMetadataReader> Readers =
-        [.. JarMetadataReaders.All, new FmlCacheAnnotationReader()];
-
     /// <summary>包含递归 Jar-in-Jar 解析的共享线程安全解析器。</summary>
-    public static IJarParser FullParser { get; } = new JarParser(
-        JarParserOptions.Default with
-        {
-            MetadataReaders = Readers
-        });
+    public static IJarParser FullParser => JarParser.Default;
 
     /// <summary>仅解析根文件自身模组信息的共享线程安全解析器（不读取内嵌 Jar）。</summary>
     public static IJarParser ShallowParser { get; } = new JarParser(
         JarParserOptions.Default with
         {
-            ScanNestedJars = false,
-            MetadataReaders = Readers
+            ScanNestedJars = false
         });
 
     /// <summary>解析单个本地模组文件（含 JiJ 树）。</summary>
     public static JarNode Parse(string path, CancellationToken cancellationToken = default)
-        => BudgetedJarParser.Full.Parse(path, cancellationToken);
+        => FullParser.Parse(path, cancellationToken);
 
     /// <summary>并发批量解析多个本地模组文件（含 JiJ 树），单文件失败不会中断整批解析。</summary>
     public static Task<IReadOnlyList<JarParseResult>> ParseManyAsync(
         IEnumerable<string> paths,
         int? maxDegreeOfParallelism = null,
-        CancellationToken cancellationToken = default,
-        string? instancePath = null,
-        string? completedScanDirectory = null,
-        bool completedScanRecursive = false)
-        => (instancePath is null ? BudgetedJarParser.Full : BudgetedJarParser.ForInstance(instancePath))
-            .ParseManyAsync(paths, maxDegreeOfParallelism, cancellationToken, completedScanDirectory, completedScanRecursive);
+        CancellationToken cancellationToken = default)
+        => FullParser.ParseManyAsync(paths, maxDegreeOfParallelism, cancellationToken);
 
     /// <summary>从多个模组声明中选择最符合当前实例加载器的主模组。</summary>
     public static ModInfo? SelectPrimaryMod(
@@ -61,7 +49,7 @@ public static class LocalModParser
             }
         }
 
-        return mods.FirstOrDefault(mod => !string.IsNullOrWhiteSpace(mod.Name)) ?? mods[0];
+        return mods.FirstOrDefault(static mod => !string.IsNullOrWhiteSpace(mod.Name)) ?? mods[0];
     }
 
     /// <summary>将解析得到的 <see cref="JarNode"/> 投影为本地资源展示与依赖检查所需的摘要。</summary>
@@ -74,22 +62,32 @@ public static class LocalModParser
         var links = jar.GetDependencyLinks();
         var primary = SelectPrimaryMod(jar.Mods, preferredLoaders);
         if (primary is null)
-            return new ParsedModSummary(null, null, null, null, null, null, null, FrozenDictionary<string, string?>.Empty, links, []);
+            return new ParsedModSummary(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                FrozenDictionary<string, string?>.Empty,
+                links,
+                []);
 
         var modId = SanitizeModId(primary.Id)
-            ?? jar.Mods.Select(mod => SanitizeModId(mod.Id)).FirstOrDefault(static id => id is not null);
+            ?? jar.Mods.Select(static mod => SanitizeModId(mod.Id)).FirstOrDefault(static id => id is not null);
         var name = SanitizeName(primary.Name)
-            ?? jar.Mods.Select(mod => SanitizeName(mod.Name)).FirstOrDefault(static n => n is not null);
+            ?? jar.Mods.Select(static mod => SanitizeName(mod.Name)).FirstOrDefault(static n => n is not null);
         var version = SanitizeVersion(primary.Version)
-            ?? jar.Mods.Select(mod => SanitizeVersion(mod.Version)).FirstOrDefault(static v => v is not null);
+            ?? jar.Mods.Select(static mod => SanitizeVersion(mod.Version)).FirstOrDefault(static v => v is not null);
         var description = TrimOrNull(primary.Description)
-            ?? jar.Mods.Select(mod => TrimOrNull(mod.Description)).FirstOrDefault(static d => d is not null);
+            ?? jar.Mods.Select(static mod => TrimOrNull(mod.Description)).FirstOrDefault(static d => d is not null);
         var authors = JoinAuthors(primary.Authors)
-            ?? jar.Mods.Select(mod => JoinAuthors(mod.Authors)).FirstOrDefault(static a => a is not null);
+            ?? jar.Mods.Select(static mod => JoinAuthors(mod.Authors)).FirstOrDefault(static a => a is not null);
         var url = SanitizeHttpUrl(primary.Url)
-            ?? jar.Mods.Select(mod => SanitizeHttpUrl(mod.Url)).FirstOrDefault(static u => u is not null);
+            ?? jar.Mods.Select(static mod => SanitizeHttpUrl(mod.Url)).FirstOrDefault(static u => u is not null);
 
-        var externalDeps = CollectExternalDependencies(jar, primary);
+        var externalDeps = CollectExternalDependencies(jar, primary, links);
         var loaders = jar.Mods.Select(static mod => mod.Loader).Distinct().ToArray();
 
         return new ParsedModSummary(
@@ -173,16 +171,14 @@ public static class LocalModParser
 
     private static Dictionary<string, string?> CollectExternalDependencies(
         JarNode root,
-        ModInfo primary)
+        ModInfo primary,
+        IReadOnlyList<DependencyLink> links)
     {
         var deps = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var link in JijDependencySemantics.Analyze(root, new JijTarget(primary.Loader)).Dependencies)
+        foreach (var link in links)
         {
-            if (link.IsResolved)
-                continue;
-
-            if (link.Dependency.Kind != DependencyKind.Required)
+            if (link.IsResolved || link.Dependency.Kind != DependencyKind.Required)
                 continue;
 
             // 多加载器单文件时，仅汇总与主模组同一加载器家族的依赖，避免把 NeoForge 依赖混入 Fabric 等。
