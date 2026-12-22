@@ -1,0 +1,77 @@
+<ui:MyPageLeft xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="using:PCL.UI.Controls"
+               x:Class="PCL.Views.Pages.Select.PageSelectLeft">
+    <Grid RowDefinitions="Auto,*,5">
+        <ui:MyScrollViewer Classes="FullMargin"
+                           Grid.Row="1"
+                           x:Name="PanScroll"
+                           DeltaMult="0.7"
+                           MaxWidth="300"
+                           MinWidth="250"
+                           HorizontalAlignment="Left"
+                           VerticalScrollBarVisibility="Auto"
+                           HorizontalScrollBarVisibility="Disabled">
+            <Panel>
+                <StackPanel x:Name="PanList" />
+                <Canvas IsHitTestVisible="False">
+                    <Grid x:Name="DropIndicator"
+                          Height="10"
+                          ColumnDefinitions="Auto,*"
+                          IsVisible="False">
+                        <Path Width="6"
+                              Height="10"
+                              Data="M 1,1 L 5,5 L 1,9"
+                              Stroke="{DynamicResource ColorBrush3}"
+                              StrokeThickness="2"
+                              StrokeLineCap="Round"
+                              StrokeJoin="Round" />
+                        <Border Grid.Column="1"
+                                Height="2"
+                                Margin="0,0,2,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource ColorBrush3}"
+                                CornerRadius="1">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background"
+                                                     Duration="0:0:0.3" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                    </Grid>
+                </Canvas>
+            </Panel>
+        </ui:MyScrollViewer>
+        <Popup x:Name="DragGhost"
+               Placement="AnchorAndGravity"
+               PlacementAnchor="TopLeft"
+               PlacementGravity="BottomRight"
+               PlacementConstraintAdjustment="None"
+               WindowManagerAddShadowHint="False"
+               IsHitTestVisible="False">
+            <Border x:Name="DragGhostCard"
+                    Margin="16"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    CornerRadius="6"
+                    Background="{DynamicResource ColorBrushWhite}"
+                    BoxShadow="0 4 16 0 #40000000">
+                <Border.Transitions>
+                    <Transitions>
+                        <BrushTransition Property="Background"
+                                         Duration="0:0:0.3" />
+                    </Transitions>
+                </Border.Transitions>
+                <Border CornerRadius="6"
+                        ClipToBounds="True">
+                    <ui:MyListItem x:Name="DragGhostItem"
+                                   Type="RadioBox"
+                                   IsHitTestVisible="False"
+                                   IsScaleAnimationEnabled="False"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                </Border>
+            </Border>
+        </Popup>
+    </Grid>
+</ui:MyPageLeft>

@@ -32,7 +32,9 @@ public sealed class LifecycleServiceAttribute(LifecycleState startState) : Attri
 /// <param name="targets">目标，仅支持类、方法、属性，可以使用 <c>|</c> 分隔以添加多个目标</param>
 /// <typeparam name="TDependency">依赖类型</typeparam>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+#pragma warning disable CS9113 // Parameter is unread.
 public sealed class DependencyCollectorAttribute<TDependency>(string identifier, AttributeTargets targets) : Attribute;
+#pragma warning restore CS9113
 
 /// <summary>
 /// 标记一个方法以自动生成注入操作，该方法需在 <see langword="partial"/> 类中。<br/>
@@ -41,7 +43,9 @@ public sealed class DependencyCollectorAttribute<TDependency>(string identifier,
 /// <param name="identifier">依赖标记</param>
 /// <param name="lifecycleAutoInvoke">是否在生命周期启动时自动执行注入</param>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+#pragma warning disable CS9113 // Parameter is unread.
 public sealed class DependencyInjectionPointAttribute(string identifier, bool lifecycleAutoInvoke = true) : Attribute;
+#pragma warning restore CS9113
 
 /// <summary>
 /// 标记一个 partial 类，自动实现 <see cref="ILifecycleService"/> 接口，并基于其他有标记的方法生成
@@ -51,7 +55,9 @@ public sealed class DependencyInjectionPointAttribute(string identifier, bool li
 /// <param name="name">See <see cref="ILifecycleService.Name"/></param>
 /// <param name="asyncStart">See <see cref="ILifecycleService.SupportAsync"/></param>
 [AttributeUsage(AttributeTargets.Class)]
+#pragma warning disable CS9113 // Parameter is unread.
 public sealed class LifecycleScopeAttribute(string identifier, string name, bool asyncStart = true) : Attribute;
+#pragma warning restore CS9113
 
 /// <summary>
 /// 标记一个 Start 方法，可以标记多个
@@ -82,7 +88,9 @@ public sealed class LifecycleStopAttribute : Attribute;
 /// </summary>
 /// <param name="command">命令名</param>
 [AttributeUsage(AttributeTargets.Method)]
+#pragma warning disable CS9113 // Parameter is unread.
 public sealed class LifecycleCommandHandlerAttribute(string command) : Attribute;
+#pragma warning restore CS9113
 
 /// <summary>
 /// 标记一个依赖注入入口，可以标记多个。
@@ -103,4 +111,6 @@ public sealed class LifecycleCommandHandlerAttribute(string command) : Attribute
 /// <param name="identifier">依赖标识符</param>
 /// <param name="targets">依赖类型，可以使用 <c>|</c> 连接多个</param>
 [AttributeUsage(AttributeTargets.Method)]
+#pragma warning disable CS9113 // Parameter is unread.
 public sealed class LifecycleDependencyInjectionAttribute(string identifier, AttributeTargets targets) : Attribute;
+#pragma warning restore CS9113

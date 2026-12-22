@@ -22,7 +22,7 @@ public sealed class SimpleOAuthClient(OAuthClientOptions options):IOAuthClient
     /// </summary>
     /// <param name="scopes">访问权限列表</param>
     /// <param name="state"></param>
-    /// <param name="extData"></param>
+    /// <param name="extData">附加参数；可包含 redirect_uri 以覆盖 <see cref="OAuthClientOptions.RedirectUri" /></param>
     /// <returns></returns>
     public string GetAuthorizeUrl(string[] scopes,string state,Dictionary<string,string>? extData = null)
     {
@@ -31,10 +31,10 @@ public sealed class SimpleOAuthClient(OAuthClientOptions options):IOAuthClient
         {
             ["response_type"] = "code",
             ["scope"] = string.Join(" ", scopes),
-            ["redirect_uri"] = options.RedirectUri,
             ["client_id"] = options.ClientId,
             ["state"] = state
         };
+        values.TryAdd("redirect_uri", options.RedirectUri);
         var separator = options.Meta.AuthorizeEndpoint.Contains('?') ? "&" : "?";
         return options.Meta.AuthorizeEndpoint + separator + string.Join("&", values.Select(item =>
             $"{Uri.EscapeDataString(item.Key)}={Uri.EscapeDataString(item.Value)}"));

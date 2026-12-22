@@ -78,7 +78,9 @@ public static class EventTypeMapper
 
     public static bool TryToEnglish(string chineseName, out string englishName)
     {
-        return ChineseToEnglish.TryGetValue(chineseName, out englishName);
+        var found = ChineseToEnglish.TryGetValue(chineseName, out var value);
+        englishName = value ?? "";
+        return found;
     }
 
     public static bool IsUnsupportedType(string name)

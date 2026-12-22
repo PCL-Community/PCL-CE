@@ -65,3 +65,15 @@ public record AuthorizeResult
     [JsonPropertyName("scope")] public string? Scope { get; init; }
     [JsonPropertyName("error_uri")] public string? ErrorUri { get; init; }
 }
+
+public static class AuthorizeResultExtensions
+{
+    /// <summary>令牌响应为空或为错误响应时抛出，否则原样返回。</summary>
+    /// <exception cref="IdentityModelAuthenticationException">令牌响应为空或为错误响应。</exception>
+    public static AuthorizeResult EnsureSuccess(this AuthorizeResult? result) => result switch
+    {
+        null => throw new IdentityModelAuthenticationException("invalid_response", "令牌响应为空。"),
+        { IsError: true } => throw new IdentityModelAuthenticationException(result.Error, result.ErrorDescription),
+        _ => result
+    };
+}

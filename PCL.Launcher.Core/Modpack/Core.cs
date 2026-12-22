@@ -2,6 +2,7 @@
 using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.IO;
 using PCL.Core.UI;
 using static PCL.Loading;
 
@@ -9,14 +10,10 @@ namespace PCL;
 
 public static partial class Modpack
 {
-    /// <summary>
-    ///     弹窗要求选择一个整合包文件并进行安装。
-    /// </summary>
-    public static void ModpackInstall()
+    /// <summary>弹窗要求选择一个整合包文件并进行安装。</summary>
+    public static async Task ModpackInstall()
     {
-        if (!RestrictedFeatures.Check("modpack-install"))
-            return;
-        var file = SystemDialogs.SelectFile(
+        var file = await SystemDialogs.SelectFileAsync(
             Lang.Text("Minecraft.Download.Modpack.FileDialog.Filter"),
             Lang.Text("Minecraft.Download.Modpack.FileDialog.Title"));
         if (string.IsNullOrEmpty(file))
@@ -41,10 +38,7 @@ public static partial class Modpack
         });
     }
 
-    /// <summary>
-    ///     构建并启动安装给定的整合包文件的加载器，并返回该加载器。若失败则抛出异常。
-    ///     必须在工作线程执行。
-    /// </summary>
+    /// <summary>构建并启动安装给定的整合包文件的加载器，并返回该加载器。若失败则抛出异常。 必须在工作线程执行。</summary>
     /// <exception cref="CancelledException" />
     public static LoaderCombo<string> ModpackInstall(
         string file,
@@ -53,14 +47,27 @@ public static partial class Modpack
         string? resourceId = null,
         bool isOnlineInstall = false)
     {
-        RestrictedFeatures.ThrowIfRestricted("modpack-install");
         LauncherCommon.Log($"[ModPack] 整合包安装请求：{file}");
         ZipArchive? archive = null;
+        string? nestedTemp = null;
+        LoaderCombo<string>? loader = null;
         try
         {
             _ValidateModpackTargetPath(instanceName);
             archive = _ReadModpackArchive(file, out var packType, out var archiveBaseFolder);
-            return _InstallDetectedModpack(
+            if (packType == -1)
+            {
+                var nestedFile = _ExtractNestedModpack(archive, out nestedTemp);
+                if (nestedFile is not null)
+                {
+                    archive.Dispose();
+                    archive = null;
+                    file = nestedFile;
+                    archive = _ReadModpackArchive(file, out packType, out archiveBaseFolder);
+                }
+            }
+
+            loader = _InstallDetectedModpack(
                 packType,
                 file,
                 archive,
@@ -69,16 +76,26 @@ public static partial class Modpack
                 logo,
                 resourceId,
                 isOnlineInstall);
+            return loader;
         }
         finally
         {
             archive?.Dispose();
+            if (nestedTemp is not null)
+            {
+                if (loader is null)
+                    _ = _DeleteNestedModpackTempAsync(nestedTemp);
+                else
+                    _CleanupNestedModpackAfterInstall(loader, nestedTemp);
+            }
         }
     }
 
     private static void _ValidateModpackTargetPath(string? instanceName)
     {
-        var targetFolder = $@"{GameFolders.mcFolderSelected}versions\{instanceName}\";
+        var targetFolder =
+            Path.Combine(GameFolders.mcFolderSelected!, "versions", instanceName ?? "")
+            + Path.DirectorySeparatorChar;
         if (!targetFolder.Contains('!') && !targetFolder.Contains(';'))
             return;
 
@@ -125,9 +142,7 @@ public static partial class Modpack
             ?? archive.GetEntry("mmc-pack.json")
             ?? archive.GetEntry("modrinth.index.json")
             ?? archive.GetEntry("manifest.json")
-            ?? archive.GetEntry("modpack.json")
-            ?? archive.GetEntry("modpack.zip")
-            ?? archive.GetEntry("modpack.mrpack");
+            ?? archive.GetEntry("modpack.json");
 
         if (rootEntry is not null)
             return DetectEntryType(rootEntry);
@@ -161,7 +176,6 @@ public static partial class Modpack
                 "modrinth.index.json" => 4,
                 "manifest.json" => DetectManifestType(entry),
                 "modpack.json" => 1,
-                "modpack.zip" or "modpack.mrpack" => 9,
                 _ => -1
             };
         }
@@ -169,7 +183,7 @@ public static partial class Modpack
         static int DetectManifestType(ZipArchiveEntry entry)
         {
             var json = (JsonObject)LauncherCommon.GetJson(
-                LauncherCommon.ReadFile(entry.Open(), Encoding.UTF8));
+                Files.ReadAllTextOrEmpty(entry.Open(), Encoding.UTF8));
 
             return json["addons"] is null ? 0 : 3;
         }
@@ -220,10 +234,6 @@ public static partial class Modpack
                     logo,
                     resourceId,
                     isOnlineInstall);
-
-            case 9:
-                LauncherCommon.Log("[ModPack] 整合包种类：带启动器的压缩包");
-                return InstallPackLauncherPack(file, archive, archiveBaseFolder);
 
             default:
                 LauncherCommon.Log("[ModPack] 整合包种类：未能识别，假定为压缩包");
@@ -281,14 +291,16 @@ public static partial class Modpack
         string source,
         string? modpackVersion)
     {
-        var versionFolder = $@"{GameFolders.mcFolderSelected}versions\{instanceName}\";
+        var versionFolder =
+            Path.Combine(GameFolders.mcFolderSelected!, "versions", instanceName)
+            + Path.DirectorySeparatorChar;
         if (logo is not null && File.Exists(logo))
         {
             File.Copy(
                 logo,
                 Path.Combine(versionFolder, "PCL", "Logo.png"),
                 true);
-            States.Instance.LogoPath[versionFolder] = @"PCL\Logo.png";
+            States.Instance.LogoPath[versionFolder] = Path.Combine("PCL", "Logo.png");
             States.Instance.IsLogoCustom[versionFolder] = true;
             LauncherCommon.Log($"[ModPack] 已设置整合包 Logo：{logo}");
         }
@@ -337,14 +349,14 @@ public static partial class Modpack
         var encode = Encoding.GetEncoding("GB18030");
         var initialProgress = loader.Progress;
 
-        while (retryCount <= 5)
+        while (true)
             try
             {
                 loader.Progress = initialProgress;
 
-                LauncherCommon.DeleteDirectory(installTemp);
+                Directories.DeleteDirectory(installTemp);
 
-                LauncherCommon.ExtractFile(
+                Files.ExtractFile(
                     fileAddress,
                     installTemp,
                     encode,
@@ -375,24 +387,21 @@ public static partial class Modpack
             }
     }
 
-    /// <summary>
-    ///     从整合包的 override 目录复制文件，同时设置 PCL 的配置文件与版本隔离。
-    ///     对路径末尾是否为 \ 没有要求。
-    /// </summary>
+    /// <summary>从整合包的 override 目录复制文件，同时设置 PCL 的配置文件与版本隔离。 对路径末尾是否为路径分隔符没有要求。</summary>
     private static void CopyOverrideDirectory(
         string overridesFolder,
         string versionFolder,
         LoaderBase loader,
         double progressIncrement)
     {
-        if (!overridesFolder.EndsWithF(@"\"))
-            overridesFolder += @"\";
-        if (!versionFolder.EndsWithF(@"\"))
-            versionFolder += @"\";
+        if (!overridesFolder.EndsWithF(Path.DirectorySeparatorChar.ToString()))
+            overridesFolder += Path.DirectorySeparatorChar;
+        if (!versionFolder.EndsWithF(Path.DirectorySeparatorChar.ToString()))
+            versionFolder += Path.DirectorySeparatorChar;
         if (Directory.Exists(overridesFolder))
         {
             LauncherCommon.Log($"[ModPack] 处理整合包覆写文件夹：{overridesFolder} → {versionFolder}");
-            LauncherCommon.CopyDirectory(
+            Files.CopyDirectory(
                 overridesFolder,
                 versionFolder,
                 delta => loader.Progress += delta * progressIncrement);
@@ -403,20 +412,18 @@ public static partial class Modpack
             loader.Progress += progressIncrement;
         }
 
-        var overridesIni = $@"{overridesFolder}PCL\Setup.ini";
-        var versionIni = $@"{versionFolder}PCL\Setup.ini";
+        var overridesIni = Path.Combine(overridesFolder, "PCL", "Setup.ini");
+        var versionIni = Path.Combine(versionFolder, "PCL", "Setup.ini");
         if (File.Exists(overridesIni))
         {
-            LauncherCommon.WriteIni(overridesIni, "VersionArgumentIndie", 1.ToString());
-            LauncherCommon.WriteIni(overridesIni, "VersionArgumentIndieV2", true.ToString());
-            LauncherCommon.CopyFile(overridesIni, versionIni);
+            Ini.Write(overridesIni, "VersionArgumentIndie", 1.ToString());
+            Ini.Write(overridesIni, "VersionArgumentIndieV2", true.ToString());
+            Files.CopyFile(overridesIni, versionIni);
         }
         else
         {
-            LauncherCommon.WriteIni(versionIni, "VersionArgumentIndie", 1.ToString());
-            LauncherCommon.WriteIni(versionIni, "VersionArgumentIndieV2", true.ToString());
+            Ini.Write(versionIni, "VersionArgumentIndie", 1.ToString());
+            Ini.Write(versionIni, "VersionArgumentIndieV2", true.ToString());
         }
-
-        LauncherCommon.IniClearCache(versionIni);
     }
 }

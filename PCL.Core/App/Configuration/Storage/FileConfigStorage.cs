@@ -1,6 +1,3 @@
-using PCL.Core.App.Localization;
-using PCL.Core.Logging;
-using PCL.Core.UI.Dialogs;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -10,94 +7,198 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using PCL.Core.App.IoC;
+using PCL.Core.App.Localization;
+using PCL.Core.Logging;
+using PCL.Core.UI.Dialogs;
 
 namespace PCL.Core.App.Configuration.Storage;
 
-/// <summary>
-/// 文件存取仓库。
-/// </summary>
 public class FileConfigStorage : ConfigStorage
 {
-    /// <summary>
-    /// 键值文件实例。
-    /// </summary>
-    public IKeyValueFileProvider File { get; }
+    private const long SyncInterval = 10000;
 
-    private readonly Channel<(string, Action)> _writeActionChannel;
-    private readonly CancellationTokenSource _writeActionCts;
-    private readonly ManualResetEventSlim _writeStopEvent = new(false);
+    private sealed record PendingWrite(object? Value, Action Apply);
+
+    private readonly Dictionary<string, PendingWrite?> _pendingWrites = [];
+    private readonly TimeSpan _stopTimeout;
+    private readonly Lock _writeGate = new();
+    private readonly Lock _ioGate = new();
+    private readonly CancellationTokenSource _writeCts = new();
+    private readonly Channel<byte> _writeSignal;
+    private readonly Task _writerTask;
+    private long _lastSyncTick;
+    private int _saveFailureNotified;
+    private int _stopped;
 
     public FileConfigStorage(IKeyValueFileProvider file)
+        : this(file, TimeSpan.FromSeconds(5))
+    {
+    }
+
+    internal FileConfigStorage(IKeyValueFileProvider file, TimeSpan stopTimeout)
     {
         File = file;
-        _writeActionChannel = Channel.CreateUnbounded<(string, Action)>();
-        _writeActionCts = new CancellationTokenSource();
-        Task.Run(async () =>
+        _stopTimeout = stopTimeout;
+        _writeSignal = Channel.CreateBounded<byte>(
+            new BoundedChannelOptions(1)
+            {
+                FullMode = BoundedChannelFullMode.DropWrite,
+                SingleReader = true,
+                SingleWriter = false
+            });
+        _writerTask = Task.Run(_WriteLoopAsync);
+    }
+
+    public IKeyValueFileProvider File { get; }
+
+    private async Task _WriteLoopAsync()
+    {
+        var cancelToken = _writeCts.Token;
+        try
         {
-            const long syncInterval = 10000; // ms
-            var lastSyncTick = 0L;
-            var cancelToken = _writeActionCts.Token;
-            var writeActionMap = new Dictionary<string, Action>();
-            var reader = _writeActionChannel.Reader;
+            while (true)
+            {
+                await _writeSignal.Reader.ReadAsync(cancelToken).ConfigureAwait(false);
+                var elapsed = Environment.TickCount64 - _lastSyncTick;
+                if (elapsed < SyncInterval)
+                    await Task
+                        .Delay(
+                            TimeSpan.FromMilliseconds(SyncInterval - elapsed),
+                            cancelToken)
+                        .ConfigureAwait(false);
+                if (cancelToken.IsCancellationRequested) break;
+
+                _Flush();
+                _lastSyncTick = Environment.TickCount64;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _Flush();
+        }
+    }
+
+    private void _Flush()
+    {
+        List<Exception>? failures = null;
+        lock (_ioGate)
+        {
+            lock (_writeGate)
+            {
+                if (_pendingWrites.Count == 0) return;
+                var writes = new List<KeyValuePair<string, PendingWrite?>>(_pendingWrites);
+                _pendingWrites.Clear();
+                foreach (var (key, write) in writes)
+                    try
+                    {
+                        if (write is null) File.Remove(key);
+                        else write.Apply();
+                    }
+                    catch (Exception ex)
+                    {
+                        (failures ??= []).Add(ex);
+                    }
+            }
+
             try
             {
-                while (!cancelToken.IsCancellationRequested)
-                {
-                    // 读入并合并暂存操作
-                    var (key, action) = await reader.ReadAsync(cancelToken);
-                    writeActionMap[key] = action;
-                    if (Environment.TickCount64 - lastSyncTick < syncInterval || cancelToken.IsCancellationRequested) continue;
-                    // 同步文件
-                    Sync();
-                    lastSyncTick = Environment.TickCount64;
-                    writeActionMap.Clear();
-                }
+                File.Sync();
             }
-            catch (OperationCanceledException) { /* ignoring*/ }
-            finally
+            catch (Exception ex)
             {
-                // 停止前先排空通道中尚未被 ReadAsync 读取的写入：
-                // 取消令牌会让 ReadAsync 直接抛出，通道里剩余的操作若不取出，会在缓存被驱逐时随实例一起丢弃
-                while (reader.TryRead(out var pendingItem))
-                    writeActionMap[pendingItem.Item1] = pendingItem.Item2;
-                // 结束时执行一次同步
-                Sync();
-                _writeStopEvent.Set();
+                (failures ??= []).Add(ex);
             }
-            void Sync()
-            {
-                try
-                {
-                    LogWrapper.Trace("Config", $"正在保存 {File.FilePath}");
-                    foreach (var action in writeActionMap.Values) action();
-                    File.Sync();
-                }
-                catch (Exception ex)
-                {
-                    LogWrapper.Error(ex, "Config", "配置文件保存失败");
-                    var summary = Lang.Text("Config.Error.SaveFailed.Message", File.FilePath);
-                    var message = ExceptionDetails.Compose(summary, ex);
-                    //MsgBoxWrapper.Show(
-                    //    message,
-                    //    Lang.Text("Config.Error.SaveFailed.Title"),
-                    //    MsgBoxTheme.Error);
+        }
 
-                    DialogService.Instance.Show(new TextDialogRequest
-                    {
-                        Title = Lang.Text("Config.Error.SaveFailed.Title"),
-                        Content = message,
-                        IsWarn = true
-                    });
+        if (failures is null) return;
+        foreach (var ex in failures) _ReportSaveFailure(ex);
+    }
+
+    private void _ReportSaveFailure(Exception ex)
+    {
+        LogWrapper.Error(ex, "Config", $"配置文件保存失败：{File.FilePath}");
+        if (Interlocked.Exchange(ref _saveFailureNotified, 1) != 0) return;
+        if (_writeCts.IsCancellationRequested || Lifecycle.HasShutdownStarted) return;
+
+        try
+        {
+            var summary = Lang.Text("Config.Error.SaveFailed.Message", File.FilePath);
+            var message = ExceptionDetails.ComposeForDialog(summary, ex);
+            DialogService.Instance.ShowNotification(
+                new TextDialogRequest
+                {
+                    Title = Lang.Text("Config.Error.SaveFailed.Title"),
+                    Content = message,
+                    IsWarn = true
+                });
+        }
+        catch (Exception notifyEx)
+        {
+            LogWrapper.Warn(notifyEx, "Config", "显示配置保存失败提示时出错");
+        }
+    }
+
+    private void _QueueWrite(string key, PendingWrite? write)
+    {
+        lock (_writeGate)
+        {
+            _pendingWrites[key] = write;
+            _writeSignal.Writer.TryWrite(0);
+        }
+    }
+
+    /// <summary>Backs up the file and removes selected keys after an unrecoverable value.</summary>
+    internal bool TryResetEncryptedConfig(
+        IReadOnlyCollection<string> keys,
+        out string? backupPath)
+    {
+        backupPath = null;
+        if (keys.Count == 0) return false;
+
+        lock (_ioGate)
+        {
+            if (System.IO.File.Exists(File.FilePath))
+            {
+                backupPath =
+                    $"{File.FilePath}.decrypt-failed-{DateTime.UtcNow.Ticks}";
+                System.IO.File.Copy(File.FilePath, backupPath);
+            }
+
+            lock (_writeGate)
+            {
+                foreach (var key in keys)
+                {
+                    _pendingWrites.Remove(key);
+                    if (File.Exists(key)) File.Remove(key);
                 }
             }
-        });
+
+            File.Sync();
+            return true;
+        }
     }
 
     protected override void OnStop()
     {
-        _writeActionCts.Cancel();
-        _writeStopEvent.Wait();
-        _writeStopEvent.Dispose();
+        if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
+
+        _writeCts.Cancel();
+        _writeSignal.Writer.TryWrite(0);
+        try
+        {
+            if (!_writerTask.Wait(_stopTimeout))
+                LogWrapper.Error("Config", $"停止配置写入超时：{File.FilePath}");
+            else
+                _writeCts.Dispose();
+        }
+        catch (AggregateException ex)
+        {
+            LogWrapper.Error(ex.GetBaseException(), "Config", $"停止配置写入失败：{File.FilePath}");
+        }
     }
 
     protected override bool OnAccess<TKey, TValue>(
@@ -106,57 +207,71 @@ public class FileConfigStorage : ConfigStorage
         [NotNullWhen(true)] ref TValue value,
         object? argument)
     {
-        if (key is not string strKey) throw new NotSupportedException($"Key '{key}' is not supported");
-#pragma warning disable CS8762 // Parameter must have a non-null value when exiting in some condition.
+        if (key is not string strKey)
+            throw new NotSupportedException($"Key '{key}' is not supported");
+#pragma warning disable CS8762
         switch (action)
         {
             case StorageAction.Get:
-                if (!File.Exists(strKey)) return false;
-                try
+                lock (_writeGate)
                 {
-                    value = File.Get<TValue>(strKey);
-                }
-                catch (Exception ex) when (ex is JsonException
-                                               or InvalidCastException
-                                               or FormatException
-                                               or OverflowException
-                                               or ArgumentException
-                                               or KeyNotFoundException
-                                               or InvalidDataException)
-                {
-                    LogWrapper.Warn(ex, "Config", $"配置项 {strKey} 读取失败（可能已损坏），重置为默认值");
-                    if (!_writeActionChannel.Writer.TryWrite((strKey, () => File.Remove(strKey))))
+                    if (_pendingWrites.TryGetValue(strKey, out var pending))
                     {
-                        LogWrapper.Warn("Config", $"配置项 {strKey} 清理任务入队失败，改为同步删除");
-                        try
-                        {
-                            File.Remove(strKey);
-                            File.Sync();
-                        }
-                        catch (Exception cleanupEx)
-                        {
-                            LogWrapper.Error(cleanupEx, "Config", $"配置项 {strKey} 同步删除失败，可能需人工处理");
-                        }
+                        if (pending?.Value is not TValue current)
+                            return false;
+                        value = current;
+                        return true;
                     }
-                    return false;
+
+                    if (!File.Exists(strKey)) return false;
+                    try
+                    {
+                        value = File.Get<TValue>(strKey);
+                        return true;
+                    }
+                    catch (Exception ex) when (
+                        ex is JsonException
+                            or InvalidCastException
+                            or FormatException
+                            or OverflowException
+                            or ArgumentException
+                            or KeyNotFoundException
+                            or InvalidDataException)
+                    {
+                        _QueueWrite(strKey, null);
+                        LogWrapper.Warn(ex, "Config", $"配置项 {strKey} 读取失败（可能已损坏），重置为默认值");
+                        return false;
+                    }
                 }
-                return true;
             case StorageAction.Exists:
-                // 由于 Exists 的 value 类型一定是 bool，此处可 unsafe 直接赋值
-                if (typeof(TValue) == typeof(bool)) Unsafe.As<TValue, bool>(ref value) = File.Exists(strKey);
-                else throw new InvalidOperationException($"Storage action '{StorageAction.Exists}' must have a boolean value");
+                if (typeof(TValue) != typeof(bool))
+                    throw new InvalidOperationException(
+                        $"Storage action '{StorageAction.Exists}' must have a boolean value");
+                lock (_writeGate)
+                {
+                    Unsafe.As<TValue, bool>(ref value) =
+                        _pendingWrites.TryGetValue(strKey, out var write)
+                            ? write is not null
+                            : File.Exists(strKey);
+                }
+
                 return true;
             case StorageAction.Set:
                 var localValue = value;
-                _writeActionChannel.Writer.TryWrite((strKey, () => File.Set(strKey, localValue)));
+                _QueueWrite(
+                    strKey,
+                    new PendingWrite(localValue, () => File.Set(strKey, localValue)));
                 return false;
             case StorageAction.Delete:
-                _writeActionChannel.Writer.TryWrite((strKey, () => File.Remove(strKey)));
+                _QueueWrite(strKey, null);
                 return false;
             default: throw new InvalidOperationException($"Invalid storage action: {action}");
         }
-#pragma warning restore CS8762 // Parameter must have a non-null value when exiting in some condition.
+#pragma warning restore CS8762
     }
 
-    public override string ToString() => $"{base.ToString()} ({File.FilePath})";
+    public override string ToString()
+    {
+        return $"{base.ToString()} ({File.FilePath})";
+    }
 }

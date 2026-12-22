@@ -122,8 +122,6 @@ public static partial class Comp
             Tags = result.Tags;
             LogoUrl = result.LogoUrl;
             Drops = result.Drops;
-
-            compProjectCache[Id] = this;
         }
     }
 }

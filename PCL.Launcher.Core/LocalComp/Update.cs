@@ -1,4 +1,5 @@
-﻿using PCL.Core.Utils;
+﻿using PCL.Core.IO;
+using PCL.Core.Utils;
 using static PCL.Comp;
 using static PCL.Loading;
 
@@ -44,17 +45,14 @@ public static partial class LocalComp
                     loader,
                     currentTaskId));
 
-        while (endedThreadCount < 2)
+        while (Volatile.Read(ref endedThreadCount) < 2)
         {
             if (loader.IsAborted)
                 return;
             Thread.Sleep(10);
         }
 
-        if (!_SaveUpdateCache(cache, mods, mcInstance, modLoaders, isFailed))
-            return;
-
-        _RefreshUpdateList();
+        _SaveUpdateCache(cache, mods, mcInstance, modLoaders, isFailed);
         return;
 
         void StartUpdateProvider(string name, Func<bool> load)
@@ -66,6 +64,8 @@ public static partial class LocalComp
                     {
                         if (load())
                             isFailed = true;
+                        if (!loader.IsAbortedWithThread(currentTaskId))
+                            data.UpdatePage(page => page.RefreshUpdateInfo());
                     }
                     finally
                     {
@@ -76,12 +76,7 @@ public static partial class LocalComp
         }
     }
 
-    private static void _RefreshUpdateList()
-    {
-        CompLocalUi.Current?.RefreshModList();
-    }
-
-    private static bool _SaveUpdateCache(
+    private static void _SaveUpdateCache(
         JsonObject cache,
         List<LocalCompFile> mods,
         string mcInstance,
@@ -91,7 +86,7 @@ public static partial class LocalComp
         var cachedMods = mods.Where(m => m.Comp is not null).ToList();
         LauncherCommon.Log($"[Mod] 联网获取本地 Mod 信息完成，为 {cachedMods.Count} 个 Mod 更新缓存");
         if (cachedMods.Count == 0)
-            return false;
+            return;
 
         foreach (var entry in cachedMods)
         {
@@ -99,7 +94,7 @@ public static partial class LocalComp
             cache[entry.ModrinthHash + mcInstance + string.Join("", modLoaders)] = entry.ToJson();
         }
 
-        LauncherCommon.WriteFile(
+        Files.WriteAllText(
             Path.Combine(LauncherPaths.Temp, "Cache", "LocalComp.json"),
             cache.ToJsonString(
                 LauncherCommon.ModeDebug
@@ -108,8 +103,6 @@ public static partial class LocalComp
                         WriteIndented = true
                     }
                     : null));
-
-        return true;
     }
 
     private static bool _LoadModrinthUpdates(
@@ -185,7 +178,7 @@ public static partial class LocalComp
         {
             if (projectJson is not JsonObject projectObject)
                 continue;
-            var project = new CompProject(projectObject);
+            var project = CacheProject(new CompProject(projectObject));
             if (project.Id is null)
                 continue;
             foreach (var entry in modrinthMapping[project.Id])
@@ -460,7 +453,7 @@ public static partial class LocalComp
             if (isAvailable is not null && !isAvailable.ToObject<bool>())
                 continue;
 
-            var project = new CompProject(projectObject);
+            var project = CacheProject(new CompProject(projectObject));
             if (project.Id is null
                 || !curseForgeMapping.TryGetValue(project.Id, out var value))
                 continue;

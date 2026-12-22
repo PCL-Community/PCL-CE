@@ -1,9 +1,10 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Launch.Utils;
+using PCL.Core.Platform;
 using PCL.Network;
 
 namespace PCL;
@@ -85,7 +86,9 @@ public static partial class GameLaunch
         if (mcLoginLoader.output.Type != "Auth")
             return;
 
-        if (mcLaunchJavaSelected!.Installation.MajorVersion >= 6)
+        // WINDOWS-ROOT 信任库类型仅 Windows 的 JVM 支持
+        if (ApplicationRuntime.Current.Platform.Java.SupportsJavaw
+            && mcLaunchJavaSelected!.Installation.MajorVersion >= 6)
             dataList.Add("-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT");
 
         var server = (mcLoginAuthLoader.input!.BaseUrl ?? "").Replace("/authserver", "");
@@ -130,25 +133,7 @@ public static partial class GameLaunch
 
     private static void _AddRendererJvmArgs(List<string> dataList)
     {
-        var instanceRenderer = Config.Instance.Renderer[
-            InstanceList.McMcInstanceSelected!.PathInstance
-        ];
-        var renderer = instanceRenderer != 0 ? instanceRenderer - 1 : Config.Launch.Renderer;
-        if (renderer == 0)
-            return;
-
-        var mesaLoaderWindowsTargetFile = Path.Combine(
-            LauncherPaths.PureAsciiDirectory,
-            "mesa-loader-windows",
-            MesaLoaderWindowsVersion,
-            "Loader.jar");
-        var rendererName = renderer switch
-        {
-            1 => "llvmpipe",
-            2 => "d3d12",
-            _ => "zink"
-        };
-        dataList.Insert(0, $"-javaagent:\"{mesaLoaderWindowsTargetFile}\"={rendererName}");
+        GameRendererLaunch.AddJvmArguments(dataList, InstanceList.McMcInstanceSelected);
     }
 
     private static void _AddProxyJvmArgs(List<string> dataList, McInstance instance)
@@ -161,9 +146,13 @@ public static partial class GameLaunch
         try
         {
             var proxyAddress = new Uri(Config.Network.HttpProxy.CustomAddress);
-            var proxyScheme = proxyAddress.Scheme.StartsWithF("https:") ? "https" : "http";
-            dataList.Add($"-D{proxyScheme}.proxyHost={proxyAddress.AbsoluteUri}");
-            dataList.Add($"-D{proxyScheme}.proxyPort={proxyAddress.Port}");
+            var defaultPort = proxyAddress.Scheme == "https" ? 443 : 80;
+            dataList.Add($"-Dhttp.proxyHost={proxyAddress.Host}");
+            dataList.Add($"-Dhttps.proxyHost={proxyAddress.Host}");
+            dataList.Add(
+                $"-Dhttp.proxyPort={(proxyAddress.Port == -1 ? defaultPort : proxyAddress.Port)}");
+            dataList.Add(
+                $"-Dhttps.proxyPort={(proxyAddress.Port == -1 ? defaultPort : proxyAddress.Port)}");
         }
         catch (Exception ex)
         {
@@ -189,7 +178,8 @@ public static partial class GameLaunch
 
     private static void _AddJavaWrapperJvmArgs(List<string> dataList)
     {
-        if (!LauncherCommon.IsUtf8CodePage()
+        if (!ApplicationRuntime.Current.Platform.Java.SupportsJavaLaunchWrapper
+            || !LauncherCommon.IsUtf8CodePage()
             || Config.Launch.DisableJlw
             || Config.Instance.DisableJlw[InstanceList.McMcInstanceSelected!.PathInstance])
             return;
@@ -197,7 +187,8 @@ public static partial class GameLaunch
         if (mcLaunchJavaSelected!.Installation.MajorVersion >= 9)
             dataList.Add(
                 "--add-exports cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED");
-        dataList.Add($"-Doolloo.jlw.tmpdir=\"{LauncherPaths.PureAsciiDirectory.TrimEnd('\\')}\"");
+        dataList.Add(
+            $"-Doolloo.jlw.tmpdir=\"{LauncherPaths.PureAsciiDirectory.TrimEnd(Path.DirectorySeparatorChar)}\"");
         dataList.Add($"-jar \"{ExtractJavaWrapper()}\"");
     }
 
@@ -262,7 +253,9 @@ public static partial class GameLaunch
         if (mcLoginLoader.output.Type != "Auth")
             return;
 
-        if (mcLaunchJavaSelected!.Installation.MajorVersion >= 6)
+        // WINDOWS-ROOT 信任库类型仅 Windows 的 JVM 支持
+        if (ApplicationRuntime.Current.Platform.Java.SupportsJavaw
+            && mcLaunchJavaSelected!.Installation.MajorVersion >= 6)
             dataList.Add("-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT");
 
         var server = (mcLoginAuthLoader.input!.BaseUrl ?? "").Replace("/authserver", "");
@@ -292,7 +285,7 @@ public static partial class GameLaunch
             $"获取到的 LWJGL 版本：{McLaunchGetLwjglVersion(InstanceList.McMcInstanceSelected!)}");
         dataList.Insert(
             0,
-            $"-javaagent:\"{LauncherPaths.PureAsciiDirectory}lwjgl-unsafe-agent.jar\"");
+            $"-javaagent:\"{Path.Combine(LauncherPaths.PureAsciiDirectory, "lwjgl-unsafe-agent.jar")}\"");
     }
 
     private static string _DeduplicateJvmArguments(List<string> dataList)

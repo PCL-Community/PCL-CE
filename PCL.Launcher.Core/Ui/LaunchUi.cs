@@ -1,3 +1,6 @@
+using PCL.Core.Minecraft.Watcher;
+using PCL.Core.Platform;
+
 namespace PCL;
 
 public interface ILaunchUi
@@ -13,18 +16,33 @@ public interface ILaunchUi
         Action? button1Action = null);
 
     void SetGpuPreference(string javaExePath, bool preference);
+
     int? ShowSelect(string caption, IReadOnlyList<string> options);
+
+    Task<int?> ShowSelectAsync(string caption, IReadOnlyList<string> options);
+
     void OpenExplorer(string path);
+
     void PrepareLaunchNavigation();
+
     void RefreshLaunchButtons();
+
     void RefreshLaunchPage(bool show);
+
     void AppendLaunchLog(string text);
+
     void ClearLaunchLog();
+
     void ShowLoginPage();
+
     void ShowLaunchingPage();
+
     void RefreshLaunching();
-    void AttachLogPage(GameWatcher.Watcher watcher);
+
+    void AttachLogPage(GameSession session);
+
     void SetMainWindowState(LaunchWindowState state);
+
     (double Width, double Height) GetMainPanSize();
 }
 
@@ -37,7 +55,7 @@ public enum LaunchWindowState
 
 public static class LaunchUi
 {
-    public static ILaunchUi? Current { get; set; }
+    public static ILaunchUi? Current => ApplicationRuntime.GetService<ILaunchUi>();
 
     public static int ShowMessageBox(
         string text,
@@ -69,6 +87,11 @@ public static class LaunchUi
     public static int? ShowSelect(string caption, IReadOnlyList<string> options)
     {
         return Current?.ShowSelect(caption, options);
+    }
+
+    public static Task<int?> ShowSelectAsync(string caption, IReadOnlyList<string> options)
+    {
+        return Current?.ShowSelectAsync(caption, options) ?? Task.FromResult<int?>(null);
     }
 
     public static void OpenExplorer(string path)
@@ -116,9 +139,9 @@ public static class LaunchUi
         Current?.RefreshLaunching();
     }
 
-    public static void AttachLogPage(GameWatcher.Watcher watcher)
+    public static void AttachLogPage(GameSession session)
     {
-        Current?.AttachLogPage(watcher);
+        Current?.AttachLogPage(session);
     }
 
     public static void SetMainWindowState(LaunchWindowState state)

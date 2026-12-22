@@ -1,9 +1,9 @@
-using System.Collections.Concurrent;
 using System.Net;
 using Dapper;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Utils;
+using PCL.Core.Utils.Caching;
 
 namespace PCL;
 
@@ -11,10 +11,17 @@ public static partial class Comp
 {
     private const int CompPageSize = 40;
 
-    /// <summary>
-    ///     已知工程信息的缓存。
-    /// </summary>
-    public static ConcurrentDictionary<string, CompProject> compProjectCache = new();
+    /// <summary>已知工程信息的缓存。</summary>
+    public static readonly BoundedLruCache<string, CompProject> compProjectCache =
+        new(1024, TimeSpan.FromMinutes(30));
+
+    internal static CompProject CacheProject(CompProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (!string.IsNullOrEmpty(project.Id))
+            compProjectCache[project.Id] = project;
+        return project;
+    }
 
     /// <summary>
     ///     CurseForge 分类 URL 段 → classId 映射。提为 static 避免每次解析重新分配。
@@ -227,7 +234,7 @@ public static partial class Comp
         LogWrapper.Debug($"[Comp] 工程列表搜索最终文本：{request.searchText}");
         task.Progress = 0.1;
 
-        var realResults = _FetchProjectResults(request, storage, task);
+        var realResults = _FetchProjectResultsAsync(request, storage, task).GetAwaiter().GetResult();
         if (realResults is null)
             return;
 
@@ -533,11 +540,12 @@ public static partial class Comp
         return text;
     }
 
-    private static List<CompProject>? _FetchProjectResults(
+    private static async Task<List<CompProject>?> _FetchProjectResultsAsync(
         CompProjectRequest request,
         CompProjectStorage storage,
         Loading.LoaderTask<CompProjectRequest, int> task)
     {
+        var loaderTaskId = Task.CurrentId ?? -1;
         var realResults = new List<CompProject>();
 
         while (true)
@@ -558,34 +566,29 @@ public static partial class Comp
             var modrinthUrl = request.GetModrinthAddress();
             if (isOldForgeRequest) request.modLoader = CompLoaderType.Forge;
 
-            var tasks = new List<Task>();
+            var tasks = new List<Task<Exception?>>();
 
             if (curseForgeUrl is not null)
                 tasks.Add(
-                    Task.Run(() =>
-                    {
-                        lastError = _FetchCurseForgePage(
-                            curseForgeUrl,
-                            request,
-                            storage,
-                            rawResults,
-                            resultsLock);
-                    }));
+                    _FetchCurseForgePageAsync(
+                        curseForgeUrl,
+                        request,
+                        storage,
+                        rawResults,
+                        resultsLock));
 
             if (modrinthUrl is not null)
                 tasks.Add(
-                    Task.Run(() =>
-                    {
-                        lastError = _FetchModrinthPage(
-                            modrinthUrl,
-                            storage,
-                            rawResults,
-                            resultsLock);
-                    }));
+                    _FetchModrinthPageAsync(
+                        modrinthUrl,
+                        storage,
+                        rawResults,
+                        resultsLock));
 
-            Task.WaitAll(tasks.ToArray());
+            var errors = await Task.WhenAll(tasks).ConfigureAwait(false);
+            lastError = errors.FirstOrDefault(error => error is not null);
             task.Progress += 0.4;
-            if (task.IsAborted) return null;
+            if (task.IsAbortedWithThread(loaderTaskId)) return null;
 
             if (isOldForgeRequest)
                 rawResults =
@@ -623,7 +626,7 @@ public static partial class Comp
         return realResults;
     }
 
-    private static Exception? _FetchCurseForgePage(
+    private static async Task<Exception?> _FetchCurseForgePageAsync(
         string curseForgeUrl,
         CompProjectRequest request,
         CompProjectStorage storage,
@@ -633,10 +636,11 @@ public static partial class Comp
         try
         {
             LogWrapper.Info($"[Comp] 开始从 CurseForge 获取列表：{curseForgeUrl}");
-            var json = GameDownload.DlModRequest<JsonObject>(curseForgeUrl);
+            var json = await GameDownload.DlModRequestAsync<JsonObject>(curseForgeUrl)
+                .ConfigureAwait(false);
             var projects = (json["data"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
-                .Select(j => new CompProject(j))
+                .Select(j => CacheProject(new CompProject(j)))
                 .Where(p =>
                     !(request.type == CompType.ResourcePack
                         && p.Tags.Contains("Download.Comp.Type.DataPack")))
@@ -658,7 +662,7 @@ public static partial class Comp
         }
     }
 
-    private static Exception? _FetchModrinthPage(
+    private static async Task<Exception?> _FetchModrinthPageAsync(
         string modrinthUrl,
         CompProjectStorage storage,
         List<CompProject> rawResults,
@@ -667,10 +671,11 @@ public static partial class Comp
         try
         {
             LogWrapper.Info($"[Comp] 开始从 Modrinth 获取列表：{modrinthUrl}");
-            var json = GameDownload.DlModRequest<JsonObject>(modrinthUrl);
+            var json = await GameDownload.DlModRequestAsync<JsonObject>(modrinthUrl)
+                .ConfigureAwait(false);
             var projects = (json["hits"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
-                .Select(j => new CompProject(j))
+                .Select(j => CacheProject(new CompProject(j)))
                 .ToList();
             lock (resultsLock)
             {
@@ -696,23 +701,28 @@ public static partial class Comp
     {
         var scores = new Dictionary<CompProject, double>();
 
+        var uniqueResults = new List<CompProject>(realResults.Count);
+        var seen = new HashSet<CompProject>();
+        foreach (var project in realResults)
+            if (seen.Add(project))
+                uniqueResults.Add(project);
+
         if (string.IsNullOrEmpty(rawFilter))
         {
-            foreach (var res in realResults)
-                scores.Add(res, res.DownloadCount * _GetDownloadCountMultiplier(request, res));
+            foreach (var res in uniqueResults)
+                scores[res] = res.DownloadCount * _GetDownloadCountMultiplier(request, res);
 
             return scores;
         }
 
         var searchEntries = new List<SearchService.SearchEntry<CompProject>>();
-        foreach (var res in realResults)
+        foreach (var res in uniqueResults)
         {
-            scores.Add(
-                res,
+            scores[res] =
                 (Lang.IsChineseMainland && res.WikiId > 0 ? 0.2 : 0)
                 + Math.Log10(
                     Math.Max(res.DownloadCount, 1) * _GetDownloadCountMultiplier(request, res))
-                / 9);
+                / 9;
             searchEntries.Add(
                 new SearchService.SearchEntry<CompProject>
                 {

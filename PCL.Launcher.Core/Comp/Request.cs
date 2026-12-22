@@ -25,14 +25,12 @@ public static partial class Comp
             var res = new List<CompProject>();
             try
             {
-                await Task.Run(() =>
-                {
-                    var rawProjectsData = GameDownload.DlModRequest<JsonArray>(
-                        $"https://api.modrinth.com/v2/projects?ids=[\"{ids.Join("\",\"")}\"]");
-                    res.AddRange(
-                        from rawData in rawProjectsData.OfType<JsonObject>()
-                        select new CompProject(rawData));
-                });
+                var rawProjectsData = await GameDownload.DlModRequestAsync<JsonArray>(
+                        $"https://api.modrinth.com/v2/projects?ids=[\"{ids.Join("\",\"")}\"]")
+                    .ConfigureAwait(false);
+                res.AddRange(
+                    from rawData in rawProjectsData.OfType<JsonObject>()
+                    select CacheProject(new CompProject(rawData)));
             }
             catch (Exception ex)
             {
@@ -53,25 +51,22 @@ public static partial class Comp
             var res = new List<CompProject>();
             try
             {
-                await Task.Run(() =>
-                {
-                    var jsonBody = $"{{\"modIds\": [{string.Join(",", ids)}]}}";
+                var jsonBody = $"{{\"modIds\": [{string.Join(",", ids)}]}}";
 
-                    var response = GameDownload.DlModRequest<JsonObject>(
-                        "https://api.curseforge.com/v1/mods",
-                        "POST",
-                        jsonBody,
-                        "application/json"
-                    );
+                var response = await GameDownload.DlModRequestAsync<JsonObject>(
+                    "https://api.curseforge.com/v1/mods",
+                    "POST",
+                    jsonBody,
+                    "application/json"
+                ).ConfigureAwait(false);
 
-                    if (response["data"] is not JsonArray rawProjectsData) return;
-                    var projectList = rawProjectsData
-                        .Cast<JsonObject>()
-                        .Select(data => new CompProject(data))
-                        .ToList();
+                if (response["data"] is not JsonArray rawProjectsData) return res;
+                var projectList = rawProjectsData
+                    .Cast<JsonObject>()
+                    .Select(data => CacheProject(new CompProject(data)))
+                    .ToList();
 
-                    res.AddRange(projectList);
-                });
+                res.AddRange(projectList);
             }
             catch (Exception ex)
             {

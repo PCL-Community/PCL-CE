@@ -217,5 +217,18 @@ public static partial class Comp
         {
             return !(left == right);
         }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(
+                type,
+                targetResultCount,
+                tag ?? "",
+                modLoader,
+                source,
+                gameVersion ?? "",
+                searchText ?? "",
+                sort);
+        }
     }
 }

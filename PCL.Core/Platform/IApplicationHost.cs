@@ -3,7 +3,7 @@ using System;
 namespace PCL.Core.Platform;
 
 /// <summary>
-///     应用容器抽象。WPF 的 <c>Application</c> 与未来的 Avalonia 容器由 UI 层各自实现。
+///     应用容器抽象。由 UI 层的应用容器实现。
 /// </summary>
 public interface IApplicationHost
 {

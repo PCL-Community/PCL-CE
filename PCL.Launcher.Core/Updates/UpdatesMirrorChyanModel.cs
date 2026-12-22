@@ -20,7 +20,7 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
         return !string.IsNullOrWhiteSpace(Config.Update.MirrorChyanKey);
     }
 
-    public VersionDataModel GetLatestVersion(UpdateChannel channel, UpdateArch arch)
+    public VersionDataModel GetLatestVersion(UpdateSourceChannel channel, UpdateArch arch)
     {
         using var response = HttpRequest
             .Create(GetUrl(channel, arch))
@@ -28,19 +28,21 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
             .GetAwaiter()
             .GetResult();
         var ret = (JsonObject)LauncherCommon.GetJson(response.AsString());
-        if ((int)ret["code"] != 0)
+        if ((int)ret["code"]! != 0)
             throw new Exception("Mirror 酱获取数据不成功");
         var data = ret["data"];
+        if (data is null)
+            throw new Exception("Mirror 酱返回数据为空");
         var updUrl = data["url"]?.ToString();
-        if (data is not null && string.IsNullOrWhiteSpace(updUrl))
+        if (string.IsNullOrWhiteSpace(updUrl))
             throw new Exception("无效 CDK");
         return new VersionDataModel
         {
             Source = SourceName,
-            VersionCode = (int)data["version_number"],
-            VersionName = (string)data["version_name"],
-            Sha256 = (string)data["sha256"],
-            Changelog = (string)data["release_note"]
+            VersionCode = (int)data["version_number"]!,
+            VersionName = data["version_name"]?.ToString() ?? "",
+            Sha256 = data["sha256"]?.ToString() ?? "",
+            Changelog = data["release_note"]?.ToString() ?? ""
         };
     }
 
@@ -50,7 +52,7 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
     }
 
     public bool IsLatest(
-        UpdateChannel channel,
+        UpdateSourceChannel channel,
         UpdateArch arch,
         SemVer currentVersion,
         int currentVersionCode)
@@ -65,7 +67,7 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
     }
 
     public List<Loading.LoaderBase> GetDownloadLoader(
-        UpdateChannel channel,
+        UpdateSourceChannel channel,
         UpdateArch arch,
         string output)
     {
@@ -78,7 +80,7 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
                     var ret = (JsonObject)Requester.FetchJson(
                         GetUrl(channel, arch),
                         RequestParam.WithRetry);
-                    var dlUrl = ret["data"]["url"]?.ToString();
+                    var dlUrl = ret["data"]?["url"]?.ToString();
                     if (dlUrl is null)
                         throw new Exception("Mirror 酱下载源不可用");
                     load.output =
@@ -91,11 +93,14 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
                     ];
                 }),
             new LoaderDownload(Lang.Text("Update.Task.DownloadUpdateFile"), [])
+            {
+                DisplayNameFactory = () => Lang.Text("Update.Task.DownloadUpdateFile")
+            }
         };
         return loaders;
     }
 
-    private static string GetUrl(UpdateChannel channel, UpdateArch arch)
+    private static string GetUrl(UpdateSourceChannel channel, UpdateArch arch)
     {
         var reqUrl = MirrorChyanBaseUrl;
         reqUrl = reqUrl.Replace("{cid}", MyCid);

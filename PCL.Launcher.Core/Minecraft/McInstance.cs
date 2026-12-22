@@ -3,81 +3,56 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.IO;
 using PCL.Core.Utils;
+using PCL.InstanceCategories;
 
 namespace PCL;
 
 public class McInstance
 {
-    /// <summary>
-    ///     用户自定义的实例描述（或整合包导入时写入的简介）。为空表示使用默认描述。
-    ///     该字段会被持久化，且不参与本地化。
-    /// </summary>
+    /// <summary>用户自定义的实例描述（或整合包导入时写入的简介）。为空表示使用默认描述。 该字段会被持久化，且不参与本地化。</summary>
     public string? CustomDesc;
 
     public bool IsLoaded;
 
-    /// <summary>
-    ///     是否为收藏的实例。
-    /// </summary>
-    public bool IsStar;
+    /// <summary>显示的实例图标。</summary>
+    public string Logo = "";
 
-    /// <summary>
-    ///     显示的实例图标。
-    /// </summary>
-    public string Logo;
-
-    /// <summary>
-    ///     是否尚未加载。此时还没有可用的描述信息。
-    /// </summary>
+    /// <summary>是否尚未加载。此时还没有可用的描述信息。</summary>
     private bool _descNotLoaded = true;
 
-    /// <summary>
-    ///     是否已初始化从 JAR 中读取 version.json。
-    /// </summary>
+    /// <summary>是否已初始化从 JAR 中读取 version.json。</summary>
     private bool _jsonVersionInited;
 
-    /// <summary>
-    ///     运行时描述文本的生成逻辑。每次访问时按当前语言求值。
-    /// </summary>
+    /// <summary>运行时描述文本的生成逻辑。每次访问时按当前语言求值。</summary>
     private Func<string>? _runtimeDescFactory;
 
-    /// <summary>
-    ///     强制实例分类，0 为未启用，1 为隐藏，2 及以上为其他普通分类。
-    /// </summary>
-    public McInstanceCardType displayType = McInstanceCardType.Auto;
-
-    /// <summary>
-    ///     实例的发布时间。
-    /// </summary>
+    /// <summary>实例的发布时间。</summary>
     public DateTime releaseTime = new(1970, 1, 1, 15, 0, 0);
 
-    /// <summary>
-    ///     该实例的列表检查原始结果，不受自定义影响。
-    /// </summary>
+    /// <summary>该实例的列表检查原始结果，不受自定义影响。</summary>
     public McInstanceState state = McInstanceState.Error;
 
     /// <summary></summary>
-    /// <param name="name">实例名，或实例文件夹的完整路径（不规定是否以 \ 结尾）。</param>
+    /// <param name="name">实例名，或实例文件夹的完整路径（不规定是否以路径分隔符结尾）。</param>
     public McInstance(string name)
     {
         PathInstance =
-            (name.Contains(":")
+            (Path.IsPathRooted(name)
                 ? name
-                : Path.Combine(LauncherPaths.MinecraftFolder, "versions", name))
-            + (name.EndsWithF(@"\") ? "" : @"\");
+                : Path.Combine(LauncherPaths.MinecraftFolder!, "versions", name))
+            + (name.EndsWithF(Path.DirectorySeparatorChar.ToString())
+                ? ""
+                : Path.DirectorySeparatorChar.ToString());
     }
 
-    /// <summary>
-    ///     运行时产生的描述文本，例如加载失败、版本无法识别等错误信息。
-    ///     该字段不会被持久化，且每次访问都会按当前语言重新生成。
-    /// </summary>
+    /// <summary>运行时产生的描述文本，例如加载失败、版本无法识别等错误信息。 该字段不会被持久化，且每次访问都会按当前语言重新生成。</summary>
     public string? RuntimeDesc => _runtimeDescFactory?.Invoke();
 
     /// <summary>
-    ///     显示的描述文本。<br />
-    ///     优先使用运行时描述（错误信息），其次是用户自定义描述，最后回退到按当前语言生成的默认描述。
-    ///     该属性每次访问都会重新求值，因此切换语言后会立即反映新语言。
+    /// 显示的描述文本。<br /> 优先使用运行时描述（错误信息），其次是用户自定义描述，最后回退到按当前语言生成的默认描述。
+    /// 该属性每次访问都会重新求值，因此切换语言后会立即反映新语言。
     /// </summary>
     public string Desc
     {
@@ -91,14 +66,10 @@ public class McInstance
         }
     }
 
-    /// <summary>
-    ///     该实例的实例文件夹，以“\”结尾。
-    /// </summary>
+    /// <summary>该实例的实例文件夹，以路径分隔符结尾。</summary>
     public string PathInstance { get; }
 
-    /// <summary>
-    ///     应用版本隔离后，该实例所对应的 Minecraft 根文件夹，以“\”结尾。
-    /// </summary>
+    /// <summary>应用版本隔离后，该实例所对应的 Minecraft 根文件夹，以路径分隔符结尾。</summary>
     public string PathIndie
     {
         get
@@ -120,8 +91,8 @@ public class McInstance
                     }
 
                     // 若实例文件夹下包含 mods 或 saves 文件夹，则自动开启版本隔离
-                    var modFolder = new DirectoryInfo(PathInstance + @"mods\");
-                    var saveFolder = new DirectoryInfo(PathInstance + @"saves\");
+                    var modFolder = new DirectoryInfo(Path.Combine(PathInstance, "mods"));
+                    var saveFolder = new DirectoryInfo(Path.Combine(PathInstance, "saves"));
                     if ((modFolder.Exists && modFolder.EnumerateFiles().Any())
                         || (saveFolder.Exists && saveFolder.EnumerateDirectories().Any()))
                     {
@@ -152,26 +123,22 @@ public class McInstance
 
             return Config.Instance.IndieV2[PathInstance]
                 ? PathInstance
-                : LauncherPaths.MinecraftFolder;
+                : LauncherPaths.MinecraftFolder ?? "";
         }
     }
 
-    /// <summary>
-    ///     该实例的实例文件夹名称。
-    /// </summary>
+    /// <summary>该实例的实例文件夹名称。</summary>
     public string Name
     {
         get
         {
             if (field is null && !string.IsNullOrEmpty(PathInstance))
-                field = LauncherCommon.GetFolderNameFromPath(PathInstance);
-            return field;
+                field = Files.GetFolderNameFromPath(PathInstance);
+            return field ?? "";
         }
     }
 
-    /// <summary>
-    ///     该实例是否可以安装 Mod。
-    /// </summary>
+    /// <summary>该实例是否可以安装 Mod。</summary>
     public bool Modable
     {
         get
@@ -185,13 +152,11 @@ public class McInstance
                 || Info.HasLiteLoader
                 || Info.HasNeoForge
                 || Info.HasCleanroom
-                || displayType == McInstanceCardType.API; // #223
+                || StatesInstanceCategoryStore.ReadPlacement(PathInstance) == BuiltInInstanceGroup.Modable.Key;
         }
     }
 
-    /// <summary>
-    ///     实例信息。
-    /// </summary>
+    /// <summary>实例信息。</summary>
     public McInstanceInfo Info
     {
         get
@@ -223,7 +188,7 @@ public class McInstance
                 }
 
                 // 实验性快照
-                if ((string)(JsonObject["type"] ?? "") == "pending")
+                if (JsonObject["type"]?.ToString() == "pending")
                 {
                     field.VanillaName = "pending";
                     goto VersionSearchFinish;
@@ -232,19 +197,19 @@ public class McInstance
                 // 从 PCL 下载的版本信息中获取版本号
                 if (JsonObject["clientVersion"] is not null)
                 {
-                    field.VanillaName = (string)JsonObject["clientVersion"];
+                    field.VanillaName = JsonObject["clientVersion"]?.ToString() ?? "";
                     goto VersionSearchFinish;
                 }
 
                 // 从 HMCL 下载的版本信息中获取版本号
                 if (JsonObject["patches"] is not null)
-                    foreach (var patchNode in JsonObject["patches"].AsArray())
+                    foreach (var patchNode in JsonObject["patches"]!.AsArray())
                     {
-                        var patch = patchNode.AsObject();
+                        var patch = patchNode!.AsObject();
                         if ((patch["id"] ?? "").ToString() == "game"
                             && patch["version"] is not null)
                         {
-                            field.VanillaName = patch["version"].ToString();
+                            field.VanillaName = patch["version"]?.ToString() ?? "";
                             goto VersionSearchFinish;
                         }
                     }
@@ -252,27 +217,27 @@ public class McInstance
                 // 从 Forge / NeoForge / LabyMod Arguments 中获取版本号
                 if (JsonObject["arguments"] is not null)
                 {
-                    if (JsonObject["arguments"]["game"] is not null)
+                    if (JsonObject["arguments"]!["game"] is not null)
                     {
                         var mark = false;
-                        foreach (var Argument in JsonObject["arguments"]["game"].AsArray())
+                        foreach (var Argument in JsonObject["arguments"]!["game"]!.AsArray())
                         {
                             if (mark)
                             {
-                                field.VanillaName = Argument.ToString();
+                                field.VanillaName = Argument?.ToString() ?? "";
                                 goto VersionSearchFinish;
                             }
 
-                            if (Argument.ToString() == "--fml.mcVersion")
+                            if (Argument?.ToString() == "--fml.mcVersion")
                                 mark = true;
                         }
                     }
 
-                    if (JsonObject["arguments"]["jvm"] is not null)
-                        foreach (var Argument in JsonObject["arguments"]["jvm"].AsArray())
+                    if (JsonObject["arguments"]!["jvm"] is not null)
+                        foreach (var Argument in JsonObject["arguments"]!["jvm"]!.AsArray())
                         {
                             var regexArgument =
-                                Argument.ToString().RegexSeek(RegexPatterns.LabyModVersion);
+                                (Argument?.ToString() ?? "").RegexSeek(RegexPatterns.LabyModVersion);
                             if (regexArgument is not null)
                             {
                                 field.VanillaName = regexArgument;
@@ -284,15 +249,14 @@ public class McInstance
                 // 从继承实例中获取版本号
                 if (!string.IsNullOrEmpty(InheritInstanceName))
                 {
-                    field.VanillaName = (JsonObject["jar"] ?? "").ToString(); // LiteLoader 优先使用 Jar
+                    field.VanillaName = JsonObject["jar"]?.ToString() ?? ""; // LiteLoader 优先使用 Jar
                     if (string.IsNullOrEmpty(field.VanillaName))
                         field.VanillaName = InheritInstanceName;
                     goto VersionSearchFinish;
                 }
 
                 // 从下载地址中获取版本号
-                var regex = (JsonObject["downloads"] ?? "")
-                    .ToString()
+                var regex = (JsonObject["downloads"]?.ToString() ?? "")
                     .RegexSeek(RegexPatterns.MinecraftDownloadUrlVersion);
                 if (regex is not null)
                 {
@@ -301,7 +265,7 @@ public class McInstance
                 }
 
                 // 从 Forge 版本中获取版本号
-                var librariesString = JsonObject["libraries"].ToString();
+                var librariesString = JsonObject["libraries"]?.ToString() ?? "";
                 regex = librariesString.RegexSeek(RegexPatterns.ForgeLibVersion);
                 if (regex is not null)
                 {
@@ -328,25 +292,21 @@ public class McInstance
                 // 从 jar 项中获取版本号
                 if (JsonObject["jar"] is not null)
                 {
-                    field.VanillaName = JsonObject["jar"].ToString();
+                    field.VanillaName = JsonObject["jar"]?.ToString() ?? "";
                     goto VersionSearchFinish;
                 }
 
                 // 从 jar 文件的 version.json 中获取版本号
-                if (JsonVersion?["name"] is not null)
+                if (JsonVersion?["name"]?.ToString() is { Length: < 32 } jsonVerName)
                 {
-                    var jsonVerName = JsonVersion["name"].ToString();
-                    if (jsonVerName.Length < 32) // 因为 wiki 说这玩意儿可能是个 hash，虽然我没发现
-                    {
-                        field.VanillaName = jsonVerName;
-                        LauncherCommon.Log(
-                            "[Minecraft] 从版本 jar 中的 version.json 获取到版本号：" + jsonVerName);
-                        goto VersionSearchFinish;
-                    }
+                    field.VanillaName = jsonVerName;
+                    LauncherCommon.Log(
+                        "[Minecraft] 从版本 jar 中的 version.json 获取到版本号：" + jsonVerName);
+                    goto VersionSearchFinish;
                 }
 
                 // 从 JSON 的 ID 中获取
-                regex = ((string)JsonObject["id"]).RegexSeek(
+                regex = (JsonObject["id"]?.ToString() ?? "").RegexSeek(
                     RegexPatterns.MinecraftJsonVersion,
                     RegexOptions.IgnoreCase);
                 if (regex is not null)
@@ -426,9 +386,7 @@ public class McInstance
         set { field = value; }
     }
 
-    /// <summary>
-    ///     该实例的 JSON 文本。
-    /// </summary>
+    /// <summary>该实例的 JSON 文本。</summary>
     public string JsonText
     {
         get
@@ -443,7 +401,7 @@ public class McInstance
             ;
             if (field is null)
             {
-                var jsonPath = PathInstance + Name + ".json";
+                var jsonPath = Path.Combine(PathInstance, $"{Name}.json");
                 if (!File.Exists(jsonPath))
                 {
                     // 如果文件夹下只有一个 JSON 文件，则将其作为实例 JSON
@@ -464,7 +422,7 @@ public class McInstance
                     }
                 }
 
-                field = LauncherCommon.ReadFile(jsonPath);
+                field = Files.ReadAllTextOrEmpty(jsonPath);
                 // 如果 ReadFile 失败会返回空字符串；这可能是由于文件被临时占用，故延时后重试
                 if (!FastJsonCheck(field))
                 {
@@ -474,7 +432,7 @@ public class McInstance
                             $"[Minecraft] 实例 JSON 文件为空或有误，将进行短暂重试（{jsonPath}）",
                             LauncherLogLevel.Debug);
                         Thread.Sleep(200);
-                        field = LauncherCommon.ReadFile(jsonPath);
+                        field = Files.ReadAllTextOrEmpty(jsonPath);
                     }
                     else
                     {
@@ -482,7 +440,7 @@ public class McInstance
                             $"[Minecraft] 实例 JSON 文件为空或有误，将在 2s 后重试读取（{jsonPath}）",
                             LauncherLogLevel.Debug);
                         Thread.Sleep(2000);
-                        field = LauncherCommon.ReadFile(jsonPath);
+                        field = Files.ReadAllTextOrEmpty(jsonPath);
                     }
 
                     if (!FastJsonCheck(field))
@@ -495,10 +453,7 @@ public class McInstance
         set => field = value;
     }
 
-    /// <summary>
-    ///     该实例的 JSON 对象。
-    ///     若 JSON 存在问题，在获取该属性时即会抛出异常。
-    /// </summary>
+    /// <summary>该实例的 JSON 对象。 若 JSON 存在问题，在获取该属性时即会抛出异常。</summary>
     public JsonObject JsonObject
     {
         get
@@ -515,11 +470,11 @@ public class McInstance
                         IsHmclFormatJson = true;
                         // 合并 JSON
                         // Dim HasOptiFine As Boolean = False, HasForge As Boolean = False
-                        JsonObject currentObject = null;
+                        JsonObject? currentObject = null;
                         var subjsonList = new List<JsonObject>();
-                        foreach (var SubjsonNode in field["patches"].AsArray())
+                        foreach (var SubjsonNode in field["patches"]!.AsArray())
                         {
-                            var subjson = SubjsonNode.AsObject();
+                            var subjson = SubjsonNode!.AsObject();
                             subjsonList.Add(subjson);
                         }
 
@@ -531,7 +486,7 @@ public class McInstance
                         });
                         foreach (var Subjson in subjsonList)
                         {
-                            var id = (string)Subjson["id"];
+                            var id = Subjson["id"]?.ToString();
                             if (id is not null)
                             {
                                 // 合并 JSON
@@ -547,7 +502,7 @@ public class McInstance
                             }
                         }
 
-                        field = currentObject;
+                        field = currentObject ?? field;
                         // 修改附加项
                         field["id"] = Name;
                         if (field.ContainsKey("inheritsFrom"))
@@ -555,12 +510,12 @@ public class McInstance
                     }
 
                     // 与继承实例合并
-                    object inheritInstanceName = null;
+                    object? inheritInstanceName = null;
                     try
                     {
                         inheritInstanceName = field["inheritsFrom"] is null
                             ? ""
-                            : field["inheritsFrom"].ToString();
+                            : field["inheritsFrom"]?.ToString();
                         if (Equals(inheritInstanceName, Name))
                         {
                             LauncherCommon.Log(
@@ -610,23 +565,16 @@ public class McInstance
         set => field = value;
     }
 
-    /// <summary>
-    ///     是否为旧版 JSON 格式。
-    /// </summary>
+    /// <summary>是否为旧版 JSON 格式。</summary>
     public bool IsOldJson =>
         JsonObject["minecraftArguments"] is not null
-        && (string)JsonObject["minecraftArguments"] != "";
+        && JsonObject["minecraftArguments"]?.ToString() != "";
 
-    /// <summary>
-    ///     JSON 是否为 HMCL 格式。
-    /// </summary>
+    /// <summary>JSON 是否为 HMCL 格式。</summary>
     public bool IsHmclFormatJson { get; set; }
 
-    /// <summary>
-    ///     实例 JAR 中的 version.json 文件对象。
-    ///     若没有则返回 Nothing。
-    /// </summary>
-    public JsonObject JsonVersion
+    /// <summary>实例 JAR 中的 version.json 文件对象。 若没有则返回 Nothing。</summary>
+    public JsonObject? JsonVersion
     {
         get
         {
@@ -651,8 +599,7 @@ public class McInstance
                                 using (var versionJsonStream = new StreamReader(versionJson.Open()))
                                 {
                                     field = (JsonObject)LauncherCommon.GetJson(
-                                        versionJsonStream
-                                            .ReadToEnd());
+                                        versionJsonStream.ReadToEnd());
                                 }
                         }
                     }
@@ -670,23 +617,21 @@ public class McInstance
         }
     }
 
-    /// <summary>
-    ///     该实例的依赖实例。若无依赖实例则为空字符串。
-    /// </summary>
+    /// <summary>该实例的依赖实例。若无依赖实例则为空字符串。</summary>
     public string InheritInstanceName
     {
         get
         {
             if (field is null)
             {
-                field = (JsonObject["inheritsFrom"] ?? "").ToString();
+                field = JsonObject["inheritsFrom"]?.ToString() ?? "";
                 // 由于过老的 LiteLoader 中没有 Inherits（例如 1.5.2），需要手动判断以获取真实继承实例
                 // 此外，由于这里的加载早于实例种类判断，所以需要手动判断是否为 LiteLoader
                 // 如果实例提供了不同的 JAR，代表所需的 JAR 可能已被更改，则跳过 Inherit 替换
                 if (JsonText.Contains("liteloader")
                     && (Info.VanillaName ?? "") != (Name ?? "")
                     && !JsonText.Contains("logging"))
-                    if (((JsonObject["jar"] ?? Info.VanillaName).ToString() ?? "")
+                    if ((JsonObject["jar"]?.ToString() ?? Info.VanillaName ?? "")
                         == (Info.VanillaName ?? ""))
                         field = Info.VanillaName;
                 // HMCL 实例无 JSON
@@ -694,53 +639,41 @@ public class McInstance
                     field = "";
             }
 
-            return field;
+            return field ?? "";
         }
     }
 
-    /// <summary>
-    ///     设置按资源键生成的运行时描述。
-    /// </summary>
+    /// <summary>设置按资源键生成的运行时描述。</summary>
     private void SetRuntimeDesc(string key, params object?[] args)
     {
         _runtimeDescFactory = () => Lang.Text(key, args);
     }
 
-    /// <summary>
-    ///     设置一段不参与本地化的运行时描述（例如异常消息）。
-    /// </summary>
+    /// <summary>设置一段不参与本地化的运行时描述（例如异常消息）。</summary>
     private void SetRuntimeDescRaw(string text)
     {
         _runtimeDescFactory = () => text;
     }
 
-    /// <summary>
-    ///     设置需要按当前语言重新计算的运行时描述。
-    /// </summary>
+    /// <summary>设置需要按当前语言重新计算的运行时描述。</summary>
     private void SetRuntimeDescFactory(Func<string> factory)
     {
         _runtimeDescFactory = factory;
     }
 
-    /// <summary>
-    ///     清除运行时描述。
-    /// </summary>
+    /// <summary>清除运行时描述。</summary>
     private void ClearRuntimeDesc()
     {
         _runtimeDescFactory = null;
     }
 
-    /// <summary>
-    ///     标记实例描述已具备可用的数据来源。
-    /// </summary>
+    /// <summary>标记实例描述已具备可用的数据来源。</summary>
     public void MarkDescriptionLoaded()
     {
         _descNotLoaded = false;
     }
 
-    /// <summary>
-    ///     检查 Minecraft 版本，若检查通过 State 则为 Original 且返回 True。
-    /// </summary>
+    /// <summary>检查 Minecraft 版本，若检查通过 State 则为 Original 且返回 True。</summary>
     public bool Check()
     {
         // 检查文件夹
@@ -754,8 +687,8 @@ public class McInstance
         // 检查权限
         try
         {
-            Directory.CreateDirectory(PathInstance + @"PCL\");
-            LauncherCommon.CheckPermissionWithException(PathInstance + @"PCL\");
+            Directory.CreateDirectory(Path.Combine(PathInstance, "PCL"));
+            Directories.EnsureWritable(Path.Combine(PathInstance, "PCL"));
         }
         catch (Exception ex)
         {
@@ -774,7 +707,7 @@ public class McInstance
         {
             LauncherCommon.Log(ex, "实例 JSON 可用性检查失败（" + PathInstance + "）");
             JsonText = "";
-            JsonObject = null;
+            JsonObject = null!;
             SetRuntimeDescRaw(ex.Message);
             state = McInstanceState.Error;
             return false;
@@ -800,7 +733,7 @@ public class McInstance
             if (!string.IsNullOrEmpty(InheritInstanceName))
                 if (!File.Exists(
                         Path.Combine(
-                            LauncherCommon.GetPathFromFullPath(PathInstance),
+                            Files.GetPathFromFullPath(PathInstance),
                             InheritInstanceName,
                             InheritInstanceName + ".json")))
                 {
@@ -825,9 +758,7 @@ public class McInstance
         return true;
     }
 
-    /// <summary>
-    ///     加载 Minecraft 实例的详细信息。不使用其缓存，且会更新缓存。
-    /// </summary>
+    /// <summary>加载 Minecraft 实例的详细信息。不使用其缓存，且会更新缓存。</summary>
     public McInstance Load()
     {
         try
@@ -855,9 +786,9 @@ public class McInstance
                 {
                     var realJson = JsonObject is not null ? JsonObject.ToString() : JsonText;
                     // 愚人节与快照版本
-                    if ((JsonObject["type"] ?? "").ToString() == "fool"
+                    if (JsonObject!["type"]?.ToString() == "fool"
                         || !string.IsNullOrEmpty(
-                            McVersionClassifier.GetMcFoolName(Info.VanillaName)))
+                            McVersionClassifier.GetMcFoolName(Info.VanillaName ?? "")))
                         state = McInstanceState.Fool;
                     else if (IsSnapshot()) state = McInstanceState.Snapshot;
                     // OptiFine
@@ -880,7 +811,7 @@ public class McInstance
                     {
                         state = McInstanceState.LabyMod;
                         Info.HasLabyMod = true;
-                        Info.LabyMod = (string)JsonObject["labymod_data"]["version"];
+                        Info.LabyMod = JsonObject["labymod_data"]?["version"]?.ToString();
                     }
                     else if (realJson.Contains("net.legacyfabric:intermediary"))
                     {
@@ -945,21 +876,23 @@ public class McInstance
 
             // 确定实例图标
             Logo = States.Instance.LogoPath[PathInstance];
-            // 实例目录中实际存在的自带图标文件（整合包安装或用户设置时复制的 PCL\Logo.png）是最高优先级的依据：
+            // 实例目录中实际存在的自带图标文件（整合包安装或用户设置时复制到 PCL 文件夹的 Logo.png）是最高优先级的依据：
             // 即使配置中的 Logo / LogoCustom 丢失或被默认图标覆盖，也能恢复自定义图标并修正配置
             var hasCustomLogoFile = File.Exists(Path.Combine(PathInstance, "PCL", "Logo.png"));
             if (hasCustomLogoFile)
             {
-                Logo = @"PCL\Logo.png";
+                Logo = Path.Combine("PCL", "Logo.png");
                 if (!States.Instance.IsLogoCustom[PathInstance])
                     States.Instance.IsLogoCustom[PathInstance] = true;
             }
             else if (States.Instance.IsLogoCustom[PathInstance]
-                     && Logo?.EndsWith(@"PCL\Logo.png", StringComparison.OrdinalIgnoreCase) == true)
+                     && Logo.EndsWith(
+                         Path.Combine("PCL", "Logo.png"),
+                         StringComparison.OrdinalIgnoreCase))
             {
                 // 自定义图标文件已不存在，清理失效的自定义标记并回退到默认图标
                 States.Instance.IsLogoCustom[PathInstance] = false;
-                Logo = null;
+                Logo = "";
             }
 
             if (string.IsNullOrEmpty(Logo) || !States.Instance.IsLogoCustom[PathInstance])
@@ -1047,10 +980,6 @@ public class McInstance
                 ClearRuntimeDesc();
             }
 
-            // 确定实例收藏状态
-            IsStar = States.Instance.Starred[PathInstance];
-            // 确定实例显示种类
-            displayType = (McInstanceCardType)States.Instance.CardType[PathInstance];
             // 写入缓存
             if (Directory.Exists(PathInstance))
             {
@@ -1063,16 +992,16 @@ public class McInstance
                 States.Instance.ReleaseTime[PathInstance] = releaseTime.ToString(
                     "yyyy'-'MM'-'dd HH':'mm",
                     CultureInfo.InvariantCulture);
-                States.Instance.FabricVersion[PathInstance] = Info.Fabric;
-                States.Instance.LegacyFabricVersion[PathInstance] = Info.LegacyFabric;
-                States.Instance.QuiltVersion[PathInstance] = Info.Quilt;
-                States.Instance.LabyModVersion[PathInstance] = Info.LabyMod;
-                States.Instance.OptiFineVersion[PathInstance] = Info.OptiFine;
+                States.Instance.FabricVersion[PathInstance] = Info.Fabric ?? "";
+                States.Instance.LegacyFabricVersion[PathInstance] = Info.LegacyFabric ?? "";
+                States.Instance.QuiltVersion[PathInstance] = Info.Quilt ?? "";
+                States.Instance.LabyModVersion[PathInstance] = Info.LabyMod ?? "";
+                States.Instance.OptiFineVersion[PathInstance] = Info.OptiFine ?? "";
                 States.Instance.HasLiteLoader[PathInstance] = Info.HasLiteLoader;
-                States.Instance.ForgeVersion[PathInstance] = Info.Forge;
-                States.Instance.NeoForgeVersion[PathInstance] = Info.NeoForge;
-                States.Instance.CleanroomVersion[PathInstance] = Info.Cleanroom;
-                States.Instance.VanillaVersionName[PathInstance] = Info.VanillaName;
+                States.Instance.ForgeVersion[PathInstance] = Info.Forge ?? "";
+                States.Instance.NeoForgeVersion[PathInstance] = Info.NeoForge ?? "";
+                States.Instance.CleanroomVersion[PathInstance] = Info.Cleanroom ?? "";
+                States.Instance.VanillaVersionName[PathInstance] = Info.VanillaName ?? "";
                 States.Instance.VanillaVersion[PathInstance] = Info.vanilla.ToString();
             }
         }
@@ -1116,9 +1045,7 @@ public class McInstance
         return type is "snapshot" or "pending";
     }
 
-    /// <summary>
-    ///     获取实例的默认描述。
-    /// </summary>
+    /// <summary>获取实例的默认描述。</summary>
     public string GetDefaultDescription()
     {
         // Mod Loader 信息
@@ -1214,10 +1141,15 @@ public class McInstance
     }
 
     // 运算符支持
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
         var instance = obj as McInstance;
         return instance is not null && (PathInstance ?? "") == (instance.PathInstance ?? "");
+    }
+
+    public override int GetHashCode()
+    {
+        return (PathInstance ?? "").GetHashCode(StringComparison.Ordinal);
     }
 
     public static bool operator ==(McInstance? a, McInstance? b)
@@ -1229,7 +1161,7 @@ public class McInstance
         return (a.PathInstance ?? "") == (b.PathInstance ?? "");
     }
 
-    public static bool operator !=(McInstance a, McInstance b)
+    public static bool operator !=(McInstance? a, McInstance? b)
     {
         return !(a == b);
     }

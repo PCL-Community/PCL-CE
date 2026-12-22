@@ -19,6 +19,11 @@ public abstract class HttpServer : IDisposable
     private bool _initialized = false;
 
     protected HttpServer(IPAddress[] listenAddr, ushort port = 0)
+        : this(listenAddr, port, null)
+    {
+    }
+
+    protected HttpServer(IPAddress[] listenAddr, ushort port, string? hostName)
     {
         // Check parameters
         ArgumentNullException.ThrowIfNull(listenAddr);
@@ -37,6 +42,8 @@ public abstract class HttpServer : IDisposable
             _server.Prefixes.Add($"http://{address}:{port}/");
             hosts.Add(address.ToString());
         }
+        if (!string.IsNullOrWhiteSpace(hostName))
+            _server.Prefixes.Add($"http://{hostName}:{port}/");
         Host = hosts.ToArray();
     }
 

@@ -32,17 +32,40 @@ public static class NetFacade
         string? backupUrl = null,
         bool useBrowserUserAgent = false)
     {
-        var param = new RequestParam
-        {
-            Encoding = encode,
-            Accept = accept,
-            FallbackUrl = backupUrl,
-            UseBrowserUserAgent = useBrowserUserAgent,
-            Timeout = 30000,
-            Retries = 3
-        };
-        var result = Requester.FetchString(url, param);
-        return isJson ? (object)LauncherCommon.GetJson(result) : result;
+        return NetGetCodeByRequestRetryAsync(
+                url,
+                encode,
+                accept,
+                isJson,
+                backupUrl,
+                useBrowserUserAgent)
+            .GetAwaiter()
+            .GetResult();
+    }
+
+    public static async Task<object> NetGetCodeByRequestRetryAsync(
+        string url,
+        Encoding? encode = null,
+        string accept = "",
+        bool isJson = false,
+        string? backupUrl = null,
+        bool useBrowserUserAgent = false)
+    {
+        var result = await Requester.FetchStringAsync(
+                url,
+                new RequestParam
+                {
+                    Encoding = encode,
+                    Accept = accept,
+                    FallbackUrl = backupUrl,
+                    UseBrowserUserAgent = useBrowserUserAgent,
+                    Timeout = 30000,
+                    Retries = 3
+                })
+            .ConfigureAwait(false);
+        if (isJson)
+            return LauncherCommon.GetJson(result);
+        return result;
     }
 
     public static string NetGetCodeByLoader(

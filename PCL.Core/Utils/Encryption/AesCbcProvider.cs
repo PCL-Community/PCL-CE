@@ -30,12 +30,12 @@ namespace PCL.Core.Utils.Encryption
                 throw new ArgumentException("AES-CBC: Can not decrypt data, the encrypted data is broken");
             }
 
-#pragma warning disable SYSLIB0041
-            using (var deriveBytes = new Rfc2898DeriveBytes(key.ToArray(), salt.ToArray(), 1000))
-            {
-                aes.Key = deriveBytes.GetBytes(aes.KeySize / 8);
-            }
-#pragma warning restore SYSLIB0041
+            aes.Key = Rfc2898DeriveBytes.Pbkdf2(
+                key,
+                salt,
+                1000,
+                HashAlgorithmName.SHA1,
+                aes.KeySize / 8);
 
             using var ret = new MemoryStream();
             using var ms = new MemoryStream(data[(SaltSize + IvSize)..].ToArray());

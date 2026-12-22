@@ -1,3 +1,5 @@
+using PCL.Core.IO;
+
 namespace PCL.Network.Loaders;
 
 public class LoaderDownloadUnc : Loading.LoaderBase
@@ -13,7 +15,7 @@ public class LoaderDownloadUnc : Loading.LoaderBase
         savePath = file.Item2;
     }
 
-    public override void Start(object input = null, bool isForceRestart = false)
+    public override void Start(object? input = null, bool isForceRestart = false)
     {
         if (input is Tuple<string, string> tuple)
         {
@@ -39,7 +41,7 @@ public class LoaderDownloadUnc : Loading.LoaderBase
             cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(
                 Path.GetDirectoryName(savePath) ?? throw new IOException("下载路径无效"));
-            LauncherCommon.CopyFile(unc, savePath);
+            Files.CopyFile(unc, savePath);
             State = LoadState.Finished;
         }
         catch (OperationCanceledException)

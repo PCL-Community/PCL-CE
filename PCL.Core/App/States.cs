@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using PCL.Core.App.Configuration;
 
@@ -20,10 +21,26 @@ public static partial class States
     [AnyConfigItem<Dictionary<string, string>>("CustomVariables", ConfigSource.Local)] public static partial Dictionary<string, string> CustomVariables { get; set; }
 
     /// <summary>
+    /// 已显示的公告。
+    /// </summary>
+    [ConfigItem<string>("SystemSystemAnnouncement", "")] public static partial string ShowedAnnouncements { get; set; }
+
+    /// <summary>
     /// 提示状态。
     /// </summary>
     [ConfigGroup("Hint")] partial class HintStatesGroup
     {
+        /// <summary>
+        /// 已显示的公告。仅为保持 <c>States.Hint.ShowedAnnouncements</c> 的向后兼容而保留，
+        /// 不属于可重置的提示状态，请改用 <see cref="States.ShowedAnnouncements" />。
+        /// </summary>
+        [Obsolete("请改用 States.ShowedAnnouncements。")]
+        public string ShowedAnnouncements
+        {
+            get => States.ShowedAnnouncements;
+            set => States.ShowedAnnouncements = value;
+        }
+
         /// <summary>
         /// 过大下载线程警告。
         /// </summary>
@@ -119,11 +136,6 @@ public static partial class States
         [ConfigItem<bool>("UiSchematicFirstTimeHintShown", false)] public partial bool SchematicFirstTime { get; set; }
 
         /// <summary>
-        /// 已显示的公告。
-        /// </summary>
-        [ConfigItem<string>("SystemSystemAnnouncement", "")] public partial string ShowedAnnouncements { get; set; }
-
-        /// <summary>
         /// 数据包更新警告。
         /// </summary>
         [ConfigItem<bool>("HintDatapackUpdate",false)] public partial bool FunctionDatapackUpdate { get; set; }
@@ -168,6 +180,11 @@ public static partial class States
         /// 收藏的社区资源
         /// </summary>
         [ConfigItem<string>("CompFavorites", "[]")] public partial string CompFavorites { get; set; }
+
+        /// <summary>
+        /// 用户创建的实例分类（JSON）。
+        /// </summary>
+        [ConfigItem<string>("InstanceCategories", "[]")] public partial string InstanceCategories { get; set; }
     }
 
     /// <summary>
@@ -195,6 +212,23 @@ public static partial class States
         /// </summary>
         [ConfigItem<double>("WindowWidth", 900, ConfigSource.Local)] public partial double WindowWidth { get; set; }
 
+        [ConfigItem<bool>("WindowPositionSaved", false, ConfigSource.Local)]
+        public partial bool WindowPositionSaved { get; set; }
+
+        [ConfigItem<double>("WindowLeft", 0d, ConfigSource.Local)]
+        public partial double WindowLeft { get; set; }
+
+        [ConfigItem<double>("WindowTop", 0d, ConfigSource.Local)]
+        public partial double WindowTop { get; set; }
+
+        [ConfigItem<bool>("WindowMaximized", false, ConfigSource.Local)]
+        public partial bool WindowMaximized { get; set; }
+
+        [ConfigItem<string>("InstanceSortStrategy", "Default")] public partial string InstanceSortStrategy { get; set; }
+
+        [ConfigItem<bool>("InstanceSortDescending", false)] public partial bool InstanceSortDescending { get; set; }
+
+        [ConfigItem<bool>("InstanceShowEmptyCategories", true)] public partial bool InstanceShowEmptyCategories { get; set; }
     }
 
     /// <summary>
@@ -331,7 +365,10 @@ public static partial class States
     {
         [ConfigItem<int>("VersionLaunchCount", 0)] public partial ArgConfig<int> LaunchCount { get; }
         [ConfigItem<bool>("IsStar", false)] public partial ArgConfig<bool> Starred { get; }
-        [ConfigItem<int>("DisplayType", 0)] public partial ArgConfig<int> CardType { get; }
+        /// <summary>实例归属，空为自动。</summary>
+        [ConfigItem<string>("Category", "")] public partial ArgConfig<string> Category { get; }
+        /// <summary>旧版强制分类，仅用于迁移。</summary>
+        [ConfigItem<int>("DisplayType", 0)] public partial ArgConfig<int> LegacyDisplayType { get; }
         [ConfigItem<string>("Logo", "")] public partial ArgConfig<string> LogoPath { get; }
         [ConfigItem<bool>("LogoCustom", false)] public partial ArgConfig<bool> IsLogoCustom { get; }
         [ConfigItem<string>("CustomInfo", "")] public partial ArgConfig<string> CustomInfo { get; }

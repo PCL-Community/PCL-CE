@@ -29,7 +29,7 @@ public class LoaderDownload : Loading.LoaderBase
     {
     }
 
-    public override void Start(object input = null, bool isForceRestart = false)
+    public override void Start(object? input = null, bool isForceRestart = false)
     {
         if (input is List<DownloadFile> inputFiles)
             files = new SafeList<DownloadFile>(inputFiles);
