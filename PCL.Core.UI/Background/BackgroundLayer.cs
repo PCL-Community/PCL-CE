@@ -318,7 +318,7 @@ public sealed class BackgroundLayer
     {
         await _video.ResetAsync().ConfigureAwait(true);
         cancellationToken.ThrowIfCancellationRequested();
-        return _image.TryLoad(path);
+        return await _image.TryLoadAsync(path, cancellationToken);
     }
 
     /// <summary>立即清除当前背景。</summary>

@@ -173,7 +173,7 @@ public class FontSelector : ContentControl
         defaultFont?.Font = LaunchFonts.Default;
         foreach (var item in CustomFontCollection)
             if (!string.IsNullOrEmpty(item.RawName))
-                item.Font = LaunchFonts.BuildPreviewFont(item.RawName);
+                item.InvalidatePreview();
     }
 
     private void LoadFonts()
@@ -205,7 +205,7 @@ public class FontSelector : ContentControl
         _comboFont.SelectedIndex = 0;
 
         _previewProfile = LocalizationService.CurrentLanguage.FontProfile;
-        var availableFonts = new List<(string Name, FontFamily Font)>();
+        var availableFonts = new List<string>();
 
         foreach (var font in FontManager.Current.SystemFonts)
             try
@@ -216,20 +216,14 @@ public class FontSelector : ContentControl
                 if (name.StartsWith("Global ", StringComparison.Ordinal))
                     continue;
 
-                // 不直接使用 SystemFonts 返回的 FontFamily，因为它带有 fonts:SystemFonts Key，
-                // 缺失字体不会触发回退，而会在下拉框测量文本时抛出异常。
-                // 逐项验证 GlyphTypeface 又会让整个页面卡数秒，所以这里使用安全的字体链。
-                availableFonts.Add((name, LaunchFonts.BuildPreviewFont(name)));
+                availableFonts.Add(name);
             }
             catch (Exception ex)
             {
                 LogWrapper.Debug(ex, "FontSelector", $"[FontSelector] 发现了一个无法加载的异常的字体：{font}");
             }
 
-        availableFonts.Sort((left, right) => string.Compare(
-            left.Name,
-            right.Name,
-            StringComparison.Ordinal));
+        availableFonts.Sort(StringComparer.Ordinal);
 
         CustomFontCollection.Clear();
         CustomFontCollection.Add(
@@ -244,9 +238,8 @@ public class FontSelector : ContentControl
             CustomFontCollection.Add(
                 new CustomFontProperties
                 {
-                    RawName = font.Name,
-                    Font = font.Font,
-                    Tag = font.Name
+                    RawName = font,
+                    Tag = font
                 });
 
         if (_pendingFontTag is not null)
@@ -289,11 +282,24 @@ public class FontSelector : ContentControl
             set => SetField(ref field, value);
         }
 
+        private FontFamily? _font;
+
         public FontFamily Font
         {
-            get;
-            set => SetField(ref field, value);
-        } = FontFamily.Default;
+            get =>
+                _font ??= string.IsNullOrEmpty(RawName)
+                    ? FontFamily.Default
+                    : LaunchFonts.BuildPreviewFont(RawName);
+            set => SetField(ref _font, value);
+        }
+
+        internal void InvalidatePreview()
+        {
+            if (_font is null)
+                return;
+            _font = null;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Font)));
+        }
 
         public string Tag
         {

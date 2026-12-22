@@ -56,6 +56,11 @@ public sealed class KeyboardHandler
         window.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
     }
 
+    private Control? LeftPage =>
+        _leftHost?.Content is PageViewport viewport
+            ? viewport.Content
+            : _leftHost?.Content as Control;
+
     private bool IsDialogLayerVisible =>
         _window.FindControl<Panel>("PanDialogLayer") is { IsVisible: true };
 
@@ -160,7 +165,7 @@ public sealed class KeyboardHandler
             refreshed = true;
         }
 
-        if (_leftHost?.Content is IRefreshable left)
+        if (LeftPage is IRefreshable left)
         {
             left.Refresh();
             refreshed = true;
@@ -190,7 +195,7 @@ public sealed class KeyboardHandler
     private IShellShortcutTarget? FindShortcutTarget()
     {
         return UnwrapShortcutTarget(PageRouter.CurrentPage)
-            ?? UnwrapShortcutTarget(_leftHost?.Content as Control);
+            ?? UnwrapShortcutTarget(LeftPage);
     }
 
     private static IShellShortcutTarget? UnwrapShortcutTarget(Control? page)

@@ -110,7 +110,14 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
 
     private void OnHiddenStateChanged()
     {
-        BuildItems();
+        var visible = Page.VisibleSubPages(HiddenFeatureState.ForceShow);
+        if (visible.Count != _items.Count
+            || !visible
+                .Select(sub => sub.Id)
+                .ToHashSet()
+                .SetEquals(_items.Select(pair => pair.Sub)))
+            BuildItems();
+
         var normalized = Page.NormalizeSubPage(_current);
         if (normalized != _current && PageRouter.Current.Page == PageIds.Download)
             PageRouter.Navigate(PageIds.Download, normalized);

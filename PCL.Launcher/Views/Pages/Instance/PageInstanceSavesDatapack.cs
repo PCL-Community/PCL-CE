@@ -72,6 +72,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             if (string.IsNullOrEmpty(args.PropertyName))
                 RefreshSelectBar();
         };
+        VirtualizedRows.Configure<LocalComp.LocalCompFile>(PanList, CreateItem);
         _swipeSelector = new ResourceSwipeSelector(
             PanList,
             PanSelect,
@@ -270,21 +271,14 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         try
         {
             var previous = reuseUnchangedRows
-                ? ViewModel.VisibleEntries.ToArray()
+                ? PanList.ItemsSource as LocalComp.LocalCompFile[]
                 : null;
             ViewModel.Rebuild();
             PanList.IsVisible = ViewModel.VisibleEntries.Count > 0;
             if (previous is null || !previous.SequenceEqual(ViewModel.VisibleEntries))
             {
                 _swipeSelector.Cancel();
-                PanList.Children.Clear();
-                foreach (var entry in ViewModel.VisibleEntries)
-                    PanList.Children.Add(
-                        new MyVirtualizingElement<MyLocalModItem>(() => CreateItem(entry))
-                        {
-                            Height = 44d,
-                            RecycleOffscreen = true
-                        });
+                PanList.ItemsSource = ViewModel.VisibleEntries.ToArray();
             }
 
             RefreshFilterTexts();
@@ -313,7 +307,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             selected,
             animate,
             ViewModel.SetSelected,
-            PanList.Children);
+            PanList);
     }
 
     private void UpdateSelection(Action update)

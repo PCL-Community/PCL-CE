@@ -109,6 +109,7 @@ public partial class PageInstanceCompResource
             if (string.IsNullOrEmpty(args.PropertyName))
                 RefreshSelectBar();
         };
+        VirtualizedRows.Configure<LocalComp.LocalCompFile>(PanList, CreateEntryItem);
         _swipeSelector = new ResourceSwipeSelector(
             PanList,
             PanSelect,
@@ -244,6 +245,7 @@ public partial class PageInstanceCompResource
 
     public override void OnNavigatedFrom()
     {
+        _infoRequest++;
         _searchTimer.Stop();
         UpdateSelection(ViewModel.ClearSelection);
     }
@@ -456,21 +458,16 @@ public partial class PageInstanceCompResource
         _isBuilding = true;
         try
         {
-            var previous = reuseUnchangedRows ? ViewModel.VisibleEntries.ToArray() : null;
+            var previous = reuseUnchangedRows
+                ? PanList.ItemsSource as LocalComp.LocalCompFile[]
+                : null;
             ViewModel.RebuildVisibleEntries();
             if (previous is null
-                || previous.Length != PanList.Children.Count
+                || previous.Length != PanList.ItemCount
                 || !previous.SequenceEqual(ViewModel.VisibleEntries))
             {
                 _swipeSelector.Cancel();
-                PanList.Children.Clear();
-                foreach (var entry in ViewModel.VisibleEntries)
-                    PanList.Children.Add(
-                        new MyVirtualizingElement<MyLocalModItem>(() => CreateEntryItem(entry))
-                        {
-                            Height = 44d,
-                            RecycleOffscreen = true
-                        });
+                PanList.ItemsSource = ViewModel.VisibleEntries.ToArray();
             }
 
             PanListBack.Opacity = 1d;
@@ -620,7 +617,7 @@ public partial class PageInstanceCompResource
             selected,
             animate,
             ViewModel.SetSelected,
-            PanList.Children);
+            PanList);
     }
 
     private void RefreshSelectBar()
@@ -744,8 +741,11 @@ public partial class PageInstanceCompResource
         }
     }
 
+    private int _infoRequest;
+
     private async Task ShowEntryInfoCoreAsync(LocalComp.LocalCompFile entry)
     {
+        var request = ++_infoRequest;
         if (entry.State == LocalComp.LocalCompFile.LocalFileStatus.Unavailable)
         {
             await DialogService.Instance.ShowAsync(
@@ -786,9 +786,16 @@ public partial class PageInstanceCompResource
             else
                 try
                 {
-                    var fileCount = Directory
-                        .EnumerateFiles(folderPath, "*", SearchOption.AllDirectories)
-                        .Count(file => LocalComp.LocalCompFile.IsCompFile(file, _compType));
+                    var fileCount = await Task.Run(() =>
+                    {
+                        return Directory
+                            .EnumerateFiles(
+                                folderPath,
+                                "*",
+                                SearchOption.AllDirectories)
+                            .TakeWhile(_ => Volatile.Read(ref _infoRequest) == request)
+                            .Count(file => LocalComp.LocalCompFile.IsCompFile(file, _compType));
+                    });
                     lines.Add(
                         fileCount switch
                         {
@@ -823,6 +830,7 @@ public partial class PageInstanceCompResource
                 lines.Add(Lang.Text("Instance.Resource.Item.Info.DetailedError") + ex.Message);
             }
 
+        if (request != _infoRequest) return;
         var showWebsite = !entry.IsFolder && !string.IsNullOrWhiteSpace(entry.Url);
         var showMcMod = !entry.IsFolder
             && _compType != Comp.CompType.Schematic
