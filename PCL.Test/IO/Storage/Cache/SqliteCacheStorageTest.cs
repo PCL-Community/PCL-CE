@@ -26,10 +26,7 @@ public class SqliteCacheStorageTest
 
         _testDbPath = Path.Combine(testDir, "test.db");
         var schema = new SchemaManager($"Data Source={_testDbPath}");
-        _storage = new SqliteCacheStorage(_testDbPath)
-        {
-            TimeProvider = _clock
-        };
+        _storage = new SqliteCacheStorage(_testDbPath);
 
         await schema.EnsureCurrentSchemaAsync();
         await _storage.CleanupStartupAsync();

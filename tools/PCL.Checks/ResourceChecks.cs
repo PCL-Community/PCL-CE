@@ -19,8 +19,14 @@ internal static partial class ResourceChecks
         "Key",
         "http://schemas.microsoft.com/winfx/2006/xaml");
 
-    public static void Run(List<string> errors)
+    public static void Run(List<string> errors, string[][] symbols)
     {
+        if (symbols.Length == 0)
+            throw new InvalidDataException("未获取启动器的条件编译符号。");
+        var configurations = symbols
+            .Select(set =>
+                new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: set))
+            .ToArray();
         var keys = CheckLanguages(errors);
         var hints = typeof(States)
             .GetNestedType("HintStatesGroup", BindingFlags.Public | BindingFlags.NonPublic)!
@@ -57,17 +63,18 @@ internal static partial class ResourceChecks
             }
             else if (project == "PCL.Launcher")
             {
-                var tree = CSharpSyntaxTree.ParseText(
-                    File.ReadAllText(file),
-                    new CSharpParseOptions(
-                        LanguageVersion.Preview,
-                        preprocessorSymbols: ["CI", "DEBUGCI", "TRACE"]));
-                foreach (var literal in tree
-                             .GetRoot()
-                             .DescendantNodes()
-                             .OfType<LiteralExpressionSyntax>())
-                    if (literal.IsKind(SyntaxKind.StringLiteralExpression))
-                        CheckAsset(literal.Token.ValueText, Line(literal));
+                var text = File.ReadAllText(file);
+                var seen = new HashSet<int>();
+                foreach (var configuration in configurations)
+                {
+                    var root = CSharpSyntaxTree.ParseText(text, configuration).GetRoot();
+                    foreach (var literal in
+                             root.DescendantNodes().OfType<LiteralExpressionSyntax>())
+                        if (literal.IsKind(SyntaxKind.StringLiteralExpression)
+                            && seen.Add(literal.SpanStart))
+                            CheckAsset(literal.Token.ValueText, Line(literal));
+                    if (!root.ContainsDirectives) break;
+                }
             }
 
             continue;
@@ -120,13 +127,19 @@ internal static partial class ResourceChecks
         {
             var keys = new HashSet<string>(StringComparer.Ordinal);
             dictionaries.Add(Path.GetFileNameWithoutExtension(file), keys);
-            foreach (var element in XDocument.Load(file, LoadOptions.SetLineInfo).Descendants())
+            var document = XDocument.Load(file, LoadOptions.SetLineInfo);
+            foreach (var element in document.Root!.Elements())
             {
                 var key = element.Attribute(Key)?.Value;
-                if (key == null && element.Name.LocalName != "String")
-                    continue;
-
                 var line = ((IXmlLineInfo)element).LineNumber;
+                if (element.Name.LocalName != "String")
+                {
+                    if (key != null)
+                        errors.Add(
+                            $"{file}({line}) 语言资源 {key} 应为字符串，实际为 {element.Name.LocalName}。");
+                    continue;
+                }
+
                 if (string.IsNullOrWhiteSpace(key)
                     || !key.Contains('.')
                     || key.Any(char.IsWhiteSpace))

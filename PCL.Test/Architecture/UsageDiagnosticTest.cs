@@ -16,6 +16,7 @@ public sealed class UsageDiagnosticTest
         <ResourceDictionary xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
           <String x:Key="Common.Plain">{{0}}</String>
           <String x:Key="Common.Format">{{0}} {1,5:N2} {1}</String>
+          <Int32 x:Key="Common.Number">42</Int32>
         </ResourceDictionary>
         """;
 
@@ -69,11 +70,17 @@ public sealed class UsageDiagnosticTest
                 [LocalizedProperty("Common.Other")] public partial string Title { get; }
                 [LocalizedProperty("Common.Format")] public partial string Caption { get; }
                 [LocalizedProperty("Common.Plain")] public partial string Name { get; }
+                [LocalizedProperty(" ")] public string Blank => "";
+                [LocalizedProperty(null)] public partial string Null { get; }
+                [LocalizedProperty("Common.Number")] public partial string Number { get; }
+                public string Label => Lang.Text("Common.Number");
             }
             """,
             new LocalizationAnalyzer(),
             Dictionary);
-        Assert.AreSequenceEqual(["PCL4002", "PCL4003"], [.. diagnostics.Select(d => d.Id)]);
+        Assert.AreSequenceEqual(
+            ["PCL4002", "PCL4003", "PCL4004", "PCL4004", "PCL4002", "PCL4002"],
+            [.. diagnostics.Select(d => d.Id)]);
     }
 
     [TestMethod]
@@ -106,6 +113,41 @@ public sealed class UsageDiagnosticTest
             [.. diagnostics.Select(d => d.Id)]);
         Assert.AreEqual(DiagnosticSeverity.Error, diagnostics[0].Severity);
         Assert.AreEqual(DiagnosticSeverity.Warning, diagnostics[1].Severity);
+    }
+
+    [TestMethod]
+    public async Task DispatcherReportsLossOfTheInnerTaskThroughConversion()
+    {
+        var diagnostics = await Analyze(
+            /* language=CSHARP */
+            """
+            using System.Threading.Tasks;
+            using PCL.Core.Platform;
+            class View
+            {
+                Task Lost(IUiDispatcher d) => d.InvokeAsync(() => Task.Delay(1));
+                Task<Task> Forward(IUiDispatcher d) => d.InvokeAsync(() => Task.Delay(1));
+                Task Unwrap(IUiDispatcher d) => d.InvokeAsync(() => Task.Delay(1)).Unwrap();
+                async Task Run(IUiDispatcher d)
+                {
+                    Task queued = d.InvokeAsync(() => Task.FromResult(2));
+                    await queued;
+                    await d?.InvokeAsync(() => Task.Delay(1));
+                    Task inner = await d.InvokeAsync(() => Task.FromResult(2));
+                    await inner;
+                }
+                Task Optional(IUiDispatcher d) =>
+                    d?.InvokeAsync(() => Task.Delay(1)) ?? Task.CompletedTask;
+                Task OptionalUnwrap(IUiDispatcher d) => d.InvokeAsync(() => Task.Delay(1))?.Unwrap();
+            }
+            """,
+            new AsyncUsageAnalyzer());
+        Assert.AreSequenceEqual(
+            ["PCL5003", "PCL5003", "PCL5003", "PCL5003"],
+            [.. diagnostics.Select(d => d.Id)]);
+        Assert.AreSequenceEqual(
+            [5, 10, 12, 17],
+            [.. diagnostics.Select(d => d.Location.GetLineSpan().StartLinePosition.Line + 1)]);
     }
 
     [TestMethod]

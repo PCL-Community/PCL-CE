@@ -12,4 +12,16 @@
         <ProjectReference Include="../../PCL.Launcher.Core/PCL.Launcher.Core.csproj" />
         <ProjectReference Include="../../PCL.Platform/PCL.Platform.csproj" />
     </ItemGroup>
+    <Target Name="CollectCheckInputs" BeforeTargets="GetAssemblyAttributes">
+        <ItemGroup>
+            <_Configuration Include="$(Configurations)" />
+        </ItemGroup>
+        <MSBuild Projects="@(ProjectReference)" Targets="GetPlatformDiagnosticLog">
+            <Output TaskParameter="TargetOutputs" ItemName="AssemblyMetadata" />
+        </MSBuild>
+        <MSBuild Projects="../../PCL.Launcher/PCL.Launcher.csproj" Targets="GetLauncherSymbols"
+                Properties="Configuration=%(_Configuration.Identity)">
+            <Output TaskParameter="TargetOutputs" ItemName="AssemblyMetadata" />
+        </MSBuild>
+    </Target>
 </Project>

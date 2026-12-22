@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.Versioning;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using PCL;
 using PCL.Core.App;
@@ -37,11 +38,69 @@ CheckReferences(
     "PCL.Launcher.Core");
 CheckDirectorySupport();
 CheckServices();
-ResourceChecks.Run(errors);
+var inputs = Assembly
+    .GetExecutingAssembly()
+    .GetCustomAttributes<AssemblyMetadataAttribute>();
+var logs = inputs.Where(input =>
+    input.Key.StartsWith("PlatformLog.", StringComparison.Ordinal));
+if (!logs.Any())
+    errors.Add("未获取平台诊断日志的路径。");
+
+foreach (var log in logs)
+    CheckPlatformDiagnostics(log.Value!);
+
+var symbols = inputs
+    .Where(input => input.Key.StartsWith("LauncherSymbols.", StringComparison.Ordinal))
+    .Select(input => input.Value!.Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries))
+    .ToArray();
+ResourceChecks.Run(errors, symbols);
 
 errors.ForEach(Console.Error.WriteLine);
 Console.WriteLine($"仓库检查完成，共发现 {errors.Count} 项错误。");
 return errors.Count == 0 ? 0 : 1;
+
+void CheckPlatformDiagnostics(string path)
+{
+    if (!File.Exists(path))
+    {
+        errors.Add($"缺少编译器诊断日志 {path}，请重新构建相应项目。");
+        return;
+    }
+
+    using var stream = File.OpenRead(path);
+    using var log = JsonDocument.Parse(stream);
+    foreach (
+        var result in log
+            .RootElement.GetProperty("runs")
+            .EnumerateArray()
+            .SelectMany(run => run.GetProperty("results").EnumerateArray()))
+    {
+        if (!result.GetProperty("ruleId").ValueEquals("PCL1005")
+            || !result.TryGetProperty("suppressions", out var suppressions)
+            || suppressions.GetArrayLength() == 0)
+            continue;
+
+        var location = result
+            .GetProperty("locations")[0]
+            .GetProperty("physicalLocation");
+        var uri = location
+            .GetProperty("artifactLocation")
+            .GetProperty("uri")
+            .GetString()!;
+        var file = Uri.TryCreate(uri, UriKind.Absolute, out var source) && source.IsFile
+            ? Path.GetRelativePath(Environment.CurrentDirectory, source.LocalPath)
+            : uri;
+        var line = location
+            .GetProperty("region")
+            .GetProperty("startLine")
+            .GetInt32();
+        var message = result
+            .GetProperty("message")
+            .GetProperty("text")
+            .GetString();
+        errors.Add($"{file}({line}) PCL1005: {message}");
+    }
+}
 
 void CheckReferences(Assembly assembly, params string[] forbidden)
 {

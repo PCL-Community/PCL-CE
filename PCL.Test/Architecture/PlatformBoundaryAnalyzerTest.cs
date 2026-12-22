@@ -131,6 +131,70 @@ public sealed class PlatformBoundaryAnalyzerTest
     }
 
     [TestMethod]
+    public async Task AccessorPermissionsDoNotExtendToOtherAccessors()
+    {
+        var diagnostics = await Analyze(
+            "PCL.Core",
+            /* language=CSHARP */
+            """
+            using OS = System.OperatingSystem;
+            using PCL.Core.Platform;
+            class Host
+            {
+                [AllowPlatformApi(typeof(OS), nameof(OS.IsLinux), "选择路径")]
+                bool Flag
+                {
+                    [AllowPlatformApi(typeof(OS), nameof(OS.IsWindows), "判断路径格式")]
+                    get => OS.IsWindows() || OS.IsLinux();
+                    set { _ = OS.IsWindows(); }
+                }
+                object Kind
+                {
+                    [AllowPlatformKind("读取平台类型")]
+                    get => PlatformKind.Windows;
+                    set { _ = PlatformKind.Windows; }
+                }
+            }
+            """,
+            Declarations);
+        Assert.AreSequenceEqual(["PCL1002", "PCL1003"], [.. diagnostics.Select(d => d.Id)]);
+        Assert.AreSequenceEqual([10, 16], [.. diagnostics.Select(Line)]);
+    }
+
+    [TestMethod]
+    public async Task PlatformPatternsOnlyReportTheHostOperatingSystem()
+    {
+        var diagnostics = await Analyze(
+            "PCL.Core",
+            /* language=CSHARP */
+            """
+            using System;
+            using static System.Environment;
+            class Host
+            {
+                bool Match() => OSVersion is { Platform: PlatformID.Unix };
+                bool Optional() => Environment.OSVersion?.Platform == PlatformID.Unix;
+                bool Negated() => OSVersion is not { Platform: PlatformID.Unix };
+                bool Select() => OSVersion switch { { Platform: PlatformID.Unix } => true, _ => false };
+                bool Test()
+                {
+                    switch (OSVersion)
+                    {
+                        case { Platform: PlatformID.Unix }: return true;
+                        default: return false;
+                    }
+                }
+                bool Other(OperatingSystem os) => os is { Platform: PlatformID.Unix };
+                bool OtherOptional(OperatingSystem os) => os?.Platform == PlatformID.Unix;
+                int Build() => OSVersion.Version.Build;
+                string PlatformName() => OSVersion?.Platform.ToString();
+            }
+            """);
+        Assert.IsTrue(diagnostics.All(d => d.Id == "PCL1006"));
+        Assert.AreSequenceEqual([5, 6, 7, 8, 13, 20], [.. diagnostics.Select(Line)]);
+    }
+
+    [TestMethod]
     public async Task LegacyBusinessLayerCannotUseInferredPlatformValue()
     {
         var diagnostics = await Analyze(
