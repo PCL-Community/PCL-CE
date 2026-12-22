@@ -115,6 +115,14 @@ make_nfpm_config() {
   if [ "$kind" = "deb" ]; then
     depends='  - libc6 (>= 2.27)
   - libx11-6
+  - libwayland-client0
+  - libwayland-cursor0
+  - libwayland-egl1
+  - libxkbcommon0
+  - libegl1
+  - libgbm1
+  - libdrm2
+  - libglib2.0-0
   - libice6
   - libsm6
   - libfontconfig1
@@ -125,6 +133,14 @@ make_nfpm_config() {
   else
     depends='  - glibc >= 2.27
   - libX11
+  - libwayland-client
+  - libwayland-cursor
+  - libwayland-egl
+  - libxkbcommon
+  - libglvnd-egl
+  - mesa-libgbm
+  - libdrm
+  - glib2
   - libICE
   - libSM
   - fontconfig
@@ -147,7 +163,7 @@ maintainer: PCL Community <pcl-community@users.noreply.github.com>
 description: PCL Community Edition Minecraft launcher
 vendor: PCL Community
 homepage: https://github.com/PCL-Community/PCL-CE
-license: MIT
+license: Apache-2.0 AND LicenseRef-PCL
 depends:
 $depends
 recommends:
@@ -170,6 +186,10 @@ contents:
       mode: 0644
   - src: "$ROOT/LICENSE"
     dst: /usr/share/doc/pcl-ce/LICENSE
+    file_info:
+      mode: 0644
+  - src: "$ROOT/PCL.Launcher/LICENCE"
+    dst: /usr/share/doc/pcl-ce/LICENCE.PCL.Launcher
     file_info:
       mode: 0644
   - src: "$ROOT/PCL.Launcher.Core/LICENCE"
