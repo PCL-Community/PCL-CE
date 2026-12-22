@@ -506,7 +506,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
     [RelayCommand]
     public void CheckFiles()
     {
-        if (Instance is null || !RestrictedFeatures.Check("minecraft-repair"))
+        if (Instance is null)
             return;
         try
         {
@@ -583,7 +583,7 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
     [RelayCommand]
     public async Task RestoreAsync()
     {
-        if (Instance is null || !RestrictedFeatures.Check("minecraft-reset"))
+        if (Instance is null)
             return;
         RestoreButtonEnabled = false;
         try

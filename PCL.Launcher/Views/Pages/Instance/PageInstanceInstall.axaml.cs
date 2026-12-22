@@ -803,8 +803,6 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
     {
         if (_instance is null || _vm.IsInstalling)
             return;
-        if (!RestrictedFeatures.Check("minecraft-loader-install"))
-            return;
         if (_instance.Info.HasQuilt)
         {
             HintService.Show(

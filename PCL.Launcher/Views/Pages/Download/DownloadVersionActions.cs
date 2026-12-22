@@ -21,8 +21,6 @@ internal static class DownloadVersionActions
     /// <param name="title">列表中显示的标题；与原版 PCL 一致，用于实例文件夹名。</param>
     public static async Task SaveVersionAsync(JsonObject version, string title)
     {
-        if (!RestrictedFeatures.Check("minecraft-client-save"))
-            return;
         try
         {
             var id = string.IsNullOrEmpty(title) ? version["id"]?.ToString() ?? "" : title;
