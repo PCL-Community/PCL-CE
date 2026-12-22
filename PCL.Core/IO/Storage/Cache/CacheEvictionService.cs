@@ -23,7 +23,7 @@ internal class CacheEvictionService(SqliteCacheStorage db, FileCacheStorage file
 
             _cts = new CancellationTokenSource();
             var token = _cts.Token;
-            _loop = Task.Run(() => _EvictionLoopAsync(token), token);
+            _loop = Task.Run(() => _EvictionLoopAsync(token));
         }
     }
 
