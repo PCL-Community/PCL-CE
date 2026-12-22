@@ -26,6 +26,9 @@ public partial class MySlider : UserControl
     private const int PopupFadeInTime = 100;
     private const int PopupFadeOutTime = 80;
 
+    // 主题切换时的颜色过渡时长，与 MyCard 等保持一致。
+    private const int ThemeColorTime = ThemeTransition.DurationMilliseconds;
+
     private const double DragStartThreshold = 4d;
 
     public static readonly StyledProperty<int> ValueProperty =
@@ -104,6 +107,7 @@ public partial class MySlider : UserControl
     private string ForegroundKey => InputAnimation.Key("MySlider Foreground", Uuid);
     private string DotFillKey => InputAnimation.Key("MySlider DotFill", Uuid);
     private string DotStrokeKey => InputAnimation.Key("MySlider DotStroke", Uuid);
+    private string TrackKey => InputAnimation.Key("MySlider Track", Uuid);
     private string ScaleKey => InputAnimation.Key("MySlider Scale", Uuid);
     private string PopupFadeKey => InputAnimation.Key("MySlider Popup", Uuid);
 
@@ -117,7 +121,7 @@ public partial class MySlider : UserControl
 
     private void StopAnimations()
     {
-        InputAnimation.Stop(ProgressKey, ForegroundKey, DotFillKey, DotStrokeKey, ScaleKey);
+        InputAnimation.Stop(ProgressKey, ForegroundKey, DotFillKey, DotStrokeKey, TrackKey, ScaleKey);
         AnimationService.CancelAnimationByName(PopupFadeKey);
         _isPopupClosing = false;
 
@@ -278,7 +282,8 @@ public partial class MySlider : UserControl
     /// <summary>
     ///     按拖动/悬停/禁用状态更新导轨与拖点配色。
     /// </summary>
-    private void RefreshColor(bool animate = true)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    private void RefreshColor(bool animate = true, int? overrideTime = null)
     {
         if (ShapeDotElement is null || LineForeElement is null || LineBackElement is null)
             return;
@@ -311,7 +316,7 @@ public partial class MySlider : UserControl
             Border.BackgroundProperty,
             key,
             fallback,
-            time,
+            overrideTime ?? time,
             ForegroundKey,
             animate);
         InputAnimation.Color(
@@ -319,7 +324,7 @@ public partial class MySlider : UserControl
             Shape.FillProperty,
             key,
             fallback,
-            time,
+            overrideTime ?? time,
             DotFillKey,
             animate);
         InputAnimation.Color(
@@ -327,14 +332,26 @@ public partial class MySlider : UserControl
             Shape.StrokeProperty,
             key,
             fallback,
-            time,
+            overrideTime ?? time,
             DotStrokeKey,
             animate);
 
-        LineBackElement.Background = InputTheme.Brush(
-            this,
-            InputTheme.IdleBorderKey,
-            Brushes.LightSteelBlue);
+        var idleKey = InputTheme.IdleBorderKey;
+        var idleFallback = InputTheme.Brush(this, idleKey, Brushes.LightSteelBlue);
+        if (animate && overrideTime is not null && InputAnimation.CanAnimate(this))
+        {
+            var delta = InputTheme.ColorOf(idleFallback, Colors.LightSteelBlue)
+                - InputAnimation.ReadColor(LineBackElement, Border.BackgroundProperty);
+            AnimationService.Run(
+                new ColorAnimation(LineBackElement, Border.BackgroundProperty, delta, overrideTime.Value),
+                TrackKey);
+        }
+        else
+        {
+            AnimationService.CancelAnimationByName(TrackKey);
+            LineBackElement.Background = idleFallback;
+        }
+
         if (HintBorderElement is not null)
         {
             HintBorderElement.BorderBrush = InputTheme.Text(this);
@@ -688,6 +705,6 @@ public partial class MySlider : UserControl
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        RefreshColor(false);
+        RefreshColor(true, ThemeColorTime);
     }
 }

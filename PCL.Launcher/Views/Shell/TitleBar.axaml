@@ -84,11 +84,7 @@
                         CornerRadius="13.5"
                         Background="White"
                         IsHitTestVisible="False"
-                        ZIndex="0">
-                    <Border.RenderTransform>
-                        <TranslateTransform />
-                    </Border.RenderTransform>
-                </Border>
+                        ZIndex="0" />
                 <StackPanel x:Name="PanTitleTabs"
                             Orientation="Horizontal"
                             HorizontalAlignment="Left"

@@ -696,7 +696,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase, IRamDisplay
         try
         {
             return ProfileService.HasMicrosoftProfile
-                   || (Lang.IsFeaturesUnrestricted && ProfileService.Profiles.Count > 0)
+                   || ProfileService.Profiles.Count > 0
                    || !NetworkHelper.IsNetworkAvailable();
         }
         catch

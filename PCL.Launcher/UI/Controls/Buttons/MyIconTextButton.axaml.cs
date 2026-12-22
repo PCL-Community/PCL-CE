@@ -63,7 +63,7 @@ public partial class MyIconTextButton : Border
         KeyboardActivation.Attach(this, modifiers => PerformClick(modifiers));
 
         Loaded += (_, _) => RefreshColor(false);
-        ActualThemeVariantChanged += (_, _) => RefreshColor(false);
+        ActualThemeVariantChanged += (_, _) => RefreshColor(true, ThemeTransition.DurationMilliseconds);
         ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
         Unloaded += (_, _) =>
         {
@@ -197,7 +197,8 @@ public partial class MyIconTextButton : Border
     ///     文字与图标共享同一前景色：常态取 <see cref="ColorType" /> 对应的文本色，
     ///     悬停转为强调色，禁用转为次要文本色。
     /// </summary>
-    private void RefreshColor(bool animate)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    private void RefreshColor(bool animate, int? overrideTime = null)
     {
         if (!IsLoaded)
             return;
@@ -216,7 +217,7 @@ public partial class MyIconTextButton : Border
                     ? "ColorBrushBg1"
                     : "ColorBrushSemiTransparent";
 
-        var time = _isMouseDown ? 70 : IsPointerOver ? 100 : 150;
+        var time = overrideTime ?? (_isMouseDown ? 70 : IsPointerOver ? 100 : 150);
 
         ButtonAnimation.ApplyColor(
             this,

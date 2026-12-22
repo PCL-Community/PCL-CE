@@ -20,6 +20,12 @@
                             CornerRadius="5"
                             ClipToBounds="True"
                             Background="{DynamicResource ColorBrush7}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background"
+                                                 Duration="0:0:0.3" />
+                            </Transitions>
+                        </Border.Transitions>
                         <Grid RowDefinitions="Auto,Auto">
                             <Canvas Grid.Row="0"
                                     Width="180"

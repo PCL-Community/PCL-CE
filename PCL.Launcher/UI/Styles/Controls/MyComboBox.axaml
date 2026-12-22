@@ -102,17 +102,22 @@
                                    WindowManagerAddShadowHint="False"
                                    IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                                    MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
-                                   MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                    IsLightDismissEnabled="True"
                                    InheritsTransform="True">
-                                <Grid x:Name="PanPopup">
+                                <ui:DropDownRevealPanel x:Name="PanPopup"
+                                                        MaxContentHeight="{TemplateBinding MaxDropDownHeight}">
                                     <Border x:Name="dropDownBorder"
                                             Width="{Binding Width, RelativeSource={RelativeSource TemplatedParent}}"
-                                            MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                             Background="{DynamicResource ColorBrushWhite}"
                                             BorderBrush="{TemplateBinding Foreground}"
                                             BorderThickness="1"
                                             CornerRadius="3">
+                                        <Border.Transitions>
+                                            <Transitions>
+                                                <BrushTransition Property="Background"
+                                                                 Duration="0:0:0.3" />
+                                            </Transitions>
+                                        </Border.Transitions>
                                         <ui:MyScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                                            IsScrollChainingEnabled="False"
                                                            VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
@@ -121,7 +126,7 @@
                                                             ItemsPanel="{TemplateBinding ItemsPanel}" />
                                         </ui:MyScrollViewer>
                                     </Border>
-                                </Grid>
+                                </ui:DropDownRevealPanel>
                             </Popup>
                         </Grid>
                     </DataValidationErrors>

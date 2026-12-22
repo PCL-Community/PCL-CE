@@ -1172,8 +1172,6 @@ public partial class PageDownloadCompDetail : MyPageRight
 
     private async Task InstallModpackAsync(Comp.CompFile file)
     {
-        if (!RestrictedFeatures.Check("online-modpack-install"))
-            return;
         if (ViewModel.Project is not { } project) return;
         var folder = GameFolders.mcFolderSelected;
         if (string.IsNullOrEmpty(folder))

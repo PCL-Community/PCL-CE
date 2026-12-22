@@ -93,6 +93,11 @@
                                         ToolTip.Placement="Center"
                                         ToolTip.VerticalOffset="-35"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Nat.Title}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <svg:SvgIcon Width="14"
                                              Height="14"
                                              Margin="12,0,7,0"
@@ -117,6 +122,11 @@
                                         ToolTip.Placement="Center"
                                         ToolTip.VerticalOffset="-35"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Natayark.Account}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <svg:SvgIcon Width="14"
                                              Height="14"
                                              Margin="12,0,7,0"
@@ -241,6 +251,11 @@
                                         Background="{DynamicResource ColorBrushSemiTransparent}"
                                         Orientation="Horizontal"
                                         ToolTip.Tip="{Binding FinishQualityToolTip}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
                                                  Height="14"
                                                  Margin="0,0,7,0"
@@ -259,6 +274,11 @@
                                         Orientation="Horizontal"
                                         IsVisible="{Binding FinishPingVisible}"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.PingToHost}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
                                                  Height="14"
                                                  Margin="0,0,7,0"
@@ -274,6 +294,11 @@
                                         Background="{DynamicResource ColorBrushSemiTransparent}"
                                         Orientation="Horizontal"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.LobbyId}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
                                                  Height="14"
                                                  Margin="0,0,7,0"
@@ -291,6 +316,11 @@
                                         Orientation="Horizontal"
                                         IsVisible="{Binding ConnectTypeVisible}"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.ConnectionType}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
                                                  Height="14"
                                                  Margin="0,0,7,0"
@@ -313,6 +343,11 @@
                                         Background="{DynamicResource ColorBrushSemiTransparent}"
                                         Orientation="Horizontal"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.UserName}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
                                                  Height="14"
                                                  Margin="12,0,7,0"
@@ -332,6 +367,11 @@
                                         Background="{DynamicResource ColorBrushSemiTransparent}"
                                         Orientation="Horizontal"
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.UserType}">
+                                <StackPanel.Transitions>
+                                    <Transitions>
+                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                    </Transitions>
+                                </StackPanel.Transitions>
                                 <ui:MyIconButton Width="13"
                                                  Height="13"
                                                  Margin="12,0,7,0"
