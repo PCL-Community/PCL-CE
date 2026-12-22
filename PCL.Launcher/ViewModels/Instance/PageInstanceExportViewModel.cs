@@ -138,11 +138,29 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         return changed;
     }
 
-    /// <summary>重置包名、配置覆盖与选项状态，并重新构建整棵配置项树。</summary>
-    public void RefreshAll()
+    internal async Task RefreshOptionsAsync(bool reset, CancellationToken cancellationToken)
     {
-        if (Instance is null)
+        Options.Clear();
+        if (Instance is not { } instance)
             return;
+        if (reset)
+            ResetPack();
+
+        var options = await Task.Run(
+            () => BuildOptions(instance, cancellationToken),
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!ReferenceEquals(Instance, instance))
+            return;
+        foreach (var option in options)
+            Options.Add(option);
+        HasOtherFolders =
+            options.Any(option => option is { IsOtherFolders: true, Children.Count: > 0 });
+    }
+
+    private void ResetPack()
+    {
+        if (Instance is null) return;
         LastInstancePath = Instance.PathInstance ?? string.Empty;
         _lastConfigPath = States.System.ExportConfigPath ?? string.Empty;
         _rulesOverrides.Clear();
@@ -154,17 +172,6 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         PackVersionHint = "1.0.0";
         HasOptiFine = Instance.Info.HasOptiFine;
         ResetConfigOverrides();
-        BuildOptions();
-        RefreshAllOptionsUi();
-    }
-
-    /// <summary>只重建动态子项与显隐状态，保留当前包名/版本输入。</summary>
-    public void RefreshSubOptions()
-    {
-        if (Instance is null)
-            return;
-        BuildOptions();
-        RefreshAllOptionsUi();
     }
 
     public void SetOptionChecked(ExportOption option, bool value)
@@ -473,24 +480,25 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         }
     }
 
-    private void BuildOptions()
+    private static List<ExportOption> BuildOptions(
+        McInstance instance,
+        CancellationToken cancellationToken)
     {
-        Options.Clear();
-        if (Instance is null)
-            return;
+        var options = new List<ExportOption>();
+        var pathIndie = instance.PathIndie;
 
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Game",
-                Description = Instance.GetDefaultDescription(),
+                Description = instance.GetDefaultDescription(),
                 IsEnabled = false,
                 DefaultChecked = true
             });
 
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.GameSettings",
@@ -499,7 +507,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 DefaultChecked = true
             });
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.GameProfile",
@@ -507,7 +515,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 Rules = "hotbar.nbt|command_history.txt"
             });
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.OptiFine",
@@ -517,7 +525,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             });
 
         var mod = AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Mod",
@@ -587,7 +595,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             });
 
         var resourcePacks = AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.ResourcePacks",
@@ -595,10 +603,17 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 ShowRules = "resourcepacks/|texturepacks/",
                 DefaultChecked = true
             });
-        LoadSubOptions(resourcePacks, true, true, "resourcepacks", "texturepacks");
+        LoadSubOptions(
+            pathIndie,
+            resourcePacks,
+            true,
+            true,
+            cancellationToken,
+            "resourcepacks",
+            "texturepacks");
 
         var shaderPacks = AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.ShaderPacks",
@@ -606,17 +621,17 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 DefaultChecked = true,
                 RequireModLoaderOrOptiFine = true
             });
-        LoadSubOptions(shaderPacks, true, true, "shaderpacks");
+        LoadSubOptions(pathIndie, shaderPacks, true, true, cancellationToken, "shaderpacks");
 
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Screenshots",
                 Rules = "screenshots/"
             });
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Structures",
@@ -624,7 +639,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 Rules = "schematics/"
             });
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Replay",
@@ -634,17 +649,17 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             });
 
         var saves = AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Saves",
                 DescriptionKey = "Instance.Export.Option.Saves.Desc",
                 ShowRules = "saves/"
             });
-        LoadSubOptions(saves, false, true, "saves");
+        LoadSubOptions(pathIndie, saves, false, true, cancellationToken, "saves");
 
         AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Servers",
@@ -652,7 +667,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             });
 
         var otherFolders = AddOption(
-            Options,
+            options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.OtherFolders",
@@ -660,22 +675,22 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 PropagateCheckToChildren = true,
                 IsOtherFolders = true
             });
-        LoadOtherFolders(otherFolders);
-        HasOtherFolders = otherFolders.Children.Count > 0;
+        LoadOtherFolders(pathIndie, otherFolders);
+        RefreshAllOptionsUi(instance, options, pathIndie, cancellationToken);
+        return options;
     }
 
-    private void LoadSubOptions(
+    private static void LoadSubOptions(
+        string pathIndie,
         ExportOption parent,
         bool acceptCompressedFile,
         bool acceptFolder,
+        CancellationToken cancellationToken,
         params string[] folders)
     {
-        if (Instance is null)
-            return;
-        parent.Children.Clear();
         foreach (var folder in folders)
         {
-            var targetFolder = new DirectoryInfo(Path.Combine(Instance.PathIndie, folder));
+            var targetFolder = new DirectoryInfo(Path.Combine(pathIndie, folder));
             if (!targetFolder.Exists)
                 continue;
             if (acceptCompressedFile)
@@ -683,6 +698,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                              .EnumerateFiles("*.zip")
                              .Concat(targetFolder.EnumerateFiles("*.rar")))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (SubOptionBlackList.Any(b => file.Name.Contains(
                             b,
                             StringComparison.OrdinalIgnoreCase)))
@@ -714,6 +730,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                          .EnumerateDirectories()
                          .OrderByDescending(f => f.LastWriteTime))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (SubOptionBlackList.Any(b => subFolder.Name.Contains(
                         b,
                         StringComparison.OrdinalIgnoreCase)))
@@ -766,12 +783,8 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         };
     }
 
-    private void LoadOtherFolders(ExportOption parent)
+    private static void LoadOtherFolders(string pathIndie, ExportOption parent)
     {
-        if (Instance is null)
-            return;
-        parent.Children.Clear();
-
         var coveredFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "mods",
@@ -839,7 +852,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             "-natives"
         };
 
-        var rootDir = new DirectoryInfo(Instance.PathIndie);
+        var rootDir = new DirectoryInfo(pathIndie);
         if (!rootDir.Exists)
             return;
 
@@ -866,34 +879,35 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private static ExportOption AddOption(
-        ObservableCollection<ExportOption> parent,
+        ICollection<ExportOption> parent,
         ExportOption option)
     {
         parent.Add(option);
         return option;
     }
 
-    private void RefreshAllOptionsUi()
+    private static void RefreshAllOptionsUi(
+        McInstance instance,
+        List<ExportOption> options,
+        string pathIndie,
+        CancellationToken cancellationToken)
     {
-        if (Instance is null)
-            return;
-
-        var allEntries = new List<string>();
-        var pathIndie = Instance.PathIndie;
+        var allEntries = new HashSet<string>(StringComparer.Ordinal);
         try
         {
             var pathInfo = new DirectoryInfo(pathIndie);
             if (pathInfo.Exists)
             {
-                allEntries.AddRange(pathInfo.EnumerateFiles().Select(f => f.Name));
+                allEntries.UnionWith(pathInfo.EnumerateFiles().Select(f => f.Name));
                 foreach (var subFolder in pathInfo.EnumerateDirectories().Where(IsValidDirectory))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     allEntries.Add($"{subFolder.Name}\\");
-                    allEntries.AddRange(
+                    allEntries.UnionWith(
                         subFolder
                             .EnumerateFiles()
                             .Select(f => $"{subFolder.Name}\\{f.Name}"));
-                    allEntries.AddRange(
+                    allEntries.UnionWith(
                         subFolder
                             .EnumerateDirectories()
                             .Where(IsValidDirectory)
@@ -901,13 +915,14 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 }
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LauncherCommon.Log(ex, "扫描实例目录以判断导出选项失败", LauncherLogLevel.Developer);
         }
 
-        foreach (var option in EnumerateOptions(Options))
+        foreach (var option in EnumerateOptions(options))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (option.IsOtherFolders)
             {
                 option.IsVisible = option.Children.Count > 0;
@@ -922,27 +937,26 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 continue;
             }
 
-            var pass = IsOptionVisible(option, allEntries, pathIndie);
+            var pass = IsOptionVisible(instance, option, allEntries, pathIndie);
             option.IsVisible = pass;
             if (option.IsEnabled)
                 option.IsChecked = option.DefaultChecked && pass;
         }
     }
 
-    private bool IsOptionVisible(
+    private static bool IsOptionVisible(
+        McInstance instance,
         ExportOption option,
-        List<string> allEntries,
+        HashSet<string> allEntries,
         string pathIndie)
     {
-        if (Instance is null)
+        if (option.RequireOptiFine && !instance.Info.HasOptiFine)
             return false;
-        if (option.RequireOptiFine && !Instance.Info.HasOptiFine)
-            return false;
-        if (option.RequireModLoader && !Instance.Modable)
+        if (option.RequireModLoader && !instance.Modable)
             return false;
         if (option.RequireModLoaderOrOptiFine
-            && !Instance.Info.HasOptiFine
-            && !Instance.Modable)
+            && !instance.Info.HasOptiFine
+            && !instance.Modable)
             return false;
 
         var rules = string.IsNullOrEmpty(option.Rules) ? option.ShowRules : option.Rules;
@@ -953,7 +967,10 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                     return false;
                 try
                 {
-                    if (allEntries.Any(entry => LikeString(entry, rule)))
+                    if (!rule.AsSpan().ContainsAny('*', '?', '#') && allEntries.Contains(rule))
+                        return true;
+                    var matcher = CreateMatcher(rule);
+                    if (allEntries.Any(entry => matcher.IsMatch(entry.Replace('/', '\\'))))
                         return true;
                 }
                 catch (Exception ex)
@@ -1115,16 +1132,15 @@ public partial class PageInstanceExportViewModel : ViewModelBase
         return builder.ToString();
     }
 
-    private static bool LikeString(string input, string rule)
+    private static Regex CreateMatcher(string rule)
     {
-        var regex = new Regex(
+        return new Regex(
             $"^{Regex.Escape(rule.Replace('/', '\\'))
                 .Replace(@"\*\*", ".*")
                 .Replace("\\*", @"[^\\]*")
                 .Replace("\\?", @"[^\\]")
                 .Replace("#", "[0-9]")}$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        return regex.IsMatch(input.Replace('/', '\\'));
     }
 
     private static bool ReadBool(IReadOnlyDictionary<string, string> ini, string key, bool fallback)

@@ -1,4 +1,6 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PCL.Core.Minecraft.Watcher;
 using PCL.Core.UI.Game.Log;
 
 namespace PCL.Test.Minecraft.Watcher;
@@ -6,6 +8,29 @@ namespace PCL.Test.Minecraft.Watcher;
 [TestClass]
 public sealed class GameLogViewModelTest
 {
+    [TestMethod]
+    public void BatchedLogKeepsNewestEntriesAcrossLimitChanges()
+    {
+        var buffer = new GameLogBuffer();
+        var entries = Enumerable
+            .Range(1, 8)
+            .Select(i => new GameLogEntry($"line {i}", GameLogLevel.Info))
+            .ToArray();
+        buffer.Append(entries[..3], 4);
+        buffer.Append(entries[3..5], 4);
+        Assert.AreSequenceEqual(entries[1..5], [.. buffer.Lines]);
+
+        buffer.Append(entries[5..], 2);
+        Assert.AreSequenceEqual(entries[6..], [.. buffer.Lines]);
+        buffer.Append(entries, ulong.MaxValue);
+        Assert.AreSequenceEqual(
+            [.. entries[6..], .. entries],
+            [.. buffer.Lines]);
+
+        buffer.Trim(0);
+        Assert.IsEmpty(buffer.Lines);
+    }
+
     [TestMethod]
     [DataRow(0, 50UL)]
     [DataRow(1, 60UL)]

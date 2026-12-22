@@ -810,80 +810,55 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         foreach (var element in realElements)
             element.IsVisible = true;
 
-        if (!ContainerAnimation.CanAnimatePage(this))
-        {
-            AnimationService.CancelAnimationByName(PageChangeAnimationKey);
-            foreach (var element in realElements)
-            {
-                foreach (var control in GetAllAnimControls(element, true))
-                {
-                    if (control is not MyExtraTextButton)
-                        control.Opacity = 1d;
-                    if (control is not MyListItem)
-                        control.IsHitTestVisible = true;
-                    if (control.RenderTransform is TranslateTransform)
-                        control.RenderTransform = null;
-                }
-
-                foreach (var control in GetAllAnimControls(element))
-                    if (control is MyExtraTextButton extraTextButton)
-                    {
-                        extraTextButton.Show = true;
-                    }
-                    else
-                    {
-                        control.Opacity = 1d;
-                        control.RenderTransform = null;
-                    }
-            }
-
-            ResetScrollTransform(GetFirstScrollViewer(realElements));
-            PageOnEnterAnimationFinished();
-            return;
-        }
-
+        var animate = ContainerAnimation.CanAnimatePage(this);
+        if (!animate) AnimationService.CancelAnimationByName(PageChangeAnimationKey);
         ResetScrollTransform(GetFirstScrollViewer(realElements));
         var aniList = new List<IAnimation>();
         var delay = 0;
+        var visible = new List<Control>();
         foreach (var element in realElements)
         {
-            foreach (var control in GetAllAnimControls(element, true))
+            visible.Clear();
+            CollectAnimationControls(element, visible, true, true);
+            foreach (var control in visible)
             {
-                if (control is not MyExtraTextButton)
-                    control.Opacity = 1d;
-                if (control is not MyListItem)
-                    control.IsHitTestVisible = true;
-                if (control.RenderTransform is TranslateTransform)
-                    control.RenderTransform = null;
-            }
-
-            foreach (var control in GetAllAnimControls(element))
                 if (control is MyExtraTextButton extraTextButton)
                 {
                     extraTextButton.Show = true;
+                    continue;
                 }
-                else
+
+                if (!animate)
                 {
-                    control.Opacity = 0d;
-                    control.RenderTransform = new TranslateTransform(0d, -16d);
-                    aniList.Add(
-                        new OpacityAnimation(
-                            control,
-                            1d,
-                            100,
-                            delay,
-                            new FluentEaseOut(EasePower.Weak)));
-                    aniList.Add(
-                        new TranslateYAnimation(control, 5d, 250, delay, new FluentEaseOut()));
-                    aniList.Add(
-                        new TranslateYAnimation(
-                            control,
-                            11d,
-                            350,
-                            delay,
-                            new BackEaseWithPowerOut()));
-                    delay = Math.Min(delay + 25, MaxStaggerDelay);
+                    control.RenderTransform = null;
+                    continue;
                 }
+
+                control.Opacity = 0d;
+                control.RenderTransform = new TranslateTransform(0d, -16d);
+                aniList.Add(
+                    new OpacityAnimation(
+                        control,
+                        1d,
+                        100,
+                        delay,
+                        new FluentEaseOut(EasePower.Weak)));
+                aniList.Add(new TranslateYAnimation(control, 5d, 250, delay, new FluentEaseOut()));
+                aniList.Add(
+                    new TranslateYAnimation(
+                        control,
+                        11d,
+                        350,
+                        delay,
+                        new BackEaseWithPowerOut()));
+                delay = Math.Min(delay + 25, MaxStaggerDelay);
+            }
+        }
+
+        if (!animate)
+        {
+            PageOnEnterAnimationFinished();
+            return;
         }
 
         aniList.Add(new ActionAnimation(PageOnEnterAnimationFinished, true));
@@ -999,23 +974,23 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
     public List<Control> disabledPageAnimControls = [];
 
     /// <summary>遍历获取所有需要生成动画的控件。</summary>
-    internal IEnumerable<Control> GetAllAnimControls(
-        Control element,
-        bool ignoreInvisibility = false)
+    internal IEnumerable<Control> GetAllAnimControls(Control element)
     {
         var allControls = new List<Control>();
-        _GetAllAnimControls(element, allControls, ignoreInvisibility);
-        return allControls.Except(disabledPageAnimControls);
+        CollectAnimationControls(element, allControls, true, false);
+        return allControls;
     }
 
-    private static void _GetAllAnimControls(
+    private void CollectAnimationControls(
         Control element,
         List<Control> allControls,
-        bool ignoreInvisibility)
+        bool visible,
+        bool reset)
     {
         while (true)
         {
-            if (!ignoreInvisibility && !element.IsVisible) return;
+            visible &= element.IsVisible;
+            if (!visible && !reset) return;
 
             switch (element)
             {
@@ -1026,7 +1001,16 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
                 case TextBlock:
                 case MyTextButton:
                 {
-                    allControls.Add(element);
+                    if (disabledPageAnimControls.Contains(element)) return;
+                    if (reset)
+                    {
+                        if (element is not MyExtraTextButton) element.Opacity = 1d;
+                        if (element is not MyListItem) element.IsHitTestVisible = true;
+                        if (element.RenderTransform is TranslateTransform)
+                            element.RenderTransform = null;
+                    }
+
+                    if (visible) allControls.Add(element);
                     break;
                 }
 
@@ -1054,8 +1038,8 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
 
                 case Panel panel:
                 {
-                    foreach (var child in panel.Children.OfType<Control>())
-                        _GetAllAnimControls(child, allControls, ignoreInvisibility);
+                    foreach (var child in panel.Children)
+                        CollectAnimationControls(child, allControls, visible, reset);
                     break;
                 }
             }

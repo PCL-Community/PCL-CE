@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia;
@@ -61,6 +62,7 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
     private string? _lastWpfToastSource;
     private HomepageContent? _pendingBackgroundContent;
     private int _refreshVersion;
+    private int _patchVersion;
 
     public PageLaunchRight()
     {
@@ -114,28 +116,57 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
         ForceRefresh();
     }
 
+    private readonly StringBuilder _launchLog = new();
+    private bool _logUpdatePending;
+
     public void AppendLaunchLog(string text)
     {
-        if (Dispatcher.UIThread.CheckAccess())
-            _labLog.Text += text;
-        else
-            Dispatcher.UIThread.Post(() => _labLog.Text += text);
+        lock (_launchLog)
+        {
+            _launchLog.Append(text);
+            ScheduleLogUpdate();
+        }
+    }
+
+    private void ScheduleLogUpdate()
+    {
+        if (_logUpdatePending) return;
+        _logUpdatePending = true;
+        Dispatcher.UIThread.Post(UpdateLog, DispatcherPriority.Background);
+    }
+
+    private void UpdateLog()
+    {
+        string text;
+        lock (_launchLog)
+        {
+            _logUpdatePending = false;
+            if (!_panLog.IsVisible) return;
+            text = _launchLog.ToString();
+        }
+
+        _labLog.Text = text;
     }
 
     private void OnModeDebugChanged(bool enabled)
     {
-        if (Dispatcher.UIThread.CheckAccess())
-            _panLog.IsVisible = enabled;
-        else
-            Dispatcher.UIThread.Post(() => _panLog.IsVisible = enabled);
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnModeDebugChanged(enabled));
+            return;
+        }
+
+        _panLog.IsVisible = enabled;
+        if (enabled) UpdateLog();
     }
 
     public void ClearLaunchLog()
     {
-        if (Dispatcher.UIThread.CheckAccess())
-            _labLog.Text = "";
-        else
-            Dispatcher.UIThread.Post(() => _labLog.Text = "");
+        lock (_launchLog)
+        {
+            _launchLog.Clear();
+            ScheduleLogUpdate();
+        }
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)
@@ -548,6 +579,7 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
 
     private void DisposeHomepageLiveWatcher()
     {
+        _patchVersion++;
         try
         {
             _homepageLiveWatcher?.Dispose();
@@ -603,7 +635,7 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
         ApplyHomepageLivePatchesFromFile();
     }
 
-    private void ApplyHomepageLivePatchesFromFile()
+    private async void ApplyHomepageLivePatchesFromFile()
     {
         if (_panCustom.Children.Count == 0)
             return;
@@ -611,23 +643,27 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
             return;
 
         var file = Path.Combine(Paths.Data, HomepageLivePatchFileName);
-        if (!File.Exists(file))
-            return;
-
+        var request = ++_patchVersion;
+        var version = _refreshVersion;
         try
         {
-            var token = JsonNode.Parse(
-                ReadHomepageLivePatchFile(file),
-                new JsonNodeOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                },
-                new JsonDocumentOptions
-                {
-                    CommentHandling = JsonCommentHandling.Skip,
-                    AllowTrailingCommas = true
-                });
-            if (token is null)
+            var token = await Task.Run(() => File.Exists(file)
+                ? JsonNode.Parse(
+                    ReadHomepageLivePatchFile(file),
+                    new JsonNodeOptions
+                    {
+                        PropertyNameCaseInsensitive = true
+                    },
+                    new JsonDocumentOptions
+                    {
+                        CommentHandling = JsonCommentHandling.Skip,
+                        AllowTrailingCommas = true
+                    })
+                : null);
+            if (token is null
+                || request != _patchVersion
+                || version != _refreshVersion
+                || Config.Preference.Homepage.Type != 1)
                 return;
 
             foreach (var patch in EnumerateHomepageLivePatches(token))
@@ -702,7 +738,7 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
                 return;
 
             var marker = JsonNode.Parse(
-                ReadHomepageLivePatchFile(file),
+                File.ReadAllText(file),
                 new JsonNodeOptions
                 {
                     PropertyNameCaseInsensitive = true

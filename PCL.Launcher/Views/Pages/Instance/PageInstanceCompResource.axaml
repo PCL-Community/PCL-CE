@@ -170,10 +170,10 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <StackPanel x:Name="PanList"
-                                            Grid.Row="1"
-                                            Margin="20,10,18,22"
-                                            VerticalAlignment="Top" />
+                                <ItemsControl x:Name="PanList"
+                                              Grid.Row="1"
+                                              Margin="20,10,18,22"
+                                              VerticalAlignment="Top" />
                             </Grid>
                         </ui:MyCard>
                     </StackPanel>

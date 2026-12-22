@@ -420,8 +420,8 @@
                                MinWidth="300"
                                Margin="10"
                                Title="{Binding PlayerListTitle}">
-                        <StackPanel x:Name="StackPlayerList"
-                                    Margin="5,35,6,8" />
+                        <ItemsControl x:Name="StackPlayerList"
+                                      Margin="5,35,6,8" />
                     </ui:MyCard>
                 </Grid>
 
