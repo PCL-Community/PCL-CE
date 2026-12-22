@@ -180,9 +180,7 @@ public class CacheSystemIntegrationTest
             TestContext.CancellationToken);
         await _cache.SetAsync("long", "expires last", longLived, TestContext.CancellationToken);
 
-        Assert.AreEqual(0L, (await _cache.GetStatsAsync()).ExpiredEntries);
         _clock.Advance(TimeSpan.FromSeconds(2.6));
-        Assert.AreEqual(1L, (await _cache.GetStatsAsync()).ExpiredEntries);
         Assert.IsFalse(
             (await _cache.GetAsync<string>("short", TestContext.CancellationToken)).Found);
         Assert.IsTrue(

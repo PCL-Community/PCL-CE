@@ -1,0 +1,20 @@
+<Project>
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PCL.Core' Or '$(MSBuildProjectName)' == 'PCL.Core.UI' Or '$(MSBuildProjectName)' == 'PCL.Launcher.Core'">
+        <PlatformDiagnosticLog>$(IntermediateOutputPath)platform.sarif</PlatformDiagnosticLog>
+        <ErrorLog Condition="'$(ErrorLog)' == ''">$(PlatformDiagnosticLog),version=2.1</ErrorLog>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(PlatformDiagnosticLog)' != '' And '$(ErrorLog)' == '$(PlatformDiagnosticLog),version=2.1'">
+        <CustomAdditionalCompileOutputs Include="$(PlatformDiagnosticLog)" />
+        <FileWrites Include="$(PlatformDiagnosticLog)" />
+    </ItemGroup>
+    <Target Name="GetPlatformDiagnosticLog" Returns="@(_PlatformLog)" Condition="'$(PlatformDiagnosticLog)' != ''">
+        <ItemGroup>
+            <_PlatformLog Include="PlatformLog.$(MSBuildProjectName)" Value="$(MSBuildProjectName)/$(PlatformDiagnosticLog)" />
+        </ItemGroup>
+    </Target>
+    <Target Name="GetLauncherSymbols" DependsOnTargets="AddImplicitDefineConstants" Returns="@(_LauncherSymbols)">
+        <ItemGroup>
+            <_LauncherSymbols Include="LauncherSymbols.$(Configuration)" Value="$(DefineConstants)" />
+        </ItemGroup>
+    </Target>
+</Project>

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -67,13 +68,24 @@ public partial class ServerCard : Grid
             RefreshColor();
         };
 
-        var weakCard = new WeakReference<ServerCard>(this);
-        ViewModel.PropertyChanged += (_, _) =>
+        AttachedToVisualTree += (_, _) =>
         {
-            if (weakCard.TryGetTarget(out var card))
-                Dispatcher.UIThread.Post(card.ApplyState);
+            ViewModel.PropertyChanged += OnServerChanged;
+            ApplyState();
         };
-        ApplyState();
+    }
+
+    private int _refreshPending;
+    private Bitmap? _logo;
+
+    private void OnServerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (Interlocked.Exchange(ref _refreshPending, 1) != 0) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            Volatile.Write(ref _refreshPending, 0);
+            if (this.IsAttachedToVisualTree()) ApplyState();
+        });
     }
 
     public new string Name => ViewModel.Name;
@@ -183,24 +195,30 @@ public partial class ServerCard : Grid
     {
         if (string.IsNullOrWhiteSpace(base64))
         {
-            ServerIcon.Source = DefaultLogo;
+            ReplaceLogo(null);
             return;
         }
 
         try
         {
             var bitmap = await Task.Run(() => DecodeBase64Image(base64));
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (string.Equals(_lastLogoBase64, base64, StringComparison.Ordinal))
-                    ServerIcon.Source = bitmap ?? DefaultLogo;
-            });
+            if (string.Equals(_lastLogoBase64, base64, StringComparison.Ordinal))
+                ReplaceLogo(bitmap);
+            else
+                bitmap?.Dispose();
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(ex, "解析服务器图标失败");
-            ServerIcon.Source = DefaultLogo;
+            if (_lastLogoBase64 == base64) ReplaceLogo(null);
         }
+    }
+
+    private void ReplaceLogo(Bitmap? logo)
+    {
+        ServerIcon.Source = logo ?? DefaultLogo;
+        _logo?.Dispose();
+        _logo = logo;
     }
 
     private static Bitmap? DecodeBase64Image(string base64)
@@ -283,6 +301,9 @@ public partial class ServerCard : Grid
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         AnimationService.CancelAnimationByName($"ServerCard Color {_uuid}");
+        if (ViewModel is not null) ViewModel.PropertyChanged -= OnServerChanged;
+        _lastLogoBase64 = null;
+        ReplaceLogo(null);
         _stateLast = null;
         base.OnDetachedFromVisualTree(e);
     }

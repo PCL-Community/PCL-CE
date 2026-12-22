@@ -94,6 +94,70 @@ public sealed class GeneratorDiagnosticTest
     }
 
     [TestMethod]
+    public void PartialInjectionPointsAreGeneratedOnceRegardlessOfAttributePlacement()
+    {
+        var diagnostics = Generate(
+            /* language=CSHARP */
+            """
+            using System;
+            using System.Runtime.CompilerServices;
+            using PCL.Core.App.IoC;
+            namespace Sample;
+            [DependencyCollector<Action>("hook", AttributeTargets.Method)]
+            sealed class HookAttribute : Attribute;
+            partial class Service
+            {
+                [Hook] public static void Handler() { }
+                [DependencyInjectionPoint("hook", false)] private partial void Bind(Action run);
+                [MethodImpl(MethodImplOptions.AggressiveInlining)] private partial void Bind(Action run) { }
+                private partial void Other(Action run);
+                [DependencyInjectionPoint("hook", false)] private partial void Other(Action run) { }
+                void Invoke()
+                {
+                    Bind_InvokeInjection_Hook();
+                    Other_InvokeInjection_Hook();
+                }
+            }
+            """,
+            new LifecycleScopeGenerator(),
+            new DependencyCollectorGenerator());
+        Assert.IsEmpty(diagnostics);
+    }
+
+    [TestMethod]
+    public void InjectionValidatesRegisteredTargetsAndKeepsAutomaticCallsCompilable()
+    {
+        var diagnostics = Generate(
+            /* language=CSHARP */
+            """
+            using System;
+            using PCL.Core.App.IoC;
+            namespace Sample;
+            [DependencyCollector<Action>("hook", AttributeTargets.Method | AttributeTargets.Property)]
+            sealed class HookAttribute : Attribute;
+            [DependencyCollector<Action>("empty", AttributeTargets.Method | AttributeTargets.Property)]
+            sealed class EmptyAttribute : Attribute;
+            [DependencyCollector<Action>("property", AttributeTargets.Method | AttributeTargets.Property)]
+            sealed class ValueAttribute : Attribute;
+            [LifecycleScope("test", "Test")]
+            partial class Service
+            {
+                [Hook] public static void Handler() { }
+                [Value] public static Action Value => Handler;
+                [DependencyInjectionPoint("hook")] void Bind(Action run) { }
+                [DependencyInjectionPoint("hook")] void Wrong(PropertyAccessor<Action> value) { }
+                [DependencyInjectionPoint("property")] void Read(PropertyAccessor<Action> value) { }
+                [DependencyInjectionPoint("empty")] void Future(PropertyAccessor<Action> value) { }
+            }
+            """,
+            new LifecycleScopeGenerator(),
+            new DependencyCollectorGenerator());
+        var diagnostic = diagnostics.Single();
+        Assert.AreEqual("PCL3003", diagnostic.Id);
+        Assert.Contains("Wrong", diagnostic.GetMessage());
+    }
+
+    [TestMethod]
     public void InjectionChecksCollectorTypesEvenWhenNoDependenciesAreRegistered()
     {
         var diagnostics = Generate(
@@ -160,7 +224,7 @@ public sealed class GeneratorDiagnosticTest
     }
 
     [TestMethod]
-    public void LocalizedPropertiesRequireReadOnlyStringGettersAndNonBlankKeys()
+    public void LocalizedPropertiesRequireReadOnlyStringGetters()
     {
         var diagnostics = Generate(
             /* language=CSHARP */
@@ -177,7 +241,7 @@ public sealed class GeneratorDiagnosticTest
             """,
             new LocalizedPropertyGenerator());
         Assert.AreSequenceEqual(
-            ["PCL4001", "PCL4001", "PCL4004"],
+            ["PCL4001", "PCL4001"],
             [.. diagnostics.Select(d => d.Id)]);
     }
 }

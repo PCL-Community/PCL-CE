@@ -23,6 +23,9 @@ public partial class GameLogListViewModel : ViewModelBase
 
     private int _flushScheduled;
 
+    private readonly Dictionary<GameSession, GameLogBuffer> _sessions =
+        new(ReferenceEqualityComparer.Instance);
+
     public Dictionary<int, GameLogBuffer> Buffers { get; } = [];
 
     public List<KeyValuePair<int, GameSession>> ShownSessions { get; } = [];
@@ -44,16 +47,21 @@ public partial class GameLogListViewModel : ViewModelBase
             return;
         }
 
-        if (ShownSessions.Any(item => ReferenceEquals(item.Value, session)))
+        if (_sessions.ContainsKey(session))
             return;
 
         var uuid = Interlocked.Increment(ref _nextUuid);
         ShownSessions.Add(new KeyValuePair<int, GameSession>(uuid, session));
 
         var buffer = new GameLogBuffer();
-        foreach (var entry in session.History)
-            buffer.Lines.Add(new GameLogEntry(entry.Text, entry.Level));
-        TrimBuffer(buffer);
+        var history = session.History;
+        var limit = GetMaxLogCount();
+        var keep = (int)Math.Min(limit, (ulong)history.Count);
+        buffer.Lines.AddRange(
+            history
+                .Skip(history.Count - keep)
+                .Select(entry => new GameLogEntry(entry.Text, entry.Level)));
+        _sessions.Add(session, buffer);
         Buffers[uuid] = buffer;
         session.LogLineReceived += OnLogLineReceived;
 
@@ -79,15 +87,22 @@ public partial class GameLogListViewModel : ViewModelBase
 
     private void FlushPendingLines()
     {
-        var changed = new HashSet<GameLogBuffer>();
+        var batches = new Dictionary<GameLogBuffer, List<GameLogEntry>>();
         try
         {
             var processed = 0;
             while (processed < MaxBatchSize && _pendingLines.TryDequeue(out var item))
             {
                 processed++;
-                AddPendingLine(item.Session, item.Args, changed);
+                if (!_sessions.TryGetValue(item.Session, out var buffer)) continue;
+                if (!batches.TryGetValue(buffer, out var batch))
+                    batches[buffer] = batch = [];
+                batch.Add(new GameLogEntry(item.Args.Text, item.Args.Level));
             }
+
+            var limit = GetMaxLogCount();
+            foreach (var (buffer, entries) in batches)
+                buffer.Append(entries, limit);
         }
         finally
         {
@@ -99,28 +114,8 @@ public partial class GameLogListViewModel : ViewModelBase
 
         if (CurrentUuid > 0
             && Buffers.TryGetValue(CurrentUuid, out var current)
-            && changed.Contains(current))
+            && batches.ContainsKey(current))
             LogAppended?.Invoke(current);
-    }
-
-    private void AddPendingLine(
-        GameSession session,
-        GameLogLineEventArgs args,
-        HashSet<GameLogBuffer> changed)
-    {
-        var uuid = -1;
-        foreach (var item in ShownSessions.Where(item => ReferenceEquals(item.Value, session)))
-        {
-            uuid = item.Key;
-            break;
-        }
-
-        if (uuid < 0 || !Buffers.TryGetValue(uuid, out var buffer))
-            return;
-
-        buffer.Lines.Add(new GameLogEntry(args.Text, args.Level));
-        TrimBuffer(buffer);
-        changed.Add(buffer);
     }
 
     public void TrimAllBuffers()
@@ -133,18 +128,7 @@ public partial class GameLogListViewModel : ViewModelBase
 
         var max = GetMaxLogCount();
         foreach (var buffer in Buffers.Values)
-            TrimBuffer(buffer, max);
-    }
-
-    private static void TrimBuffer(GameLogBuffer buffer)
-    {
-        TrimBuffer(buffer, GetMaxLogCount());
-    }
-
-    private static void TrimBuffer(GameLogBuffer buffer, ulong max)
-    {
-        while ((ulong)buffer.Lines.Count > max)
-            buffer.Lines.RemoveAt(0);
+            buffer.Trim(max);
     }
 
     public static ulong GetMaxLogCount()
@@ -200,6 +184,7 @@ public partial class GameLogListViewModel : ViewModelBase
             item.Value.LogLineReceived -= OnLogLineReceived;
             ShownSessions.RemoveAt(i);
             Buffers.Remove(uuid);
+            _sessions.Remove(item.Value);
             HasLogs = ShownSessions.Count > 0;
 
             if (CurrentUuid == uuid)

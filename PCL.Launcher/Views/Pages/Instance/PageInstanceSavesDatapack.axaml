@@ -118,9 +118,9 @@
                                 <ui:MyIconTextButton x:Name="BtnSort"
                                                      SvgIcon="lucide/arrow-up-down" />
                             </StackPanel>
-                            <StackPanel x:Name="PanList"
-                                        Margin="20,48,18,22"
-                                        VerticalAlignment="Top" />
+                            <ItemsControl x:Name="PanList"
+                                          Margin="20,48,18,22"
+                                          VerticalAlignment="Top" />
                         </Grid>
                     </ui:MyCard>
                 </StackPanel>

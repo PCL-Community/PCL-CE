@@ -9,6 +9,14 @@ namespace PCL.SourceGenerators;
 
 public static class SharedExtensions
 {
+    internal static bool IsCallbackCandidate(SyntaxNode node)
+    {
+        return node is MethodDeclarationSyntax method
+            && (method.Modifiers.Any(SyntaxKind.PartialKeyword)
+                ? method.Body == null && method.ExpressionBody == null
+                : method.AttributeLists.Count > 0);
+    }
+
     internal static bool IsPartialClassChain(INamedTypeSymbol? type)
     {
         for (; type != null; type = type.ContainingType)

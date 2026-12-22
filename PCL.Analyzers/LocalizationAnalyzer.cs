@@ -73,14 +73,12 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
                             || data.ConstructorArguments.Length != 1
                             || data.ApplicationSyntaxReference is not { } syntax)
                             continue;
-                        var key = data.ConstructorArguments[0].Value as string;
-                        if (!string.IsNullOrWhiteSpace(key))
-                            Check(
-                                key,
-                                Location.Create(syntax.SyntaxTree, syntax.Span),
-                                0,
-                                resources,
-                                ctx.ReportDiagnostic);
+                        Check(
+                            data.ConstructorArguments[0].Value as string,
+                            Location.Create(syntax.SyntaxTree, syntax.Span),
+                            0,
+                            resources,
+                            ctx.ReportDiagnostic);
                     }
                 },
                 SymbolKind.Property);
@@ -114,7 +112,8 @@ public sealed class LocalizationAnalyzer : DiagnosticAnalyzer
         var entries = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var entry in document.Root!.Elements())
         {
-            if (entry.Attribute(name)?.Value is not { } key) continue;
+            if (entry.Name.LocalName != "String" || entry.Attribute(name)?.Value is not { } key)
+                continue;
             var required = 0;
             foreach (Match match in FormatItem.Matches(entry.Value))
                 if (int.TryParse(

@@ -59,7 +59,7 @@ public class LifecycleScopeGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var unscoped = context.SyntaxProvider.CreateSyntaxProvider(
-            static (node, _) => node is MethodDeclarationSyntax { AttributeLists.Count: > 0 },
+            static (node, _) => SharedExtensions.IsCallbackCandidate(node),
             static (ctx, token) =>
             {
                 var method = ctx.SemanticModel.GetDeclaredSymbol(ctx.Node, token) as IMethodSymbol;
@@ -327,7 +327,9 @@ public class LifecycleScopeGenerator : IIncrementalGenerator
         sb.AppendLine($"    public bool SupportAsync => {(model.SupportAsync ? "true" : "false")};");
         sb.AppendLine();
         sb.AppendLine("    private static LifecycleContext Context { get => field ?? throw new InvalidOperationException(\"Not initialized\"); set; } = null!;");
-        sb.AppendLine("    private static ILifecycleService Service => Context.ServiceInstance;");
+        if (model.TypeName != "Service")
+            sb.AppendLine(
+                "    private static ILifecycleService Service => Context.ServiceInstance;");
         sb.AppendLine($"    public {model.TypeName}() {{ Context = Lifecycle.GetContext(this); }}");
         sb.AppendLine();
 

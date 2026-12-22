@@ -53,10 +53,7 @@ public class CacheService : ICacheService, IAsyncDisposable
     {
         _options = options;
         _schemaManager = new SchemaManager($"Data Source={_options.DatabasePath}");
-        _db = new SqliteCacheStorage(_options.DatabasePath)
-        {
-            TimeProvider = options.TimeProvider
-        };
+        _db = new SqliteCacheStorage(_options.DatabasePath);
         _files = new FileCacheStorage(_options.FileCacheRoot, _options.EnableCompression);
         _eviction = new CacheEvictionService(_db, _files, _options);
     }

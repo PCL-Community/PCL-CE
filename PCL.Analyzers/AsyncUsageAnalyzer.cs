@@ -62,7 +62,7 @@ public sealed class AsyncUsageAnalyzer : DiagnosticAnalyzer
                         && result.TypeArguments[0] is INamedTypeSymbol inner
                         && (symbols.Equals(inner, task)
                             || symbols.Equals(inner.OriginalDefinition, taskOfT))
-                        && DropsInnerTask(call))
+                        && DropsInnerTask(call, task))
                         ctx.ReportDiagnostic(
                             Diagnostic.Create(NestedTask, call.Syntax.GetLocation()));
                 },
@@ -82,10 +82,26 @@ public sealed class AsyncUsageAnalyzer : DiagnosticAnalyzer
         };
     }
 
-    private static bool DropsInnerTask(IOperation call)
+    private static bool DropsInnerTask(IOperation call, INamedTypeSymbol? task)
     {
-        if (call.Parent is IInvocationOperation { TargetMethod.Name: "ConfigureAwait" } configured)
-            call = configured;
+        while (call.Parent is ICoalesceOperation or IConditionalOperation
+               || (call.Parent is IConditionalAccessOperation access && access.WhenNotNull == call))
+        {
+            call = call.Parent;
+            if (SymbolEqualityComparer.Default.Equals(call.Type, task))
+                return true;
+        }
+
+        switch (call.Parent)
+        {
+            case IConversionOperation conversion
+                when SymbolEqualityComparer.Default.Equals(conversion.Type, task):
+                return true;
+            case IInvocationOperation { TargetMethod.Name: "ConfigureAwait" } configured:
+                call = configured;
+                break;
+        }
+
         return Discarded(call.Parent as IAwaitOperation ?? call);
     }
 

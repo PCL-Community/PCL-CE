@@ -273,17 +273,53 @@ public sealed class PlatformBoundaryAnalyzer : DiagnosticAnalyzer
         private void CheckOsVersion(OperationAnalysisContext context)
         {
             var reference = (IPropertyReferenceOperation)context.Operation;
-            if (reference.Property.Name == "Platform"
-                && Same(reference.Property.ContainingType, _os)
-                && reference.Instance is IPropertyReferenceOperation
-                {
-                    Property.Name: "OSVersion"
-                } version
+            if (reference.Property.Name != "Platform"
+                || !Same(reference.Property.ContainingType, _os))
+                return;
+
+            var receiver = reference.Instance switch
+            {
+                IConditionalAccessInstanceOperation
+                    => ConditionalReceiver(reference),
+                IInstanceReferenceOperation
+                    when reference.Parent is IPropertySubpatternOperation subpattern
+                    => PatternInput(subpattern.Parent),
+                _
+                    => reference.Instance
+            };
+            if (receiver is IPropertyReferenceOperation { Property.Name: "OSVersion" } version
                 && Same(
                     version.Property.ContainingType,
                     compilation.GetTypeByMetadataName("System.Environment")))
                 context.ReportDiagnostic(
                     Diagnostic.Create(OsVersionRule, MethodLocation(reference)));
+        }
+
+        private static IOperation? ConditionalReceiver(IOperation operation)
+        {
+            for (var parent = operation.Parent; parent != null; parent = parent.Parent)
+                if (parent is IConditionalAccessOperation access)
+                    return access.Operation;
+            return null;
+        }
+
+        private static IOperation? PatternInput(IOperation? pattern)
+        {
+            while (pattern is IPatternOperation)
+                pattern = pattern.Parent;
+            return pattern switch
+            {
+                IIsPatternOperation test
+                    => test.Value,
+                ISwitchExpressionArmOperation { Parent: ISwitchExpressionOperation expression }
+                    => expression.Value,
+                IPatternCaseClauseOperation { Parent.Parent: ISwitchOperation statement }
+                    => statement.Value,
+                IPropertySubpatternOperation property
+                    => property.Member,
+                _
+                    => null
+            };
         }
 
         private void CheckAttributes(
@@ -353,14 +389,13 @@ public sealed class PlatformBoundaryAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
-        private static ISymbol? Member(ISymbol? symbol)
+        private bool HasPermission(ISymbol? symbol, Func<AttributeData, bool> matches)
         {
-            return symbol switch
-            {
-                IMethodSymbol { AssociatedSymbol: IPropertySymbol property } => property,
-                IParameterSymbol parameter => Member(parameter.ContainingSymbol),
-                _ => symbol
-            };
+            if (symbol is IParameterSymbol parameter)
+                symbol = parameter.ContainingSymbol;
+            return Use(symbol?.GetAttributes().FirstOrDefault(matches))
+                || (symbol is IMethodSymbol { AssociatedSymbol: IPropertySymbol property }
+                    && Use(property.GetAttributes().FirstOrDefault(matches)));
         }
 
         private static ISymbol Owner(OperationAnalysisContext context)
@@ -376,10 +411,7 @@ public sealed class PlatformBoundaryAnalyzer : DiagnosticAnalyzer
             var method = Method(context.Operation);
             if (method == null || !IsDetection(method))
                 return;
-            if (Use(
-                    Member(Owner(context))
-                        ?.GetAttributes()
-                        .FirstOrDefault(attr => Matches(attr, method))))
+            if (HasPermission(Owner(context), attr => Matches(attr, method)))
                 return;
             context.ReportDiagnostic(
                 Diagnostic.Create(
@@ -390,13 +422,11 @@ public sealed class PlatformBoundaryAnalyzer : DiagnosticAnalyzer
 
         private bool AllowsKind(ISymbol? symbol)
         {
-            return Use(
-                Member(symbol)
-                    ?.GetAttributes()
-                    .FirstOrDefault(attr =>
-                        Same(attr.AttributeClass, _kindAccess)
-                        && attr.ConstructorArguments.Length == 1
-                        && HasReason(attr.ConstructorArguments[0])));
+            return HasPermission(
+                symbol,
+                attr => Same(attr.AttributeClass, _kindAccess)
+                    && attr.ConstructorArguments.Length == 1
+                    && HasReason(attr.ConstructorArguments[0]));
         }
 
         private void CheckKind(SyntaxNodeAnalysisContext context)
@@ -412,9 +442,12 @@ public sealed class PlatformBoundaryAnalyzer : DiagnosticAnalyzer
             var declaration = name
                 .Ancestors()
                 .FirstOrDefault(node =>
-                    node is MemberDeclarationSyntax or LocalFunctionStatementSyntax);
+                    node is MemberDeclarationSyntax
+                        or LocalFunctionStatementSyntax
+                        or AccessorDeclarationSyntax);
             var member = declaration is BaseMethodDeclarationSyntax
                 or PropertyDeclarationSyntax
+                or AccessorDeclarationSyntax
                 or LocalFunctionStatementSyntax
                 ? context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken)
                 : context.ContainingSymbol;

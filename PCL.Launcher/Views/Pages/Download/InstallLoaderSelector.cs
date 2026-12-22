@@ -274,10 +274,9 @@ internal sealed class InstallLoaderSelector : IDisposable
             _existingLabyModVersion = null;
         }
 
-        EnsureBuilt();
+        if (MinecraftName is not null) EnsureBuilt();
         StartListLoaders(forceRestartLoaders);
         RefreshAll();
-        NotifyChanged();
     }
 
     public void SetInstalling(bool installing)
@@ -289,6 +288,12 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     public void RefreshAll()
     {
+        if (!_built && MinecraftName is null)
+        {
+            NotifyChanged();
+            return;
+        }
+
         EnsureBuilt();
         foreach (var card in _cards)
             RefreshCard(card);
