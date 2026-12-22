@@ -106,13 +106,21 @@ public sealed class GameSessionTest
         session.Crashed += (_, e) => crashed.TrySetResult(e);
 
         session.Start();
-        process.Emit("[12:00:00] [main/INFO]: block consumer");
-        await WatcherTestHelpers.WaitUntilAsync(() => entered.IsSet);
-        process.Emit("[12:00:00] [Render thread/INFO]: Crash report saved to: crash.txt");
-        process.Complete(1);
-
-        await Task.Delay(TimeSpan.FromMilliseconds(1200), TestContext.CancellationToken);
-        blocked.Set();
+        try
+        {
+            process.Emit("[12:00:00] [main/INFO]: block consumer");
+            await WatcherTestHelpers.WaitUntilAsync(() => entered.IsSet);
+            process.Emit("[12:00:00] [Render thread/INFO]: Crash report saved to: crash.txt");
+            process.Complete(1);
+            await process.ExitObserved.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.CancellationToken);
+            Assert.IsFalse(crashed.Task.IsCompleted);
+        }
+        finally
+        {
+            blocked.Set();
+        }
 
         var args = await crashed.Task.WaitAsync(
             TimeSpan.FromSeconds(5),

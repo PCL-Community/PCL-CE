@@ -1,23 +1,23 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.IO.Storage.Cache;
 
 namespace PCL.Test.IO.Storage.Cache;
 
-/// <summary>
-/// Integration tests for the complete cache system. Tests interactions between
-/// CacheService, SqliteCacheStorage, and FileCacheStorage.
-/// </summary>
 [TestClass]
 public class CacheSystemIntegrationTest
 {
+    private readonly FakeTimeProvider _clock = new();
     private CacheService _cache = null!;
     private CacheOptions _options = null!;
     private string _testCacheDir = null!;
+
+    public TestContext TestContext { get; set; }
 
     [TestInitialize]
     public async Task Setup()
@@ -29,6 +29,8 @@ public class CacheSystemIntegrationTest
 
         _options = new CacheOptions
         {
+            TimeProvider = _clock,
+            ReserveBytes = 0,
             DatabasePath = Path.Combine(_testCacheDir, "cache.db"),
             FileCacheRoot = Path.Combine(_testCacheDir, "files"),
             MaxCacheSize = 50 * 1024 * 1024, // 50 MB
@@ -43,25 +45,17 @@ public class CacheSystemIntegrationTest
     [TestCleanup]
     public async Task Cleanup()
     {
-        if (_cache != null) await _cache.DisposeAsync();
-
-        SqliteConnection.ClearAllPools();
-
-        if (Directory.Exists(_testCacheDir))
-            // Wait for file locks to be released
-            for (var i = 0; i < 10; i++)
-                try
-                {
-                    Directory.Delete(_testCacheDir, true);
-                    break;
-                }
-                catch
-                {
-                    await Task.Delay(50, TestContext.CancellationToken);
-                }
+        try
+        {
+            if (_cache != null)
+                await _cache.DisposeAsync();
+        }
+        finally
+        {
+            if (_options != null)
+                await SqliteTestCleanup.DeleteDirectoryAsync(_options.DatabasePath);
+        }
     }
-
-    #region Mixed Storage Mode Tests
 
     [TestMethod]
     public async Task MixedInlineAndFileStorage_ShouldCoexist()
@@ -110,14 +104,9 @@ public class CacheSystemIntegrationTest
         Assert.IsGreaterThanOrEqualTo(3, stats.FileEntries);
     }
 
-    #endregion
-
-    #region Multi-Group Management Tests
-
     [TestMethod]
     public async Task MultipleGroups_ShouldBeDeletedIndependently()
     {
-        // Arrange
         var groups = new[]
         {
             "group1",
@@ -147,7 +136,6 @@ public class CacheSystemIntegrationTest
         // Act - Delete first group
         var deletedCount = await _cache.DeleteByGroupAsync("group1");
 
-        // Assert
         Assert.AreEqual(itemsPerGroup, deletedCount);
 
         // Verify other groups still exist
@@ -168,14 +156,9 @@ public class CacheSystemIntegrationTest
         Assert.AreEqual((groups.Length - 1) * itemsPerGroup, stats2.TotalEntries);
     }
 
-    #endregion
-
-    #region Complex Expiration Scenarios Tests
-
     [TestMethod]
     public async Task MixedExpirationDates_ShouldExpireIndependently()
     {
-        // Arrange
         var shortLived = new CachePolicy
         {
             AbsoluteExpiration = TimeSpan.FromSeconds(2)
@@ -197,71 +180,54 @@ public class CacheSystemIntegrationTest
             TestContext.CancellationToken);
         await _cache.SetAsync("long", "expires last", longLived, TestContext.CancellationToken);
 
-        await Task.Delay(TimeSpan.FromSeconds(2.6), TestContext.CancellationToken);
+        Assert.AreEqual(0L, (await _cache.GetStatsAsync()).ExpiredEntries);
+        _clock.Advance(TimeSpan.FromSeconds(2.6));
+        Assert.AreEqual(1L, (await _cache.GetStatsAsync()).ExpiredEntries);
         Assert.IsFalse(
             (await _cache.GetAsync<string>("short", TestContext.CancellationToken)).Found);
         Assert.IsTrue(
             (await _cache.GetAsync<string>("medium", TestContext.CancellationToken)).Found);
         Assert.IsTrue((await _cache.GetAsync<string>("long", TestContext.CancellationToken)).Found);
 
-        await Task.Delay(TimeSpan.FromSeconds(4), TestContext.CancellationToken);
+        _clock.Advance(TimeSpan.FromSeconds(4));
         Assert.IsFalse(
             (await _cache.GetAsync<string>("short", TestContext.CancellationToken)).Found);
         Assert.IsFalse(
             (await _cache.GetAsync<string>("medium", TestContext.CancellationToken)).Found);
         Assert.IsTrue((await _cache.GetAsync<string>("long", TestContext.CancellationToken)).Found);
 
-        await Task.Delay(TimeSpan.FromSeconds(4), TestContext.CancellationToken);
+        _clock.Advance(TimeSpan.FromSeconds(4));
         Assert.IsFalse(
             (await _cache.GetAsync<string>("long", TestContext.CancellationToken)).Found);
     }
 
-    #endregion
-
-    #region Priority-Based Retention Tests
-
     [TestMethod]
-    public async Task DifferentPriorities_ShouldReflectInStats()
+    public async Task EvictionPrefersLowerPrioritiesAndExcludesProtectedEntries()
     {
-        // Arrange
-        var policies = new Dictionary<string, CachePolicy>
-        {
-            ["low"] = new()
-            {
-                Priority = CachePriority.Low
-            },
-            ["normal"] = new()
-            {
-                Priority = CachePriority.Normal
-            },
-            ["high"] = new()
-            {
-                Priority = CachePriority.High
-            },
-            ["never"] = new()
-            {
-                Priority = CachePriority.NeverEvict
-            }
-        };
-
-        foreach (var (key, policy) in policies)
+        foreach (var priority in new[]
+                 {
+                     CachePriority.High,
+                     CachePriority.NeverEvict,
+                     CachePriority.Normal,
+                     CachePriority.Low
+                 })
             await _cache.SetAsync(
-                key,
-                $"Item with {key} priority",
-                policy,
+                priority.ToString(),
+                "data",
+                new CachePolicy
+                {
+                    Priority = priority
+                },
                 TestContext.CancellationToken);
 
-        // Act
-        var stats = await _cache.GetStatsAsync();
-
-        // Assert
-        Assert.AreEqual(4, stats.TotalEntries);
-        Assert.IsGreaterThan(0, stats.TotalSizeBytes);
+        using var storage = new SqliteCacheStorage(_options.DatabasePath);
+        var candidates =
+            await storage.GetEvictionCandidatesAsync(10, TestContext.CancellationToken);
+        Assert.AreSequenceEqual(
+            ["Low", "Normal", "High"],
+            candidates.Select(entry => entry.CacheKey).ToArray());
+        Assert.AreEqual(4L, (await _cache.GetStatsAsync()).TotalEntries);
     }
-
-    #endregion
-
-    #region Statistics Accuracy Tests
 
     [TestMethod]
     public async Task StatsAfterOperations_ShouldBeAccurate()
@@ -282,117 +248,77 @@ public class CacheSystemIntegrationTest
         // Delete one
         await _cache.DeleteAsync("stat_key_1");
 
-        // Act
         var finalStats = await _cache.GetStatsAsync();
 
-        // Assert
         Assert.AreEqual(initialCount + 1, finalStats.TotalEntries); // Only stat_key_2 should remain
         Assert.AreEqual(2L, finalStats.CacheHits);
         Assert.AreEqual(1L, finalStats.CacheMisses);
     }
 
-    #endregion
-
-    #region Concurrent Multi-Operation Tests
-
     [TestMethod]
-    public async Task ConcurrentMixedOperations_ShouldBeThreadSafe()
+    public async Task ConcurrentDeletesPreserveUnrelatedEntries()
     {
-        // Arrange
-        var tasks = new List<Task>
+        var ct = TestContext.CancellationToken;
+        var group = new CachePolicy
         {
-            // Task 1: Set and Get
-            Task.Run(
-                async () =>
-                {
-                    for (var i = 0; i < 20; i++)
-                    {
-                        await _cache.SetAsync(
-                            $"set_key_{i}",
-                            $"value_{i}",
-                            ct: TestContext.CancellationToken);
-                        var result = await _cache.GetAsync<string>(
-                            $"set_key_{i}",
-                            TestContext.CancellationToken);
-                        Assert.IsTrue(result.Found);
-                    }
-                },
-                TestContext.CancellationToken),
-            // Task 2: Delete operations
-            Task.Run(
-                async () =>
-                {
-                    for (var i = 0; i < 20; i++)
-                    {
-                        await _cache.SetAsync(
-                            $"del_key_{i}",
-                            $"value_{i}",
-                            ct: TestContext.CancellationToken);
-                        await Task.Delay(10, TestContext.CancellationToken);
-                        await _cache.DeleteAsync($"del_key_{i}");
-                    }
-                },
-                TestContext.CancellationToken),
-            // Task 3: Group operations
-            Task.Run(
-                async () =>
-                {
-                    var policy = new CachePolicy
-                    {
-                        Group = "concurrent_group"
-                    };
-                    for (var i = 0; i < 10; i++)
-                        await _cache.SetAsync(
-                            $"group_key_{i}",
-                            $"value_{i}",
-                            policy,
-                            TestContext.CancellationToken);
-                    await Task.Delay(100, TestContext.CancellationToken);
-                    await _cache.DeleteByGroupAsync("concurrent_group");
-                },
-                TestContext.CancellationToken),
-            // Task 4: Check stats
-            Task.Run(
-                async () =>
-                {
-                    for (var i = 0; i < 10; i++)
-                    {
-                        var stats = await _cache.GetStatsAsync();
-                        Assert.IsNotNull(stats);
-                        await Task.Delay(50, TestContext.CancellationToken);
-                    }
-                },
-                TestContext.CancellationToken)
+            Group = "temporary"
         };
+        for (var i = 0; i < 20; i++)
+        {
+            await _cache.SetAsync($"delete-{i}", i, ct: ct);
+            await _cache.SetAsync($"group-{i}", i, group, ct);
+        }
 
-        // Act
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writers = Enumerable
+            .Range(0, 20)
+            .Select(async i =>
+            {
+                await start.Task;
+                await _cache.SetAsync($"keep-{i}", $"value-{i}", ct: ct);
+            });
+        var deletes = Enumerable
+            .Range(0, 20)
+            .Select(async i =>
+            {
+                await start.Task;
+                await _cache.DeleteAsync($"delete-{i}");
+            });
+        var tasks = writers.Concat(deletes).Append(DeleteGroupAsync()).ToArray();
+        start.SetResult();
         await Task.WhenAll(tasks);
 
-        // Assert - Cache should still be in valid state
-        var finalStats = await _cache.GetStatsAsync();
-        Assert.IsNotNull(finalStats);
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.IsFalse(await _cache.ExistsAsync($"delete-{i}"));
+            Assert.IsFalse(await _cache.ExistsAsync($"group-{i}"));
+            var result = await _cache.GetAsync<string>($"keep-{i}", ct);
+            Assert.IsTrue(result.Found);
+            Assert.AreEqual($"value-{i}", result.Value);
+        }
+
+        Assert.AreEqual(20L, (await _cache.GetStatsAsync()).TotalEntries);
+
+        async Task DeleteGroupAsync()
+        {
+            await start.Task;
+            await _cache.DeleteByGroupAsync("temporary");
+        }
     }
-
-    #endregion
-
-    #region Cache File Operations Tests
 
     [TestMethod]
     public async Task CacheFileAsync_WithLargeFile_ShouldStore()
     {
-        // Arrange
         var largeData = new byte[5 * 1024 * 1024]; // 5 MB
         Random.Shared.NextBytes(largeData);
         var stream = new MemoryStream(largeData);
 
-        // Act
         var hash = await _cache.CacheFileAsync(
             "large_file",
             stream,
             ct: TestContext.CancellationToken);
         var filePath = await _cache.GetCachedFilePathAsync("large_file");
 
-        // Assert
         Assert.IsNotNull(hash);
         Assert.IsNotNull(filePath);
         Assert.IsTrue(File.Exists(filePath));
@@ -401,25 +327,18 @@ public class CacheSystemIntegrationTest
     [TestMethod]
     public async Task CacheFileAsync_ThenRetrieve_ShouldReturnExactContent()
     {
-        // Arrange
         var fileContent = "File content for integration test"u8.ToArray();
         var stream = new MemoryStream(fileContent);
 
-        // Act
         var hash = await _cache.CacheFileAsync(
             "test_file",
             stream,
             ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<byte[]>("test_file", TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result.Found);
         Assert.AreSequenceEqual(fileContent, result.Value);
     }
-
-    #endregion
-
-    #region Clear and Cleanup Tests
 
     [TestMethod]
     public async Task ClearAsync_ShouldRemoveEverything()
@@ -459,10 +378,8 @@ public class CacheSystemIntegrationTest
         var statsBeforeClear = await _cache.GetStatsAsync();
         Assert.IsGreaterThanOrEqualTo(4, statsBeforeClear.TotalEntries);
 
-        // Act
         await _cache.ClearAsync();
 
-        // Assert
         var statsAfterClear = await _cache.GetStatsAsync();
         Assert.AreEqual(0, statsAfterClear.TotalEntries);
 
@@ -488,20 +405,14 @@ public class CacheSystemIntegrationTest
         await _cache.SetAsync("key_2", "value_2", ct: TestContext.CancellationToken);
         var statsAfterRefill = await _cache.GetStatsAsync();
 
-        // Assert
         Assert.IsGreaterThanOrEqualTo(1, statsBefore.TotalEntries);
         Assert.AreEqual(0, statsAfterClear.TotalEntries);
         Assert.AreEqual(2, statsAfterRefill.TotalEntries);
     }
 
-    #endregion
-
-    #region Data Type Consistency Tests
-
     [TestMethod]
     public async Task LargeObjectSerialization_ShouldPreserveData()
     {
-        // Arrange
         var complexObject = new
         {
             Id = 12345,
@@ -521,16 +432,10 @@ public class CacheSystemIntegrationTest
             }
         };
 
-        // Act
         await _cache.SetAsync("complex_obj", complexObject, ct: TestContext.CancellationToken);
         var result = await _cache.GetAsync<dynamic>("complex_obj", TestContext.CancellationToken);
 
-        // Assert
         Assert.IsTrue(result.Found);
         Assert.IsNotNull(result.Value);
     }
-
-    public TestContext TestContext { get; set; }
-
-    #endregion
 }

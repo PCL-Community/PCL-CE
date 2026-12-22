@@ -1022,8 +1022,8 @@ public partial class PageDownloadCompFavoritesViewModel
     {
         return type switch
         {
-            -1 => Lang.Text("Download.Comp.Favorites.SearchResults.Title"),
-            (int)Comp.CompType.Mod => Lang.Text("Download.Comp.Favorites.Category.Mod"),
+            -1 => Lang.Template("Download.Comp.Favorites.SearchResults.Title"),
+            (int)Comp.CompType.Mod => Lang.Template("Download.Comp.Favorites.Category.Mod"),
             (int)Comp.CompType.ModPack => $"{Lang.Text("Download.Comp.Type.Modpack")} ({{0}})",
             (int)Comp.CompType.ResourcePack =>
                 $"{Lang.Text("Download.Comp.Type.ResourcePack")} ({{0}})",

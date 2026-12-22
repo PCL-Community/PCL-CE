@@ -2,21 +2,17 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.IO.Storage.Cache;
 using PCL.Core.IO.Storage.Cache.Model;
 
 namespace PCL.Test.IO.Storage.Cache;
 
-/// <summary>
-/// Unit tests for SqliteCacheStorage class. Tests the database layer operations
-/// including CRUD, queries, and file hash management.
-/// </summary>
 [TestClass]
 public class SqliteCacheStorageTest
 {
-    private SchemaManager _schemaManager = null!;
+    private readonly FakeTimeProvider _clock = new();
     private SqliteCacheStorage _storage = null!;
     private string _testDbPath = null!;
 
@@ -29,41 +25,27 @@ public class SqliteCacheStorageTest
         Directory.CreateDirectory(testDir);
 
         _testDbPath = Path.Combine(testDir, "test.db");
-        _schemaManager = new SchemaManager($"Data Source={_testDbPath}");
-        _storage = new SqliteCacheStorage(_testDbPath);
+        var schema = new SchemaManager($"Data Source={_testDbPath}");
+        _storage = new SqliteCacheStorage(_testDbPath)
+        {
+            TimeProvider = _clock
+        };
 
-        // Initialize schema
-        await _schemaManager.EnsureCurrentSchemaAsync();
+        await schema.EnsureCurrentSchemaAsync();
         await _storage.CleanupStartupAsync();
     }
 
     [TestCleanup]
     public async Task Cleanup()
     {
-        _storage.Dispose();
-        SqliteConnection.ClearAllPools();
-
-        var testDir = Path.GetDirectoryName(_testDbPath);
-        if (testDir != null && Directory.Exists(testDir))
-            // Wait for file locks to be released
-            for (var i = 0; i < 10; i++)
-                try
-                {
-                    Directory.Delete(testDir, true);
-                    break;
-                }
-                catch
-                {
-                    await Task.Delay(50);
-                }
+        _storage?.Dispose();
+        if (_testDbPath != null)
+            await SqliteTestCleanup.DeleteDirectoryAsync(_testDbPath);
     }
-
-    #region Touch Tests
 
     [TestMethod]
     public async Task TouchAsync_ShouldIncrementHitCount()
     {
-        // Arrange
         var entry = new CacheEntry
         {
             CacheKey = "touch_key",
@@ -77,25 +59,18 @@ public class SqliteCacheStorageTest
 
         var beforeTouch = await _storage.LookupAsync("touch_key", CancellationToken.None);
 
-        // Act
         await _storage.TouchAsync("touch_key", CancellationToken.None);
         var afterTouch = await _storage.LookupAsync("touch_key", CancellationToken.None);
 
-        // Assert
         Assert.IsNotNull(beforeTouch);
         Assert.IsNotNull(afterTouch);
         Assert.AreEqual(beforeTouch.HitCount + 1, afterTouch.HitCount);
         Assert.IsGreaterThanOrEqualTo(beforeTouch.LastAccessAt, afterTouch.LastAccessAt);
     }
 
-    #endregion
-
-    #region Tag Operations Tests
-
     [TestMethod]
     public async Task DeleteByTagAsync_ShouldRemoveItemsWithTag()
     {
-        // Arrange
         var tag = "important";
 
         var entry1 = new CacheEntry
@@ -122,24 +97,17 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(entry2, CancellationToken.None);
 
-        // Act
         var deletedCount = await _storage.DeleteByTagAsync(tag, CancellationToken.None);
 
-        // Assert
-        Assert.IsGreaterThanOrEqualTo(1, deletedCount);
+        Assert.AreEqual(1, deletedCount);
         Assert.IsNull(await _storage.LookupAsync("tagged_1", CancellationToken.None));
         Assert.IsNotNull(await _storage.LookupAsync("tagged_2", CancellationToken.None));
     }
 
-    #endregion
-
-    #region Expiration Tests
-
     [TestMethod]
-    public async Task DeleteExpriedAsync_ShouldRemoveExpiredEntries()
+    public async Task DeleteExpiredAsyncRemovesOnlyExpiredEntries()
     {
-        // Arrange
-        var pastTime = DateTime.UtcNow.AddHours(-1);
+        var pastTime = _clock.GetUtcNow().UtcDateTime.AddHours(-1);
 
         var expiredEntry = new CacheEntry
         {
@@ -161,28 +129,23 @@ public class SqliteCacheStorageTest
             EntryType = EntryType.Inline,
             Data = [1],
             ContentHash = "hash",
-            ExpiresAt = DateTime.UtcNow.AddHours(1)
+            ExpiresAt = _clock.GetUtcNow().UtcDateTime.AddHours(1)
         };
         await _storage.UpsertAsync(validEntry, CancellationToken.None);
 
-        // Act
         var deletedCount =
-            await _storage.DeleteExpiredAsync(DateTime.UtcNow, CancellationToken.None);
+            await _storage.DeleteExpiredAsync(
+                _clock.GetUtcNow().UtcDateTime,
+                CancellationToken.None);
 
-        // Assert
-        Assert.IsGreaterThanOrEqualTo(1, deletedCount);
+        Assert.AreEqual(1, deletedCount);
         Assert.IsNull(await _storage.LookupAsync("expired", CancellationToken.None));
         Assert.IsNotNull(await _storage.LookupAsync("valid", CancellationToken.None));
     }
 
-    #endregion
-
-    #region Statistics Tests
-
     [TestMethod]
     public async Task GetStatsAsync_ShouldReturnValidStatistics()
     {
-        // Arrange
         var inline = new CacheEntry
         {
             CacheKey = "inline",
@@ -205,24 +168,17 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(fileRef, CancellationToken.None);
 
-        // Act
         var stats = await _storage.GetStatsAsync(CancellationToken.None);
 
-        // Assert
         Assert.AreEqual(2, stats.TotalEntries);
         Assert.AreEqual(500100, stats.TotalSizeBytes);
         Assert.AreEqual(1, stats.InlineEntries);
         Assert.AreEqual(1, stats.FileEntries);
     }
 
-    #endregion
-
-    #region File Hash Queries Tests
-
     [TestMethod]
     public async Task GetAllFileHashesAsync_ShouldReturnAllFileHashes()
     {
-        // Arrange
         var entry1 = new CacheEntry
         {
             CacheKey = "file1",
@@ -257,18 +213,12 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(entry3, CancellationToken.None);
 
-        // Act
         var hashes = await _storage.GetAllFileHashesAsync(CancellationToken.None);
 
-        // Assert
         Assert.HasCount(2, hashes);
         Assert.Contains("hash_file_1", hashes);
         Assert.Contains("hash_file_2", hashes);
     }
-
-    #endregion
-
-    #region Eviction Candidate Queries Tests
 
     [TestMethod]
     public async Task GetEvictionCandidatesAsync_ShouldReturnCandidatesOrderedByPriority()
@@ -298,10 +248,8 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(lowPriority, CancellationToken.None);
 
-        // Act
         var candidates = await _storage.GetEvictionCandidatesAsync(10, CancellationToken.None);
 
-        // Assert
         Assert.IsNotEmpty(candidates);
         // Lower priority items should come first for eviction
         var lowIndex = candidates.FindIndex(c => c.CacheKey == "low");
@@ -312,14 +260,9 @@ public class SqliteCacheStorageTest
             "Low priority should be evicted before high priority");
     }
 
-    #endregion
-
-    #region Compact Tests
-
     [TestMethod]
-    public async Task CompactAsync_ShouldExecuteWithoutError()
+    public async Task CompactionPreservesStoredContent()
     {
-        // Arrange
         var entry = new CacheEntry
         {
             CacheKey = "compact_test",
@@ -331,25 +274,17 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(entry, CancellationToken.None);
 
-        // Act & Assert
-        try
-        {
-            await _storage.CompactAsync(CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            Assert.Fail($"Compact failed with exception: {ex.Message}");
-        }
+        await _storage.CompactAsync(CancellationToken.None);
+
+        var stored = await _storage.LookupAsync(entry.CacheKey, CancellationToken.None);
+        Assert.IsNotNull(stored);
+        Assert.AreEqual(entry.ContentHash, stored.ContentHash);
+        CollectionAssert.AreEqual(entry.Data, stored.Data);
     }
-
-    #endregion
-
-    #region Upsert Tests
 
     [TestMethod]
     public async Task UpsertAsync_ShouldInsertNewEntry()
     {
-        // Arrange
         var entry = new CacheEntry
         {
             CacheKey = "test_key",
@@ -359,17 +294,15 @@ public class SqliteCacheStorageTest
             Tags = "tag1,tag2",
             GroupName = "group1",
             Priority = 1,
-            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            ExpiresAt = _clock.GetUtcNow().UtcDateTime.AddHours(1),
             EntryType = EntryType.Inline,
             Data = [1, 2, 3, 4, 5],
             ContentHash = "abc123"
         };
 
-        // Act
         await _storage.UpsertAsync(entry, CancellationToken.None);
         var result = await _storage.LookupAsync("test_key", CancellationToken.None);
 
-        // Assert
         Assert.IsNotNull(result);
         Assert.AreEqual("test_key", result.CacheKey);
         Assert.AreEqual("String", result.ContentType);
@@ -379,7 +312,6 @@ public class SqliteCacheStorageTest
     [TestMethod]
     public async Task UpsertAsync_ShouldUpdateExistingEntry()
     {
-        // Arrange
         const string key = "update_key";
         var entry1 = new CacheEntry
         {
@@ -401,25 +333,18 @@ public class SqliteCacheStorageTest
             ContentHash = "hash2"
         };
 
-        // Act
         await _storage.UpsertAsync(entry1, CancellationToken.None);
         await _storage.UpsertAsync(entry2, CancellationToken.None);
         var result = await _storage.LookupAsync(key, CancellationToken.None);
 
-        // Assert
         Assert.IsNotNull(result);
         Assert.AreEqual(150, result.DataSize);
         Assert.AreEqual("hash2", result.ContentHash);
     }
 
-    #endregion
-
-    #region Lookup Tests
-
     [TestMethod]
     public async Task LookupAsync_ShouldReturnEntryByKey()
     {
-        // Arrange
         var entry = new CacheEntry
         {
             CacheKey = "lookup_key",
@@ -431,10 +356,8 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(entry, CancellationToken.None);
 
-        // Act
         var result = await _storage.LookupAsync("lookup_key", CancellationToken.None);
 
-        // Assert
         Assert.IsNotNull(result);
         Assert.AreEqual("Int32", result.ContentType);
     }
@@ -442,21 +365,14 @@ public class SqliteCacheStorageTest
     [TestMethod]
     public async Task LookupAsync_ShouldReturnNullForNonExistentKey()
     {
-        // Act
         var result = await _storage.LookupAsync("non_existent_key", CancellationToken.None);
 
-        // Assert
         Assert.IsNull(result);
     }
-
-    #endregion
-
-    #region Delete Tests
 
     [TestMethod]
     public async Task DeleteAsync_ShouldRemoveEntry()
     {
-        // Arrange
         var entry = new CacheEntry
         {
             CacheKey = "delete_key",
@@ -468,11 +384,9 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(entry, CancellationToken.None);
 
-        // Act
         var deleted = await _storage.DeleteAsync("delete_key", CancellationToken.None);
         var result = await _storage.LookupAsync("delete_key", CancellationToken.None);
 
-        // Assert
         Assert.IsTrue(deleted);
         Assert.IsNull(result);
     }
@@ -480,21 +394,14 @@ public class SqliteCacheStorageTest
     [TestMethod]
     public async Task DeleteAsync_ShouldReturnFalseForNonExistentKey()
     {
-        // Act
         var deleted = await _storage.DeleteAsync("non_existent", CancellationToken.None);
 
-        // Assert
         Assert.IsFalse(deleted);
     }
-
-    #endregion
-
-    #region Group Operations Tests
 
     [TestMethod]
     public async Task DeleteByGroupAsync_ShouldRemoveAllItemsInGroup()
     {
-        // Arrange
         const string groupName = "test_group";
         for (var i = 0; i < 3; i++)
         {
@@ -511,10 +418,8 @@ public class SqliteCacheStorageTest
             await _storage.UpsertAsync(entry, CancellationToken.None);
         }
 
-        // Act
         var deletedCount = await _storage.DeleteByGroupAsync(groupName, CancellationToken.None);
 
-        // Assert
         Assert.AreEqual(3, deletedCount);
         Assert.IsNull(await _storage.LookupAsync("group_key_0", CancellationToken.None));
     }
@@ -522,7 +427,6 @@ public class SqliteCacheStorageTest
     [TestMethod]
     public async Task GetFileHashesByGroupAsync_ShouldReturnOnlyFileHashes()
     {
-        // Arrange
         const string groupName = "file_group";
 
         // Add entry with file hash
@@ -564,15 +468,11 @@ public class SqliteCacheStorageTest
         };
         await _storage.UpsertAsync(entry3, CancellationToken.None);
 
-        // Act
         var fileHashes =
             await _storage.GetFileHashesByGroupAsync(groupName, CancellationToken.None);
 
-        // Assert
         Assert.HasCount(2, fileHashes);
         Assert.Contains("hash1_abc123", fileHashes);
         Assert.Contains("hash2_def456", fileHashes);
     }
-
-    #endregion
 }

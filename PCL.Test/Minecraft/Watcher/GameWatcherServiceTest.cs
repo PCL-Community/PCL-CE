@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -8,6 +7,7 @@ using PCL.Core.Minecraft.Watcher;
 namespace PCL.Test.Minecraft.Watcher;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class GameWatcherServiceTest
 {
     public TestContext TestContext { get; set; }
@@ -276,7 +276,8 @@ public sealed class GameWatcherServiceTest
 
         Assert.HasCount(3, GameWatcherService.Sessions);
         Assert.DoesNotContain(
-            item => ReferenceEquals(item, firstSession), GameWatcherService.Sessions);
+            item => ReferenceEquals(item, firstSession),
+            GameWatcherService.Sessions);
         Assert.IsTrue(first.Disposed);
     }
 }

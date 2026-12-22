@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -19,11 +18,26 @@ public class LoggerTest
 {
     public TestContext TestContext { get; set; }
 
+    private string _folder = null!;
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        _folder = Directory.CreateTempSubdirectory("pcl-logger-").FullName;
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        if (Directory.Exists(_folder))
+            Directory.Delete(_folder, true);
+    }
+
     [TestMethod]
     public async Task TestSimpleWrite()
     {
-        var folder = _CreateTempFolder();
-        var logger = new Logger(new LoggerConfiguration(folder, MinLogLevel: LogLevel.Trace));
+        await using var logger =
+            new Logger(new LoggerConfiguration(_folder, MinLogLevel: LogLevel.Trace));
 
         for (var i = 0; i < 10; i++)
             logger.Info($"Current we got {i}");
@@ -50,8 +64,8 @@ public class LoggerTest
         const int threadCount = 25;
         const int perThread = 25565;
 
-        var folder = _CreateTempFolder();
-        var logger = new Logger(new LoggerConfiguration(folder, MinLogLevel: LogLevel.Trace));
+        await using var logger =
+            new Logger(new LoggerConfiguration(_folder, MinLogLevel: LogLevel.Trace));
 
         var tasks = new List<Task>();
         for (var i = 0; i < threadCount; i++)
@@ -80,8 +94,8 @@ public class LoggerTest
     [TestMethod]
     public async Task TestMinLogLevelFiltersFile()
     {
-        var folder = _CreateTempFolder();
-        var logger = new Logger(new LoggerConfiguration(folder, MinLogLevel: LogLevel.Error));
+        await using var logger =
+            new Logger(new LoggerConfiguration(_folder, MinLogLevel: LogLevel.Error));
 
         logger.Debug("debug-line");
         logger.Info("info-line");
@@ -99,8 +113,8 @@ public class LoggerTest
     [TestMethod]
     public async Task TestSetMinLevelChangesFilterAtRuntime()
     {
-        var folder = _CreateTempFolder();
-        var logger = new Logger(new LoggerConfiguration(folder, MinLogLevel: LogLevel.Info));
+        await using var logger =
+            new Logger(new LoggerConfiguration(_folder, MinLogLevel: LogLevel.Info));
 
         logger.Debug("before-upgrade");
         logger.SetMinLevel(LogLevel.Trace);
@@ -125,20 +139,25 @@ public class LoggerTest
     [TestMethod]
     public async Task TestDisposeIsIdempotent()
     {
-        var folder = _CreateTempFolder();
-        var logger = new Logger(new LoggerConfiguration(folder, MinLogLevel: LogLevel.Trace));
+        await using var logger =
+            new Logger(new LoggerConfiguration(_folder, MinLogLevel: LogLevel.Trace));
 
+        var files = logger.CurrentLogFiles;
         logger.Info("before-dispose");
         await logger.DisposeAsync();
         await logger.DisposeAsync();
         logger.Info("after-dispose");
+
+        var text = _ReadAll(files);
+        Assert.AreEqual(1, _CountOccurrences(text, "before-dispose"));
+        Assert.DoesNotContain("after-dispose", text);
     }
 
     [TestMethod]
     public async Task TestAdapterScopeIsolation()
     {
-        var folder = _CreateTempFolder();
-        var logger = new Logger(new LoggerConfiguration(folder, MinLogLevel: LogLevel.Trace));
+        await using var logger =
+            new Logger(new LoggerConfiguration(_folder, MinLogLevel: LogLevel.Trace));
         ILogger adapter = new LoggerAdapter(logger, "TestCat");
 
         using (adapter.BeginScope("A"))
@@ -173,8 +192,8 @@ public class LoggerTest
     {
         const string marker = "UNIQUE_MARKER_42";
 
-        var folder = _CreateTempFolder();
-        var logger = new Logger(new LoggerConfiguration(folder, MinLogLevel: LogLevel.Trace));
+        await using var logger =
+            new Logger(new LoggerConfiguration(_folder, MinLogLevel: LogLevel.Trace));
         ILogger adapter = new LoggerAdapter(logger, "TestCat");
 
         adapter.LogError(new InvalidOperationException(marker), "failed-line");
@@ -187,18 +206,6 @@ public class LoggerTest
             1,
             _CountOccurrences(content, marker),
             "The exception text must be rendered exactly once.");
-    }
-
-    private static string _CreateTempFolder([CallerMemberName] string name = "")
-    {
-        var path = Path.Combine(
-            Path.GetTempPath(),
-            "PCLTest",
-            "Logger",
-            name,
-            Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(path);
-        return path;
     }
 
     private static string _ReadAll(IReadOnlyList<string> files)

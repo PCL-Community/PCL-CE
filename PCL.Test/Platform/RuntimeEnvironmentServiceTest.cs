@@ -56,6 +56,7 @@ public sealed class RuntimeEnvironmentServiceTest
     }
 
     [TestMethod]
+    [DoNotParallelize]
     public void LinuxIgnoresTempFolderOnlyInsideAppImageMount()
     {
         var previous = Environment.GetEnvironmentVariable("APPDIR");

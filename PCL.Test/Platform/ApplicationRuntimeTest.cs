@@ -6,6 +6,7 @@ using PCL.Core.Platform;
 namespace PCL.Test.Platform;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class ApplicationRuntimeTest
 {
     [TestInitialize]

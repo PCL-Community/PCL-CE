@@ -21,28 +21,35 @@ public sealed class FatalDialogServiceTest
         {
             Interlocked.Increment(ref callCount);
             entered.Set();
-            release.Wait(TimeSpan.FromSeconds(5));
+            release.Wait();
             return true;
         });
 
         var first = new Thread(() => service.ShowFatal("first", "fatal"));
         var second = new Thread(() => service.ShowFatal("second", "fatal"));
 
+        var timeout = TimeSpan.FromSeconds(5);
+        var secondStarted = false;
         first.Start();
-        Assert.IsTrue(
-            entered.Wait(TimeSpan.FromSeconds(2), TestContext.CancellationToken),
-            "第一个调用没有进入原生对话框");
-
-        second.Start();
-        Thread.Sleep(150);
-
-        Assert.AreEqual(1, Volatile.Read(ref callCount), "重复的致命错误不应创建第二个对话框");
-        Assert.IsTrue(second.IsAlive, "第二个调用应等待第一个对话框关闭");
-
-        release.Set();
-
-        Assert.IsTrue(first.Join(TimeSpan.FromSeconds(2)), "第一个调用未返回");
-        Assert.IsTrue(second.Join(TimeSpan.FromSeconds(2)), "第二个调用未返回");
+        try
+        {
+            Assert.IsTrue(entered.Wait(timeout, TestContext.CancellationToken));
+            second.Start();
+            secondStarted = true;
+            Assert.IsTrue(
+                SpinWait.SpinUntil(
+                    () => second.ThreadState.HasFlag(ThreadState.WaitSleepJoin) || !second.IsAlive,
+                    timeout));
+            Assert.IsTrue(second.IsAlive, "第二个调用应等待第一个对话框关闭");
+            Assert.AreEqual(1, Volatile.Read(ref callCount));
+        }
+        finally
+        {
+            release.Set();
+            var firstFinished = first.Join(timeout);
+            var secondFinished = !secondStarted || second.Join(timeout);
+            Assert.IsTrue(firstFinished && secondFinished, "关闭对话框后两个调用都应返回");
+        }
         Assert.AreEqual(1, Volatile.Read(ref callCount));
     }
 

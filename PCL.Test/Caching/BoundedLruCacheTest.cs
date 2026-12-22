@@ -1,5 +1,5 @@
 using System;
-using System.Threading;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Utils.Caching;
 
@@ -25,13 +25,20 @@ public class BoundedLruCacheTest
     [TestMethod]
     public void ExpiredEntryIsRemovedOnAccess()
     {
-        var cache = new BoundedLruCache<int, string>(4, TimeSpan.FromMilliseconds(300));
-        cache[1] = "one";
+        var clock = new FakeTimeProvider();
+        var cache = new BoundedLruCache<int, string>(
+            4,
+            TimeSpan.FromMilliseconds(300),
+            null,
+            clock)
+        {
+            [1] = "one"
+        };
 
         Assert.IsTrue(cache.TryGetValue(1, out var value));
         Assert.AreEqual("one", value);
 
-        Thread.Sleep(600);
+        clock.Advance(TimeSpan.FromMilliseconds(300));
 
         Assert.IsFalse(cache.TryGetValue(1, out _));
         Assert.AreEqual(0, cache.Count);
