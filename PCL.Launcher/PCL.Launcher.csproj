@@ -51,6 +51,7 @@
     <ItemGroup>
         <Content Include="Assets\Images\icon.png" Link="Assets\Images\icon.png" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="LICENCE" Link="LICENCE.PCL.Launcher" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\PCL.Launcher.Core\LICENCE" Link="LICENCE.PCL.Launcher.Core" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
     <ItemGroup>
