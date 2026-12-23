@@ -18,7 +18,12 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
 {
     private readonly List<FavoriteItemViewModel> _compItems = [];
     private readonly HashSet<FavoriteItemViewModel> _selectedItems = [];
+    private bool _autoCompleteOnFinish = true;
     private bool _autoRetried;
+    private string? _loadedFolderId;
+    private HashSet<string> _loadedFavIds = [];
+    private string? _pendingFolderId;
+    private HashSet<string> _pendingFavIds = [];
 
     [ObservableProperty]
     public partial ObservableCollection<FavoriteFolderOption> Folders { get; set; } = [];
@@ -88,8 +93,10 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
         SelectionChanged?.Invoke();
     }
 
-    public Loading.LoaderTask<int, List<Comp.CompProject>> EnsureLoader()
+    public Loading.LoaderTask<int, List<Comp.CompProject>> EnsureLoader(
+        bool autoCompleteOnFinish = true)
     {
+        _autoCompleteOnFinish = autoCompleteOnFinish;
         if (Loader is not null)
             return Loader;
 
@@ -98,13 +105,15 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
             task =>
             {
                 var group = SelectedFolder;
+                _pendingFolderId = group?.Id;
+                _pendingFavIds = group is null ? [] : [.. group.Favs];
                 if (group is null || group.Favs.Count == 0)
                 {
                     task.output = [];
                     return;
                 }
 
-                task.output = Comp.CompRequest.GetCompProjectsByIds([.. group.Favs.Distinct()]);
+                task.output = Comp.CompRequest.GetCompProjectsByIds([.. _pendingFavIds]);
             },
             inputDelegate: () => 0)
         {
@@ -112,6 +121,18 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
         };
         Loader.OnStateChangedUi += OnLoaderStateChanged;
         return Loader;
+    }
+
+    public bool NeedsReload()
+    {
+        if (IsLoadFailed)
+            return true;
+        var group = SelectedFolder;
+        if (group is null)
+            return _loadedFolderId is not null || _loadedFavIds.Count > 0;
+        if (!string.Equals(_loadedFolderId, group.Id, StringComparison.Ordinal))
+            return true;
+        return !_loadedFavIds.SetEquals(group.Favs);
     }
 
     protected override void OnLanguageChanged()
@@ -150,17 +171,10 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
             return;
         SearchText = string.Empty;
         ClearSelection();
-        _compItems.Clear();
-        Groups = [];
-        ShowHintGetFail = false;
-        ShowNoContent = true;
-        ShowNoResults = false;
-        ShowSearchBox = true;
         _autoRetried = false;
         IsLoading = true;
         IsLoadFailed = false;
         SearchReset?.Invoke();
-        ContentChanged?.Invoke();
         StateChanged?.Invoke();
         Loader.Start(0, true);
     }
@@ -169,6 +183,8 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
     {
         var group = SelectedFolder;
         var output = Loader?.output ?? [];
+        _loadedFolderId = _pendingFolderId ?? group?.Id;
+        _loadedFavIds = [.. _pendingFavIds];
         ShowHintGetFail = group is not null && output.Count < group.Favs.Distinct().Count();
         _compItems.Clear();
         _selectedItems.Clear();
@@ -609,7 +625,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
                 new InputDialogRequest
                 {
                     Title = Lang.Text("Download.Comp.Favorites.Menu.New"),
-                    Content = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
+                    HintText = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
                     HighLight = false
                 });
             var name = result.IsConfirmed ? result.InputText?.Trim() : null;
@@ -748,7 +764,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
                         new InputDialogRequest
                         {
                             Title = Lang.Text("Download.Comp.Favorites.Dialog.Import.New"),
-                            Content = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
+                            HintText = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
                             HighLight = false
                         });
                     var name = nameResult.IsConfirmed ? nameResult.InputText?.Trim() : null;
@@ -797,7 +813,8 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
             case LoadState.Finished:
                 IsLoading = false;
                 IsLoadFailed = false;
-                CompleteLoad();
+                if (_autoCompleteOnFinish)
+                    CompleteLoad();
                 break;
 
             case LoadState.Failed:

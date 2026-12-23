@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -30,6 +31,7 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
         HintGetFail.Cursor = new Cursor(StandardCursorType.Hand);
         Btn_ManageTargetFav.Click += (_, _) => ShowManageMenu();
 
+        ViewModel.ContentChanged += SyncGroupCards;
         ViewModel.FoldersChanged += RefreshGroupCombo;
         ViewModel.SelectionChanged += RefreshSelectionBar;
         ViewModel.SearchReset += () => PanSearchBox.Text = string.Empty;
@@ -65,7 +67,7 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
     {
         EnsureInitialized();
         ViewModel.RefreshFolders();
-        if (_refreshed)
+        if (_refreshed && !ViewModel.NeedsReload())
             return;
         _refreshed = true;
         ViewModel.Reload();
@@ -76,21 +78,37 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
         if (_initialized)
             return;
         _initialized = true;
-        var loader = ViewModel.EnsureLoader();
+        var loader = ViewModel.EnsureLoader(autoCompleteOnFinish: false);
         PageLoaderInit(
             Load,
             PanLoad,
             PanContent,
             null,
             loader,
+            finishedInvoke: _ => ViewModel.CompleteLoad(),
             inputInvoke: () => 0,
             autoRun: false);
         RefreshGroupCombo();
     }
 
+    private void SyncGroupCards()
+    {
+        PanContentList.Children.Clear();
+        if (!this.TryFindResource("FavoriteGroupTemplate", out var res)
+            || res is not IDataTemplate template)
+            return;
+        foreach (var group in ViewModel.Groups)
+        {
+            if (template.Build(group) is not Control card)
+                continue;
+            card.DataContext = group;
+            PanContentList.Children.Add(card);
+        }
+    }
+
     private void SearchRun(object? sender, EventArgs e)
     {
-        if (!_initialized)
+        if (!_initialized || ViewModel.IsLoading)
             return;
         ViewModel.SearchText = PanSearchBox.Text;
         ViewModel.RebuildGroups();
@@ -136,10 +154,8 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
         ViewModel.SelectFolder(index);
     }
 
-    private void HintGetFail_PointerReleased(object? sender, PointerReleasedEventArgs e)
+    private void HintGetFail_Click(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left)
-            return;
         ViewModel.ShowGetFailedCommand.Execute(null);
         e.Handled = true;
     }
