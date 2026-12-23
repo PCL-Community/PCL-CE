@@ -120,7 +120,6 @@ internal static class DownloadLoaderMeta
 /// </summary>
 internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefreshable
 {
-    private readonly MyButton _btnWebsite;
     private readonly MyCard _cardTip;
     private readonly MyCard _cardVersions;
     private readonly Dictionary<string, List<GameDownload.DlForgeVersionEntry>> _forgeCache = [];
@@ -138,39 +137,31 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
 
         _labIntro = new TextBlock
         {
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0d, 0d, 0d, 11d)
+            TextWrapping = TextWrapping.Wrap
         };
         LocalizedText.Bind(
             _labIntro,
             TextBlock.TextProperty,
             () => Lang.Text(DownloadLoaderMeta.GetDescriptionKey(kind)));
-        _btnWebsite = new MyButton
+        var websiteButton = new MyIconTextButton
         {
-            MinWidth = 140d,
-            Padding = new Thickness(13d, 0d, 13d, 0d),
-            Margin = new Thickness(0d, 0d, 20d, 0d),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            ColorType = MyButton.ColorState.Highlight
+            Margin = new Thickness(0d, 12d, -12d, 0d),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            ColorType = MyIconTextButton.ColorState.Highlight,
+            SvgIcon = "lucide/external-link"
         };
-        _btnWebsite.SetLocalizedValue(MyButton.TextProperty, "Download.Version.OpenWebsite");
+        websiteButton.SetLocalizedValue(
+            MyIconTextButton.TextProperty,
+            "Download.Version.OpenWebsite");
         var website = DownloadLoaderMeta.GetWebsite(kind);
-        _btnWebsite.Click += (_, _) => LauncherUi.Interaction?.OpenWebsite(website);
-
-        var buttonGrid = new Grid
-        {
-            Height = 35d,
-            ColumnDefinitions = new ColumnDefinitions("Auto")
-        };
-        buttonGrid.ColumnDefinitions[0].SharedSizeGroup = "Button";
-        buttonGrid.Children.Add(_btnWebsite);
+        websiteButton.Click += (_, _) => LauncherUi.Interaction?.OpenWebsite(website);
 
         var tipStack = new StackPanel
         {
-            Margin = new Thickness(25d, 40d, 15d, 20d)
+            Margin = new Thickness(25d, 40d, 25d, 15d)
         };
         tipStack.Children.Add(_labIntro);
-        tipStack.Children.Add(buttonGrid);
+        tipStack.Children.Add(websiteButton);
 
         _cardTip = new MyCard
         {
@@ -180,7 +171,6 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
             MyCard.TitleProperty,
             DownloadLoaderMeta.GetTitleKey(kind));
         _cardTip.Children.Add(tipStack);
-        Grid.SetIsSharedSizeScope(_cardTip, true);
 
         _panVersions = new StackPanel
         {

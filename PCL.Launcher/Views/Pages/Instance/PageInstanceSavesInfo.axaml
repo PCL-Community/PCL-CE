@@ -30,24 +30,17 @@
             <ui:MyCard x:Name="PanError"
                        Margin="0,15,0,0"
                        IsVisible="False">
-                <StackPanel Margin="15,20,15,15"
-                            HorizontalAlignment="Center">
-                    <TextBlock Margin="0,0,0,9"
-                               HorizontalAlignment="Center"
-                               FontSize="19"
-                               Foreground="{DynamicResource ColorBrush3}"
+                <StackPanel Margin="20,17">
+                    <TextBlock Classes="EmptyStateTitle"
                                Text="{loc:Loc Instance.Saves.Info.Error.LoadFailed}" />
-                    <TextBlock Margin="10,8"
-                               Text="{Binding Error}"
-                               TextWrapping="Wrap" />
-                    <ui:MyButton x:Name="BtnErrorRetry"
-                                 Height="35"
-                                 MinWidth="140"
-                                 Margin="10,12,10,0"
-                                 Padding="13,0"
-                                 HorizontalAlignment="Center"
-                                 ColorType="Highlight"
-                                 Text="{loc:Loc Common.Action.Refresh}" />
+                    <TextBlock Classes="EmptyStateDescription"
+                               HorizontalAlignment="Center"
+                               Text="{Binding Error}" />
+                    <ui:MyIconTextButton x:Name="BtnErrorRetry"
+                                         Margin="0,14,0,0"
+                                         ColorType="Highlight"
+                                         SvgIcon="lucide/rotate-cw"
+                                         Text="{loc:Loc Common.Action.Refresh}" />
                 </StackPanel>
             </ui:MyCard>
 

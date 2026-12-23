@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace PCL.Core.App.Media;
 
@@ -56,6 +57,12 @@ public interface IMediaService
     /// <summary>刷新播放列表并开始播放。</summary>
     void RefreshMusic(bool showHint, bool isFirstLoad = false)
     {
+    }
+
+    Task RefreshMusicAsync(bool showHint, bool isFirstLoad = false)
+    {
+        RefreshMusic(showHint, isFirstLoad);
+        return Task.CompletedTask;
     }
 
     /// <summary>停止播放并清空内存中的播放列表；不会删除磁盘文件。</summary>

@@ -15,53 +15,28 @@
                        VerticalAlignment="Center"
                        Margin="40"
                        IsVisible="{Binding ShowNoWorld}">
-                <Grid Margin="20,17"
-                      RowDefinitions="Auto,Auto,Auto,Auto"
-                      ColumnDefinitions="*,Auto,Auto,Auto,*">
-                    <TextBlock Grid.Row="0"
-                               Grid.ColumnSpan="4"
-                               Classes="EmptyStateTitle"
+                <StackPanel Margin="20,17">
+                    <TextBlock Classes="EmptyStateTitle"
                                Text="{loc:Loc Instance.Saves.Empty.Title}" />
-                    <Rectangle Grid.Row="1"
-                               Grid.ColumnSpan="4"
-                               Height="2"
+                    <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
-                    <TextBlock Grid.Row="2"
-                               Grid.ColumnSpan="4"
-                               Margin="10,15,10,5"
+                    <TextBlock Classes="EmptyStateDescription"
                                HorizontalAlignment="Center"
-                               Classes="EmptyStateDescription"
                                Text="{loc:Loc Instance.Saves.Empty.Message}" />
-                    <ui:MyButton x:Name="BtnEmptyOpen"
-                                 Grid.Row="3"
-                                 Grid.Column="1"
-                                 Height="35"
-                                 MinWidth="140"
-                                 Margin="10,10,10,0"
-                                 Padding="13,0"
-                                 HorizontalAlignment="Center"
-                                 ColorType="Highlight"
-                                 Text="{loc:Loc Instance.Saves.OpenFolder}" />
-                    <ui:MyButton x:Name="BtnEmptyDownload"
-                                 Grid.Row="3"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 MinWidth="140"
-                                 Margin="10,10,10,0"
-                                 Padding="13,0"
-                                 HorizontalAlignment="Center"
-                                 Text="{loc:Loc Instance.Resource.DownloadNew}" />
-                    <ui:MyButton x:Name="BtnEmptyPaste"
-                                 Grid.Row="3"
-                                 Grid.Column="3"
-                                 Height="35"
-                                 MinWidth="140"
-                                 Margin="10,10,10,0"
-                                 Padding="13,0"
-                                 HorizontalAlignment="Center"
-                                 Text="{loc:Loc Instance.Saves.PasteFile}" />
-                </Grid>
+                    <WrapPanel Classes="EmptyStateActions">
+                        <ui:MyIconTextButton x:Name="BtnEmptyOpen"
+                                             ColorType="Highlight"
+                                             SvgIcon="lucide/folder-open"
+                                             Text="{loc:Loc Instance.Saves.OpenFolder}" />
+                        <ui:MyIconTextButton x:Name="BtnEmptyDownload"
+                                             SvgIcon="lucide/download"
+                                             Text="{loc:Loc Instance.Resource.DownloadNew}" />
+                        <ui:MyIconTextButton x:Name="BtnEmptyPaste"
+                                             SvgIcon="lucide/clipboard-paste"
+                                             Text="{loc:Loc Instance.Saves.PasteFile}" />
+                    </WrapPanel>
+                </StackPanel>
             </ui:MyCard>
 
             <ui:MyCard x:Name="PanError"
@@ -71,22 +46,16 @@
                        IsVisible="False">
                 <StackPanel Margin="20,17"
                             HorizontalAlignment="Center">
-                    <TextBlock Margin="0,0,0,9"
-                               HorizontalAlignment="Center"
-                               FontSize="19"
-                               Foreground="{DynamicResource ColorBrush3}"
+                    <TextBlock Classes="EmptyStateTitle"
                                Text="{loc:Loc Instance.Saves.LoadListFailed}" />
                     <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
-                    <ui:MyButton x:Name="BtnErrorRetry"
-                                 Height="35"
-                                 MinWidth="140"
-                                 Margin="10,20,10,0"
-                                 Padding="13,0"
-                                 HorizontalAlignment="Center"
-                                 ColorType="Highlight"
-                                 Text="{loc:Loc Common.Action.Refresh}" />
+                    <ui:MyIconTextButton x:Name="BtnErrorRetry"
+                                         Margin="0,14,0,0"
+                                         ColorType="Highlight"
+                                         SvgIcon="lucide/rotate-cw"
+                                         Text="{loc:Loc Common.Action.Refresh}" />
                 </StackPanel>
             </ui:MyCard>
 
@@ -99,34 +68,19 @@
                                 HintText="{loc:Loc Instance.Saves.SearchHint}"
                                 Text="{Binding SearchText, Mode=TwoWay}" />
 
-                <ui:MyCard Margin="0,0,0,15"
-                           Title="{loc:Loc Instance.Saves.QuickActions}">
-                    <Grid Height="35"
-                          Margin="25,40,15,20"
-                          ColumnDefinitions="Auto,Auto,Auto">
-                        <ui:MyButton x:Name="BtnQuickOpen"
-                                     Grid.Column="0"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     HorizontalAlignment="Left"
-                                     ColorType="Highlight"
-                                     Text="{loc:Loc Instance.Saves.OpenFolder}" />
-                        <ui:MyButton x:Name="BtnQuickDownload"
-                                     Grid.Column="1"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     HorizontalAlignment="Left"
-                                     Text="{loc:Loc Instance.Resource.DownloadNew}" />
-                        <ui:MyButton x:Name="BtnQuickPaste"
-                                     Grid.Column="2"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     HorizontalAlignment="Left"
-                                     Text="{loc:Loc Instance.Saves.PasteFile}" />
-                    </Grid>
+                <ui:MyCard Margin="0,0,0,15">
+                    <WrapPanel Classes="ActionBar">
+                        <ui:MyIconTextButton x:Name="BtnQuickOpen"
+                                             ColorType="Highlight"
+                                             SvgIcon="lucide/folder-open"
+                                             Text="{loc:Loc Instance.Saves.OpenFolder}" />
+                        <ui:MyIconTextButton x:Name="BtnQuickDownload"
+                                             SvgIcon="lucide/download"
+                                             Text="{loc:Loc Instance.Resource.DownloadNew}" />
+                        <ui:MyIconTextButton x:Name="BtnQuickPaste"
+                                             SvgIcon="lucide/clipboard-paste"
+                                             Text="{loc:Loc Instance.Saves.PasteFile}" />
+                    </WrapPanel>
                 </ui:MyCard>
 
                 <ui:MyCard x:Name="PanListBack"

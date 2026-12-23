@@ -11,8 +11,7 @@
                            HorizontalScrollBarVisibility="Disabled"
                            VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="PanMain"
-                        Margin="25,10"
-                        Grid.IsSharedSizeScope="True">
+                        Margin="25,10">
                 <ui:MyCard Margin="0,15"
                            Title="">
                     <Grid x:Name="PanDisplayItem"
@@ -107,131 +106,74 @@
                                 </ui:MyComboBox.Styles>
                             </ui:MyComboBox>
                         </Grid>
-                        <Grid Margin="0,15,0,7"
-                              Height="35">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"
-                                                  SharedSizeGroup="Button" />
-                                <ColumnDefinition Width="Auto"
-                                                  SharedSizeGroup="Button" />
-                                <ColumnDefinition Width="Auto"
-                                                  SharedSizeGroup="Button" />
-                            </Grid.ColumnDefinitions>
-                            <ui:MyButton x:Name="BtnDisplayRename"
-                                         Grid.Column="0"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         IsEnabled="{Binding RenameButtonEnabled}"
-                                         Text="{loc:Loc Instance.Overall.Rename}" />
-                            <ui:MyButton x:Name="BtnDisplayDesc"
-                                         Grid.Column="1"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         IsEnabled="{Binding DescriptionButtonEnabled}"
-                                         Text="{loc:Loc Instance.Overall.EditDescription}" />
-                            <ui:MyButton x:Name="BtnDisplayStar"
-                                         Grid.Column="2"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         Text="{Binding StarText}" />
-                        </Grid>
+                        <WrapPanel Classes="CardActions">
+                            <ui:MyIconTextButton x:Name="BtnDisplayRename"
+                                                 IsEnabled="{Binding RenameButtonEnabled}"
+                                                 SvgIcon="lucide/text-cursor-input"
+                                                 Text="{loc:Loc Instance.Overall.Rename}" />
+                            <ui:MyIconTextButton x:Name="BtnDisplayDesc"
+                                                 IsEnabled="{Binding DescriptionButtonEnabled}"
+                                                 SvgIcon="lucide/notebook-pen"
+                                                 Text="{loc:Loc Instance.Overall.EditDescription}" />
+                            <ui:MyIconTextButton x:Name="BtnDisplayStar"
+                                                 SvgIcon="lucide/folder-heart"
+                                                 Text="{Binding StarText}" />
+                        </WrapPanel>
                     </StackPanel>
                 </ui:MyCard>
 
                 <ui:MyCard Margin="0,0,0,15"
                            Title="{loc:Loc Instance.Overall.Shortcuts.Title}">
-                    <StackPanel Margin="25,40,25,15">
-                        <Grid Margin="0,2,0,7"
-                              Height="35">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"
-                                                  SharedSizeGroup="Button" />
-                                <ColumnDefinition Width="Auto"
-                                                  SharedSizeGroup="Button" />
-                                <ColumnDefinition Width="Auto"
-                                                  SharedSizeGroup="Button" />
-                            </Grid.ColumnDefinitions>
-                            <ui:MyButton x:Name="BtnFolderVersion"
-                                         Grid.Column="0"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         Command="{Binding OpenInstanceFolderCommand}"
-                                         Text="{loc:Loc Instance.Overall.Shortcuts.InstanceFolder}" />
-                            <ui:MyButton x:Name="BtnFolderSaves"
-                                         Grid.Column="1"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         Command="{Binding OpenSavesFolderCommand}"
-                                         Text="{loc:Loc Instance.Overall.Shortcuts.SavesFolder}" />
-                            <ui:MyButton x:Name="BtnFolderMods"
-                                         Grid.Column="2"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         Command="{Binding OpenModsFolderCommand}"
-                                         IsVisible="{Binding ModsFolderVisible}"
-                                         Text="{loc:Loc Instance.Overall.Shortcuts.ModsFolder}" />
-                        </Grid>
-                    </StackPanel>
+                    <WrapPanel Margin="13,40,13,15"
+                               LineSpacing="6">
+                        <ui:MyIconTextButton x:Name="BtnFolderVersion"
+                                             Command="{Binding OpenInstanceFolderCommand}"
+                                             SvgIcon="lucide/folder-open"
+                                             Text="{loc:Loc Instance.Overall.Shortcuts.InstanceFolder}" />
+                        <ui:MyIconTextButton x:Name="BtnFolderSaves"
+                                             Command="{Binding OpenSavesFolderCommand}"
+                                             SvgIcon="lucide/globe"
+                                             Text="{loc:Loc Instance.Overall.Shortcuts.SavesFolder}" />
+                        <ui:MyIconTextButton x:Name="BtnFolderMods"
+                                             Command="{Binding OpenModsFolderCommand}"
+                                             IsVisible="{Binding ModsFolderVisible}"
+                                             SvgIcon="lucide/puzzle"
+                                             Text="{loc:Loc Instance.Overall.Shortcuts.ModsFolder}" />
+                    </WrapPanel>
                 </ui:MyCard>
 
                 <ui:MyCard Margin="0,0,0,15"
                            Title="{loc:Loc Instance.Overall.Manage.Title}">
-                    <StackPanel Margin="25,40,25,15">
-                        <WrapPanel Margin="0,-5,-20,7"
-                                   Orientation="Horizontal">
-                            <ui:MyButton x:Name="BtnManageScript"
-                                         MinWidth="140"
-                                         Height="35"
-                                         Margin="0,7,20,0"
-                                         Padding="13,0"
-                                         Command="{Binding ExportLaunchScriptCommand}"
-                                         Text="{loc:Loc Instance.Overall.Manage.ExportLaunchScript}" />
-                            <ui:MyButton x:Name="BtnManageTest"
-                                         MinWidth="140"
-                                         Height="35"
-                                         Margin="0,7,20,0"
-                                         Padding="13,0"
-                                         Command="{Binding TestGameCommand}"
-                                         Text="{loc:Loc Instance.Overall.Manage.TestGame}" />
-                            <ui:MyButton x:Name="BtnManageCheck"
-                                         MinWidth="140"
-                                         Height="35"
-                                         Margin="0,7,20,0"
-                                         Padding="13,0"
-                                         Command="{Binding CheckFilesCommand}"
-                                         Text="{loc:Loc Instance.Overall.Manage.RepairFiles}"
-                                         ToolTip.Tip="{loc:Loc Instance.Overall.Manage.RepairFiles.ToolTip}" />
-                            <ui:MyButton x:Name="BtnManageRestore"
-                                         MinWidth="140"
-                                         Height="35"
-                                         Margin="0,7,20,0"
-                                         Padding="13,0"
-                                         IsEnabled="{Binding RestoreButtonEnabled}"
-                                         Text="{loc:Loc Common.Action.Reset}"
-                                         ToolTip.Tip="{loc:Loc Instance.Overall.Manage.Reinstall.ToolTip}" />
-                            <ui:MyButton x:Name="BtnManageDelete"
-                                         MinWidth="140"
-                                         Height="35"
-                                         Margin="0,7,20,0"
-                                         Padding="13,0"
-                                         ColorType="Red"
-                                         IsEnabled="{Binding DeleteButtonEnabled}"
-                                         Text="{loc:Loc Instance.Overall.Manage.Delete}" />
-                            <ui:MyButton x:Name="BtnManagePatch"
-                                         MinWidth="140"
-                                         Height="35"
-                                         Margin="0,7,20,0"
-                                         Padding="13,0"
-                                         IsEnabled="{Binding PatchButtonEnabled}"
-                                         Text="{loc:Loc Instance.Overall.Manage.PatchCore}" />
-                        </WrapPanel>
-                    </StackPanel>
+                    <WrapPanel Margin="13,40,13,15"
+                               LineSpacing="6">
+                        <ui:MyIconTextButton x:Name="BtnManageScript"
+                                             Command="{Binding ExportLaunchScriptCommand}"
+                                             SvgIcon="lucide/file-terminal"
+                                             Text="{loc:Loc Instance.Overall.Manage.ExportLaunchScript}" />
+                        <ui:MyIconTextButton x:Name="BtnManageTest"
+                                             Command="{Binding TestGameCommand}"
+                                             SvgIcon="lucide/play"
+                                             Text="{loc:Loc Instance.Overall.Manage.TestGame}" />
+                        <ui:MyIconTextButton x:Name="BtnManageCheck"
+                                             Command="{Binding CheckFilesCommand}"
+                                             SvgIcon="lucide/file-check"
+                                             Text="{loc:Loc Instance.Overall.Manage.RepairFiles}"
+                                             ToolTip.Tip="{loc:Loc Instance.Overall.Manage.RepairFiles.ToolTip}" />
+                        <ui:MyIconTextButton x:Name="BtnManageRestore"
+                                             IsEnabled="{Binding RestoreButtonEnabled}"
+                                             SvgIcon="lucide/rotate-ccw"
+                                             Text="{loc:Loc Common.Action.Reset}"
+                                             ToolTip.Tip="{loc:Loc Instance.Overall.Manage.Reinstall.ToolTip}" />
+                        <ui:MyIconTextButton x:Name="BtnManageDelete"
+                                             ColorType="Red"
+                                             IsEnabled="{Binding DeleteButtonEnabled}"
+                                             SvgIcon="lucide/trash-2"
+                                             Text="{loc:Loc Instance.Overall.Manage.Delete}" />
+                        <ui:MyIconTextButton x:Name="BtnManagePatch"
+                                             IsEnabled="{Binding PatchButtonEnabled}"
+                                             SvgIcon="lucide/wrench"
+                                             Text="{loc:Loc Instance.Overall.Manage.PatchCore}" />
+                    </WrapPanel>
                 </ui:MyCard>
             </StackPanel>
         </ui:MyScrollViewer>

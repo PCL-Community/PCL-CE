@@ -44,19 +44,21 @@
                     </Grid>
                 </ui:MyCard>
 
-                <StackPanel x:Name="PanOptionsError"
-                            Margin="0,0,0,15"
-                            Orientation="Horizontal"
-                            Spacing="12"
-                            IsVisible="False">
+                <Grid x:Name="PanOptionsError"
+                      Margin="0,0,0,15"
+                      ColumnDefinitions="*,Auto"
+                      ColumnSpacing="12"
+                      IsVisible="False">
                     <TextBlock VerticalAlignment="Center"
+                               TextWrapping="Wrap"
                                Foreground="{DynamicResource ColorBrushRedLight}"
                                Text="{loc:Loc Application.Control.Loading.Failed}" />
-                    <ui:MyButton x:Name="BtnRetryOptions"
-                                 MinWidth="100"
-                                 Height="32"
-                                 Text="{loc:Loc Launch.Homepage.LoadFailed.Retry}" />
-                </StackPanel>
+                    <ui:MyIconTextButton x:Name="BtnRetryOptions"
+                                         Grid.Column="1"
+                                         Margin="0,0,-12,0"
+                                         SvgIcon="lucide/rotate-cw"
+                                         Text="{loc:Loc Launch.Homepage.LoadFailed.Retry}" />
+                </Grid>
 
                 <ui:MyCard x:Name="CardOptions"
                            Margin="0,0,0,15"
@@ -78,43 +80,37 @@
                            Title="{loc:Loc Instance.Export.Advanced.Title}"
                            CanSwap="True"
                            IsSwapped="True">
-                    <StackPanel Margin="25,37,23,20">
+                    <StackPanel Margin="25,37,25,15">
                         <ui:MyHint x:Name="HintBundle"
                                    Margin="0,2,0,8"
                                    Theme="Yellow"
                                    Text="{loc:Loc Instance.Export.Advanced.BundleHint}"
                                    IsVisible="False" />
                         <ui:MyCheckBox x:Name="CheckAdvancedInclude"
-                                       Height="26"
+                                       Classes="WrapText"
+                                       MinHeight="26"
                                        Text="{loc:Loc Instance.Export.Advanced.BundleFiles}"
                                        ToolTip.Tip="{loc:Loc Instance.Export.Advanced.BundleFiles.ToolTip}" />
                         <ui:MyCheckBox x:Name="CheckAdvancedModrinth"
-                                       Height="26"
+                                       Classes="WrapText"
+                                       MinHeight="26"
                                        Text="{loc:Loc Instance.Export.Advanced.Modrinth}"
                                        ToolTip.Tip="{loc:Loc Instance.Export.Advanced.Modrinth.ToolTip}" />
-                        <ui:MyHint Margin="0,20,0,2"
+                        <ui:MyHint Margin="0,16,0,0"
                                    Theme="Blue"
                                    CanClose="True"
                                    RelativeSetup="HintExportConfig"
                                    Text="{loc:Loc Instance.Export.Advanced.ConfigHint}" />
 
-                        <Grid Height="35"
-                              Margin="0,12,0,0"
-                              ColumnDefinitions="Auto,Auto,Auto">
-                            <ui:MyButton x:Name="BtnAdvancedImport"
-                                         Grid.Column="0"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         ColorType="Highlight"
-                                         Text="{loc:Loc Instance.Export.Advanced.ImportConfig}" />
-                            <ui:MyButton x:Name="BtnAdvancedExport"
-                                         Grid.Column="1"
-                                         MinWidth="140"
-                                         Margin="0,0,20,0"
-                                         Padding="13,0"
-                                         Text="{loc:Loc Instance.Export.Advanced.ExportConfig}" />
-                        </Grid>
+                        <WrapPanel Classes="CardActions">
+                            <ui:MyIconTextButton x:Name="BtnAdvancedImport"
+                                                 ColorType="Highlight"
+                                                 SvgIcon="lucide/file-input"
+                                                 Text="{loc:Loc Instance.Export.Advanced.ImportConfig}" />
+                            <ui:MyIconTextButton x:Name="BtnAdvancedExport"
+                                                 SvgIcon="lucide/file-output"
+                                                 Text="{loc:Loc Instance.Export.Advanced.ExportConfig}" />
+                        </WrapPanel>
                     </StackPanel>
                 </ui:MyCard>
             </StackPanel>

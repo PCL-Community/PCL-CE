@@ -76,6 +76,7 @@
 
                 <StackPanel x:Name="PanSelect"
                             Grid.Row="1"
+                            Grid.IsSharedSizeScope="True"
                             IsVisible="{Binding ShowSelect}"
                             HorizontalAlignment="Stretch"
                             Orientation="Vertical">
@@ -95,7 +96,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Nat.Title}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <svg:SvgIcon Width="14"
@@ -124,7 +126,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Natayark.Account}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <svg:SvgIcon Width="14"
@@ -147,40 +150,51 @@
                     <ui:MyCard x:Name="CardJoin"
                                Margin="10"
                                Title="{loc:Loc Tools.GameLink.Join.Title}">
-                        <StackPanel Margin="10,30,10,10">
-                            <TextBlock Margin="10,10,10,-2"
-                                       FontSize="14"
-                                       LineHeight="23"
+                        <StackPanel Margin="20,40,20,18"
+                                    Spacing="12">
+                            <TextBlock LineHeight="21"
                                        Text="{loc:Loc Tools.GameLink.Join.Description}"
                                        TextWrapping="Wrap" />
-                            <Grid Margin="10"
-                                  Height="28"
-                                  ColumnDefinitions="*,Auto,Auto,Auto">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto"
+                                                      SharedSizeGroup="LobbyAction" />
+                                </Grid.ColumnDefinitions>
                                 <ui:MyTextBox x:Name="TxtJoinCode"
-                                              Grid.Column="0"
+                                              Height="28"
                                               MaxLength="64"
                                               Text="{Binding JoinCode, Mode=TwoWay}"
-                                              HintText="{loc:Loc Tools.GameLink.Join.IdHint}" />
-                                <ui:MyButton x:Name="BtnClearCode"
-                                             Grid.Column="1"
-                                             Width="50"
-                                             Height="28"
-                                             Margin="10,0,0,0"
-                                             Text="{loc:Loc Tools.GameLink.Join.Clear}" />
-                                <ui:MyButton x:Name="BtnPasteCode"
-                                             Grid.Column="2"
-                                             Width="50"
-                                             Height="28"
-                                             Margin="10,0,0,0"
-                                             Text="{loc:Loc Tools.GameLink.Join.Paste}" />
-                                <ui:MyButton x:Name="BtnJoin"
-                                             Grid.Column="3"
-                                             Width="50"
-                                             Height="28"
-                                             Margin="10,0,0,0"
-                                             ColorType="Highlight"
-                                             IsEnabled="{Binding JoinEnabled}"
-                                             Text="{loc:Loc Tools.GameLink.Join.Action}" />
+                                              HintText="{loc:Loc Tools.GameLink.Join.IdHint}"
+                                              ToolTip.Tip="{loc:Loc Tools.GameLink.Join.IdHint}">
+                                    <ui:MyTextBox.InnerRightContent>
+                                        <StackPanel x:Name="PanJoinCodeActions"
+                                                    Margin="0,0,4,0"
+                                                    Orientation="Horizontal"
+                                                    Spacing="2"
+                                                    Cursor="Arrow">
+                                            <ui:MyIconButton x:Name="BtnClearCode"
+                                                             Width="24"
+                                                             Height="24"
+                                                             SvgIcon="lucide/eraser"
+                                                             AutomationProperties.Name="{loc:Loc Tools.GameLink.Join.Clear}"
+                                                             ToolTip.Tip="{loc:Loc Tools.GameLink.Join.Clear}" />
+                                            <ui:MyIconButton x:Name="BtnPasteCode"
+                                                             Width="24"
+                                                             Height="24"
+                                                             SvgIcon="lucide/clipboard-paste"
+                                                             AutomationProperties.Name="{loc:Loc Tools.GameLink.Join.Paste}"
+                                                             ToolTip.Tip="{loc:Loc Tools.GameLink.Join.Paste}" />
+                                        </StackPanel>
+                                    </ui:MyTextBox.InnerRightContent>
+                                </ui:MyTextBox>
+                                <ui:MyIconTextButton x:Name="BtnJoin"
+                                                     Grid.Column="1"
+                                                     Classes="Outlined"
+                                                     ColorType="Highlight"
+                                                     IsEnabled="{Binding JoinEnabled}"
+                                                     SvgIcon="lucide/log-in"
+                                                     Text="{loc:Loc Tools.GameLink.Join.Action}" />
                             </Grid>
                         </StackPanel>
                     </ui:MyCard>
@@ -188,43 +202,44 @@
                     <ui:MyCard x:Name="CardCreate"
                                Margin="10"
                                Title="{loc:Loc Tools.GameLink.Create.Title}">
-                        <StackPanel Margin="10,30,10,10">
-                            <TextBlock Margin="10,10,10,0"
-                                       FontSize="14"
-                                       LineHeight="23"
+                        <StackPanel Height="40"
+                                    Margin="0,0,8,0"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Orientation="Horizontal">
+                            <ui:MyIconTextButton x:Name="BtnInputPort"
+                                                 IsEnabled="{Binding InputPortEnabled}"
+                                                 SvgIcon="lucide/keyboard"
+                                                 Text="{loc:Loc Tools.GameLink.Create.ManualInput}" />
+                            <ui:MyIconTextButton x:Name="BtnRefreshWorlds"
+                                                 SvgIcon="lucide/rotate-cw"
+                                                 Text="{loc:Loc Common.Action.Refresh}" />
+                        </StackPanel>
+                        <StackPanel Margin="20,40,20,18"
+                                    Spacing="12">
+                            <TextBlock LineHeight="21"
                                        Text="{loc:Loc Tools.GameLink.Create.Description}"
                                        TextWrapping="Wrap" />
-                            <Grid Margin="10"
-                                  Height="28"
-                                  ColumnDefinitions="*,Auto,Auto,Auto">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto"
+                                                      SharedSizeGroup="LobbyAction" />
+                                </Grid.ColumnDefinitions>
                                 <ui:MyComboBox x:Name="ComboWorld"
-                                               Grid.Column="0"
+                                               Height="28"
                                                DisplayMemberBinding="{Binding Name}"
                                                IsEnabled="{Binding WorldListEnabled}"
                                                ItemsSource="{Binding Worlds}"
                                                SelectedItem="{Binding SelectedWorld, Mode=TwoWay}"
                                                HintText="{loc:Loc Tools.GameLink.Create.NoWorld}" />
-                                <ui:MyButton x:Name="BtnInputPort"
-                                             Grid.Column="1"
-                                             Width="80"
-                                             Height="28"
-                                             Margin="10,0,0,0"
-                                             IsEnabled="{Binding InputPortEnabled}"
-                                             Text="{loc:Loc Tools.GameLink.Create.ManualInput}" />
-                                <ui:MyButton x:Name="BtnRefreshWorlds"
-                                             Grid.Column="2"
-                                             Width="50"
-                                             Height="28"
-                                             Margin="10,0,0,0"
-                                             Text="{loc:Loc Common.Action.Refresh}" />
-                                <ui:MyButton x:Name="BtnCreate"
-                                             Grid.Column="3"
-                                             Width="50"
-                                             Height="28"
-                                             Margin="10,0,0,0"
-                                             ColorType="Highlight"
-                                             IsEnabled="{Binding CreateEnabled}"
-                                             Text="{loc:Loc Tools.GameLink.Create.Action}" />
+                                <ui:MyIconTextButton x:Name="BtnCreate"
+                                                     Grid.Column="1"
+                                                     Classes="Outlined"
+                                                     ColorType="Highlight"
+                                                     IsEnabled="{Binding CreateEnabled}"
+                                                     SvgIcon="lucide/circle-plus"
+                                                     Text="{loc:Loc Tools.GameLink.Create.Action}" />
                             </Grid>
                         </StackPanel>
                     </ui:MyCard>
@@ -253,7 +268,8 @@
                                         ToolTip.Tip="{Binding FinishQualityToolTip}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -276,7 +292,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.PingToHost}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -296,7 +313,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.LobbyId}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -318,7 +336,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.ConnectionType}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -345,7 +364,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.UserName}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -369,7 +389,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.UserType}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="13"

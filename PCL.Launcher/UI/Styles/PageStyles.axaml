@@ -12,8 +12,8 @@
     </Style>
 
     <Style Selector="TextBlock">
-            <Setter Property="ClipToBounds"
-                    Value="False" />
+        <Setter Property="ClipToBounds"
+                Value="False" />
         <Setter Property="FontFamily"
                 Value="{DynamicResource LaunchFontFamily}" />
         <Setter Property="FontSize"
@@ -88,33 +88,86 @@
         <Setter Property="Margin"
                 Value="13,15,5,3" />
     </Style>
-        <Style Selector="Border.ListItemTagBubble">
-                <Setter Property="MinHeight"
-                        Value="15" />
+    <Style Selector="Border.ListItemTagBubble">
+        <Setter Property="MinHeight"
+                Value="15" />
+    </Style>
+    <Style Selector="ui|MyIconButton.ProfileAction">
+        <Setter Property="ToolTip.Placement"
+                Value="Center" />
+        <Setter Property="ToolTip.VerticalOffset"
+                Value="35" />
+        <Setter Property="ToolTip.HorizontalOffset"
+                Value="1" />
+        <Setter Property="ToolTip.ShowDelay"
+                Value="50" />
+    </Style>
+    <Style Selector="TextBlock.EmptyStateTitle">
+        <Setter Property="HorizontalAlignment"
+                Value="Center" />
+        <Setter Property="TextAlignment"
+                Value="Center" />
+        <Setter Property="TextWrapping"
+                Value="Wrap" />
+        <Setter Property="FontSize"
+                Value="19" />
+        <Setter Property="Margin"
+                Value="0,0,0,9" />
+        <Setter Property="Foreground"
+                Value="{DynamicResource ColorBrush3}" />
+    </Style>
+    <Style Selector="TextBlock.EmptyStateDescription">
+        <Setter Property="Margin"
+                Value="10,10,10,0" />
+        <Setter Property="TextWrapping"
+                Value="Wrap" />
+    </Style>
+    <Style Selector="WrapPanel.ActionBar">
+        <Setter Property="Margin"
+                Value="8,10" />
+        <Setter Property="LineSpacing"
+                Value="6" />
+    </Style>
+    <Style Selector="WrapPanel.CardActions">
+        <Setter Property="Margin"
+                Value="-12,12,-12,0" />
+        <Setter Property="ItemsAlignment"
+                Value="End" />
+        <Setter Property="LineSpacing"
+                Value="6" />
+    </Style>
+    <Style Selector="StackPanel.AdaptiveActions">
+        <Setter Property="HorizontalAlignment"
+                Value="Right" />
+        <Setter Property="Orientation"
+                Value="Horizontal" />
+    </Style>
+    <ContainerQuery Name="ActionCard"
+                    Query="max-width: 565">
+        <Style Selector="StackPanel.AdaptiveActions > ui|MyIconTextButton TextBlock#LabText">
+            <Setter Property="IsVisible"
+                    Value="False" />
         </Style>
-        <Style Selector="ui|MyIconButton.ProfileAction">
-                <Setter Property="ToolTip.Placement"
-                        Value="Center" />
-                <Setter Property="ToolTip.VerticalOffset"
-                        Value="35" />
-                <Setter Property="ToolTip.HorizontalOffset"
-                        Value="1" />
-                <Setter Property="ToolTip.ShowDelay"
-                        Value="50" />
+        <Style Selector="StackPanel.AdaptiveActions > ui|MyIconTextButton">
+            <Setter Property="Padding"
+                    Value="0,0,12,0" />
+            <Setter Property="ToolTip.Tip"
+                    Value="{Binding $self.Text}" />
+            <Setter Property="AutomationProperties.Name"
+                    Value="{Binding $self.Text}" />
         </Style>
-        <Style Selector="TextBlock.EmptyStateTitle">
-                <Setter Property="HorizontalAlignment"
-                        Value="Center" />
-                <Setter Property="FontSize"
-                        Value="19" />
-                <Setter Property="Margin"
-                        Value="0,0,0,9" />
-                <Setter Property="Foreground"
-                        Value="{DynamicResource ColorBrush3}" />
-        </Style>
-        <Style Selector="TextBlock.EmptyStateDescription">
-                <Setter Property="TextWrapping"
-                        Value="Wrap" />
+    </ContainerQuery>
+    <Style Selector="ui|MyCheckBox.WrapText TextBlock">
+        <Setter Property="TextWrapping"
+                Value="Wrap" />
+    </Style>
+    <Style Selector="WrapPanel.EmptyStateActions">
+        <Setter Property="Margin"
+                Value="0,14,0,0" />
+        <Setter Property="ItemsAlignment"
+                Value="Center" />
+        <Setter Property="LineSpacing"
+                Value="6" />
     </Style>
     <Style Selector="TextBlock.RowTitle">
         <Setter Property="FontSize"
@@ -266,12 +319,13 @@
                 Value="1000" />
     </Style>
     <Style Selector="ui|MyButton:focus-visible Border#FocusRing,
+                     ui|MyIconTextButton.Outlined:focus-visible Border#FocusRing,
                      ui|MyTextButton:focus-visible Border#FocusRing,
                      ui|MyListItem:focus-visible Border.FocusRing">
         <Setter Property="CornerRadius"
                 Value="3" />
     </Style>
-    <Style Selector="ui|MyIconTextButton:focus-visible Border#FocusRing,
+    <Style Selector="ui|MyIconTextButton:not(.Outlined):focus-visible Border#FocusRing,
                      ui|MyRadioButton:focus-visible Border#FocusRing">
         <Setter Property="CornerRadius"
                 Value="13.5" />

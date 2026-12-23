@@ -44,10 +44,8 @@ public sealed class BackgroundFfmpegSettings : ObservableObject, IDisposable
         Config.Preference.Background.FfmpegPathConfig.Observe(_ffmpegPathObserver);
         Config.Preference.Background.VideoHardwareAccelerationConfig.Observe(
             _hardwareAccelerationObserver);
-        BackgroundHost.StateChanged += OnBackgroundStateChanged;
         LocalizationService.LanguageChanged += OnLanguageChanged;
 
-        UpdateBackgroundContentVisibility();
         _ = RefreshStatusAsync(false);
     }
 
@@ -108,15 +106,12 @@ public sealed class BackgroundFfmpegSettings : ObservableObject, IDisposable
         }
     }
 
-    public bool HasBackgroundContent => BackgroundHost.Current?.HasContent == true;
-
     public void Dispose()
     {
         Config.Preference.Background.AutoPauseVideoConfig.Unobserve(_autoPauseObserver);
         Config.Preference.Background.FfmpegPathConfig.Unobserve(_ffmpegPathObserver);
         Config.Preference.Background.VideoHardwareAccelerationConfig.Unobserve(
             _hardwareAccelerationObserver);
-        BackgroundHost.StateChanged -= OnBackgroundStateChanged;
         LocalizationService.LanguageChanged -= OnLanguageChanged;
     }
 
@@ -275,15 +270,5 @@ public sealed class BackgroundFfmpegSettings : ObservableObject, IDisposable
         {
             _syncing = false;
         }
-    }
-
-    private void OnBackgroundStateChanged()
-    {
-        UpdateBackgroundContentVisibility();
-    }
-
-    private void UpdateBackgroundContentVisibility()
-    {
-        OnPropertyChanged(nameof(HasBackgroundContent));
     }
 }

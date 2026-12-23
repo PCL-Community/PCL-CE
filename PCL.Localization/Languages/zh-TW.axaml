@@ -1244,7 +1244,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">貼上剪貼簿檔案</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">貼上存檔資料夾失敗</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">已貼上 {0} 個資料夾</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">快捷操作</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">快捷啟動</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">重新整理存檔UI失敗</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">存檔清單 ({0})</sys:String>
@@ -1342,7 +1341,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">截圖檔案不存在！</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">開啟截圖失敗！</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">開啟截圖資料夾</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">快捷操作</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2314,7 +2312,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">背景音樂已清除！</sys:String>
     <sys:String x:Key="Music.Hint.Playing">正在播放：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">背景音樂已重新整理：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">重新播放：{0}</sys:String>
@@ -3014,7 +3011,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">匯出日誌檔案</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">日誌儲存成功！</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">開啟日誌資料夾</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">日誌操作</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">臨時儲存的日誌 ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">臨時儲存的未輸出日誌</sys:String>
 
@@ -3581,7 +3577,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE 已經為你啟動了 {0} 次遊戲了。</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">檢視啟動計數</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">看眼伺服器</sys:String>
-    <sys:String x:Key="Tools.Test.Title">百寶箱</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3608,7 +3603,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">請先選擇外觀！</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">選擇外觀</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">選擇外觀檔案</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">大頭貼大小：</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">大頭貼大小</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">外觀大頭貼生成器</sys:String>
 
     <!-- Tools.Test.Clean -->
