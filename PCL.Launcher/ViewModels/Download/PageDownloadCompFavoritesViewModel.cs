@@ -16,14 +16,23 @@ namespace PCL;
 /// <summary>下载页收藏夹列表页的视图模型。</summary>
 public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
 {
+    private sealed record LoadSnapshot(int Generation, string? FolderId, List<string> FavIds);
+
+    private sealed record LoadResult(
+        int Generation,
+        string? FolderId,
+        HashSet<string> FavIds,
+        List<Comp.CompProject> Projects);
+
     private readonly List<FavoriteItemViewModel> _compItems = [];
     private readonly HashSet<FavoriteItemViewModel> _selectedItems = [];
     private bool _autoCompleteOnFinish = true;
     private bool _autoRetried;
+    private int _loadGeneration;
+    private LoadSnapshot _currentSnapshot = new(0, null, []);
+    private LoadResult? _completedResult;
     private string? _loadedFolderId;
     private HashSet<string> _loadedFavIds = [];
-    private string? _pendingFolderId;
-    private HashSet<string> _pendingFavIds = [];
 
     [ObservableProperty]
     public partial ObservableCollection<FavoriteFolderOption> Folders { get; set; } = [];
@@ -93,6 +102,26 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
         SelectionChanged?.Invoke();
     }
 
+    public int PrepareLoadInput()
+    {
+        var group = SelectedFolder;
+        var generation = Interlocked.Increment(ref _loadGeneration);
+        Volatile.Write(
+            ref _currentSnapshot,
+            new LoadSnapshot(
+                generation,
+                group?.Id,
+                group is null ? [] : [.. group.Favs]));
+        return generation;
+    }
+
+    private void StartLoader()
+    {
+        if (Loader is null)
+            return;
+        Loader.Start(PrepareLoadInput(), true);
+    }
+
     public Loading.LoaderTask<int, List<Comp.CompProject>> EnsureLoader(
         bool autoCompleteOnFinish = true)
     {
@@ -104,18 +133,30 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
             Lang.Text("Download.Comp.Favorites.Loading"),
             task =>
             {
-                var group = SelectedFolder;
-                _pendingFolderId = group?.Id;
-                _pendingFavIds = group is null ? [] : [.. group.Favs];
-                if (group is null || group.Favs.Count == 0)
-                {
-                    task.output = [];
+                var snapshot = Volatile.Read(ref _currentSnapshot);
+                if (snapshot.Generation != task.input
+                    || Volatile.Read(ref _loadGeneration) != snapshot.Generation
+                    || task.State == LoadState.Aborted)
                     return;
-                }
 
-                task.output = Comp.CompRequest.GetCompProjectsByIds([.. _pendingFavIds]);
+                var projects = snapshot.FavIds.Count == 0
+                    ? []
+                    : Comp.CompRequest.GetCompProjectsByIds([.. snapshot.FavIds]);
+
+                if (Volatile.Read(ref _loadGeneration) != snapshot.Generation
+                    || task.State == LoadState.Aborted)
+                    return;
+
+                Volatile.Write(
+                    ref _completedResult,
+                    new LoadResult(
+                        snapshot.Generation,
+                        snapshot.FolderId,
+                        [.. snapshot.FavIds],
+                        projects));
+                task.output = projects;
             },
-            inputDelegate: () => 0)
+            inputDelegate: PrepareLoadInput)
         {
             reloadTimeout = 60 * 1000
         };
@@ -176,16 +217,22 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
         IsLoadFailed = false;
         SearchReset?.Invoke();
         StateChanged?.Invoke();
-        Loader.Start(0, true);
+        StartLoader();
     }
 
     public void CompleteLoad()
     {
-        var group = SelectedFolder;
-        var output = Loader?.output ?? [];
-        _loadedFolderId = _pendingFolderId ?? group?.Id;
-        _loadedFavIds = [.. _pendingFavIds];
-        ShowHintGetFail = group is not null && output.Count < group.Favs.Distinct().Count();
+        var result = Volatile.Read(ref _completedResult);
+        if (result is null || result.Generation != Volatile.Read(ref _loadGeneration))
+            return;
+
+        var group = Comp.CompFavorites.FavoritesList?.FirstOrDefault(
+            candidate => string.Equals(candidate.Id, result.FolderId, StringComparison.Ordinal))
+            ?? SelectedFolder;
+        var output = result.Projects;
+        _loadedFolderId = result.FolderId;
+        _loadedFavIds = [.. result.FavIds];
+        ShowHintGetFail = output.Count < result.FavIds.Count;
         _compItems.Clear();
         _selectedItems.Clear();
         foreach (var project in output)
@@ -310,7 +357,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
         if (group is null || group.Favs.Count == 0)
             Reload();
         else
-            Loader?.Start(0, true);
+            StartLoader();
     }
 
     [RelayCommand]
@@ -827,7 +874,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
                     == true)
                 {
                     _autoRetried = true;
-                    Loader?.Start(0, true);
+                    StartLoader();
                 }
 
                 break;

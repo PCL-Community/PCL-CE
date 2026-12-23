@@ -115,7 +115,7 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
             null,
             loader,
             finishedInvoke: _ => ViewModel.CompleteLoad(),
-            inputInvoke: () => 0,
+            inputInvoke: () => ViewModel.PrepareLoadInput(),
             autoRun: false);
         RefreshGroupCombo();
     }
