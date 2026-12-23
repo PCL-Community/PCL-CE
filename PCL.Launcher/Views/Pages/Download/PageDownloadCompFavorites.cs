@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using PCL.Core.App.Localization;
 using PCL.Navigation;
 using PCL.UI.Controls;
@@ -16,9 +17,19 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
 {
     private const string SelectBarAnimationKey = "CompFavorites Sidebar";
 
+    private readonly Dictionary<int, bool> _swipeOriginalStates = [];
+    private readonly List<MyListItem> _swipeItems = [];
+
     private int _bottomBarShownCount;
     private bool _initialized;
     private bool _refreshed;
+    private bool _swipeCandidate;
+    private Point _swipePressPoint;
+    private int _swipeRangeEnd;
+    private int _swipeRangeStart;
+    private int _swipeStartIndex = -1;
+    private bool _swipeTargetChecked;
+    private bool _isSwiping;
     private bool _updatingGroups;
 
     public PageDownloadCompFavorites()
@@ -39,6 +50,23 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
         KeyDown += OnPageKeyDown;
         PageEnter += OnPageEnter;
         AttachedToVisualTree += (_, _) => EnsureInitialized();
+
+        PanContentList.AddHandler(
+            InputElement.PointerPressedEvent,
+            OnListPointerPressed,
+            RoutingStrategies.Tunnel);
+        PanContentList.AddHandler(
+            InputElement.PointerMovedEvent,
+            OnListPointerMoved,
+            RoutingStrategies.Tunnel);
+        PanContentList.AddHandler(
+            InputElement.PointerReleasedEvent,
+            OnListPointerReleased,
+            RoutingStrategies.Tunnel);
+        PanContentList.AddHandler(
+            InputElement.PointerCaptureLostEvent,
+            OnListPointerCaptureLost,
+            RoutingStrategies.Tunnel);
     }
 
     public PageDownloadCompFavoritesViewModel ViewModel { get; } = new();
@@ -53,6 +81,7 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
 
     public override void OnNavigatedFrom()
     {
+        CancelSwipe();
     }
 
     public void Refresh()
@@ -93,6 +122,7 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
 
     private void SyncGroupCards()
     {
+        CancelSwipe();
         PanContentList.Children.Clear();
         if (!this.TryFindResource("FavoriteGroupTemplate", out var res)
             || res is not IDataTemplate template)
@@ -242,7 +272,7 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
 
         if (selected)
         {
-            if (_bottomBarShownCount >= count)
+            if (_bottomBarShownCount >= count || (_isSwiping && _bottomBarShownCount > 0))
             {
                 _bottomBarShownCount = count;
                 return;
@@ -310,7 +340,190 @@ public sealed partial class PageDownloadCompFavorites : MyPageRight, IPageView, 
 
     private void Btn_SelectCancel_Clicked(object? sender, RouteEventArgs e)
     {
+        CancelSwipe();
         ViewModel.ClearSelectedItemsCommand.Execute(null);
+    }
+
+    private void OnListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(PanContentList).Properties.IsLeftButtonPressed
+            || IsPointerOnActionButton(e.Source as Visual))
+            return;
+
+        var pressedItem = FindListItem(e.Source as Visual);
+        if (pressedItem is null)
+            return;
+
+        _swipeItems.Clear();
+        _swipeItems.AddRange(
+            PanContentList
+                .GetVisualDescendants()
+                .OfType<MyListItem>()
+                .Where(item => item.IsEffectivelyVisible && item.DataContext is FavoriteItemViewModel));
+        var index = _swipeItems.IndexOf(pressedItem);
+        if (index < 0)
+            return;
+
+        _swipeCandidate = true;
+        _isSwiping = false;
+        _swipePressPoint = e.GetPosition(PanContentList);
+        _swipeStartIndex = index;
+        _swipeRangeStart = index;
+        _swipeRangeEnd = index;
+        _swipeTargetChecked = !pressedItem.Checked;
+        _swipeOriginalStates.Clear();
+        RecordSwipeOriginal(index);
+    }
+
+    private void OnListPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_swipeCandidate)
+            return;
+        if (!e.GetCurrentPoint(PanContentList).Properties.IsLeftButtonPressed)
+        {
+            CancelSwipe();
+            return;
+        }
+
+        var position = e.GetPosition(PanContentList);
+        if (!_isSwiping)
+        {
+            if (Math.Abs(position.Y - _swipePressPoint.Y) < 5d
+                && Math.Abs(position.X - _swipePressPoint.X) < 5d)
+                return;
+
+            _isSwiping = true;
+            CardSelect.IsHitTestVisible = false;
+            if (_swipeStartIndex >= 0 && _swipeStartIndex < _swipeItems.Count)
+                _swipeItems[_swipeStartIndex].CancelPressState();
+            e.Pointer.Capture(PanContentList);
+        }
+
+        var index = SwipeIndexAt(position);
+        if (index >= 0)
+            MoveSwipeTo(index);
+    }
+
+    private void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left)
+            return;
+        var wasSwiping = _isSwiping;
+        ResetSwipeState();
+        if (!wasSwiping)
+            return;
+        e.Pointer.Capture(null);
+        e.Handled = true;
+    }
+
+    private void OnListPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_swipeCandidate && ReferenceEquals(e.Source, PanContentList))
+            CancelSwipe();
+    }
+
+    private void MoveSwipeTo(int index)
+    {
+        if (_swipeItems.Count == 0)
+            return;
+        index = Math.Clamp(index, 0, _swipeItems.Count - 1);
+        var newStart = Math.Min(_swipeStartIndex, index);
+        var newEnd = Math.Max(_swipeStartIndex, index);
+
+        for (var i = _swipeRangeStart; i <= _swipeRangeEnd; i++)
+            if (i < newStart || i > newEnd)
+                RestoreSwipeIndex(i);
+
+        _swipeRangeStart = newStart;
+        _swipeRangeEnd = newEnd;
+        for (var i = newStart; i <= newEnd; i++)
+        {
+            RecordSwipeOriginal(i);
+            _swipeItems[i].SetChecked(_swipeTargetChecked, false, true);
+        }
+    }
+
+    private void RecordSwipeOriginal(int index)
+    {
+        if (index >= 0 && index < _swipeItems.Count && !_swipeOriginalStates.ContainsKey(index))
+            _swipeOriginalStates[index] = _swipeItems[index].Checked;
+    }
+
+    private void RestoreSwipeIndex(int index)
+    {
+        if (index >= 0
+            && index < _swipeItems.Count
+            && _swipeOriginalStates.TryGetValue(index, out var original))
+            _swipeItems[index].SetChecked(original, false, true);
+    }
+
+    private void CancelSwipe()
+    {
+        if (_isSwiping)
+            foreach (var (index, original) in _swipeOriginalStates)
+                if (index >= 0 && index < _swipeItems.Count)
+                    _swipeItems[index].SetChecked(original, false, true);
+        ResetSwipeState();
+    }
+
+    private void ResetSwipeState()
+    {
+        _swipeCandidate = false;
+        _isSwiping = false;
+        _swipeStartIndex = -1;
+        _swipeRangeStart = 0;
+        _swipeRangeEnd = 0;
+        _swipeOriginalStates.Clear();
+        _swipeItems.Clear();
+        CardSelect.IsHitTestVisible = true;
+    }
+
+    private int SwipeIndexAt(Point point)
+    {
+        if (_swipeItems.Count == 0)
+            return -1;
+
+        var firstTop = double.PositiveInfinity;
+        var lastBottom = double.NegativeInfinity;
+        for (var i = 0; i < _swipeItems.Count; i++)
+        {
+            var item = _swipeItems[i];
+            var origin = item.TranslatePoint(default, PanContentList);
+            if (origin is null)
+                continue;
+            var top = origin.Value.Y;
+            var bottom = top + item.Bounds.Height;
+            if (top < firstTop) firstTop = top;
+            if (bottom > lastBottom) lastBottom = bottom;
+            if (point.Y >= top && point.Y <= bottom)
+                return i;
+        }
+
+        if (point.Y < firstTop)
+            return 0;
+        if (point.Y > lastBottom)
+            return _swipeItems.Count - 1;
+        return -1;
+    }
+
+    private MyListItem? FindListItem(Visual? source)
+    {
+        for (var current = source;
+             current is not null && !ReferenceEquals(current, PanContentList);
+             current = current.GetVisualParent())
+            if (current is MyListItem item && item.DataContext is FavoriteItemViewModel)
+                return item;
+        return null;
+    }
+
+    private bool IsPointerOnActionButton(Visual? source)
+    {
+        for (var current = source;
+             current is not null && !ReferenceEquals(current, PanContentList);
+             current = current.GetVisualParent())
+            if (current is MyIconButton or MyIconTextButton)
+                return true;
+        return false;
     }
 
     private void OnPageKeyDown(object? sender, KeyEventArgs e)

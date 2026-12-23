@@ -151,7 +151,7 @@
                 <ui:MyIconTextButton x:Name="Btn_SelectCancel"
                                      Text="{loc:Loc Download.Comp.Favorites.Deselect}"
                                      LogoScale="0.8"
-                                     SvgIcon="lucide/download"
+                                     SvgIcon="lucide/x"
                                      Click="Btn_SelectCancel_Clicked" />
             </StackPanel>
         </ui:MyCard>
