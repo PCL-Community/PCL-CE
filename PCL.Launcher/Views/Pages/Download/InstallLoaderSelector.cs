@@ -274,10 +274,9 @@ internal sealed class InstallLoaderSelector : IDisposable
             _existingLabyModVersion = null;
         }
 
-        EnsureBuilt();
+        if (MinecraftName is not null) EnsureBuilt();
         StartListLoaders(forceRestartLoaders);
         RefreshAll();
-        NotifyChanged();
     }
 
     public void SetInstalling(bool installing)
@@ -289,6 +288,12 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     public void RefreshAll()
     {
+        if (!_built && MinecraftName is null)
+        {
+            NotifyChanged();
+            return;
+        }
+
         EnsureBuilt();
         foreach (var card in _cards)
             RefreshCard(card);
@@ -548,7 +553,15 @@ internal sealed class InstallLoaderSelector : IDisposable
         card.Host.SetStatusSelected(selected is not null);
         card.Host.SyncCollapsedHeader(card.Card.IsSwapped);
         if (!card.Card.IsSwapped)
+        {
             BuildBody(card);
+        }
+        else if (card.BodyBuilt && !Equals(card.BodySignature, ComputeBodySignature(card.Kind)))
+        {
+            card.Body.Children.Clear();
+            card.BodyBuilt = false;
+            card.BodySignature = default;
+        }
     }
 
     /// <summary>卡片能否展开</summary>
@@ -1054,6 +1067,10 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     private void BuildBody(CardState card)
     {
+        var signature = ComputeBodySignature(card.Kind);
+        if (card.BodyBuilt && Equals(card.BodySignature, signature))
+            return;
+
         var body = card.Body;
         body.Children.Clear();
         BuildBodyContent(card, body);
@@ -1066,6 +1083,72 @@ internal sealed class InstallLoaderSelector : IDisposable
                 {
                     Height = 18d
                 });
+        card.BodyBuilt = true;
+        card.BodySignature = signature;
+    }
+
+    private static Control WrapVirtualRow(Func<MyListItem> factory)
+    {
+        return new MyVirtualizingElement<MyListItem>(factory)
+        {
+            Height = 42d,
+            RecycleOffscreen = true
+        };
+    }
+
+    private (string? Minecraft, bool Installing, LoadState State, object? Source, int SourceCount, object? FilterA, object? FilterB)
+        ComputeBodySignature(InstallLoaderKind kind)
+    {
+        var state = GetListLoader(kind)?.State ?? LoadState.Waiting;
+        var (source, count) = GetListSourceSnapshot(kind);
+        var (filterA, filterB) = kind switch
+        {
+            InstallLoaderKind.Forge or InstallLoaderKind.NeoForge => ((object?)Selection.OptiFine, (object?)null),
+            InstallLoaderKind.OptiFine => ((object?)Selection.Forge, (object?)Selection.NeoForge),
+            _ => (null, null)
+        };
+        return (MinecraftName, _isInstalling, state, source, count, filterA, filterB);
+    }
+
+    private (object? Source, int Count) GetListSourceSnapshot(InstallLoaderKind kind)
+    {
+        return kind switch
+        {
+            InstallLoaderKind.Forge => _forgeLoader is Loading.LoaderTask<string, List<GameDownload.DlForgeVersionEntry>> task
+                ? (task.output, task.output?.Count ?? -1)
+                : (null, -1),
+            InstallLoaderKind.Cleanroom => GameDownload.DlCleanroomListLoader.output.Value is { } cleanroom
+                ? (cleanroom, cleanroom.Count)
+                : (null, -1),
+            InstallLoaderKind.NeoForge => GameDownload.DlNeoForgeListLoader.output.Value is { } neoForge
+                ? (neoForge, neoForge.Count)
+                : (null, -1),
+            InstallLoaderKind.Fabric => GameDownload.DlFabricListLoader.output.Value is { } fabric
+                ? (fabric, GetFabricLoaderArray(fabric["loader"]).Count)
+                : (null, -1),
+            InstallLoaderKind.LegacyFabric => GameDownload.DlLegacyFabricListLoader.output.Value is { } legacyFabric
+                ? (legacyFabric, GetFabricLoaderArray(legacyFabric["loader"]).Count)
+                : (null, -1),
+            InstallLoaderKind.FabricApi => CompDownloadLoaders.DlFabricApiLoader.output is { } fabricApi
+                ? (fabricApi, fabricApi.Count)
+                : (null, -1),
+            InstallLoaderKind.LegacyFabricApi => CompDownloadLoaders.DlLegacyFabricApiLoader.output is { } legacyFabricApi
+                ? (legacyFabricApi, legacyFabricApi.Count)
+                : (null, -1),
+            InstallLoaderKind.LabyMod => GameDownload.DlLabyModListLoader.output.Value is { } labyMod
+                ? (labyMod, labyMod.Count)
+                : (null, -1),
+            InstallLoaderKind.OptiFine => GameDownload.DlOptiFineListLoader.output.Value is { } optiFine
+                ? (optiFine, optiFine.Count)
+                : (null, -1),
+            InstallLoaderKind.OptiFabric => CompDownloadLoaders.DlOptiFabricLoader.output is { } optiFabric
+                ? (optiFabric, optiFabric.Count)
+                : (null, -1),
+            InstallLoaderKind.LiteLoader => GameDownload.DlLiteLoaderListLoader.output.Value is { } liteLoader
+                ? (liteLoader, liteLoader.Count)
+                : (null, -1),
+            _ => (null, -1)
+        };
     }
 
     private void BuildBodyContent(CardState card, StackPanel body)
@@ -1118,21 +1201,22 @@ internal sealed class InstallLoaderSelector : IDisposable
                         fresh = null;
                     if (recommended is not null)
                         body.Children.Add(
-                            CreateForgeItem(
+                            WrapVirtualRow(() => CreateForgeItem(
                                 recommended,
                                 () =>
-                                    $"{Lang.Text("Download.Version.Type.Recommended")}  |  {Lang.Text("Download.Version.Type.Stable")}"));
+                                    $"{Lang.Text("Download.Version.Type.Recommended")}  |  {Lang.Text("Download.Version.Type.Stable")}")));
                     if (fresh is not null)
                         body.Children.Add(
-                            CreateForgeItem(
+                            WrapVirtualRow(() => CreateForgeItem(
                                 fresh,
                                 () =>
-                                    $"{Lang.Text("Download.Version.Latest.Title")}  |  {Lang.Text("Download.Version.Type.Stable")}"));
+                                    $"{Lang.Text("Download.Version.Latest.Title")}  |  {Lang.Text("Download.Version.Type.Stable")}")));
                     AddAllLabel(body, versions.Count);
                 }
 
                 foreach (var version in versions)
-                    body.Children.Add(CreateForgeItem(version, () => GetForgeInfo(version)));
+                    body.Children.Add(
+                        WrapVirtualRow(() => CreateForgeItem(version, () => GetForgeInfo(version))));
                 return true;
             }
             case InstallLoaderKind.NeoForge:
@@ -1159,30 +1243,30 @@ internal sealed class InstallLoaderSelector : IDisposable
 
                     if (stable is not null)
                         body.Children.Add(
-                            CreateForgelikeItem(
+                            WrapVirtualRow(() => CreateForgelikeItem(
                                 kind,
                                 stable,
                                 () =>
-                                    $"{Lang.Text("Download.Version.Fresh.Latest")}  |  {Lang.Text("Download.Version.Type.Stable")}"));
+                                    $"{Lang.Text("Download.Version.Fresh.Latest")}  |  {Lang.Text("Download.Version.Type.Stable")}")));
                     if (beta is not null)
                         body.Children.Add(
-                            CreateForgelikeItem(
+                            WrapVirtualRow(() => CreateForgelikeItem(
                                 kind,
                                 beta,
                                 () =>
-                                    $"{Lang.Text("Download.Version.Fresh.Latest")}  |  {Lang.Text("Download.Version.Type.Preview")}"));
+                                    $"{Lang.Text("Download.Version.Fresh.Latest")}  |  {Lang.Text("Download.Version.Type.Preview")}")));
                     AddAllLabel(body, versions.Count);
                 }
 
                 foreach (var version in versions)
                     body.Children.Add(
-                        CreateForgelikeItem(
+                        WrapVirtualRow(() => CreateForgelikeItem(
                             kind,
                             version,
                             () => Lang.Text(
                                 version.IsBeta
                                     ? "Download.Version.Type.Preview"
-                                    : "Download.Version.Type.Stable")));
+                                    : "Download.Version.Type.Stable"))));
                 return true;
             }
             case InstallLoaderKind.Cleanroom:
@@ -1191,22 +1275,23 @@ internal sealed class InstallLoaderSelector : IDisposable
                 if (versions.Count == 0)
                     return false;
                 // CleanroomDownloadListItemPreload：总是显示最新版与“全部版本”
+                var latest = versions[0];
                 body.Children.Add(
-                    CreateForgelikeItem(
+                    WrapVirtualRow(() => CreateForgelikeItem(
                         kind,
-                        versions[0],
+                        latest,
                         () =>
-                            $"{Lang.Text("Download.Version.Fresh.Latest")}  |  {Lang.Text("Download.Version.Type.Preview")}"));
+                            $"{Lang.Text("Download.Version.Fresh.Latest")}  |  {Lang.Text("Download.Version.Type.Preview")}")));
                 AddAllLabel(body, versions.Count);
                 foreach (var version in versions)
                     body.Children.Add(
-                        CreateForgelikeItem(
+                        WrapVirtualRow(() => CreateForgelikeItem(
                             kind,
                             version,
                             () => Lang.Text(
                                 version.IsBeta
                                     ? "Download.Version.Type.Preview"
-                                    : "Download.Version.Type.Stable")));
+                                    : "Download.Version.Type.Stable"))));
                 return true;
             }
             case InstallLoaderKind.OptiFine:
@@ -1216,23 +1301,27 @@ internal sealed class InstallLoaderSelector : IDisposable
                     return false;
                 foreach (var version in versions)
                 {
-                    var item = CreateItem(
-                        kind,
-                        version,
-                        version.DisplayName ?? version.NameVersion ?? "",
-                        () => GetOptiFineInfo(version),
-                        "Blocks/GrassPath.png");
                     var entry = version;
-                    item.Buttons =
-                    [
-                        CreateItemButton(
-                            "lucide/save",
-                            "Download.Version.SaveAs",
-                            () => PageDownloadLoaderPage.SaveOptiFine(entry)),
-                        CreateChangelogButton(() => OpenWebsite(
-                            $"https://optifine.net/changelog?f={entry.NameFile}"))
-                    ];
-                    body.Children.Add(item);
+                    body.Children.Add(
+                        WrapVirtualRow(() =>
+                        {
+                            var item = CreateItem(
+                                kind,
+                                entry,
+                                entry.DisplayName ?? entry.NameVersion ?? "",
+                                () => GetOptiFineInfo(entry),
+                                "Blocks/GrassPath.png");
+                            item.Buttons =
+                            [
+                                CreateItemButton(
+                                    "lucide/save",
+                                    "Download.Version.SaveAs",
+                                    () => PageDownloadLoaderPage.SaveOptiFine(entry)),
+                                CreateChangelogButton(() => OpenWebsite(
+                                    $"https://optifine.net/changelog?f={entry.NameFile}"))
+                            ];
+                            return item;
+                        }));
                 }
 
                 return true;
@@ -1244,55 +1333,61 @@ internal sealed class InstallLoaderSelector : IDisposable
                     return false;
                 foreach (var version in versions)
                 {
-                    var item = CreateItem(
-                        kind,
-                        version,
-                        version.Inherit ?? "",
-                        () => GetLiteLoaderInfo(version),
-                        "Blocks/Egg.png");
                     var entry = version;
-                    var saveButton = CreateItemButton(
-                        "lucide/save",
-                        "Download.Version.SaveInstaller",
-                        () => PageDownloadLoaderPage.SaveLiteLoader(entry));
-                    item.Buttons = entry.IsLegacy
-                        ?
-                        [
-                            saveButton
-                        ]
-                        :
-                        [
-                            saveButton,
-                            CreateItemButton(
-                                "lucide/list",
-                                "Download.Version.ViewAllVersions",
-                                () => OpenWebsite(
-                                    $"https://jenkins.liteloader.com/view/{entry.Inherit}"))
-                        ];
-                    body.Children.Add(item);
+                    body.Children.Add(
+                        WrapVirtualRow(() =>
+                        {
+                            var item = CreateItem(
+                                kind,
+                                entry,
+                                entry.Inherit ?? "",
+                                () => GetLiteLoaderInfo(entry),
+                                "Blocks/Egg.png");
+                            var saveButton = CreateItemButton(
+                                "lucide/save",
+                                "Download.Version.SaveInstaller",
+                                () => PageDownloadLoaderPage.SaveLiteLoader(entry));
+                            item.Buttons = entry.IsLegacy
+                                ?
+                                [
+                                    saveButton
+                                ]
+                                :
+                                [
+                                    saveButton,
+                                    CreateItemButton(
+                                        "lucide/list",
+                                        "Download.Version.ViewAllVersions",
+                                        () => OpenWebsite(
+                                            $"https://jenkins.liteloader.com/view/{entry.Inherit}"))
+                                ];
+                            return item;
+                        }));
                 }
 
                 return true;
             }
             case InstallLoaderKind.Fabric:
             {
-                foreach (
-                    var item in GetFabricLoaderVersions()
-                        .Select(version => CreateJsonLoaderItem(kind, version, true)))
-                {
-                    item.Buttons =
-                    [
-                        CreateChangelogButton(() => OpenWebsite("https://fabricmc.net/blog"))
-                    ];
-                    body.Children.Add(item);
-                }
+                foreach (var version in GetFabricLoaderVersions())
+                    body.Children.Add(
+                        WrapVirtualRow(() =>
+                        {
+                            var item = CreateJsonLoaderItem(kind, version, true);
+                            item.Buttons =
+                            [
+                                CreateChangelogButton(() => OpenWebsite("https://fabricmc.net/blog"))
+                            ];
+                            return item;
+                        }));
 
                 return body.Children.Count > 0;
             }
             case InstallLoaderKind.LegacyFabric:
             {
                 foreach (var version in GetLegacyFabricLoaderVersions())
-                    body.Children.Add(CreateJsonLoaderItem(kind, version, false));
+                    body.Children.Add(
+                        WrapVirtualRow(() => CreateJsonLoaderItem(kind, version, false)));
                 return body.Children.Count > 0;
             }
             case InstallLoaderKind.FabricApi:
@@ -1311,34 +1406,39 @@ internal sealed class InstallLoaderSelector : IDisposable
                         CompDownloadLoaders.DlOptiFabricLoader.output,
                         true)
                 };
+                var logo = GetCompLogo(kind);
                 foreach (var file in files)
                     body.Children.Add(
-                        CreateCompItem(kind, file, GetCompLogo(kind)));
+                        WrapVirtualRow(() => CreateCompItem(kind, file, logo)));
                 return files.Count > 0;
             }
             case InstallLoaderKind.LabyMod:
             {
                 foreach (var choice in GetLabyModChoices())
                 {
-                    var item = CreateItem(
-                        kind,
-                        choice,
-                        () => choice.DisplayName,
-                        () => choice.Channel == "snapshot"
-                            ? Lang.Text("Download.Version.Type.Snapshot")
-                            : Lang.Text("Download.Version.Type.Stable"),
-                        "Blocks/LabyMod.png");
                     var isSnapshot = choice.Channel == "snapshot";
-                    item.Buttons =
-                    [
-                        CreateItemButton(
-                            "lucide/save",
-                            "Download.Version.SaveAs",
-                            () => PageDownloadLoaderPage.SaveLabyMod(isSnapshot)),
-                        CreateChangelogButton(() => OpenWebsite(
-                            "https://www.labymod.net/zh_Hans/download"))
-                    ];
-                    body.Children.Add(item);
+                    body.Children.Add(
+                        WrapVirtualRow(() =>
+                        {
+                            var item = CreateItem(
+                                kind,
+                                choice,
+                                () => choice.DisplayName,
+                                () => choice.Channel == "snapshot"
+                                    ? Lang.Text("Download.Version.Type.Snapshot")
+                                    : Lang.Text("Download.Version.Type.Stable"),
+                                "Blocks/LabyMod.png");
+                            item.Buttons =
+                            [
+                                CreateItemButton(
+                                    "lucide/save",
+                                    "Download.Version.SaveAs",
+                                    () => PageDownloadLoaderPage.SaveLabyMod(isSnapshot)),
+                                CreateChangelogButton(() => OpenWebsite(
+                                    "https://www.labymod.net/zh_Hans/download"))
+                            ];
+                            return item;
+                        }));
                 }
 
                 return body.Children.Count > 0;
@@ -1848,6 +1948,8 @@ internal sealed class InstallLoaderSelector : IDisposable
 
     internal sealed class CardState
     {
+        public bool BodyBuilt;
+        public object? BodySignature;
         public required InstallLoaderCard Host;
         public required InstallLoaderKind Kind;
 

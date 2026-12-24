@@ -24,6 +24,8 @@
         <Using Include="System.Text.Json.Nodes" />
     </ItemGroup>
     <ItemGroup>
+        <AdditionalFiles Include="..\PCL.Localization\Languages\zh-CN.axaml" />
+        <ProjectReference Include="..\PCL.Analyzers\PCL.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\PCL.Core\PCL.Core.csproj" />
     </ItemGroup>
 </Project>

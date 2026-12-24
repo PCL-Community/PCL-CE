@@ -22,12 +22,26 @@ case "$RID" in
 esac
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DOTNET="${DOTNET:-$(command -v dotnet || echo "$HOME/.dotnet/dotnet")}"
+DOTNET="${DOTNET:-dotnet}"
 APP_NAME="PCL CE.app"
 APP="$OUT/$APP_NAME"
 TEMP="$OUT/.publish-$RID"
 
 fail() { echo "[macos-package] $*" >&2; exit 1; }
+
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [ "${PCL_REQUIRE_APPLE_SIGNING:-0}" = 1 ]; then
+  [ "${PCL_SKIP_CODESIGN:-0}" != 1 ] && [ "${PCL_SKIP_NOTARIZATION:-0}" != 1 ] \
+    || fail "release builds require signing and notarization"
+  [ -n "$SIGN_IDENTITY" ] && [ "$SIGN_IDENTITY" != "-" ] || fail "missing Developer ID identity"
+  [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ] \
+    || fail "missing Apple notarization credentials"
+  command -v codesign >/dev/null || fail "codesign not found"
+  security find-identity -v -p codesigning | grep -F -- "$SIGN_IDENTITY" >/dev/null \
+    || fail "Developer ID signing identity not found in keychain"
+  xcrun --find notarytool >/dev/null || fail "notarytool not found"
+  xcrun --find stapler >/dev/null || fail "stapler not found"
+fi
 
 rm -rf "$APP" "$TEMP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -45,6 +59,7 @@ chmod +x "$APP/Contents/MacOS/PCL.Launcher"
 
 cp "$ROOT/PCL.Launcher/Assets/Images/icon.icns" "$APP/Contents/Resources/icon.icns"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
+cp "$ROOT/PCL.Launcher/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher"
 cp "$ROOT/PCL.Launcher.Core/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher.Core"
 printf 'macos-app\n' > "$APP/Contents/Resources/package-kind"
 
@@ -64,18 +79,9 @@ chmod 0755 "$APP/Contents/MacOS/launcher"
 
 BUILD_VERSION="${PCL_BUILD_VERSION:-}"
 if [ -z "$BUILD_VERSION" ]; then
-  BUILD_VERSION="$(python3 - "$ROOT/PCL.Launcher/Resources/metadata.json" <<'PY' 2>/dev/null || true
-import json
-import sys
-with open(sys.argv[1], encoding="utf-8") as f:
-    print(json.load(f)["version"]["code"])
-PY
-)"
+  BUILD_VERSION="$(jq -er '.version.code' "$ROOT/PCL.Launcher/Resources/metadata.json")"
 fi
-if [ -z "$BUILD_VERSION" ]; then
-  BUILD_VERSION="$(printf '%s' "$VERSION" | tr -cd '0-9')"
-fi
-[ -n "$BUILD_VERSION" ] || BUILD_VERSION=0
+[[ "$BUILD_VERSION" =~ ^[0-9]+$ ]] || fail "invalid CFBundleVersion: $BUILD_VERSION"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -130,12 +136,15 @@ if command -v plutil >/dev/null 2>&1; then
   plutil -lint "$APP/Contents/Info.plist"
 fi
 
-SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
 if [ "${PCL_SKIP_CODESIGN:-0}" != "1" ] && [ -n "$SIGN_IDENTITY" ] && command -v codesign >/dev/null 2>&1; then
   echo "[macos-package] signing with: $SIGN_IDENTITY"
   while IFS= read -r -d '' file; do
     if file "$file" | grep -q "Mach-O"; then
-      codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$file"
+      if [ "$file" = "$APP/Contents/MacOS/PCL.Launcher" ]; then
+        codesign --force --options runtime --timestamp --entitlements "$ROOT/scripts/macos/Entitlements.plist" --sign "$SIGN_IDENTITY" "$file"
+      else
+        codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$file"
+      fi
     fi
   done < <(find "$APP/Contents/MacOS" -type f -print0)
   codesign --force --options runtime --timestamp \
@@ -149,11 +158,13 @@ if [ "${PCL_SKIP_CODESIGN:-0}" != "1" ] && [ -n "$SIGN_IDENTITY" ] && command -v
     && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]; then
     NOTARY_ZIP="$OUT/.notary-$RID.zip"
     ditto -c -k --sequesterRsrc --keepParent "$APP" "$NOTARY_ZIP"
-    xcrun notarytool submit "$NOTARY_ZIP" \
+    NOTARY_RESULT="$(xcrun notarytool submit "$NOTARY_ZIP" \
       --apple-id "$APPLE_ID" \
       --team-id "$APPLE_TEAM_ID" \
       --password "$APPLE_APP_SPECIFIC_PASSWORD" \
-      --wait
+      --wait --output-format json)"
+    jq -e '.status == "Accepted"' <<< "$NOTARY_RESULT" >/dev/null \
+      || fail "notarization failed: $NOTARY_RESULT"
     xcrun stapler staple "$APP"
     xcrun stapler validate "$APP"
     rm -f "$NOTARY_ZIP"

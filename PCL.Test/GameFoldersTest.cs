@@ -4,6 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace PCL.Test;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class GameFoldersTest
 {
     [TestMethod]

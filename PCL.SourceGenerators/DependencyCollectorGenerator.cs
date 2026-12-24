@@ -6,8 +6,9 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using PCL.Diagnostics;
 
-namespace PCL.Core.SourceGenerators;
+namespace PCL.SourceGenerators;
 
 public readonly record struct CollectorInfo(
     INamedTypeSymbol CollectorAttrSymbol,
@@ -38,13 +39,10 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        const string collectorMarkupAttr = SharedConstants.DependencyCollectorAttribute;
-        const string collectorMarkupAttrFull = $"{collectorMarkupAttr}`1";
-        const string injectionPointAttr = SharedConstants.DependencyInjectionPointAttribute;
-        
         // 收集被标记为 collector 的注解
         var collectorAttrs = context.SyntaxProvider
-            .ForAttributeWithMetadataName(collectorMarkupAttrFull,
+            .ForAttributeWithMetadataName(
+                AttributeNames.DependencyCollector,
                 predicate: static (node, _) => node is ClassDeclarationSyntax, 
                 transform: static (ctx, _) =>
                 {
@@ -53,7 +51,7 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
                     foreach (var attrData in ctx.Attributes)
                     {
                         var attrClass = attrData.AttributeClass;
-                        if (attrClass is null || attrClass.GetSimplifiedTypeName() != collectorMarkupAttr) continue;
+                        if (attrClass is null) continue;
                         // 收集注解信息
                         var dependencyType = attrClass.TypeArguments.FirstOrDefault();
                         if (dependencyType is null) continue;
@@ -110,6 +108,10 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
                 var results = new List<DependencyMatchResult>();
                 foreach (var attrData in symbol.GetAttributes())
                 {
+                    if (attrData.ApplicationSyntaxReference is not { } syntax
+                        || syntax.SyntaxTree != ctx.Node.SyntaxTree
+                        || !ctx.Node.Span.Contains(syntax.Span))
+                        continue;
                     var attr = attrData.AttributeClass;
                     if (attr is null) continue;
                     if (!validAttrs.TryGetValue(attr, out var infos)) continue;
@@ -123,30 +125,80 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
             })
             .Collect();
 
-        // 收集被标记为注入点的方法
-        var injectionPoints = context.SyntaxProvider
-            .ForAttributeWithMetadataName(injectionPointAttr,
-                predicate: static (node, _) => node is MethodDeclarationSyntax,
-                transform: static (ctx, _) =>
+        var points = context
+            .SyntaxProvider.CreateSyntaxProvider(
+                static (node, _) => SharedExtensions.IsCallbackCandidate(node),
+                static (ctx, token) =>
                 {
-                    var method = (IMethodSymbol)ctx.TargetSymbol;
-                    var attr = ctx.Attributes.First(x => x.AttributeClass?.GetSimplifiedTypeName() == injectionPointAttr);
-                    var attrArgs = attr.ConstructorArguments;
-                    var identifier = attrArgs[0].Value?.ToString();
-                    return identifier is null ? default : new InjectionPointInfo(method, identifier);
+                    var method =
+                        ctx.SemanticModel.GetDeclaredSymbol(ctx.Node, token) as IMethodSymbol;
+                    return (Method: method, ctx.SemanticModel.Compilation);
                 })
-            .Where(x => x != default);
-
-        // 将注入点与对应标记的依赖项关联
-        var injectionPointMatches = injectionPoints.Combine(matches)
-            .Select((item, _) =>
+            .SelectMany(static (input, _) =>
             {
-                var point = item.Left;
-                var deps = item.Right
-                    .Where(x => x.Info.Identifier == point.Identifier)
-                    .ToImmutableArray();
-                return new InjectionPointMatchResult(point, deps);
+                var (method, compilation) = input;
+                var result = new List<(IMethodSymbol, AttributeData, string, Compilation)>();
+                if (method == null) return result;
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var attr in method.GetAttributes())
+                {
+                    var role = attr.AttributeClass?.GetSimplifiedTypeName();
+                    if (role is not (AttributeNames.DependencyInjectionPoint
+                            or AttributeNames.LifecycleDependencyInjection)
+                        || attr.ConstructorArguments.Length == 0
+                        || attr.ConstructorArguments[0].Value is not string id
+                        || string.IsNullOrWhiteSpace(id))
+                        continue;
+                    if (role == AttributeNames.DependencyInjectionPoint
+                        && (id.InjectionMethodSuffix() is not { } suffix || !names.Add(suffix)))
+                        continue;
+                    result.Add((method, attr, id, compilation));
+                }
+
+                return result;
             })
+            .Combine(collectorAttrs.Combine(matches))
+            .Select(static (input, _) =>
+            {
+                var (method, attr, id, compilation) = input.Left;
+                var batch = attr.AttributeClass!.GetSimplifiedTypeName()
+                    != AttributeNames.DependencyInjectionPoint;
+                var targets =
+                    batch
+                    && attr.ConstructorArguments.Length > 1
+                    && attr.ConstructorArguments[1].Value is int mask
+                        ? (AttributeTargets)mask
+                        : AttributeTargets.All;
+                var (collectors, registrations) = input.Right;
+                var dependencies = registrations
+                    .Where(d => d.Info.Identifier == id && (d.TargetType & targets) != 0)
+                    .ToImmutableArray();
+                var signatures = dependencies.IsEmpty
+                    ?
+                    from definitions in collectors.Values
+                    from collector in definitions
+                    where collector.Identifier == id
+                    from kind in TargetKinds
+                    where (collector.Targets & targets & kind) != 0
+                    select (collector, kind)
+                    : dependencies.Select(d => (d.Info, d.TargetType)).Distinct();
+                var error = ValidateParameters(
+                    compilation,
+                    method,
+                    signatures,
+                    batch,
+                    dependencies.IsEmpty);
+                var match = new InjectionPointMatchResult(
+                    new InjectionPointInfo(method, id),
+                    error == null ? dependencies : []);
+                return (Match: match, Batch: batch, Error: error);
+            });
+        context.RegisterSourceOutput(
+            points.Where(static p => p.Error != null),
+            static (spc, p) => spc.ReportDiagnostic(p.Error!));
+        var injectionPointMatches = points
+            .Where(static p => !p.Batch)
+            .Select(static (p, _) => p.Match)
             .Collect();
         
         // 生成注入实现
@@ -154,6 +206,88 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
 
         // 保留旧生成模式以供旧组件兼容
         context.RegisterSourceOutput(matches, _GenerateDependencyGroup);
+    }
+
+    private static readonly AttributeTargets[] TargetKinds =
+    [
+        AttributeTargets.Method,
+        AttributeTargets.Property,
+        AttributeTargets.Class
+    ];
+
+    private static Diagnostic? ValidateParameters(
+        Compilation compilation,
+        IMethodSymbol method,
+        IEnumerable<(CollectorInfo Info, AttributeTargets Kind)> signatures,
+        bool batch,
+        bool allowAny)
+    {
+        var parameters = method.Parameters;
+        if (parameters.IsEmpty
+            || (batch
+                && (parameters.Length != 1
+                    || parameters[0].Type.GetSimplifiedTypeName()
+                    != "System.Collections.Immutable.ImmutableList")))
+            return null;
+
+        Diagnostic? mismatch = null;
+        foreach (var ((collectorAttrSymbol, type, _, _), kind) in signatures)
+        {
+            var constructor = collectorAttrSymbol.InstanceConstructors.FirstOrDefault();
+            if (constructor == null) continue;
+            var args = constructor.Parameters.Select(p => p.Type).ToImmutableArray();
+            var value = kind switch
+            {
+                AttributeTargets.Property => compilation
+                    .GetTypeByMetadataName(
+                        "PCL.Core.App.IoC.PropertyAccessor`1")
+                    ?.Construct(type),
+                AttributeTargets.Class => compilation
+                    .GetTypeByMetadataName("System.Func`1")
+                    ?.Construct(type),
+                _ => type
+            };
+            if (value == null) continue;
+            ImmutableArray<ITypeSymbol> expected;
+            if (batch)
+            {
+                if (!args.IsEmpty)
+                {
+                    var metadata = args.Length == 1
+                        ? args[0]
+                        : compilation.CreateTupleTypeSymbol(args);
+                    value = compilation.CreateTupleTypeSymbol([value, metadata]);
+                }
+
+                var list = compilation.GetTypeByMetadataName(
+                    "System.Collections.Immutable.ImmutableList`1");
+                if (list == null) continue;
+                expected = [list.Construct(value)];
+            }
+            else
+            {
+                expected = args.Insert(0, value);
+            }
+
+            if (parameters.Length == expected.Length
+                && Enumerable
+                    .Range(0, parameters.Length)
+                    .All(i =>
+                        compilation.ClassifyConversion(parameters[i].Type, expected[i]).IsIdentity))
+            {
+                if (allowAny) return null;
+                continue;
+            }
+
+            mismatch ??= Diagnostic.Create(
+                DiagnosticRules.Injection,
+                method.Locations[0],
+                method.Name,
+                string.Join(", ", expected.Select(t => t.ToDisplayString())));
+            if (!allowAny) return mismatch;
+        }
+
+        return mismatch;
     }
 
     private static void _GenerateDependencyGroup(SourceProductionContext spc, ImmutableArray<DependencyMatchResult> matches)
@@ -210,7 +344,7 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
                 switch (target)
                 {
                     case AttributeTargets.Class:
-                        sb.Append("Action<").Append(typeStr).Append(">");
+                        sb.Append("Func<").Append(typeStr).Append(">");
                         break;
                     case AttributeTargets.Method:
                         sb.Append(typeStr);
@@ -287,7 +421,7 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
             sb.AppendLine();
             sb.AppendLine("using System;");
             sb.AppendLine("using System.Threading.Tasks;");
-            sb.AppendLine($"using {SharedConstants.IocNamespace};");
+            sb.AppendLine($"using {AttributeNames.IocNamespace};");
             sb.AppendLine();
             sb.AppendLine("#nullable enable");
             sb.AppendLine();
@@ -301,14 +435,20 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
             var targetMethodName = targetMethod.Name;
             var isStatic = targetMethod.IsStatic;
             var isAwaitable = targetMethod.IsAwaitable();
-            sb.Append(indentStr).AppendLine("[global::System.CodeDom.Compiler.GeneratedCode(\"PCL.Core.SourceGenerators.DependencyCollectorGenerator\", \"1.0.0.0\")]");
+            sb
+                .Append(indentStr)
+                .AppendLine(
+                    "[global::System.CodeDom.Compiler.GeneratedCode(\"PCL.SourceGenerators.DependencyCollectorGenerator\", \"1.0.0.0\")]");
             sb.Append(indentStr).AppendLine("[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]");
-            var idCode = match.Info.Identifier.SnakeIdToPascal();
+            var idCode = match.Info.Identifier.InjectionMethodSuffix();
             sb.Append(indentStr).Append("private ");
             if (isStatic) sb.Append("static ");
-            sb.Append(isAwaitable ? "async Task " : "void ");
+            if (isAwaitable && !match.Dependencies.IsEmpty) sb.Append("async ");
+            sb.Append(isAwaitable ? "Task " : "void ");
             sb.Append(targetMethodName).Append("_InvokeInjection_").Append(idCode).AppendLine("()");
             sb.Append(indentStr).AppendLine("{");
+            if (isAwaitable && match.Dependencies.IsEmpty)
+                sb.Append(indentStr).AppendLine("    return Task.CompletedTask;");
             foreach (var dep in match.Dependencies)
             {
                 sb.Append(indentStr).Append("    ");
@@ -324,7 +464,10 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
                         sb.Append(depRef);
                         break;
                     case AttributeTargets.Property:
-                        sb.Append("new PropertyAccessor(getter: ");
+                        sb
+                            .Append("new PropertyAccessor<")
+                            .Append(dep.Info.DependencyType.GetFullyQualifiedName())
+                            .Append(">(getter: ");
                         var prop = (IPropertySymbol)dep.Target;
                         if (prop.IsWriteOnly) sb.Append("null");
                         else sb.Append("static () => ").Append(depRef);
@@ -344,7 +487,7 @@ public sealed class DependencyCollectorGenerator : IIncrementalGenerator
             while (indent-- > 0) sb.Append(' ', indent * 4).AppendLine("}");
 
             // register source code
-            spc.AddSource($"{targetMethod.GetQualifiedSymbolName()}.g.cs", sb.ToString());
+            spc.AddSource($"{targetMethod.GetQualifiedSymbolName()}.{idCode}.g.cs", sb.ToString());
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -7,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PCL.Core.Platform;
+using PCL.Core.UI.Animation.Clock;
 using PCL.Platform;
 using PCL.Views.Shell;
 
@@ -37,7 +39,11 @@ public class MyScrollViewer : ScrollViewer
     private readonly DispatcherTimer _GestureSafetyTimer;
     private bool _momentumBounced;
     private ulong _lastPreciseTimestamp;
-    private int _wheelAnimationGeneration;
+    private static readonly FluentEaseOut WheelEasing = new((EasePower)6);
+    private readonly List<WheelMotion> _motions = [];
+    private AvaloniaRenderingClock? _wheelClock;
+
+    private readonly record struct WheelMotion(double Delta, double Duration, long Start = 0, double Applied = 0);
 
     public MyScrollViewer()
     {
@@ -108,20 +114,45 @@ public class MyScrollViewer : ScrollViewer
             return;
         }
 
-        // 不具名：连续滚轮事件各自独立叠加；越界由 Clamp 挡在 [0, 可滚动高度]
-        var generation = _wheelAnimationGeneration;
-        AnimationService.Run(
-            new DoubleAnimation(
-                animDelta =>
-                {
-                    if (generation != _wheelAnimationGeneration) return;
-                    _realOffset = Math.Clamp(_realOffset + animDelta, 0d, MaximumOffset);
-                    Offset = new Vector(Offset.X, _realOffset);
-                },
-                target,
-                WheelAnimationTime,
-                0,
-                new FluentEaseOut((EasePower)6)));
+        if (target == 0d) return;
+        var duration = AnimationService.ScaleDuration(TimeSpan.FromMilliseconds(WheelAnimationTime));
+        _motions.Add(new WheelMotion(target, duration.TotalSeconds));
+        if (_wheelClock is null)
+        {
+            _wheelClock = new AvaloniaRenderingClock(int.MaxValue);
+            _wheelClock.Tick += AdvanceWheel;
+        }
+
+        _wheelClock.Start();
+    }
+
+    private void AdvanceWheel(object? sender, long frame)
+    {
+        var now = Stopwatch.GetTimestamp();
+        var maximum = MaximumOffset;
+        var offset = _realOffset;
+        for (var i = _motions.Count - 1; i >= 0; i--)
+        {
+            var motion = _motions[i];
+            var start = motion.Start == 0 ? now : motion.Start;
+            var elapsed = Stopwatch.GetElapsedTime(start, now).TotalSeconds;
+            var done = elapsed >= motion.Duration;
+            var applied = done ? motion.Delta : motion.Delta * WheelEasing.Ease(elapsed / motion.Duration);
+            offset = Math.Clamp(offset + (applied - motion.Applied), 0d, maximum);
+            if (done)
+                _motions.RemoveAt(i);
+            else
+                _motions[i] = motion with { Start = start, Applied = applied };
+        }
+
+        if (_motions.Count == 0) _wheelClock?.Stop();
+        if (offset != _realOffset) _SetVerticalOffset(offset);
+    }
+
+    private void CancelWheel()
+    {
+        _motions.Clear();
+        _wheelClock?.Stop();
     }
 
     private void OnPreviewPointerWheel(object? sender, PointerWheelEventArgs e)
@@ -183,7 +214,7 @@ public class MyScrollViewer : ScrollViewer
             || !_EnsureScrollPhaseMonitor()
             || (native.Phase == ScrollGesturePhase.None && !native.IsMomentum))
         {
-            _wheelAnimationGeneration++;
+            CancelWheel();
             _Overscroll.Reset();
             _SetVerticalOffset(Math.Clamp(_realOffset + delta, 0d, MaximumOffset));
             return;
@@ -202,7 +233,7 @@ public class MyScrollViewer : ScrollViewer
             _Overscroll.Grab();
         }
 
-        _wheelAnimationGeneration++;
+        CancelWheel();
         if (_Overscroll.IsStretched)
         {
             delta = _Overscroll.ContinueStretch(delta);
@@ -321,6 +352,7 @@ public class MyScrollViewer : ScrollViewer
         if (_window is not null)
             _window.Activated -= OnWindowActivated;
         _window = null;
+        CancelWheel();
         _GestureSafetyTimer.Stop();
         _Overscroll.Reset();
         base.OnDetachedFromVisualTree(e);
@@ -336,15 +368,11 @@ public class MyScrollViewer : ScrollViewer
     {
         _realOffset = Offset.Y;
         if (e.ExtentDelta.Y != 0d || e.ViewportDelta.Y != 0d)
-        {
-            PseudoClasses.Set(":vertical-overflow", MaximumOffset > 0d);
             _RebaseOverscroll();
-        }
         if (e.OffsetDelta.Y != 0d || e.OffsetDelta.X != 0d)
         {
             if (e.OffsetDelta.Y != 0d) _verticalScrollBar?.NotifyScrolled();
             if (e.OffsetDelta.X != 0d) _horizontalScrollBar?.NotifyScrolled();
-            NotifyBackButtonRefresh();
         }
     }
 

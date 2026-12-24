@@ -62,6 +62,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         Unloaded += (_, _) =>
         {
             _ramTimer.Stop();
+            ViewModel.CancelRamPreview();
             _isActive = false;
         };
     }
@@ -97,6 +98,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     public override void OnNavigatedFrom()
     {
         _isActive = false;
+        ViewModel.CancelRamPreview();
     }
 
     public void Reload()
@@ -285,11 +287,11 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 
     #region 内存可视化
 
-    private void RefreshRamVisual(bool animate)
+    private async void RefreshRamVisual(bool animate)
     {
         if (!_isActive) return;
-        var state = ViewModel.BuildRamVisual();
-        if (state is null) return;
+        var state = await ViewModel.BuildRamVisualAsync();
+        if (!_isActive || state is null) return;
         SliderRamCustom.MaxValue = state.MaxTick;
         PanRamDisplay.Update(state, animate);
     }

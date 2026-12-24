@@ -632,10 +632,12 @@ public sealed class Tooltip
         }
     }
 
-    /// <summary>弹窗位置器换算偏移时使用的缩放（窗口所在屏的缩放）。</summary>
+    /// <summary>弹窗位置器换算偏移时使用的桌面缩放（macOS Retina 为 1.0，Windows / X11 与 RenderScaling 相同）。</summary>
     private static double _PopupScaling(Control target)
     {
-        var scaling = TopLevel.GetTopLevel(target)?.RenderScaling
+        var scaling = (TopLevel.GetTopLevel(target) as WindowBase)?.DesktopScaling
+            ?? (TopLevel.GetTopLevel(_shell) as WindowBase)?.DesktopScaling
+            ?? TopLevel.GetTopLevel(target)?.RenderScaling
             ?? TopLevel.GetTopLevel(_shell)?.RenderScaling
             ?? 1d;
         return scaling > 0d && double.IsFinite(scaling) ? scaling : 1d;
@@ -662,7 +664,7 @@ public sealed class Tooltip
         var height = _shell.Bounds.Height;
         if (width <= 0d || height <= 0d) return false;
 
-        var scaling = (TopLevel.GetTopLevel(_shell) as PopupRoot)?.RenderScaling ?? 1d;
+        var scaling = (TopLevel.GetTopLevel(_shell) as PopupRoot)?.DesktopScaling ?? 1d;
         if (scaling <= 0d) scaling = 1d;
 
         var cursor = target.PointToScreen(_CursorFor(target));

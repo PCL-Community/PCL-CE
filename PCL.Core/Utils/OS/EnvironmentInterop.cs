@@ -1,5 +1,6 @@
 using System;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 using PCL.Core.Utils.Exts;
 
 namespace PCL.Core.Utils.OS;
@@ -48,6 +49,9 @@ public static partial class EnvironmentInterop
     /// 获取当前操作系统名称。
     /// </summary>
     /// <returns>返回小写的操作系统名称，如 "windows", "linux", "osx"。</returns>
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsWindows), "生成当前操作系统的名称。")]
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsLinux), "生成当前操作系统的名称。")]
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsMacOS), "生成当前操作系统的名称。")]
     public static string GetCurrentOsName() {
         if (OperatingSystem.IsWindows())
             return "windows";

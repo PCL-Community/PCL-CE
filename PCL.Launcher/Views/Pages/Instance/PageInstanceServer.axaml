@@ -109,9 +109,9 @@
                     <ui:MyCard x:Name="PanServerList"
                                Margin="0,0,0,15"
                                Title="{loc:Loc Instance.Server.FoundServers}">
-                        <StackPanel x:Name="PanServers"
-                                    Margin="20,42,18,16"
-                                    ClipToBounds="True" />
+                        <ItemsControl x:Name="PanServers"
+                                      Margin="20,42,18,16"
+                                      ClipToBounds="True" />
                     </ui:MyCard>
                 </StackPanel>
             </Grid>

@@ -1,6 +1,7 @@
 using System;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.IO.Net.Http;
@@ -22,14 +23,21 @@ public class WebServerTest
 
         protected override void Init()
         {
-            // 注册测试路由
             Register(HttpMethod.Get, "/test", async (request) =>
             {
                 var path = request.Url?.AbsolutePath ?? string.Empty;
                 return HttpRouteResponse.Text(path);
             });
 
-            dynamic obj = new { a = 123, b = new { c = "test", d = "text" } };
+            var obj = new
+            {
+                a = 123,
+                b = new
+                {
+                    c = "test",
+                    d = "text"
+                }
+            };
             Register(HttpMethod.Get, "/json", async (request) =>
             {
                 return HttpRouteResponse.Json(obj);
@@ -42,32 +50,35 @@ public class WebServerTest
         }
     }
 
-    /// <summary>
-    /// 在随机端口启动本地 HTTP 服务器并验证基础路由。
-    /// </summary>
     [TestMethod]
-    public async Task Test()
+    public async Task RegisteredRoutesReturnExpectedBodiesAndUnknownRoutesReturnNotFound()
     {
-        using var server = new TestHttpServer([IPAddress.Parse("127.0.0.1")]);
+        using var server = new TestHttpServer([IPAddress.Loopback]);
         server.Start();
-        var baseAddress = $"http://127.0.0.1:{server.Port}";
-        Console.WriteLine($"Server started on {string.Join(", ", server.Host)}:{server.Port}");
-        Console.WriteLine("Test(/test): 200 OK (path)");
-        Console.WriteLine("Test(/json): 200 OK (JSON response)");
-        Console.WriteLine("Test(/any/path): 404 Not Found");
-        Console.WriteLine("Test(/): 204 No Content");
+        using var client = new HttpClient
+        {
+            BaseAddress = new Uri($"http://127.0.0.1:{server.Port}")
+        };
 
-        using var client = new HttpClient { BaseAddress = new Uri(baseAddress) };
-        using var res = await client.GetAsync("/");
-        Assert.AreEqual(HttpStatusCode.NoContent, res.StatusCode);
-        using var res2 = await client.GetAsync("/test");
-        Assert.AreEqual(HttpStatusCode.OK, res2.StatusCode);
-        Console.WriteLine($"Request /test: {await res2.Content.ReadAsStringAsync()}");
-        using var res3 = await client.GetAsync("/json");
-        Assert.AreEqual(HttpStatusCode.OK, res3.StatusCode);
-        Console.WriteLine($"Request /json: {await res3.Content.ReadAsStringAsync()}");
+        using var empty = await client.GetAsync("/", TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.NoContent, empty.StatusCode);
+        Assert.IsEmpty(await empty.Content.ReadAsByteArrayAsync(TestContext.CancellationToken));
 
-        Console.WriteLine("Test complete.");
+        using var text = await client.GetAsync("/test", TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, text.StatusCode);
+        Assert.AreEqual(
+            "/test",
+            await text.Content.ReadAsStringAsync(TestContext.CancellationToken));
+
+        using var json = await client.GetAsync("/json", TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, json.StatusCode);
+        using var body = JsonDocument.Parse(
+            await json.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        Assert.AreEqual(123, body.RootElement.GetProperty("a").GetInt32());
+        Assert.AreEqual("test", body.RootElement.GetProperty("b").GetProperty("c").GetString());
+
+        using var missing = await client.GetAsync("/any/path", TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
     [TestMethod]

@@ -6,19 +6,16 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using PCL.Diagnostics;
 
-namespace PCL.Core.SourceGenerators;
+namespace PCL.SourceGenerators;
 
 [Generator(LanguageNames.CSharp)]
 public sealed class ConfigGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // 收集所有可能的属性与类
-        var propertyCandidates = context.SyntaxProvider.CreateSyntaxProvider(
-            static (s, _) => s is PropertyDeclarationSyntax { AttributeLists.Count: > 0 },
-            static (ctx, _) => _GetItemCandidate(ctx)
-        ).Where(static m => m is not null);
+        var propertyCandidates = CollectProperties(context, _GetItemCandidate);
 
         var groupCandidates = context.SyntaxProvider.CreateSyntaxProvider(
             static (s, _) => s is ClassDeclarationSyntax { AttributeLists.Count: > 0 },
@@ -30,11 +27,7 @@ public sealed class ConfigGenerator : IIncrementalGenerator
             static (ctx, _) => _GetConfigClass(ctx)
         ).Where(static m => m is not null);
 
-        // 新增：收集 [RegisterConfigEvent] 的 public static 属性
-        var eventCandidates = context.SyntaxProvider.CreateSyntaxProvider(
-            static (s, _) => s is PropertyDeclarationSyntax { AttributeLists.Count: > 0 },
-            static (ctx, _) => _GetRegisterConfigEventCandidate(ctx)
-        ).Where(static m => m is not null);
+        var eventCandidates = CollectProperties(context, _GetRegisterConfigEventCandidate);
 
         var collected = propertyCandidates.Collect()
             .Combine(groupCandidates.Collect())
@@ -48,28 +41,14 @@ public sealed class ConfigGenerator : IIncrementalGenerator
 
             if (configs.Length == 0) return;
 
-            // 建立快速查找
-            var itemList = items.Cast<ItemModel>().ToImmutableArray();
             var groupList = groups.Cast<GroupModel>().ToImmutableArray();
-            var configList = configs.Cast<ConfigModel>().ToImmutableArray();
-
-            foreach (var config in configList)
+            var visited = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+            foreach (var config in configs.Cast<ConfigModel>())
             {
-                try
-                {
-                    var tree = _BuildConfigTree(config, itemList, groupList);
-
-                    // 跳过无用生成（无顶层项和顶层组声明的类型）
-                    if (tree.TopItems.Count == 0 && tree.TopGroups.Count == 0) continue;
-
-                    var source = _GenerateAdditionalSource(tree);
-                    var hint = _MakeHintName(config);
-                    spc.AddSource(hint, source);
-                }
-                catch
-                {
-                    // 可添加诊断，此处直接忽略以免打断编译
-                }
+                if (!visited.Add(config.ConfigType)) continue;
+                var tree = _BuildConfigTree(config, items, groupList);
+                if (tree.TopItems.Count == 0 && tree.TopGroups.Count == 0) continue;
+                spc.AddSource(_MakeHintName(config), _GenerateAdditionalSource(tree));
             }
         });
 
@@ -78,9 +57,9 @@ public sealed class ConfigGenerator : IIncrementalGenerator
             .Combine(eventCandidates.Collect());
         context.RegisterSourceOutput(serviceInputs, static (spc, tuple) =>
         {
-            var items = tuple.Left.Left.Cast<ItemModel>().OrderBy(i => i.DeclOrder).ToList();
+            var items = tuple.Left.Left.OrderBy(i => i.DeclOrder).ToList();
             var groups = tuple.Left.Right.Cast<GroupModel>().ToList();
-            var events = tuple.Right.Cast<EventRegisterModel>().OrderBy(e => e.DeclOrder).ToList();
+            var events = tuple.Right.OrderBy(e => e.DeclOrder).ToList();
 
             // 两者都为空则不生成
             if (items.Count == 0 && events.Count == 0) return;
@@ -91,20 +70,50 @@ public sealed class ConfigGenerator : IIncrementalGenerator
                 groupLookup[group.GroupType] = group;
             }
 
+            var keys = new Dictionary<string, IPropertySymbol>(StringComparer.Ordinal);
+            foreach (var item in items)
+                if (keys.TryGetValue(item.Key, out var first))
+                    spc.ReportDiagnostic(
+                        Diagnostic.Create(
+                            DiagnosticRules.DuplicateKey,
+                            item.Property.Locations[0],
+                            first.Locations,
+                            null,
+                            item.Key,
+                            first,
+                            item.Property));
+                else
+                    keys.Add(item.Key, item.Property);
+
             var src = _GenerateServiceInitSource(items, events, groupLookup);
             spc.AddSource("ConfigService.g.cs", src);
         });
     }
 
-    private static object? _GetItemCandidate(GeneratorSyntaxContext ctx)
+    private sealed record Candidate<T>(T? Model = null, Diagnostic? Error = null) where T : class;
+
+    private static IncrementalValuesProvider<T> CollectProperties<T>(
+        IncrementalGeneratorInitializationContext context,
+        Func<GeneratorSyntaxContext, Candidate<T>?> read) where T : class
+    {
+        var candidates = context.SyntaxProvider.CreateSyntaxProvider(
+            static (node, _) => node is PropertyDeclarationSyntax { AttributeLists.Count: > 0 },
+            (ctx, _) => read(ctx));
+        context.RegisterSourceOutput(
+            candidates.Where(static c => c?.Error != null),
+            static (spc, candidate) => spc.ReportDiagnostic(candidate!.Error!));
+        return candidates.Where(static c => c?.Model != null).Select(static (c, _) => c!.Model!);
+    }
+
+    private static Candidate<ItemModel>? _GetItemCandidate(GeneratorSyntaxContext ctx)
     {
         var propSyntax = (PropertyDeclarationSyntax)ctx.Node;
         var symbol = ctx.SemanticModel.GetDeclaredSymbol(propSyntax);
         if (symbol is null) return null;
 
         var compilation = ctx.SemanticModel.Compilation;
-        var attrDefItem = compilation.GetTypeByMetadataName("PCL.Core.App.Configuration.ConfigItemAttribute`1");
-        var attrDefAny  = compilation.GetTypeByMetadataName("PCL.Core.App.Configuration.AnyConfigItemAttribute`1");
+        var attrDefItem = compilation.GetTypeByMetadataName(AttributeNames.ConfigItem);
+        var attrDefAny = compilation.GetTypeByMetadataName(AttributeNames.AnyConfigItem);
         if (attrDefItem is null && attrDefAny is null) return null;
 
         AttributeData? picked = null;
@@ -127,7 +136,38 @@ public sealed class ConfigGenerator : IIncrementalGenerator
 
         if (picked.ConstructorArguments.Length < 1) return null;
         var key = picked.ConstructorArguments[0].Value as string;
-        if (string.IsNullOrEmpty(key)) return null;
+        var location = propSyntax.Identifier.GetLocation();
+        if (string.IsNullOrWhiteSpace(key))
+            return new Candidate<ItemModel>(
+                Error: Diagnostic.Create(DiagnosticRules.EmptyKey, location, symbol.Name));
+        if (!symbol.IsPartialDefinition
+            || !SharedExtensions.IsPartialClassChain(symbol.ContainingType))
+            return new Candidate<ItemModel>(
+                Error: Diagnostic.Create(DiagnosticRules.PartialConfig, location, symbol.Name));
+
+        var declared = picked.AttributeClass!.TypeArguments[0];
+        var value = symbol.Type;
+        if (value is INamedTypeSymbol { IsGenericType: true } wrapper
+            && SymbolEqualityComparer.Default.Equals(
+                wrapper.OriginalDefinition,
+                compilation.GetTypeByMetadataName("PCL.Core.App.Configuration.ArgConfig`1")))
+            value = wrapper.TypeArguments[0];
+        if (!SymbolEqualityComparer.Default.Equals(declared, value))
+            return new Candidate<ItemModel>(
+                Error: Diagnostic.Create(
+                    DiagnosticRules.ValueType,
+                    location,
+                    declared,
+                    symbol.Name,
+                    value));
+        if (isAny
+            && (value is not INamedTypeSymbol named
+                || named.IsAbstract
+                || named.IsStatic
+                || !named.InstanceConstructors.Any(c =>
+                    c.Parameters.IsEmpty && c.DeclaredAccessibility == Accessibility.Public)))
+            return new Candidate<ItemModel>(
+                Error: Diagnostic.Create(DiagnosticRules.Constructor, location, value));
 
         // 默认值与来源解析
         var defaultCode = "default";
@@ -141,7 +181,7 @@ public sealed class ConfigGenerator : IIncrementalGenerator
             if (isAny)
             {
                 // AnyConfigItem：没有“默认值”参数: 替换为无参构造函数
-                var tQualified = symbol.Type.GetFullyQualifiedName();
+                var tQualified = value.GetFullyQualifiedName();
                 defaultCode = "() => new " + tQualified + "()";
 
                 // 来源参数若存在，是第 2 个实参
@@ -164,7 +204,8 @@ public sealed class ConfigGenerator : IIncrementalGenerator
             }
         }
 
-        return new ItemModel
+        return new(
+            new ItemModel
         {
             Property = symbol,
             Key = key!,
@@ -173,7 +214,7 @@ public sealed class ConfigGenerator : IIncrementalGenerator
             DeclOrder = symbol.GetDeclarationOrder(),
             DefaultValueCode = defaultCode,
             SourceCode = sourceCode
-        };
+        });
     }
 
     private static object? _GetGroupCandidate(GeneratorSyntaxContext ctx)
@@ -183,7 +224,7 @@ public sealed class ConfigGenerator : IIncrementalGenerator
         if (symbol is null) return null;
 
         var compilation = ctx.SemanticModel.Compilation;
-        var attrDef = compilation.GetTypeByMetadataName("PCL.Core.App.Configuration.ConfigGroupAttribute");
+        var attrDef = compilation.GetTypeByMetadataName(AttributeNames.ConfigGroup);
         if (attrDef is null) return null;
 
         var attr = symbol.GetAttributes().FirstOrDefault(a =>
@@ -215,28 +256,39 @@ public sealed class ConfigGenerator : IIncrementalGenerator
         };
     }
 
-    private static object? _GetRegisterConfigEventCandidate(GeneratorSyntaxContext ctx)
+    private static Candidate<EventRegisterModel>? _GetRegisterConfigEventCandidate(
+        GeneratorSyntaxContext ctx)
     {
         var propSyntax = (PropertyDeclarationSyntax)ctx.Node;
         if (ctx.SemanticModel.GetDeclaredSymbol(propSyntax) is not { } symbol) return null;
 
-        // 仅 public static
-        if (symbol.DeclaredAccessibility != Accessibility.Public || !symbol.IsStatic) return null;
-
-        // 精确匹配 [RegisterConfigEvent]
         var compilation = ctx.SemanticModel.Compilation;
-        var attrDef = compilation.GetTypeByMetadataName("PCL.Core.App.Configuration.RegisterConfigEventAttribute");
+        var attrDef = compilation.GetTypeByMetadataName(AttributeNames.RegisterConfigEvent);
         if (attrDef is null) return null;
         var hasAttr = symbol.GetAttributes().Any(a =>
             a.AttributeClass is not null &&
             SymbolEqualityComparer.Default.Equals(a.AttributeClass, attrDef));
         if (!hasAttr) return null;
 
-        return new EventRegisterModel
+        if (!symbol.IsStatic
+            || symbol.DeclaredAccessibility != Accessibility.Public
+            || symbol.GetMethod?.DeclaredAccessibility != Accessibility.Public
+            || !SymbolEqualityComparer.Default.Equals(
+                symbol.Type,
+                compilation.GetTypeByMetadataName(
+                    "PCL.Core.App.Configuration.ConfigEventRegistry")))
+            return new Candidate<EventRegisterModel>(
+                Error: Diagnostic.Create(
+                    DiagnosticRules.ConfigEvent,
+                    propSyntax.Identifier.GetLocation(),
+                    symbol.Name));
+
+        return new(
+            new EventRegisterModel
         {
             Property = symbol,
             DeclOrder = symbol.GetDeclarationOrder()
-        };
+        });
     }
 
     private static object? _GetConfigClass(GeneratorSyntaxContext ctx)
@@ -249,7 +301,7 @@ public sealed class ConfigGenerator : IIncrementalGenerator
 
         // 绕过 [ConfigGroup]
         var compilation = ctx.SemanticModel.Compilation;
-        var attrDef = compilation.GetTypeByMetadataName("PCL.Core.App.Configuration.ConfigGroupAttribute");
+        var attrDef = compilation.GetTypeByMetadataName(AttributeNames.ConfigGroup);
         if (attrDef is not null)
         {
             var hasAttr = symbol.GetAttributes().Any(a =>
@@ -419,11 +471,9 @@ public sealed class ConfigGenerator : IIncrementalGenerator
         sb.AppendLine("    {");
         sb.AppendLine("        (string, ConfigItem)[] items = [");
 
-        HashSet<string> keysAdded = [];
         for (var i = 0; i < items.Count; i++)
         {
             var it = items[i];
-            if (!keysAdded.Add(it.Key)) continue;
             var keyLiteral = it.Key.ToLiteral();
             var typeName = it.Type.GetFullyQualifiedName().CorrectConfigTypeName(out _);
             var sourceCode = ResolveSource(it);

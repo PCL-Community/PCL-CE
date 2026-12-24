@@ -5,10 +5,26 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace PCL.Core.SourceGenerators;
+namespace PCL.SourceGenerators;
 
 public static class SharedExtensions
 {
+    internal static bool IsCallbackCandidate(SyntaxNode node)
+    {
+        return node is MethodDeclarationSyntax method
+            && (method.Modifiers.Any(SyntaxKind.PartialKeyword)
+                ? method.Body == null && method.ExpressionBody == null
+                : method.AttributeLists.Count > 0);
+    }
+
+    internal static bool IsPartialClassChain(INamedTypeSymbol? type)
+    {
+        for (; type != null; type = type.ContainingType)
+            if (!type.IsPartial())
+                return false;
+        return true;
+    }
+
     public static string ToLiteral(this string str) => SymbolDisplay.FormatLiteral(str, true);
 
     public static string? ToPrimitive(this object? obj) => SymbolDisplay.FormatPrimitive(obj, true, false);
@@ -220,8 +236,8 @@ public static class SharedExtensions
 
     public static bool IsAwaitable(this IMethodSymbol method)
     {
-        // TODO this is a very naive implementation.
-        return method.ReturnType.GetSimplifiedTypeName() == "System.Threading.Tasks.Task";
+        return method.ReturnType is INamedTypeSymbol { Arity: 0, Name: "Task" } type
+            && type.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks";
     }
 
     public static string CorrectConfigTypeName(this string typeName, out string? fullTypeName)
@@ -238,15 +254,17 @@ public static class SharedExtensions
 
     extension(string str)
     {
-        public string SnakeIdToPascal()
+        internal string? InjectionMethodSuffix()
         {
             var sb = new StringBuilder();
             foreach (var part in str.Split('-'))
             {
                 if (part.Length == 0) continue;
-                sb.Append(char.ToUpper(part[0])).Append(part.Substring(1));
+                sb.Append(char.ToUpperInvariant(part[0])).Append(part.Substring(1));
             }
-            return sb.ToString();
+
+            var suffix = sb.ToString();
+            return suffix.Length > 0 && SyntaxFacts.IsValidIdentifier("_" + suffix) ? suffix : null;
         }
     }
 }

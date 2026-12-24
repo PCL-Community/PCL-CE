@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Threading;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Utils.OS;
 
@@ -15,12 +16,15 @@ public partial class RegistryChangeMonitor : IDisposable
     private const int KEY_READ = (KEY_QUERY_VALUE | KEY_NOTIFY);
     private const UIntPtr HKEY_CURRENT_USER = 0x80000001;
 
+    [AllowNativeImport("打开用于监听变更的注册表项。")]
     [LibraryImport("advapi32.dll", EntryPoint = "RegOpenKeyExW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial int _RegOpenKeyEx(UIntPtr hKey, string subKey, uint options, int samDesired, out IntPtr phkResult);
 
+    [AllowNativeImport("向系统注册键值变更通知。")]
     [LibraryImport("advapi32.dll", EntryPoint = "RegNotifyChangeKeyValue", SetLastError = true)]
     private static partial int _RegNotifyChangeKeyValue(IntPtr hKey, [MarshalAs(UnmanagedType.Bool)] bool bWatchSubtree, int dwNotifyFilter, IntPtr hEvent, [MarshalAs(UnmanagedType.Bool)] bool fAsynchronous);
 
+    [AllowNativeImport("释放注册表监听句柄。")]
     [LibraryImport("advapi32.dll", EntryPoint = "RegCloseKey", SetLastError = true)]
     private static partial int _RegCloseKey(IntPtr hKey);
 
