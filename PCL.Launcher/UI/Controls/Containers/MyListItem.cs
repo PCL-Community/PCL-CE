@@ -456,7 +456,7 @@ public partial class MyListItem : Grid, IMyRadio
         var backKey = state switch
         {
             "MouseDown" => "ColorBrush6",
-            "MouseOver" => "ColorBrushBg1",
+            "MouseOver" or "Checked" => "ColorBrushBg1",
             _ => "ColorBrush7"
         };
         var foregroundKey = Checked && Type is CheckType.RadioBox or CheckType.CheckBox
@@ -493,7 +493,7 @@ public partial class MyListItem : Grid, IMyRadio
         var state = RectBackElement.Opacity <= 0d ? "Idle" : _stateLast ?? "Idle";
         if (state == "MouseDown")
             ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrush6");
-        else if (state == "MouseOver")
+        else if (state is "MouseOver" or "Checked")
             ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrushBg1");
     }
 
@@ -578,6 +578,11 @@ public partial class MyListItem : Grid, IMyRadio
             stateNew = "MouseOver";
             time = AnimationTimeIn;
         }
+        else if (Type == CheckType.CheckBox && Checked)
+        {
+            stateNew = "Checked";
+            time = AnimationTimeOut;
+        }
         else
         {
             stateNew = "Idle";
@@ -600,7 +605,7 @@ public partial class MyListItem : Grid, IMyRadio
         AddButtonAnimations(animations, showButtons, time);
 
         var back = RectBackElement;
-        if (stateNew is "MouseOver" or "MouseDown")
+        if (stateNew is "MouseOver" or "MouseDown" or "Checked")
         {
             animations.Add(
                 new OpacityAnimation(
@@ -691,6 +696,7 @@ public partial class MyListItem : Grid, IMyRadio
                 ContainerTheme.BindDynamic(back, Border.BackgroundProperty, "ColorBrush6");
                 break;
             case "MouseOver":
+            case "Checked":
                 ContainerTheme.BindDynamic(back, Border.BackgroundProperty, "ColorBrushBg1");
                 break;
             default:
@@ -1200,6 +1206,8 @@ public partial class MyListItem : Grid, IMyRadio
             ResetCheckTransforms();
             check.Opacity = value ? 1d : 0d;
             ApplyCheckedForeground();
+            if (Type == CheckType.CheckBox)
+                RefreshColor(this, EventArgs.Empty);
             return;
         }
 
@@ -1209,6 +1217,7 @@ public partial class MyListItem : Grid, IMyRadio
             _checkedSource = null;
             _checkedSourcePose = null;
             AnimateCheckBar(check, value, animationKey);
+            RefreshColor(this, EventArgs.Empty);
         }
         else if (value)
         {
@@ -1599,6 +1608,11 @@ public partial class MyListItem : Grid, IMyRadio
     }
 
     private void Button_MouseLeave(object? sender, PointerEventArgs e)
+    {
+        ResetPointerState();
+    }
+
+    internal void CancelPressState()
     {
         ResetPointerState();
     }

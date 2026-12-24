@@ -6,6 +6,38 @@
                 x:Class="PCL.Views.Pages.Download.PageDownloadCompFavorites"
                 x:DataType="vm:PageDownloadCompFavoritesViewModel"
                 x:CompileBindings="True">
+    <ui:MyPageRight.Resources>
+        <DataTemplate x:Key="FavoriteGroupTemplate"
+                      x:DataType="vm:FavoriteGroupViewModel">
+            <ui:MyCard CanSwap="True"
+                       Title="{Binding Title}"
+                       Margin="0,0,0,15"
+                       IsVisible="{Binding IsVisible}">
+                <StackPanel Orientation="Vertical"
+                            Margin="12,38,12,12">
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Vertical" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FavoriteItemViewModel">
+                                <ui:MyListItem Title="{Binding Title}"
+                                               Info="{Binding Info}"
+                                               Logo="{Binding Logo}"
+                                               Tags="{Binding Tags}"
+                                               Type="CheckBox"
+                                               LogoCornerRadius="6"
+                                               Checked="{Binding IsChecked, Mode=TwoWay}"
+                                               Loaded="FavoriteItem_Loaded" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ui:MyCard>
+        </DataTemplate>
+    </ui:MyPageRight.Resources>
     <Grid>
         <ui:MyScrollViewer x:Name="PanBack"
                            HorizontalScrollBarVisibility="Disabled"
@@ -13,6 +45,12 @@
             <Grid x:Name="PanContent"
                   IsVisible="False">
                 <StackPanel Margin="25">
+                    <ui:MyHint x:Name="HintGetFail"
+                               Margin="0,0,0,15"
+                               Theme="Yellow"
+                               Text="{loc:Loc Download.Comp.Favorites.GetInfoFailed}"
+                               IsVisible="{Binding ShowHintGetFail}"
+                               Click="HintGetFail_Click" />
                     <Grid Margin="0,0,0,15"
                           ColumnDefinitions="*,Auto">
                         <ui:MySearchBox x:Name="PanSearchBox"
@@ -42,52 +80,8 @@
                             </StackPanel>
                         </ui:MyCard>
                     </Grid>
-                    <ui:MyHint x:Name="HintGetFail"
-                               Margin="0,0,0,15"
-                               Theme="Yellow"
-                               Text="{loc:Loc Download.Comp.Favorites.GetInfoFailed}"
-                               IsVisible="{Binding ShowHintGetFail}"
-                               PointerReleased="HintGetFail_PointerReleased" />
-                    <ItemsControl x:Name="PanContentList"
-                                  ItemsSource="{Binding Groups}"
-                                  IsVisible="{Binding ShowContentList}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel Orientation="Vertical" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <ui:MyCard CanSwap="True"
-                                           Title="{Binding Title}"
-                                           Margin="0,0,0,15"
-                                           IsVisible="{Binding IsVisible}">
-                                    <StackPanel Orientation="Vertical"
-                                                Margin="12,38,12,12">
-                                        <ItemsControl ItemsSource="{Binding Items}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <VirtualizingStackPanel Orientation="Vertical" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <ui:MyListItem Title="{Binding Title}"
-                                                                   Info="{Binding Info}"
-                                                                   Logo="{Binding Logo}"
-                                                                   Tags="{Binding Tags}"
-                                                                   Type="CheckBox"
-                                                                   LogoCornerRadius="6"
-                                                                   Checked="{Binding IsChecked, Mode=TwoWay}"
-                                                                   Loaded="FavoriteItem_Loaded" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </ui:MyCard>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <StackPanel x:Name="PanContentList"
+                                IsVisible="{Binding ShowContentList}" />
                     <TextBlock Margin="4,6,4,6"
                                Text="{loc:Loc Download.Comp.List.NoResults}"
                                IsVisible="{Binding ShowNoResults}" />
@@ -157,7 +151,7 @@
                 <ui:MyIconTextButton x:Name="Btn_SelectCancel"
                                      Text="{loc:Loc Download.Comp.Favorites.Deselect}"
                                      LogoScale="0.8"
-                                     SvgIcon="lucide/download"
+                                     SvgIcon="lucide/x"
                                      Click="Btn_SelectCancel_Clicked" />
             </StackPanel>
         </ui:MyCard>
