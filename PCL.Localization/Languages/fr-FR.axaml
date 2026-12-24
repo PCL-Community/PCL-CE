@@ -1,9 +1,8 @@
-<!-- Formatted by xaml-lang-formatter at 2026-10-19T02:38:04. -->
-<ResourceDictionary
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-    xml:space="preserve">
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
 
     <!-- Meta -->
 
@@ -19,18 +18,21 @@
     <sys:String x:Key="Application.Control.Loading.NetworkUnstable">Les conditions réseau sont mauvaises. Veuillez réessayer plus tard ou utiliser un VPN pour améliorer la connexion.</sys:String>
     <sys:String x:Key="Application.Control.Loading.UnknownError">Erreur inconnue</sys:String>
     <sys:String x:Key="Application.Control.MessageBox.Error.OperationFailed">L'opération de la boîte de dialogue de message a échoué. Veuillez consulter les détails de l'erreur ci-dessous.</sys:String>
+    <sys:String x:Key="Application.InitializationError.Path">Chemin d'accès de PCL CE : {0}</sys:String>
+    <sys:String x:Key="Application.InitializationError.PathUnavailable">Échec de la récupération</sys:String>
+    <sys:String x:Key="Application.InitializationError.Title">Erreur d'initialisation de PCL CE</sys:String>
+    <sys:String x:Key="Application.Loader.Error.OperationFailed">Le chargement de la tâche a échoué. Veuillez consulter les détails de l'erreur.</sys:String>
+
+    <!-- Application.EnvironmentWarning -->
+
     <sys:String x:Key="Application.EnvironmentWarning.IKnow">J'ai compris</sys:String>
+    <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- La version de macOS ne répond pas aux exigences recommandées, macOS 15 Sequoia ou version ultérieure est recommandée, il est conseillé d'envisager une mise à niveau de macOS</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.Message">PCL CE a détecté des problèmes d'environnement au démarrage:&#xA;&#xA;{0}&#xA;&#xA;Si ces problèmes ne sont pas résolus, certaines fonctions risquent de ne pas fonctionner correctement…</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.SocialSoftwareFolder">- PCL CE est en cours d'exécution depuis le dossier de téléchargement de logiciels sociaux tels que Discord, WhatsApp, etc. Veuillez envisager de le déplacer vers un autre emplacement, sinon cela pourrait entraîner la perte des sauvegardes de jeu ou des paramètres</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.System32Bit">- Votre système est en 32 bits, ce qui n'est pas pris en charge par PCL CE ni par les versions récentes de Minecraft. Il est fortement recommandé de réinstaller un système 64 bits avant de jouer</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.TempFolder">- PCL CE est en cours d'exécution dans le dossier temporaire, veuillez extraire PCL CE de l'archive avant de l'utiliser, sinon cela pourrait entraîner la perte des sauvegardes de jeu ou des paramètres</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.Title">Avertissement d'environnement</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.WindowsVersion">- La version de Windows ne répond pas aux exigences recommandées, Windows 10 21H2 ou version ultérieure est recommandé, il est conseillé d'envisager une mise à niveau de Windows</sys:String>
-    <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- La version de macOS ne répond pas aux exigences recommandées, macOS 15 Sequoia ou version ultérieure est recommandée, il est conseillé d'envisager une mise à niveau de macOS</sys:String>
-    <sys:String x:Key="Application.InitializationError.Path">Chemin d'accès de PCL CE : {0}</sys:String>
-    <sys:String x:Key="Application.InitializationError.PathUnavailable">Échec de la récupération</sys:String>
-    <sys:String x:Key="Application.InitializationError.Title">Erreur d'initialisation de PCL CE</sys:String>
-    <sys:String x:Key="Application.Loader.Error.OperationFailed">Le chargement de la tâche a échoué. Veuillez consulter les détails de l'erreur.</sys:String>
 
     <!-- Common -->
 
@@ -46,13 +48,6 @@
     <sys:String x:Key="Common.Hint.CopyFailed">Impossible de copier le texte, le presse-papiers est peut-être occupé par un autre programme.</sys:String>
     <sys:String x:Key="Common.Hint.DoNotShowAgain">Ne plus afficher</sys:String>
     <sys:String x:Key="Common.Hint.FilesPasted">Collé {0} fichiers et {1} dossiers.</sys:String>
-    <sys:String x:Key="Common.Option.All">Tout</sys:String>
-    <sys:String x:Key="Common.Option.Auto">Automatique</sys:String>
-    <sys:String x:Key="Common.Option.Customize">Personnalisé</sys:String>
-    <sys:String x:Key="Common.Option.Default">Par défaut</sys:String>
-    <sys:String x:Key="Common.Option.IDontKnow">Je ne sais pas</sys:String>
-    <sys:String x:Key="Common.Option.No">Non</sys:String>
-    <sys:String x:Key="Common.Option.Yes">Oui</sys:String>
     <sys:String x:Key="Common.State.Loading">Chargement...</sys:String>
     <sys:String x:Key="Common.State.Unknown">Inconnu</sys:String>
     <sys:String x:Key="Common.Status.Cancelled">Annulé !</sys:String>
@@ -100,6 +95,17 @@
     <sys:String x:Key="Common.Installation.OptiFabric">OptiFabric</sys:String>
     <sys:String x:Key="Common.Installation.OptiFine">OptiFine</sys:String>
     <sys:String x:Key="Common.Installation.Quilt">Quilt</sys:String>
+
+    <!-- Common.Option -->
+
+    <sys:String x:Key="Common.Option.All">Tout</sys:String>
+    <sys:String x:Key="Common.Option.Auto">Automatique</sys:String>
+    <sys:String x:Key="Common.Option.Customize">Personnalisé</sys:String>
+    <sys:String x:Key="Common.Option.Default">Par défaut</sys:String>
+    <sys:String x:Key="Common.Option.IDontKnow">Je ne sais pas</sys:String>
+    <sys:String x:Key="Common.Option.No">Non</sys:String>
+    <sys:String x:Key="Common.Option.Off">Désactivé</sys:String>
+    <sys:String x:Key="Common.Option.Yes">Oui</sys:String>
 
     <!-- Config -->
 
@@ -422,5 +428,28 @@
     <sys:String x:Key="Launch.Homepage.LoadFailed.Message">Le contenu de la page d'accueil est mal formé. Veuillez vérifier les informations d'erreur suivantes:&#xA;{0}</sys:String>
     <sys:String x:Key="Launch.Homepage.LoadFailed.Retry">Réessayer</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">Le chargement de la page d'accueil est trop lent ({0} secondes). Veuillez signaler ce problème à l'auteur de la page d'accueil, ou cesser temporairement d'utiliser cette page.</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">Voulez-vous réinitialiser tous les paramètres de langue ? Cette action est irréversible.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">Grâce à la communauté, PCL CE franchit une nouvelle étape dans son internationalisation.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">Aidez-nous à rendre PCL CE plus accessible partout dans le monde. Contribuez via notre plateforme de traduction ou envoyez une pull request sur GitHub.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Merci à toutes celles et ceux qui traduisent et révisent les textes. Votre travail améliore PCL CE pour tout le monde !</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Envoyer une pull request</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Traduisons</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">dans votre langue !</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Accéder à la plateforme</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">Langue</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">Paramètres de langue mis à jour</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">Format régional</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">Utiliser le format du système</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Suivre la langue de l’interface</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">Paramètres de langue réinitialisés</sys:String>
+    <sys:String x:Key="Setup.Language.Title">Langue</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">Langue de l’interface</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">Langue du système ({0})</sys:String>
 
 </ResourceDictionary>

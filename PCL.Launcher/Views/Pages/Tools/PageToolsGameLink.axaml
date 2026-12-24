@@ -169,7 +169,8 @@
                                              Text="{loc:Loc Tools.GameLink.Join.Clear}" />
                                 <ui:MyButton x:Name="BtnPasteCode"
                                              Grid.Column="2"
-                                             Width="50"
+                                             MinWidth="50"
+                                             Padding="6,0"
                                              Height="28"
                                              Margin="10,0,0,0"
                                              Text="{loc:Loc Tools.GameLink.Join.Paste}" />

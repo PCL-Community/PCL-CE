@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">id-ID</sys:String>
+    <sys:String x:Key="Meta.Name">Bahasa Indonesia (Indonesia)</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">Atur ulang semua pengaturan bahasa? Tindakan ini tidak dapat dibatalkan.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">Berkat dukungan komunitas, PCL CE memasuki babak baru dalam upaya menjangkau pengguna di seluruh dunia.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">Bantu kami agar PCL CE lebih mudah digunakan di berbagai negara. Ikutlah menerjemahkan di platform kami atau kirim pull request ke repositori kami di GitHub.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Terima kasih kepada semua penerjemah, peninjau, dan penyunting! Berkat kalian, PCL CE makin baik untuk semua.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Kirim pull request</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Mari bawa</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">ke seluruh dunia!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Buka platform terjemahan</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">Bahasa</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">Pengaturan bahasa diperbarui</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">Format wilayah</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">Ikuti format sistem</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Ikuti bahasa tampilan</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">Pengaturan bahasa diatur ulang</sys:String>
+    <sys:String x:Key="Setup.Language.Title">Bahasa</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">Bahasa tampilan</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">Ikuti sistem ({0})</sys:String>
+
+</ResourceDictionary>

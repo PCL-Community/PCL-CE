@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">ru-RU</sys:String>
+    <sys:String x:Key="Meta.Name">Русский (Россия)</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">Сбросить все настройки языка? Это действие нельзя отменить.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">Благодаря поддержке сообщества PCL CE выходит на новый этап интернационализации.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">Помогите сделать PCL CE доступнее для пользователей по всему миру. Участвуйте в переводе на нашей платформе или отправьте пул-реквест в наш репозиторий на GitHub.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Спасибо всем, кто переводит, проверяет и улучшает тексты! Благодаря вам PCL CE становится лучше для всех.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Отправить пул-реквест</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Откроем</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">всему миру!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Открыть платформу перевода</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">Язык</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">Настройки языка обновлены</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">Региональный формат</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">Как в системе</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Как в интерфейсе</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">Настройки языка сброшены</sys:String>
+    <sys:String x:Key="Setup.Language.Title">Язык</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">Язык интерфейса</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">Как в системе ({0})</sys:String>
+
+</ResourceDictionary>

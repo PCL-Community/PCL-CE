@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">lzh</sys:String>
+    <sys:String x:Key="Meta.Name">文言（華夏）</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">誠欲盡復「啟者－語言」葉之諸置設於初乎？既行則不可悔矣。</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">幸賴坊間協力，PCL CE 所通日廣，方啟遠被寰宇之新章矣。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">諸君願襄譯事者，幸赴譯臺，或於 GitHub 庫呈合併之請，偕吾輩修備眾語，庶使萬方用者益得其便，以成斯志。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">凡預翻譯、校勘、修訂者，謹致謝忱；PCL CE 實藉諸君之功，益臻周備矣。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">呈請合併</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">願使</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">通行四海。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">前往譯臺</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">語言</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">語言之置設既更</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">地域格式</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">從械綱之式</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">從介面之語</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">語言葉之置設既復初！</sys:String>
+    <sys:String x:Key="Setup.Language.Title">語言</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">介面語言</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">從械綱（{0}）</sys:String>
+
+</ResourceDictionary>

@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">it-IT</sys:String>
+    <sys:String x:Key="Meta.Name">Italiano (Italia)</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">Ripristinare tutte le impostazioni della lingua? L’operazione è irreversibile.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">Con il sostegno della comunità, PCL CE fa un altro passo verso l’internazionalizzazione.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">Aiutaci a rendere PCL CE più accessibile in tutto il mondo. Contribuisci sulla nostra piattaforma di traduzione o invia una pull request al nostro repository su GitHub.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Grazie a chi traduce, rivede e migliora i testi! Il vostro contributo rende PCL CE migliore per tutti.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Invia pull request</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Portiamo</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">in tutto il mondo!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Vai alla piattaforma di traduzione</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">Lingua</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">Impostazioni della lingua aggiornate</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">Formato regionale</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">Usa il formato di sistema</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Segui la lingua dell’interfaccia</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">Impostazioni della lingua ripristinate</sys:String>
+    <sys:String x:Key="Setup.Language.Title">Lingua</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">Lingua dell’interfaccia</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">Lingua di sistema ({0})</sys:String>
+
+</ResourceDictionary>

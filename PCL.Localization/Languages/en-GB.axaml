@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-06-28T17:16:52. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -18,18 +18,21 @@
     <sys:String x:Key="Application.Control.Loading.NetworkUnstable">Network conditions are poor. Please try again later.</sys:String>
     <sys:String x:Key="Application.Control.Loading.UnknownError">Unknown error</sys:String>
     <sys:String x:Key="Application.Control.MessageBox.Error.OperationFailed">A message dialogue operation failed. See the details below.</sys:String>
+    <sys:String x:Key="Application.InitializationError.Path">PCL CE path: {0}</sys:String>
+    <sys:String x:Key="Application.InitializationError.PathUnavailable">Unable to obtain</sys:String>
+    <sys:String x:Key="Application.InitializationError.Title">PCL CE initialisation error</sys:String>
+    <sys:String x:Key="Application.Loader.Error.OperationFailed">A task loading operation failed. See the details below.</sys:String>
+
+    <!-- Application.EnvironmentWarning -->
+
     <sys:String x:Key="Application.EnvironmentWarning.IKnow">I see</sys:String>
+    <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- The macOS version does not meet the recommended requirement. macOS 15 Sequoia or later is recommended. Consider upgrading macOS.</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.Message">PCL CE detected environment issues on startup:&#xA;&#xA;{0}&#xA;&#xA;Some features may not work properly if these issues are not resolved...</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.SocialSoftwareFolder">- PCL CE is running from a download folder of social apps such as QQ, WeChat, or TIM. Consider moving it elsewhere, otherwise game saves or settings may be lost.</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.System32Bit">- The current system is 32-bit. PCL CE and newer versions of Minecraft no longer support it. It is strongly recommended to reinstall a 64-bit system before playing.</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.TempFolder">- PCL CE is running from a temporary folder. Please extract PCL CE from the compressed file before using it, otherwise game saves or settings may be lost.</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.Title">Environment warning</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.WindowsVersion">- The Windows version does not meet the recommended requirement. Windows 10 21H2 or later is recommended. Consider upgrading Windows.</sys:String>
-    <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- The macOS version does not meet the recommended requirement. macOS 15 Sequoia or later is recommended. Consider upgrading macOS.</sys:String>
-    <sys:String x:Key="Application.InitializationError.Path">PCL CE path: {0}</sys:String>
-    <sys:String x:Key="Application.InitializationError.PathUnavailable">Unable to obtain</sys:String>
-    <sys:String x:Key="Application.InitializationError.Title">PCL CE initialisation error</sys:String>
-    <sys:String x:Key="Application.Loader.Error.OperationFailed">A task loading operation failed. See the details below.</sys:String>
 
     <!-- Common -->
 
@@ -46,32 +49,12 @@
     <sys:String x:Key="Common.Hint.CopyFailed">Failed to copy the text. The clipboard may be in use by another programme.</sys:String>
     <sys:String x:Key="Common.Hint.DoNotShowAgain">Do not show again</sys:String>
     <sys:String x:Key="Common.Hint.FilesPasted">Pasted {0} files and {1} folders.</sys:String>
-    <sys:String x:Key="Common.Option.All">All</sys:String>
-    <sys:String x:Key="Common.Option.Auto">Auto</sys:String>
-    <sys:String x:Key="Common.Option.Customize">Customise</sys:String>
-    <sys:String x:Key="Common.Option.Default">Default</sys:String>
-    <sys:String x:Key="Common.Option.IDontKnow">I don't know</sys:String>
-    <sys:String x:Key="Common.Option.No">No</sys:String>
-    <sys:String x:Key="Common.Option.Yes">Yes</sys:String>
     <sys:String x:Key="Common.State.Loading">Loading...</sys:String>
     <sys:String x:Key="Common.State.Unknown">Unknown</sys:String>
     <sys:String x:Key="Common.Status.Cancelled">Cancelled!</sys:String>
     <sys:String x:Key="Common.Status.Failure">Failure:</sys:String>
     <sys:String x:Key="Common.Status.Success">Success!</sys:String>
     <sys:String x:Key="Common.Status.TaskSuccess">{0} completed successfully!</sys:String>
-
-    <!-- Main.Menu -->
-
-    <sys:String x:Key="Main.Menu.About">About PCL CE</sys:String>
-    <sys:String x:Key="Main.Menu.CloseWindow">Close Window</sys:String>
-    <sys:String x:Key="Main.Menu.Help">Help</sys:String>
-    <sys:String x:Key="Main.Menu.Hide">Hide PCL CE</sys:String>
-    <sys:String x:Key="Main.Menu.HideOthers">Hide Others</sys:String>
-    <sys:String x:Key="Main.Menu.Minimize">Minimise</sys:String>
-    <sys:String x:Key="Main.Menu.Quit">Quit PCL CE</sys:String>
-    <sys:String x:Key="Main.Menu.Settings">Settings…</sys:String>
-    <sys:String x:Key="Main.Menu.ShowAll">Show All</sys:String>
-    <sys:String x:Key="Main.Menu.Window">Window</sys:String>
 
     <!-- Common.Action -->
 
@@ -114,6 +97,50 @@
     <sys:String x:Key="Common.Installation.OptiFine">OptiFine</sys:String>
     <sys:String x:Key="Common.Installation.Quilt">Quilt</sys:String>
 
+    <!-- Common.Option -->
+
+    <sys:String x:Key="Common.Option.All">All</sys:String>
+    <sys:String x:Key="Common.Option.Auto">Auto</sys:String>
+    <sys:String x:Key="Common.Option.Customize">Customise</sys:String>
+    <sys:String x:Key="Common.Option.Default">Default</sys:String>
+    <sys:String x:Key="Common.Option.IDontKnow">I don't know</sys:String>
+    <sys:String x:Key="Common.Option.No">No</sys:String>
+    <sys:String x:Key="Common.Option.Off">Off</sys:String>
+    <sys:String x:Key="Common.Option.Yes">Yes</sys:String>
+
+    <!-- Common.Validate -->
+
+    <sys:String x:Key="Common.Validate.Blacklisted">Input cannot contain {0}!</sys:String>
+    <sys:String x:Key="Common.Validate.Empty">Input cannot be empty!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.Duplicate">A folder with this name already exists!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.EndsWithDot">Folder name cannot end with a dot!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.EndsWithSpace">Folder name cannot end with a space!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.InvalidChar">Folder name cannot contain the character {0}!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.ReservedWord">"{0}" is a reserved folder name!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.SpecialFormat">Folder name cannot use this special format!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.StartsWithSpace">Folder name cannot start with a space!</sys:String>
+    <sys:String x:Key="Common.Validate.FolderPath.Malformed">The folder path contains an invalid segment!</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Invalid">Please enter an integer!</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Max">Cannot exceed {0}!</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Min">Cannot be less than {0}!</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Unreasonable">Please enter a reasonably sized number!</sys:String>
+    <sys:String x:Key="Common.Validate.InvalidUrl">The URL is invalid!</sys:String>
+    <sys:String x:Key="Common.Validate.Length.Exact">Length must be exactly {0} characters!</sys:String>
+    <sys:String x:Key="Common.Validate.Length.Max">Length must be at most {0} characters!</sys:String>
+    <sys:String x:Key="Common.Validate.Length.Min">Length must be at least {0} characters!</sys:String>
+    <sys:String x:Key="Common.Validate.RegexFailed">Regular expression check failed!</sys:String>
+
+    <!-- Common.Validate.FileName -->
+
+    <sys:String x:Key="Common.Validate.FileName.Duplicate">A file with this name already exists!</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.EndsWithDot">Name cannot end with a dot!</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.EndsWithSpace">Name cannot end with a space!</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.InvalidChar">Name cannot contain the character {0}!</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.ParentFolderMissing">Parent folder does not exist: {0}</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.ReservedWord">"{0}" is a reserved name!</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.SpecialFormat">Name cannot use this special format!</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.StartsWithSpace">Name cannot start with a space!</sys:String>
+
     <!-- Config -->
 
     <sys:String x:Key="Config.Error.InvalidFormat.RecoveryMessage">Configuration initialisation failed during the {0} stage.&#xA;&#xA;The configuration file at {1} contains invalid data and was backed up to {2}.&#xA;To help prevent the problem from happening again, PCL CE tried to restore a previous version when one was available. If you changed the configuration file manually, fix the problem and replace the current file.&#xA;&#xA;If you are not sure what happened, you can ignore this message for now. After restarting PCL CE, the affected settings may return to their defaults, but normal use should not be affected.</sys:String>
@@ -123,7 +150,6 @@
     <sys:String x:Key="Config.Error.SaveFailed.Message">Could not save the configuration file.&#xA;&#xA;Path: {0}</sys:String>
     <sys:String x:Key="Config.Error.SaveFailed.Title">Failed to save configuration file</sys:String>
     <sys:String x:Key="Config.Error.StorageFallback">Configuration storage {0} is unavailable. This session will use in-memory defaults and changes will not be saved.&#xA;&#xA;{1}</sys:String>
-    <sys:String x:Key="Startup.SingleInstance.Unavailable">Could not create the single-instance lock. The launcher will continue in multi-instance mode.&#xA;&#xA;{0}</sys:String>
 
     <!-- Crash -->
 
@@ -210,6 +236,8 @@
     <!-- Crash.Report -->
 
     <sys:String x:Key="Crash.Report.Export.Success">Crash report exported!</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Directory">Directory: {0}</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Section">=== Mod list ===</sys:String>
     <sys:String x:Key="Crash.Report.SaveDialog.DefaultFileName">Crash Report-{0}.zip</sys:String>
     <sys:String x:Key="Crash.Report.SaveDialog.Filter">Minecraft crash report (*.zip)|*.zip</sys:String>
     <sys:String x:Key="Crash.Report.SaveDialog.Title">Select save location</sys:String>
@@ -229,11 +257,6 @@
     <sys:String x:Key="Crash.Report.Environment.ProfileName">Profile name: {0} (login method: {1})</sys:String>
     <sys:String x:Key="Crash.Report.Environment.ProfileSection">- Profile information -</sys:String>
     <sys:String x:Key="Crash.Report.Environment.SelectedJava">Selected Java VM: {0}</sys:String>
-
-    <!-- Crash.Report.ModList -->
-
-    <sys:String x:Key="Crash.Report.ModList.Section">=== Mod list ===</sys:String>
-    <sys:String x:Key="Crash.Report.ModList.Directory">Directory: {0}</sys:String>
 
     <!-- Crash.Suggestion -->
 
@@ -280,6 +303,8 @@
     <!-- Download -->
 
     <sys:String x:Key="Download.Error.OperationFailed">A download page operation failed. See the details below.</sys:String>
+    <sys:String x:Key="Download.Feature.Migrating">正在遷移</sys:String>
+    <sys:String x:Key="Download.Feature.Migrating.Description">正在遷移下載資料，請稍候。</sys:String>
 
     <!-- Download.Comp -->
 
@@ -637,12 +662,28 @@
     <!-- Download.Install -->
 
     <sys:String x:Key="Download.Install.Error.OperationFailed">An installation version list operation failed. See the details below.</sys:String>
+    <sys:String x:Key="Download.Install.Finished">安裝完成</sys:String>
     <sys:String x:Key="Download.Install.Hint.MinecraftBack">Click the Minecraft tile to return!</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Cancel">Cancel</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Continue">Continue</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Message">Instance isolation is not enabled, causing multiple instances to share the same mods folder.&#xA;As a result, Minecraft may crash when switching instances due to incompatible mods being loaded.&#xA;It is strongly recommended to enable instance isolation under 'Settings → Launch options → Instance isolation' before proceeding with the installation.</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Title">Instance isolation</sys:String>
+    <sys:String x:Key="Download.Install.InstanceLocation">實例位置</sys:String>
+    <sys:String x:Key="Download.Install.InstanceName">實例名稱</sys:String>
+    <sys:String x:Key="Download.Install.Loader.Unsupported">不支援的載入器</sys:String>
+    <sys:String x:Key="Download.Install.NameInvalid">實例名稱無效</sys:String>
+    <sys:String x:Key="Download.Install.NoFolder">未選擇資料夾</sys:String>
+    <sys:String x:Key="Download.Install.Section.Instance">實例</sys:String>
+    <sys:String x:Key="Download.Install.Section.Loader">載入器</sys:String>
+    <sys:String x:Key="Download.Install.Section.Version">版本</sys:String>
     <sys:String x:Key="Download.Install.StartDownload">Download</sys:String>
+    <sys:String x:Key="Download.Install.Title">安裝</sys:String>
+    <sys:String x:Key="Download.Install.Warning.FabricApi">Most of the mods will be unable to run if Fabric API is not installed!</sys:String>
+    <sys:String x:Key="Download.Install.Warning.LegacyFabricApi">Most of the mods will be unable to run if Legacy Fabric API is not installed!</sys:String>
+    <sys:String x:Key="Download.Install.Warning.LegacyOptiFabric">Please install 'LegacyOptiFabric' mod after the installation, otherwise OptiFine will be unable to run!</sys:String>
+    <sys:String x:Key="Download.Install.Warning.ModOptiFine">OptiFine has poor compatibility with some mods. Please install it cautiously.</sys:String>
+    <sys:String x:Key="Download.Install.Warning.OptiFabric">OptiFine will be unable to run if OptiFabric is not installed!</sys:String>
+    <sys:String x:Key="Download.Install.Warning.OptiFabricOld">Please install 'OptiFabric Origins' mod after the installation, otherwise OptiFine will be unable to run!</sys:String>
 
     <!-- Download.Install.Compat -->
 
@@ -668,15 +709,6 @@
     <sys:String x:Key="Download.Install.State.NoAvailableVersion">No available version</sys:String>
     <sys:String x:Key="Download.Install.State.NoVersion">No version available</sys:String>
     <sys:String x:Key="Download.Install.State.UnknownUnloaded">Unknown error, the status is Unloaded</sys:String>
-
-    <!-- Download.Install.Warning -->
-
-    <sys:String x:Key="Download.Install.Warning.FabricApi">Most of the mods will be unable to run if Fabric API is not installed!</sys:String>
-    <sys:String x:Key="Download.Install.Warning.LegacyFabricApi">Most of the mods will be unable to run if Legacy Fabric API is not installed!</sys:String>
-    <sys:String x:Key="Download.Install.Warning.LegacyOptiFabric">Please install 'LegacyOptiFabric' mod after the installation, otherwise OptiFine will be unable to run!</sys:String>
-    <sys:String x:Key="Download.Install.Warning.ModOptiFine">OptiFine has poor compatibility with some mods. Please install it cautiously.</sys:String>
-    <sys:String x:Key="Download.Install.Warning.OptiFabric">OptiFine will be unable to run if OptiFabric is not installed!</sys:String>
-    <sys:String x:Key="Download.Install.Warning.OptiFabricOld">Please install 'OptiFabric Origins' mod after the installation, otherwise OptiFine will be unable to run!</sys:String>
 
     <!-- Download.Left -->
 
@@ -840,6 +872,7 @@
     <sys:String x:Key="Instance.Export.Task.CopyContent">Copy export contents</sys:String>
     <sys:String x:Key="Instance.Export.Task.CreateArchive">Create archive</sys:String>
     <sys:String x:Key="Instance.Export.Task.FetchFileInfo">Get file information</sys:String>
+    <sys:String x:Key="Instance.Export.Task.Prefix">Export instance</sys:String>
     <sys:String x:Key="Instance.Export.ZipFilter">ZIP file (*.zip)|*.zip</sys:String>
 
     <!-- Instance.Export.Advanced -->
@@ -899,6 +932,8 @@
     <sys:String x:Key="Instance.Export.Option.Mod.Desc">Mod files</sys:String>
     <sys:String x:Key="Instance.Export.Option.ModSettings">Mod settings</sys:String>
     <sys:String x:Key="Instance.Export.Option.OptiFine">OptiFine settings</sys:String>
+    <sys:String x:Key="Instance.Export.Option.OtherFolders">Other folders</sys:String>
+    <sys:String x:Key="Instance.Export.Option.OtherFolders.Desc">Other folders not covered by the options above</sys:String>
     <sys:String x:Key="Instance.Export.Option.Patchouli">Patchouli profile</sys:String>
     <sys:String x:Key="Instance.Export.Option.Patchouli.Desc">Read records, bookmarks, reading history, etc.</sys:String>
     <sys:String x:Key="Instance.Export.Option.Replay">Replay recordings</sys:String>
@@ -908,8 +943,6 @@
     <sys:String x:Key="Instance.Export.Option.Saves">Singleplayer saves</sys:String>
     <sys:String x:Key="Instance.Export.Option.Saves.Desc">Worlds / maps</sys:String>
     <sys:String x:Key="Instance.Export.Option.Screenshots">Screenshots</sys:String>
-    <sys:String x:Key="Instance.Export.Option.OtherFolders">Other folders</sys:String>
-    <sys:String x:Key="Instance.Export.Option.OtherFolders.Desc">Other folders not covered by the options above</sys:String>
     <sys:String x:Key="Instance.Export.Option.Servers">Multiplayer server list</sys:String>
     <sys:String x:Key="Instance.Export.Option.ShaderPacks">Shader packs</sys:String>
     <sys:String x:Key="Instance.Export.Option.Structures">Exported structures</sys:String>
@@ -1141,11 +1174,11 @@
 
     <sys:String x:Key="Instance.Resource.Item.ErrorSuffix"> [Error]</sys:String>
     <sys:String x:Key="Instance.Resource.Item.FolderTag">Folder</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.InfoUnavailable">Unable to get information</sys:String>
     <sys:String x:Key="Instance.Resource.Item.LitematicTag">Litematica schematic</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.OpenChangelogFailed">Failed to open changelog</sys:String>
     <sys:String x:Key="Instance.Resource.Item.SchematicTag">Schematic structure</sys:String>
     <sys:String x:Key="Instance.Resource.Item.StructureTag">Vanilla structure</sys:String>
-    <sys:String x:Key="Instance.Resource.Item.InfoUnavailable">Unable to get information</sys:String>
-    <sys:String x:Key="Instance.Resource.Item.OpenChangelogFailed">Failed to open changelog</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Update">Update</sys:String>
     <sys:String x:Key="Instance.Resource.Item.UpdateCompare">Current version: {0} ({1})&#xA;Latest version: {2} ({3})</sys:String>
     <sys:String x:Key="Instance.Resource.Item.UpdateConfirm.Message">Update {0}?</sys:String>
@@ -1218,7 +1251,11 @@
     <sys:String x:Key="Instance.Saves.CopyPasteWarning">Warning! Deleting before pasting will cause save loss!</sys:String>
     <sys:String x:Key="Instance.Saves.CopySave">Copy save</sys:String>
     <sys:String x:Key="Instance.Saves.CreationTime">Created: {0}, last modified: {1}</sys:String>
+    <sys:String x:Key="Instance.Saves.Delete.ConfirmMessage">Delete save {0}?&#xA;It will be moved to the recycle bin.</sys:String>
+    <sys:String x:Key="Instance.Saves.Delete.ConfirmPermanent">Permanently delete save {0}?&#xA;The recycle bin is unavailable, so this cannot be undone!</sys:String>
+    <sys:String x:Key="Instance.Saves.Delete.ConfirmTitle">刪除存檔</sys:String>
     <sys:String x:Key="Instance.Saves.DeleteFailed">Failed to delete save!</sys:String>
+    <sys:String x:Key="Instance.Saves.DeletedPermanent">已永久刪除</sys:String>
     <sys:String x:Key="Instance.Saves.DeletedToRecycleBin">Save moved to recycle bin!</sys:String>
     <sys:String x:Key="Instance.Saves.Deleting">Deleting...</sys:String>
     <sys:String x:Key="Instance.Saves.Detail">Details</sys:String>
@@ -1260,11 +1297,6 @@
 
     <!-- Instance.Saves.Datapack -->
 
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.FileOccupied">Deletion failed because the file is in use. Try closing the running game first!</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentMultiple">Permanently deleted {0} items!</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentSingle">Permanently deleted {0}!</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleMultiple">Moved {0} items to the recycle bin!</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleSingle">Moved {0} to the recycle bin!</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Export.Mode.Message">TXT format: Only export the current data pack file name information&#xA;CSV format: Export detailed data pack information, including file name, project ID, version information, and other details</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Info.Author">Author: </sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Info.DatapackId">Data pack ID: </sys:String>
@@ -1286,6 +1318,17 @@
     <sys:String x:Key="Instance.Saves.Datapack.Update.Warning.Confirm">I understand the risks, continue updating</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Update.Warning.Message">Newer versions of data packs may be incompatible with old saves or other data packs, which could cause game crashes or save corruption!&#xA;&#xA;Before updating, please back up your save.&#xA;If problems arise after updating, you can retrieve the previous data pack version from the recycle bin.</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Update.Warning.Title">Data pack update warning</sys:String>
+
+    <!-- Instance.Saves.Datapack.Delete -->
+
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmMessage">Delete datapack {0}?&#xA;It will be moved to the recycle bin.</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmPermanent">Permanently delete datapack {0}?&#xA;The recycle bin is unavailable, so this cannot be undone!</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmTitle">刪除資料包</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.FileOccupied">Deletion failed because the file is in use. Try closing the running game first!</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentMultiple">Permanently deleted {0} items!</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentSingle">Permanently deleted {0}!</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleMultiple">Moved {0} items to the recycle bin!</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleSingle">Moved {0} to the recycle bin!</sys:String>
 
     <!-- Instance.Saves.Info -->
 
@@ -1403,6 +1446,7 @@
     <sys:String x:Key="Instance.Setup.Advanced.Classpath.ToolTip">Content will be added as Classpath entries at the head of this instance's launch arguments.&#xA;Absolute paths are required. Separate multiple entries with English semicolons (;).</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.DisableFileVerification">Disable file verification</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.DisableFileVerification.ToolTip">Do not modify Assets at all; do not verify Libraries, third-party login libraries, or the instance main Jar file for modifications.&#xA;Do not enable this unless you have modified related files.</sys:String>
+    <sys:String x:Key="Instance.Setup.Advanced.DisableModUpdate">Disable mod update</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.GameArgs.ToolTip">Content in this text box will be appended directly to the end of the launch arguments.&#xA;For example, entering --demo will launch the game in demo mode.&#xA;Supports substitution tokens from the Minecraft instance JSON, e.g. ${library_directory}.&#xA;&#xA;Leave empty to follow the global setting.</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.IgnoreJavaCompatibility">Ignore Java compatibility warning</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.IgnoreJavaCompatibility.ToolTip">If a manually selected Java is incompatible with this instance, automatically skip the compatibility warning popup and force the use of the manually selected Java.</sys:String>
@@ -1492,6 +1536,13 @@
     <sys:String x:Key="Launch.Account.Error.SwitchPage">Failed to switch login page. ({0})</sys:String>
     <sys:String x:Key="Launch.Account.Login">Log in</sys:String>
     <sys:String x:Key="Launch.Account.LoginCancelled">Login cancelled!</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Error.OperationFailed">A Microsoft sign-in operation failed. See the details below.</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Error.Unknown">Unknown error!</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Message">Microsoft login authentication failed.&#xA;Please consider disabling the 'Verify SSL certificates for Microsoft login' option in 'Settings → Miscellaneous' and try again.&#xA;&#xA;Original error message:</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Title">Microsoft login authentication failed</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Purchase">»  Purchase</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Start">Log in</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Website">»  Website</sys:String>
     <sys:String x:Key="Launch.Account.Type.Microsoft">Microsoft</sys:String>
     <sys:String x:Key="Launch.Account.Type.Offline">Offline</sys:String>
     <sys:String x:Key="Launch.Account.Type.ThirdParty">Third-party</sys:String>
@@ -1508,20 +1559,27 @@
     <sys:String x:Key="Launch.Account.Auth.Login">Log in</sys:String>
     <sys:String x:Key="Launch.Account.Auth.LoginFailed">Third-party login failed.</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Logout">Log out</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuthLogin">Start OAuth login</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Password">Password</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Preset.LittleSkin">Preset - LittleSkin</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Register">Register</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.ServerLabel">Authentication server: {0}</sys:String>
     <sys:String x:Key="Launch.Account.Auth.SelectServer">Select authentication server</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuthLogin">Start OAuth login</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.UsePassword">»  Use password login</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.ServerLabel">Authentication server: {0}</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UseOAuth">»  Use OAuth login</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.UsePassword">»  Use password login</sys:String>
+
+    <!-- Launch.Account.Auth.OAuth -->
+
+    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">Failed to handle the callback</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">Failed to parse callback parameters</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">Failed to read callback content</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">An error occurred</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">Authorisation failed. Please return to the launcher and try again.</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">Could not retrieve the authorisation result (HTTP {0}).</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Success">Authorisation complete. You can now safely close this browser window.</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Title">Authorisation response received</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Welcome">Welcome back, {0}!</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.ProfileFetchFailed">Failed to fetch user information. Please try signing in again.</sys:String>
 
     <!-- Launch.Account.LoginDialog -->
 
@@ -1537,16 +1595,6 @@
     <sys:String x:Key="Launch.Account.LoginDialog.ReopenWebpage">Reopen webpage</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Success">Successfully logged in from the webpage!</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Title">Test title text</sys:String>
-
-    <!-- Launch.Account.Microsoft -->
-
-    <sys:String x:Key="Launch.Account.Microsoft.Error.OperationFailed">A Microsoft sign-in operation failed. See the details below.</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Error.Unknown">Unknown error!</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Message">Microsoft login authentication failed.&#xA;Please consider disabling the 'Verify SSL certificates for Microsoft login' option in 'Settings → Miscellaneous' and try again.&#xA;&#xA;Original error message:</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Title">Microsoft login authentication failed</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Purchase">»  Purchase</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Start">Log in</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Website">»  Website</sys:String>
 
     <!-- Launch.Account.Offline -->
 
@@ -1573,7 +1621,6 @@
     <sys:String x:Key="Launch.Account.Profile.Create">New profile</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Create.SelectAuthType.Title">New profile - Select login type</sys:String>
     <sys:String x:Key="Launch.Account.Profile.CreateAndSelectHint">Create and select a profile before launching the game</sys:String>
-    <sys:String x:Key="Launch.Account.Profile.RequireMicrosoftHint">A Microsoft profile is required to create profiles using other login types</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Created">Profile created!</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Delete">Delete profile</sys:String>
     <sys:String x:Key="Launch.Account.Profile.DeleteConfirm.Message">You are about to delete this profile. This action cannot be undone.&#xA;Are you sure you want to continue?</sys:String>
@@ -1587,6 +1634,7 @@
     <sys:String x:Key="Launch.Account.Profile.Error.Read">Failed to read profile list.</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Error.Write">Failed to write profile list.</sys:String>
     <sys:String x:Key="Launch.Account.Profile.ImportExport">Import / Export</sys:String>
+    <sys:String x:Key="Launch.Account.Profile.RequireMicrosoftHint">A Microsoft profile is required to create profiles using other login types</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Saved">Profile saved!</sys:String>
     <sys:String x:Key="Launch.Account.Profile.SelectHint">Select a profile before launching the game</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Uuid.ChangeTitle">Change UUID for profile {0}</sys:String>
@@ -1646,18 +1694,18 @@
 
     <sys:String x:Key="Launch.Homepage.Error.Download">Failed to download homepage. ({0})</sys:String>
     <sys:String x:Key="Launch.Homepage.Error.ExternalFile">Failed to read external file. ({0})</sys:String>
+    <sys:String x:Key="Launch.Homepage.InvalidXaml">The homepage content is not valid XAML or AXAML.</sys:String>
     <sys:String x:Key="Launch.Homepage.LoadFailed.Message">The homepage content is malformed. Please check the following error information:&#xA;{0}</sys:String>
     <sys:String x:Key="Launch.Homepage.LoadFailed.Retry">Retry</sys:String>
     <sys:String x:Key="Launch.Homepage.LoadFailed.Title">Failed to load homepage</sys:String>
     <sys:String x:Key="Launch.Homepage.Loading">Loading homepage...</sys:String>
-    <sys:String x:Key="Launch.Homepage.InvalidXaml">The homepage content is not valid XAML or AXAML.</sys:String>
-    <sys:String x:Key="Launch.Homepage.WpfMigrationToast">You are using a WPF custom homepage, which may have display issues.</sys:String>
     <sys:String x:Key="Launch.Homepage.News.Loading">Loading...</sys:String>
     <sys:String x:Key="Launch.Homepage.News.ViewDetail">View details</sys:String>
     <sys:String x:Key="Launch.Homepage.Preset.OpenSettings">Open settings</sys:String>
     <sys:String x:Key="Launch.Homepage.Preset.Unavailable">This homepage preset is unavailable. Choose another homepage in Settings.</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">The homepage is loading too slowly ({0} seconds). Please report this issue to the homepage author, or temporarily stop using this homepage.</sys:String>
     <sys:String x:Key="Launch.Homepage.Task.Download">Download homepage</sys:String>
+    <sys:String x:Key="Launch.Homepage.WpfMigrationToast">You are using a WPF custom homepage, which may have display issues.</sys:String>
 
     <!-- Launch.Skin -->
 
@@ -1704,6 +1752,7 @@
 
     <!-- Launch.Skin.Cape.Name -->
 
+    <sys:String x:Key="Launch.Skin.Cape.Name.Aurora">Aurora</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Builder">Builder</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.CherryBlossom">Cherry Blossom</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Cobalt">Cobalt</sys:String>
@@ -1713,6 +1762,7 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.FifteenthAnniversary">15th Anniversary</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Followers">Follower's</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Founders">Founders</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Hero">Hero</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Home">Home</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.MapMaker">Realms MapMaker</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Mcc">MCC 15th Year</sys:String>
@@ -1732,6 +1782,7 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.SnowGolem">Snow Golem</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Translator">Translator</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.TranslatorChinese">Chinese Translator</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">Twisted</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Vanilla">Vanilla</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Yearn">Yearn</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.ZombieHorse">Zombie Horse</sys:String>
@@ -1862,6 +1913,10 @@
 
     <!-- Main -->
 
+    <sys:String x:Key="Main.April.Hint1">Give up! All it takes is a single click on the little white flag in the bottom right…</sys:String>
+    <sys:String x:Key="Main.April.Hint2">See that little white flag in the bottom right?</sys:String>
+    <sys:String x:Key="Main.April.Hint3">Might I suggest clicking the little white flag in the bottom right to surrender.jpg</sys:String>
+    <sys:String x:Key="Main.April.Hint4">The little white flag in the bottom right will always be waiting for you…</sys:String>
     <sys:String x:Key="Main.April.Nope">Muda!</sys:String>
     <sys:String x:Key="Main.DebugMode.Hint">[Debug mode] PCL CE is running in debug mode, which may cause performance degradation. Please do NOT enable it unless necessary!</sys:String>
     <sys:String x:Key="Main.Error.OperationFailed">A launcher interface operation failed. See the details below.</sys:String>
@@ -1879,6 +1934,8 @@
     <sys:String x:Key="Main.Extra.UpdateRestart.ToolTipWithVersion">Restart PCL CE to apply software updates ({0} → {1})</sys:String>
     <sys:String x:Key="Main.HiddenFeature.Disabled">The feature hiding setting has been temporarily disabled!</sys:String>
     <sys:String x:Key="Main.HiddenFeature.Enabled">The feature hiding setting has been re-enabled!</sys:String>
+    <sys:String x:Key="Main.HomepageReset.Content">The homepage preset setting has been reset due to the launcher update.&#xA;Please go to Settings - Personalisation and select the preset again.</sys:String>
+    <sys:String x:Key="Main.HomepageReset.Title">Homepage preset setting has been reset</sys:String>
     <sys:String x:Key="Main.ShutdownMinecraft.Success">Minecraft instance closed!</sys:String>
     <sys:String x:Key="Main.SpecialVersion.CiHint">The current PCL CE build is an automated CI build.&#xA;This build includes the latest bug fixes, optimisations, and new features, but its performance and stability are lower. It is not suitable for daily use or creating modpacks.&#xA;&#xA;Unless a community developer asks you to use it, or you specifically want to do so, please use the latest stable version instead.</sys:String>
     <sys:String x:Key="Main.SpecialVersion.DebugHint">The current PCL CE build is a Debug build.&#xA;This build is only intended for developer debugging and may have serious performance issues or various unexpected network problems.&#xA;&#xA;Problems caused by non-developer users running this build are not supported by the community, and related issues may be closed directly.&#xA;Unless you are a developer, please delete this build immediately and use the latest stable version instead.</sys:String>
@@ -1901,8 +1958,6 @@
     <sys:String x:Key="Main.UpdateLog.Empty">Welcome!</sys:String>
     <sys:String x:Key="Main.UpdateLog.FullChangelog">Full changelog</sys:String>
     <sys:String x:Key="Main.UpdateLog.Title">PCL CE has been updated to {0} {1}</sys:String>
-    <sys:String x:Key="Main.HomepageReset.Title">Homepage preset setting has been reset</sys:String>
-    <sys:String x:Key="Main.HomepageReset.Content">The homepage preset setting has been reset due to the launcher update.&#xA;Please go to Settings - Personalisation and select the preset again.</sys:String>
 
     <!-- Main.FileDrag -->
 
@@ -1910,12 +1965,12 @@
     <sys:String x:Key="Main.FileDrag.CreateAuthlibProfile">Do you want to create a new third-party authentication profile?&#xA;Authentication server address: {0}</sys:String>
     <sys:String x:Key="Main.FileDrag.CreateAuthlibProfileTitle">Create new third-party authentication profile</sys:String>
     <sys:String x:Key="Main.FileDrag.ExtractFirst">Please extract the file before dragging it in!</sys:String>
-    <sys:String x:Key="Main.FileDrag.NoInstance">Select an available Minecraft instance first!</sys:String>
     <sys:String x:Key="Main.FileDrag.FileNotFound">The file dragged in does not exist: {0}</sys:String>
     <sys:String x:Key="Main.FileDrag.FileOnly">Please drag in a file instead of a folder!</sys:String>
     <sys:String x:Key="Main.FileDrag.HomepageExists">A homepage file already exists. Do you want to override it?</sys:String>
     <sys:String x:Key="Main.FileDrag.HomepageLoaded">Custom homepage file loaded!</sys:String>
     <sys:String x:Key="Main.FileDrag.Imported">Imported {0}</sys:String>
+    <sys:String x:Key="Main.FileDrag.NoInstance">Select an available Minecraft instance first!</sys:String>
     <sys:String x:Key="Main.FileDrag.OverwriteTitle">Override confirmation</sys:String>
     <sys:String x:Key="Main.FileDrag.SameFileExists">A file with the same name already exists: {0}</sys:String>
     <sys:String x:Key="Main.FileDrag.SameFolderExists">A folder with the same name was found and cannot be pasted: {0}</sys:String>
@@ -1924,6 +1979,19 @@
     <sys:String x:Key="Main.FileDrag.SaveInvalid">The imported save is missing level.dat!</sys:String>
     <sys:String x:Key="Main.FileDrag.SaveNotFound">The archive does not contain an importable Minecraft save!</sys:String>
     <sys:String x:Key="Main.FileDrag.UnknownOperation">PCL CE cannot determine which file drag operation to perform...</sys:String>
+
+    <!-- Main.Menu -->
+
+    <sys:String x:Key="Main.Menu.About">About PCL CE</sys:String>
+    <sys:String x:Key="Main.Menu.CloseWindow">Close Window</sys:String>
+    <sys:String x:Key="Main.Menu.Help">Help</sys:String>
+    <sys:String x:Key="Main.Menu.Hide">Hide PCL CE</sys:String>
+    <sys:String x:Key="Main.Menu.HideOthers">Hide Others</sys:String>
+    <sys:String x:Key="Main.Menu.Minimize">Minimise</sys:String>
+    <sys:String x:Key="Main.Menu.Quit">Quit PCL CE</sys:String>
+    <sys:String x:Key="Main.Menu.Settings">Settings…</sys:String>
+    <sys:String x:Key="Main.Menu.ShowAll">Show All</sys:String>
+    <sys:String x:Key="Main.Menu.Window">Window</sys:String>
 
     <!-- Minecraft -->
 
@@ -2172,13 +2240,13 @@
     <sys:String x:Key="Minecraft.Launch.Donate.Title">{0} launches!</sys:String>
     <sys:String x:Key="Minecraft.Launch.ExportScript.Cancelled">Exporting launch script cancelled!</sys:String>
     <sys:String x:Key="Minecraft.Launch.ExportScript.Success">Launch script exported successfully!</sys:String>
-    <sys:String x:Key="Minecraft.Launch.Script.Title">Launch - {0}</sys:String>
-    <sys:String x:Key="Minecraft.Launch.Script.Starting">The game is starting, please wait.</sys:String>
-    <sys:String x:Key="Minecraft.Launch.Script.Exited">The game has exited.</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Later">Nah, maybe next time</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Message">It looks like you haven't purchased the game...&#xA;If you think Minecraft is good, consider purchasing it to support the developers... Don't keep freeloading.&#xA;&#xA;This prompt will no longer appear after you verify a valid Microsoft account!</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Purchase">Purchase!</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Title">Purchase the game?</sys:String>
+    <sys:String x:Key="Minecraft.Launch.Script.Exited">The game has exited.</sys:String>
+    <sys:String x:Key="Minecraft.Launch.Script.Starting">The game is starting, please wait.</sys:String>
+    <sys:String x:Key="Minecraft.Launch.Script.Title">Launch - {0}</sys:String>
     <sys:String x:Key="Minecraft.Launch.Success">{0} launched successfully!</sys:String>
 
     <!-- Minecraft.Launch.Error -->
@@ -2335,6 +2403,15 @@
     <sys:String x:Key="Music.Error.PropertyChangeUnsupported">Failed to play {0}: PCL CE does not support files that change audio properties during playback.</sys:String>
     <sys:String x:Key="Music.Error.UnsupportedFormat">Failed to play {0}: PCL CE may not support this format. Convert it to .wav, .mp3, or .flac.</sys:String>
 
+    <!-- PageLaunch -->
+
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Error.Missing">自訂主頁檔案不存在</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Source">來源</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Title">自訂主頁</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Unsupported">暫不支援此主頁</sys:String>
+    <sys:String x:Key="PageLaunch.Login.ProfileEdit.Unavailable">目前帳戶不支援修改名稱</sys:String>
+    <sys:String x:Key="PageLaunch.Login.SkinUpload.Unavailable">目前帳戶不支援更換皮膚</sys:String>
+
     <!-- Select -->
 
     <sys:String x:Key="Select.Error.OperationFailed">An instance selection operation failed. See the details below.</sys:String>
@@ -2404,12 +2481,15 @@
 
     <!-- Select.Instance -->
 
+    <sys:String x:Key="Select.Instance.AllHidden.Message">All instances in this folder are hidden. Press F11 again to view hidden instances.</sys:String>
+    <sys:String x:Key="Select.Instance.AllHidden.Title">All instances are hidden</sys:String>
     <sys:String x:Key="Select.Instance.Delete.ConfirmMessage">Are you sure you want to delete the instance {0}?</sys:String>
     <sys:String x:Key="Select.Instance.Delete.ConfirmPermanentMessage">Are you sure you want to permanently delete the instance {0}?</sys:String>
     <sys:String x:Key="Select.Instance.Delete.ConfirmTitle">Instance deletion</sys:String>
     <sys:String x:Key="Select.Instance.Delete.IsolatedWarning">Since the instance isolation is enabled for this instance, the corresponding saves, resource packs, mods, and other files of this instance will also be deleted!</sys:String>
     <sys:String x:Key="Select.Instance.Delete.PermanentSuccess">The instance {0} has been permanently deleted!</sys:String>
     <sys:String x:Key="Select.Instance.Delete.RecycleBinSuccess">The instance {0} has been moved to the recycle bin!</sys:String>
+    <sys:String x:Key="Select.Instance.Delete.RecycleBinUnavailable">資源回收筒不可用，將永久刪除</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Download">Download</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Message">No instances found. Please download an instance in any game version first.&#xA;If there is an existing instance, click 'Add an existing folder' on the list on the left, and select the '.minecraft' folder to import it.</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Title">No instances available</sys:String>
@@ -2420,8 +2500,6 @@
     <sys:String x:Key="Select.Instance.Error.Load">Failed to load instance. ({0})</sys:String>
     <sys:String x:Key="Select.Instance.Error.UiUpdate">Failed to render instance list UI.</sys:String>
     <sys:String x:Key="Select.Instance.Favorite">Favourite</sys:String>
-    <sys:String x:Key="Select.Instance.AllHidden.Message">All instances in this folder are hidden. Press F11 again to view hidden instances.</sys:String>
-    <sys:String x:Key="Select.Instance.AllHidden.Title">All instances are hidden</sys:String>
     <sys:String x:Key="Select.Instance.Hidden.EmptyMessage">No instances are hidden. You can select 'Hidden from list' in 'Properties → Personalisation → Category' to hide the instance.&#xA;Press 'F11' again to exit the hidden instance viewing mode.</sys:String>
     <sys:String x:Key="Select.Instance.Hidden.EmptySearchTitle">No matching hidden instances</sys:String>
     <sys:String x:Key="Select.Instance.Hidden.EmptyTitle">No hidden instances</sys:String>
@@ -2433,6 +2511,11 @@
     <sys:String x:Key="Select.Instance.Search.NoResult">No instances matching '{0}' were found.</sys:String>
     <sys:String x:Key="Select.Instance.Search.ToolTip">Enter instance name or [game version] [mod loader] to search.</sys:String>
     <sys:String x:Key="Select.Instance.Settings">Properties</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.AscendingOrDescending">Ascending / descending</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.CategoryName">Category name</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.Default">Default order</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.InstanceCount">Instance count</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.ToolTip">Sort by</sys:String>
     <sys:String x:Key="Select.Instance.Unfavorite">Unfavourite</sys:String>
 
     <!-- Select.Instance.Card -->
@@ -2465,14 +2548,6 @@
     <sys:String x:Key="Select.Instance.Category.NameTaken">A category with this name already exists</sys:String>
     <sys:String x:Key="Select.Instance.Category.New">New category</sys:String>
     <sys:String x:Key="Select.Instance.Category.Rename">Rename</sys:String>
-
-    <!-- Select.Instance.Sort -->
-
-    <sys:String x:Key="Select.Instance.Sort.AscendingOrDescending">Ascending / descending</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.CategoryName">Category name</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.Default">Default order</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.InstanceCount">Instance count</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.ToolTip">Sort by</sys:String>
 
     <!-- Select.Instance.Description -->
 
@@ -2710,8 +2785,17 @@
     <!-- Setup.GameManage.Download -->
 
     <sys:String x:Key="Setup.GameManage.Download.AutoSelectInstance">Auto-select the instance after installation</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.FileConnections">Max connections per file</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.FileConnections.ToolTip">The most connections a large file may use at once. A higher value can help sources that cap each connection, but may also trigger source throttling.</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FixAuthlib">Upgrade Authlib for some versions</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FixAuthlib.ToolTip">Some Minecraft versions, such as 1.16.5, have a bug that may cause multiplayer to be disabled when using offline login.&#xA;PCL CE can try to upgrade the Authlib support library for these versions to fix the issue.&#xA;This setting only applies to newly installed instances.</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol">File download protocol</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto">Automatic (recommended)</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto.ToolTip">Prefer HTTP/2 for small files and batch downloads, and use HTTP/1.1 for large segmented downloads to balance concurrency and compatibility.</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11">HTTP/1.1</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11.ToolTip">Force HTTP/1.1 for all file downloads. This can help environments where independent connections improve large-file throughput.</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2">Prefer HTTP/2</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2.ToolTip">Prefer HTTP/2 for all file downloads, falling back to HTTP/1.1 when the source or proxy does not support it.</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.InstallBehavior">Install behaviour</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.SpeedLimit">Speed limit</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.SpeedLimit.ToolTip">Set a download speed cap to prevent other programmes that depend on the internet from freezing during downloads.</sys:String>
@@ -2746,18 +2830,18 @@
 
     <!-- Setup.Language -->
 
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">With the support of the community, PCL CE is entering a new chapter in its journey towards internationalisation.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">You can help shape that journey by contributing on our translation platform or submitting pull requests to our GitHub repository, making PCL CE more accessible to users around the world.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Thank you to everyone who contributes translations, reviews, and improvements—your support makes PCL CE better for everyone.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Submit pull request</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Let</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">Go Internationalised.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Visit translation platform</sys:String>
     <sys:String x:Key="Setup.Language.CardTitle">Language</sys:String>
     <sys:String x:Key="Setup.Language.Changed">Language settings updated</sys:String>
     <sys:String x:Key="Setup.Language.FormatCulture">Regional format</sys:String>
     <sys:String x:Key="Setup.Language.FormatCulture.Auto">Follow system regional format</sys:String>
     <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Follow UI language</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Let</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">Go Internationalised.</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">With the support of the community, PCL CE is entering a new chapter in its journey towards internationalisation.</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">You can help shape that journey by contributing on our translation platform or submitting pull requests to our GitHub repository, making PCL CE more accessible to users around the world.</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Thank you to everyone who contributes translations, reviews, and improvements—your support makes PCL CE better for everyone.</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Visit translation platform</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Submit pull request</sys:String>
     <sys:String x:Key="Setup.Language.Reset.Success">Language page settings initialised!</sys:String>
     <sys:String x:Key="Setup.Language.Title">Language</sys:String>
     <sys:String x:Key="Setup.Language.UiLanguage">Display language</sys:String>
@@ -2776,12 +2860,10 @@
     <sys:String x:Key="Setup.Launch.Advanced.DisableCrashAnalysis">Disable automatic crash analysis</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableCrashAnalysis.ToolTip">When enabled, the crash analysis page will no longer automatically appear when the game crashes.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableJlw">Disable Java Launch Wrapper</sys:String>
-    <sys:String x:Key="Setup.Launch.Advanced.DisableJlw.UnsupportedNoticeToolTip">Do not wrap with Java Launch Wrapper when launching the game.&#xA;Java Launch Wrapper is only available on Windows x86/x64, so it has been forcibly disabled.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableJlw.ToolTip">PCL CE uses Java Launch Wrapper to fix issues where older Java versions cannot launch from paths containing Chinese characters.&#xA;If it is blocked by anti-cheat or causes other issues, you can disable it.</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.DisableJlw.UnsupportedNoticeToolTip">Do not wrap with Java Launch Wrapper when launching the game.&#xA;Java Launch Wrapper is only available on Windows x86/x64, so it has been forcibly disabled.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLF">Disable LegacyFix</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLF.ToolTip">PCL CE uses LegacyFix when launching version 1.5.x and below to improve legacy version gameplay experience and fix compatibility issues.</sys:String>
-    <sys:String x:Key="Setup.Launch.Advanced.LockMemory">Lock memory allocation (-Xms = -Xmx)</sys:String>
-    <sys:String x:Key="Setup.Launch.Advanced.LockMemory.ToolTip">When enabled, the launcher additionally appends -Xms equal to the maximum heap (-Xmx), fixing the heap size. This implicitly disables heap memory uncommit, reducing latency jitter caused by the OS unmapping and remapping memory pages, and helps ZGC's collection prediction. The trade-off is that the game holds close to the maximum allocated memory for its entire runtime.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLwjglUnsafeAgent">Disable LWJGL Unsafe Agent</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLwjglUnsafeAgent.ToolTip">Minecraft 26.1 uses LWJGL 3.4.1, which uses the FFM API to access native memory on JDK 25+. Due to JDK optimisation limitations, this may cause severe performance issues in some cases.&#xA;PCL CE uses LWJGL Unsafe Agent to fix this issue and avoid possible performance problems.&#xA;There is generally no need to disable this option, but if you encounter additional issues, you can try temporarily disabling it for troubleshooting.&#xA;&#xA;This feature only takes effect when the LWJGL version is 3.4.1.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GameTail">Game arguments tail</sys:String>
@@ -2792,6 +2874,8 @@
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead">JVM arguments head</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.Restore">Restore</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.ToolTip">Extra JVM arguments used when launching Minecraft. Do not change unless you are absolutely sure.&#xA;Supports string replacement tokens from Minecraft instance JSON, e.g. ${library_directory}.</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.LockMemory">Lock memory allocation (-Xms = -Xmx)</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.LockMemory.ToolTip">When enabled, the launcher additionally appends -Xms equal to the maximum heap (-Xmx), fixing the heap size. This implicitly disables heap memory uncommit, reducing latency jitter caused by the OS unmapping and remapping memory pages, and helps ZGC's collection prediction. The trade-off is that the game holds close to the maximum allocated memory for its entire runtime.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.MoreInInstanceSetup">You can find more advanced launch options in instance settings.</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.PreLaunchCommand">Pre-launch command</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.PreLaunchCommand.ToolTip">Executes a command or program before Minecraft launches, using Windows command prompt syntax.&#xA;&#xA;The following replacement tokens can be used for relative paths ({verpath}, {verindie} and {minecraft} end with \; {path} and {java} do not, so add the separator yourself):&#xA; · {path}: PCL CE's working directory&#xA; · {minecraft}: The .minecraft folder&#xA; · {verpath}: The instance folder (.minecraft\versions\instance-name\)&#xA; · {verindie}: The instance folder when instance isolation is enabled, otherwise the .minecraft folder&#xA; · {java}: The Java folder used by the game&#xA;&#xA;The following replacement tokens are also supported:&#xA; · {user}: Username&#xA; · {login}: Login method&#xA; · {uuid}: Player UUID&#xA; · {name}: Instance name&#xA; · {date}, {time}: System date and time&#xA; · {version}: Vanilla game version&#xA;&#xA;Examples:&#xA; · "{verpath}test.exe": Run test.exe in the instance folder&#xA; · "{java}\java.exe" -jar "{verpath}test.jar": Use the game's Java to run test.jar in the instance folder&#xA; · notepad "{verindie}options.txt": Open the instance settings file with Notepad&#xA;&#xA;It is recommended to wrap paths in double quotes to avoid launch failures caused by spaces in them.&#xA;When the command is executed, the working directory is the current .minecraft folder.</sys:String>
@@ -2815,13 +2899,13 @@
     <sys:String x:Key="Setup.Launch.Memory.Auto.ToolTip">Dynamically adjust the memory allocated to the game based on the installed mods and available system memory.</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.AvailableSuffix">Available: {0} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.GameAllocation">Game allocation</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Max">Maximum memory (-Xmx)</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Max.ToolTip">The maximum heap memory the game can use</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Initial">Initial memory (-Xms)</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Initial.ToolTip">The heap memory pre-allocated when the game starts, which can be lower than the maximum heap (-Xmx). Set to 0 to let the JVM decide. Only takes effect when memory allocation is set to Custom, and has no effect when Lock memory allocation is enabled.</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Max">Maximum memory (-Xmx)</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Max.ToolTip">The maximum heap memory the game can use</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.SuffixAvailable">available {0} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.SuffixBoth">initial {0} GiB, available {1} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.SuffixInitial">initial {0} GiB</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.SuffixAvailable">available {0} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Title">Game memory</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">Used / installed memory</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">32-bit Java can only allocate up to 1 GiB of memory. It is strongly recommended to use 64-bit Java!</sys:String>
@@ -2924,89 +3008,6 @@
     <sys:String x:Key="Setup.Log.Clear.Success">Log files cleaned successfully!</sys:String>
     <sys:String x:Key="Setup.Log.ClearHistory">Clear historical logs</sys:String>
     <sys:String x:Key="Setup.Log.CurrentSuffix">{0} (current)</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Collecting">Collecting device information...</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Copy">Copy to clipboard</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export">Export as TXT</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.Failed">Failed to save device information</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.Filter">PCL CE device information|*.txt</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.SaveTitle">Export device information</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.Success">Device information saved!</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Administrator">Administrator</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Architecture">System architecture</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.AvailableMemory">Available memory</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ClrVersion">CLR version</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.CodePage">Default code page</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.CommandLine">Command line</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.CpuName">CPU model</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Culture">Format culture</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.BiosVersion">BIOS</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DataDisk">Data directory free space</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DeviceModel">Device model</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GameDirectory">Game directory</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GameDisk">Game directory free space</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuCodename">Core codename</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.IPv6">IPv6 support</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Kernel">Kernel</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OsBuild">System build</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.PhysicalCores">Physical cores</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.SystemUptime">System uptime</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Device">Device</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Storage">Storage</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.DiskFree">{0} GiB free of {1} GiB</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Public">Public</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Rfc4193">Unique local</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Unavailable">Unavailable</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DataDirectory">Data directory</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DesktopEnvironment">Desktop environment</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayCount">Display count</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayName">Display {0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayProtocol">Display protocol</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayResolution">Resolution</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayScaling">Scaling</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayWorkArea">Work area</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DotNetRuntime">.NET runtime</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Dpi">UI DPI</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ExecutablePath">Executable</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuDriver">Driver version</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuMemory">VRAM</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuName">Graphics card {0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuNone">No graphics device detected</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Graphics">Graphics</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Is64Bit">64-bit system</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LauncherId">Launcher ID</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LauncherVersion">Launcher version</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LogDirectory">Log directory</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LogicalProcessors">Logical processors</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.MachineName">Device name</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.MemoryUsage">Memory usage</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OperatingSystem">Operating system</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OsDescription">System description</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OsVersion">System version</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.PackageKind">Installation type</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.PackageKindPortable">Portable</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ProcessArchitecture">Process architecture</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ProcessMemory">Process memory</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.TimeZone">Time zone</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.TotalMemory">Physical memory</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.UiLanguage">UI language</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Uptime">Uptime</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Display">Display</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Graphics">Graphics</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Launcher">Launcher</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Memory">Memory</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.OperatingSystem">Operating system</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Overview">Overview</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Processor">Processor</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Runtime">Runtime</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Summary.Caption">Current device</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Summary.DeviceLine">PCL CE {0} · {1}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Summary.HardwareLine">{0} · {1}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Text.CapturedAt">Generated at: {0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Text.Header">PCL CE device information</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Text.LauncherVersion">Launcher version: {0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Title">Device information</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.None">None</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.PrimarySuffix"> (primary)</sys:String>
     <sys:String x:Key="Setup.Log.Export">Export log</sys:String>
     <sys:String x:Key="Setup.Log.ExportAll">Export all logs</sys:String>
     <sys:String x:Key="Setup.Log.ExportFailed">Failed to save log</sys:String>
@@ -3018,6 +3019,98 @@
     <sys:String x:Key="Setup.Log.TempStored">Temporarily stored logs ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Temporarily stored logs that have not been output</sys:String>
 
+    <!-- Setup.Log.Device -->
+
+    <sys:String x:Key="Setup.Log.Device.Collecting">Collecting device information...</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Copy">Copy to clipboard</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export">Export as TXT</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.Failed">Failed to save device information</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.Filter">PCL CE device information|*.txt</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.SaveTitle">Export device information</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.Success">Device information saved!</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Summary.Caption">Current device</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Summary.DeviceLine">PCL CE {0} · {1}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Summary.HardwareLine">{0} · {1}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Text.CapturedAt">Generated at: {0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Text.Header">PCL CE device information</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Text.LauncherVersion">Launcher version: {0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Title">Device information</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.DiskFree">{0} GiB free of {1} GiB</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Public">Public</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Rfc4193">Unique local</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Unavailable">Unavailable</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.None">None</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.PrimarySuffix"> (primary)</sys:String>
+
+    <!-- Setup.Log.Device.Field -->
+
+    <sys:String x:Key="Setup.Log.Device.Field.Administrator">Administrator</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Architecture">System architecture</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.AvailableMemory">Available memory</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.BiosVersion">BIOS</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ClrVersion">CLR version</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.CodePage">Default code page</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.CommandLine">Command line</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.CpuName">CPU model</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Culture">Format culture</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DataDirectory">Data directory</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DataDisk">Data directory free space</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DesktopEnvironment">Desktop environment</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DeviceModel">Device model</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayCount">Display count</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayName">Display {0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayProtocol">Display protocol</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayResolution">Resolution</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayScaling">Scaling</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayWorkArea">Work area</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DotNetRuntime">.NET runtime</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Dpi">UI DPI</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ExecutablePath">Executable</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GameDirectory">Game directory</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GameDisk">Game directory free space</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuCodename">Core codename</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuDriver">Driver version</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuMemory">VRAM</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuName">Graphics card {0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuNone">No graphics device detected</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Graphics">Graphics</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.IPv6">IPv6 support</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Is64Bit">64-bit system</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Kernel">Kernel</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LauncherId">Launcher ID</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LauncherVersion">Launcher version</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LogDirectory">Log directory</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LogicalProcessors">Logical processors</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.MachineName">Device name</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.MemoryUsage">Memory usage</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OperatingSystem">Operating system</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OsBuild">System build</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OsDescription">System description</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OsVersion">System version</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.PackageKind">Installation type</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.PackageKindPortable">Portable</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.PhysicalCores">Physical cores</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ProcessArchitecture">Process architecture</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ProcessMemory">Process memory</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.SystemUptime">System uptime</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.TimeZone">Time zone</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.TotalMemory">Physical memory</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.UiLanguage">UI language</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Uptime">Uptime</sys:String>
+
+    <!-- Setup.Log.Device.Section -->
+
+    <sys:String x:Key="Setup.Log.Device.Section.Device">Device</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Display">Display</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Graphics">Graphics</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Launcher">Launcher</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Memory">Memory</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.OperatingSystem">Operating system</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Overview">Overview</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Processor">Processor</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Runtime">Runtime</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Storage">Storage</sys:String>
+
     <!-- Setup.Misc -->
 
     <sys:String x:Key="Setup.Misc.Error.InitFailed">Failed to initialise miscellaneous settings</sys:String>
@@ -3027,14 +3120,6 @@
     <!-- Setup.Misc.Debug -->
 
     <sys:String x:Key="Setup.Misc.Debug.AnimationSpeed">Animation speed</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol">Linux display protocol</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto">Auto ({0})</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.ToolTip">Select the display protocol used on Linux. A restart is required.&#xA;This setting will be overrided if PCL_FORCE_X11 and PCL_USE_WAYLAND environment variables are used.</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto.ToolTip">Follow the launcher default ({0}).</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.X11.ToolTip">Use X11/XWayland. This is currently the most stable option for compatibility and frame pacing.</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Wayland.ToolTip">Use native Wayland. Experimental and animation stutter or window behaviour differences may occur.</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Restart">Display protocol saved. Restart the launcher to apply it.</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.OnlyLinux">This option is only available on Linux.</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Delay">Add delay</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Delay.ToolTip">Add random delays at various stages, slowing down loading to test whether certain features work correctly.&#xA;This will seriously affect launcher performance. Not recommended unless specifically needed.</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Mode">Debug mode</sys:String>
@@ -3043,6 +3128,17 @@
     <sys:String x:Key="Setup.Misc.Debug.SkipCopy">Do not copy files from other folders whilst downloading</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.SkipCopy.ToolTip">When downloading, do not copy identical files that already exist in other Minecraft folders; re-download them instead.&#xA;Only recommended for testing download speed.</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Title">Debug options</sys:String>
+
+    <!-- Setup.Misc.Debug.LinuxProtocol -->
+
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol">Linux display protocol</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto">Auto ({0})</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto.ToolTip">Follow the launcher default ({0}).</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.OnlyLinux">This option is only available on Linux.</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Restart">Display protocol saved. Restart the launcher to apply it.</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.ToolTip">Select the display protocol used on Linux. A restart is required.&#xA;This setting will be overrided if PCL_FORCE_X11 and PCL_USE_WAYLAND environment variables are used.</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Wayland.ToolTip">Use native Wayland. Experimental and animation stutter or window behaviour differences may occur.</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.X11.ToolTip">Use X11/XWayland. This is currently the most stable option for compatibility and frame pacing.</sys:String>
 
     <!-- Setup.Misc.Network -->
 
@@ -3055,13 +3151,13 @@
 
     <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">Apply</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Custom">Custom proxy</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.Proxy.CustomHint">e.g. http://127.0.0.1:1080/</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.InvalidWarning">Incorrect proxy server addresses will cause network connection failures. Network issues caused by proxy usage will not be handled.&#xA;Do not enter untrusted proxy server addresses, as this may lead to account information leakage or even account theft.</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.None">No proxy</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Optional">If needed</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Password">Password</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.System">Use system proxy</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.UntrustedWarning">Do not enter untrusted proxy addresses</sys:String>
-    <sys:String x:Key="Setup.Misc.Network.Proxy.CustomHint">e.g. http://127.0.0.1:1080/</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Username">Account</sys:String>
 
     <!-- Setup.Misc.System -->
@@ -3082,13 +3178,13 @@
     <sys:String x:Key="Setup.Misc.System.ImportSettings.SelectTitle">Select config file</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Message">Settings imported successfully! Please restart PCL CE to apply them...</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Restart">Restart</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints">Reset hint states</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints.Title">Confirm reset</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints.Message">Reset all hint states? PCL will restart and this cannot be undone.</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints.Confirm">Confirm and restart</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines">Real-time log lines</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.ToolTip">Maximum number of lines displayed in the real-time log feature. Old logs are automatically deleted when exceeded.</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.Unlimited">Unlimited</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints">Reset hint states</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Confirm">Confirm and restart</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Message">Reset all hint states? PCL will restart and this cannot be undone.</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Title">Confirm reset</sys:String>
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe">Stop using PCL CE</sys:String>
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.ContinueAndRemove">Continue and remove instance configs</sys:String>
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.Message">This will delete all PCL CE settings, cached data, saved account information, and other related data from this computer. Your acceptance of any licence agreements will also be revoked. PCL CE will close automatically when the process is complete.&#xA;&#xA;The following cannot be removed automatically:&#xA;- Local data from other PCL CE installations on this computer&#xA;- Your Natayark account&#xA;&#xA;To also remove PCL CE configuration files from Minecraft instances, choose 'Continue and remove instance configs'. This will not affect Minecraft settings, mods, saves, or other game data.&#xA;&#xA;This action cannot be undone. Are you sure you want to continue?</sys:String>
@@ -3096,9 +3192,12 @@
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.Title">Stop using PCL CE?</sys:String>
     <sys:String x:Key="Setup.Misc.System.Telemetry">Enable telemetry data collection</sys:String>
     <sys:String x:Key="Setup.Misc.System.Telemetry.ToolTip">When enabled, the launcher will collect and report errors and device environment information. This helps developers fix potential issues and better plan and develop the launcher.&#xA;The following information will be collected: launcher errors, launcher version information and identifier, Windows system version and architecture, installed physical memory size, NAT and IPv6 support status, and whether original PCL, HMCL, or BakaXL have been used.&#xA;&#xA;This data is not associated with you, and we will never sell it to any third party. Not enabling this will not affect other features, but may affect developers' ability to fix potential bugs.&#xA;&#xA;This change will take effect after restarting the launcher.</sys:String>
+    <sys:String x:Key="Setup.Misc.System.Telemetry.Unavailable">This version has been modified or is an unofficial build, so Sentry reporting is unavailable</sys:String>
     <sys:String x:Key="Setup.Misc.System.Title">System</sys:String>
 
     <!-- Setup.Ui -->
+
+    <sys:String x:Key="Setup.Ui.Error.BackgroundVideoUnsupported">Failed to refresh the background. The video cannot be decoded. Make sure the file is intact, or re-encode it to a common format and try again.</sys:String>
     <sys:String x:Key="Setup.Ui.Error.ConfigReset">There is an exception in the personalisation settings and it has been automatically reset.</sys:String>
     <sys:String x:Key="Setup.Ui.Error.InitFailed">Failed to initialise the personalisation settings.</sys:String>
     <sys:String x:Key="Setup.Ui.Error.LoadFailed">Error whilst loading the personalisation settings.</sys:String>
@@ -3125,27 +3224,35 @@
     <sys:String x:Key="Setup.Ui.Background.Cleared">The background has been cleared!</sys:String>
     <sys:String x:Key="Setup.Ui.Background.ColorOverlay">Overlay coloured background</sys:String>
     <sys:String x:Key="Setup.Ui.Background.ContentAdapt">Adaptive</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">Use hardware-accelerated decoding for video backgrounds</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration.ToolTip">Prefer FFmpeg hardware decoding to reduce CPU usage. Falls back to software decoding when unavailable. Hardware decoding may increase VRAM usage.</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.ImageLoadFailed">Failed to load the image, trying to play the file as a video: {0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.NoAvailableContent">No available background detected!</sys:String>
     <sys:String x:Key="Setup.Ui.Background.OpenFolder.ToolTip">Put background images or videos in this folder. PCL CE will randomly load one each time it starts.</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.PauseVideo">Pause video backgrounds whilst an instance is running</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">If enabled, the background cannot be refreshed whilst the game is running</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Refresh">Refresh</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Refresh.Failed">Failed to refresh the background content. See the log for details.</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Refresh.Success">The background has been refreshed: {0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Refresh.ToolTip">Randomly load a background image or video from this folder</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Title">Backgrounds</sys:String>
     <sys:String x:Key="Setup.Ui.Background.TitleDefault">Background content</sys:String>
     <sys:String x:Key="Setup.Ui.Background.TitleWithCount">Background content ({0})</sys:String>
+
+    <!-- Setup.Ui.Background.Ffmpeg -->
+
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg">FFmpeg path</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">Auto-detect</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">Leave empty to detect PATH, PCL/ffmpeg and common installation locations automatically</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">FFmpeg detected: {0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">Browse</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Detect">Detect</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">FFmpeg detected: {0}</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg executable|ffmpeg*|All files|*</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">Auto-detect</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">The specified FFmpeg cannot be run: {0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">FFmpeg was not found, so video backgrounds cannot be played</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound.Tooltip">Install FFmpeg, add it to PATH, or specify its path</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">The specified FFmpeg cannot be run: {0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">The external command service is unavailable, so FFmpeg cannot be detected.</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg executable|ffmpeg*|All files|*</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.SelectTitle">Select FFmpeg executable</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Refresh.Failed">Failed to refresh the background content. See the log for details.</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">The external command service is unavailable, so FFmpeg cannot be detected.</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">Leave empty to detect PATH, PCL/ffmpeg and common installation locations automatically</sys:String>
 
     <!-- Setup.Ui.Background.Suit -->
 
@@ -3181,10 +3288,10 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.Description">You can hide unnecessary pages or disable specific features. Press F12 in any interface to show the hidden features temporarily.</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.MainPage">Main interface</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SpecificFeature">Specific features</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.SubDownload">'Download' subpages</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubInstance">'Properties' subpages</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubSetup">'Settings' subpages</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubTools">'Tools' subpages</sys:String>
-    <sys:String x:Key="Setup.Ui.FeatureHide.SubDownload">'Download' subpages</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TemporaryHint">Press F12 to disable feature hiding settings temporarily. Do not forget it or you will not be able to change the settings back...</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Title">Feature hiding</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TitleTemporarilyDisabled">Feature hiding (disabled temporarily, press F12 to re-enable)</sys:String>
@@ -3200,9 +3307,9 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Feedback">Feedback</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.GameLink">Multiplayer</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.GameManage">Management</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.Item.Installation">Installers</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect">Selection</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect.ToolTip">Hide the selection and properties buttons below the Launch button.</sys:String>
-    <sys:String x:Key="Setup.Ui.FeatureHide.Item.Installation">Installers</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Java">Java</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Language">Language</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Launch">Launch</sys:String>
@@ -3233,10 +3340,10 @@
     <sys:String x:Key="Setup.Ui.Homepage.HintReferToModSetup">See ModSetup</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.LocalFile">Local</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.LocalFile.Hint">Read the homepage from Custom.axaml or Custom.xaml in the PCL folder.&#xA;You can edit this file to add text, images, frequently used websites, quick launch actions, and more to the homepage.</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.MigrationWarning">PCL CE has fully migrated to Avalonia UI. Please use AXAML homepage files where possible. Legacy WPF XAML custom homepages have limited support and are not recommended. Homepage authors are also encouraged to switch to the new AXAML format.</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.NetUpdate">Online</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.NetUpdate.Hint">Get homepage content from the specified URL. Server owners can also use it to update server announcements dynamically.&#xA;If you have created a stable online homepage, click this hint to share it. Approved submissions may be added to the presets!</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.NetWarning">Please exercise caution when using homepages provided by strangers. Malicious homepages may cause harm!</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.MigrationWarning">PCL CE has fully migrated to Avalonia UI. Please use AXAML homepage files where possible. Legacy WPF XAML custom homepages have limited support and are not recommended. Homepage authors are also encouraged to switch to the new AXAML format.</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.PresetLabel">Homepage presets</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Refresh">Refresh</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Refresh.Success">Homepage refreshed!</sys:String>
@@ -3246,6 +3353,7 @@
     <!-- Setup.Ui.Homepage.Preset -->
 
     <sys:String x:Key="Setup.Ui.Homepage.Preset">Preset</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.Bangumi">[WPF] Bangumi Anime (Author: wzyaeu)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.DailyModpack">[WPF] Daily Modpack Recommendation (Author: wkea)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.GitHub">[WPF] PCL GitHub Dashboard (Author: Deep-Dark-Forest)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Magazine">Magazine Homepage (Author: Neclyon)</sys:String>
@@ -3253,10 +3361,9 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McOfficialFeed">Minecraft Official Feed</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McSkin">[WPF] Minecraft Skin Recommendation (Author: wkea)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McUpdateSummary">[WPF] Minecraft Update Summary (Author: pynickle, partially AI-generated)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] News Today (Author: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.MinecraftKnowledge">[WPF] Minecraft Knowledge (Author: awaEric233)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.ModpackRecommendation">[WPF] Modpack Recommendation Engine (Author: CHMYGZ)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.Bangumi">[WPF] Bangumi Anime (Author: wzyaeu)</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] News Today (Author: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI Dashboard Lite (Authors: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM Dashboard (Author: SALTWOOD)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE Announcements</sys:String>
@@ -3303,16 +3410,11 @@
 
     <!-- Setup.Ui.Theme -->
 
+    <sys:String x:Key="Setup.Ui.Theme.Appearance.Title">Appearance</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CatBlue">LTCat Blue</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CrashBlue">Crash Blue</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Color.Hmcl">HMCL</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.Custom">Custom</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Hue">Hue</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Sv">Saturation &amp; value</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Saturation">Saturation</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Lightness">Lightness</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.HueDelta">Hue gradient</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.TitleBarGradient">Title bar gradient</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Hmcl">HMCL</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.SkyBlue">Sky Blue</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Dark">Dark</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.DarkColor">Dark theme colour</sys:String>
@@ -3320,15 +3422,23 @@
     <sys:String x:Key="Setup.Ui.Theme.FollowSystem">Follow system</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Light">Light</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.LightColor">Light theme colour</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Title">Theme &amp; colours</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Appearance.Title">Appearance</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Mode.Dark">Dark mode</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Mode.Light">Light mode</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Palette">Theme palette</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Theme">Theme</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Theme.ToolTip">The launcher's theme colour. Each appearance mode can have its own theme.</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Mode.Light">Light mode</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Mode.Dark">Dark mode</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Palette">Theme palette</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Title">Custom colours</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Title">Theme &amp; colours</sys:String>
+
+    <!-- Setup.Ui.Theme.Custom -->
+
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Hue">Hue</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.HueDelta">Hue gradient</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Custom.InvalidColor">Invalid colour format</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Lightness">Lightness</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Saturation">Saturation</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Sv">Saturation &amp; value</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Title">Custom colours</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.TitleBarGradient">Title bar gradient</sys:String>
 
     <!-- Setup.Update -->
 
@@ -3345,13 +3455,13 @@
     <sys:String x:Key="Setup.Update.DotNetMissing.Message">A launcher update (version {1}) was found, but the new version requires .NET {0} to be installed on your computer.&#xA;You need to install .NET {0} before continuing the update.&#xA;&#xA;Click the button below to open the webpage, then select {2} under '.NET Desktop Runtime' to download.</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Launcher update - missing runtime</sys:String>
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">Unable to retrieve latest version information. Please check your network connection.</sys:String>
-    <sys:String x:Key="Setup.Update.Install">Download and install</sys:String>
     <sys:String x:Key="Setup.Update.Flatpak">Update through Flatpak/software centre</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">Open download page</sys:String>
+    <sys:String x:Key="Setup.Update.Install">Download and install</sys:String>
     <sys:String x:Key="Setup.Update.Latest">Already up to date</sys:String>
     <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">Get CDK</sys:String>
     <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
     <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan (mirrorchyan.com) is a paid third-party application distribution platform that provides high-speed download sources in China.&#xA;This is an optional service. Leaving the CDK blank does not affect normal use or updates.&#xA;If you have a MirrorChyan CDK, you can provide it to PCL CE, and the launcher will prioritise its high-speed download source for software updates. This can also help reduce pressure on the community update server...</sys:String>
+    <sys:String x:Key="Setup.Update.OpenDownload">Open download page</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 is the first major update of PCL CE. It brings a refreshing new design, uses the latest development technologies, completely rebuilds the core experience, and adds support for macOS, Linux, and other platforms.</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Title">Other update options - upgrade to AquaCL</sys:String>
     <sys:String x:Key="Setup.Update.RestartInstall">Restart to install</sys:String>
@@ -3399,6 +3509,10 @@
     <sys:String x:Key="Speed.Progress.RemainingThreads">Remaining threads</sys:String>
     <sys:String x:Key="Speed.Progress.Speed">Download speed</sys:String>
     <sys:String x:Key="Speed.Progress.Total">Total progress</sys:String>
+
+    <!-- Startup -->
+
+    <sys:String x:Key="Startup.SingleInstance.Unavailable">Could not create the single-instance lock. The launcher will continue in multi-instance mode.&#xA;&#xA;{0}</sys:String>
 
     <!-- SystemDialog -->
 
@@ -3492,6 +3606,7 @@
     <sys:String x:Key="Tools.GameLink.Player.Host">[Host]</sys:String>
     <sys:String x:Key="Tools.GameLink.Player.InfoMessage">Username: {0}&#xA;Client identifier: {1}&#xA;&#xA;This data is for reference only. Actual gameplay may vary.&#xA;&#xA;To learn about NAT types and how they affect your lobby experience, see the FAQ section on the left.</sys:String>
     <sys:String x:Key="Tools.GameLink.Player.InfoTitle">Player {0} details</sys:String>
+    <sys:String x:Key="Tools.GameLink.Unavailable.NatTest">NAT test is unavailable</sys:String>
 
     <!-- Tools.GameLink.Agreement -->
 
@@ -3576,6 +3691,9 @@
     <sys:String x:Key="Tools.Test.Dependency.Checking">Checking environment...</sys:String>
     <sys:String x:Key="Tools.Test.Dependency.Later">Later</sys:String>
     <sys:String x:Key="Tools.Test.Dependency.MissingMessage">Required dependency '{0}' is missing.&#xA;&#xA;Click OK to open Microsoft Store.</sys:String>
+    <sys:String x:Key="Tools.Test.Dependency.MissingTitle">Missing dependency</sys:String>
+    <sys:String x:Key="Tools.Test.Dependency.Package.D3DMappingLayers">OpenGL compatibility pack</sys:String>
+    <sys:String x:Key="Tools.Test.Dependency.Package.WebpImageExtension">WebP component</sys:String>
     <sys:String x:Key="Tools.Test.Dependency.Title">Dependency check</sys:String>
     <sys:String x:Key="Tools.Test.Error.OperationFailed">A test utility operation failed. See the details below.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE has launched games for you {0} times.</sys:String>
@@ -3691,9 +3809,9 @@
     <sys:String x:Key="Update.Error.UnableToGetUpdate">Unable to get update information</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">Update failed</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">PCL CE cannot update because it was blocked by Windows Security or does not have sufficient permissions.&#xA;Please add the PCL CE folder to the exclusion list, or manually replace the current file with {0}PCL\Plain Craft Launcher Community Edition.exe!</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">In-app update installation is not available on this platform. Please download it manually from the release page.</sys:String>
     <sys:String x:Key="Update.Service.PclCe">PCL CE service</sys:String>
     <sys:String x:Key="Update.Title">Launcher update</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">In-app update installation is not available on this platform. Please download it manually from the release page.</sys:String>
 
     <!-- Update.Task -->
 
@@ -3742,90 +3860,4 @@
     <sys:String x:Key="Watcher.WindowLoaded">Minecraft window loaded: {0} ({1})</sys:String>
     <sys:String x:Key="Watcher.WindowMaximized">Minecraft window maximised: {0}</sys:String>
 
-    <sys:String x:Key="Tools.Test.Dependency.MissingTitle">Missing dependency</sys:String>
-    <sys:String x:Key="Instance.Export.Task.Prefix">Export instance</sys:String>
-    <sys:String x:Key="Download.Feature.Migrating">正在遷移</sys:String>
-    <sys:String x:Key="Download.Feature.Migrating.Description">正在遷移下載資料，請稍候。</sys:String>
-    <sys:String x:Key="Download.Install.Finished">安裝完成</sys:String>
-    <sys:String x:Key="Download.Install.InstanceLocation">實例位置</sys:String>
-    <sys:String x:Key="Download.Install.InstanceName">實例名稱</sys:String>
-    <sys:String x:Key="Download.Install.Loader.Unsupported">不支援的載入器</sys:String>
-    <sys:String x:Key="Download.Install.NameInvalid">實例名稱無效</sys:String>
-    <sys:String x:Key="Download.Install.NoFolder">未選擇資料夾</sys:String>
-    <sys:String x:Key="Download.Install.Section.Instance">實例</sys:String>
-    <sys:String x:Key="Download.Install.Section.Loader">載入器</sys:String>
-    <sys:String x:Key="Download.Install.Section.Version">版本</sys:String>
-    <sys:String x:Key="Download.Install.Title">安裝</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmTitle">刪除資料包</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmMessage">Delete datapack {0}?&#xA;It will be moved to the recycle bin.</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmPermanent">Permanently delete datapack {0}?&#xA;The recycle bin is unavailable, so this cannot be undone!</sys:String>
-    <sys:String x:Key="Instance.Saves.Delete.ConfirmTitle">刪除存檔</sys:String>
-    <sys:String x:Key="Instance.Saves.Delete.ConfirmMessage">Delete save {0}?&#xA;It will be moved to the recycle bin.</sys:String>
-    <sys:String x:Key="Instance.Saves.Delete.ConfirmPermanent">Permanently delete save {0}?&#xA;The recycle bin is unavailable, so this cannot be undone!</sys:String>
-    <sys:String x:Key="Instance.Saves.DeletedPermanent">已永久刪除</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Error.Missing">自訂主頁檔案不存在</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Source">來源</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Title">自訂主頁</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Unsupported">暫不支援此主頁</sys:String>
-    <sys:String x:Key="PageLaunch.Login.ProfileEdit.Unavailable">目前帳戶不支援修改名稱</sys:String>
-    <sys:String x:Key="PageLaunch.Login.SkinUpload.Unavailable">目前帳戶不支援更換皮膚</sys:String>
-    <sys:String x:Key="Select.Instance.Delete.RecycleBinUnavailable">資源回收筒不可用，將永久刪除</sys:String>
-    <sys:String x:Key="Tools.GameLink.Unavailable.NatTest">NAT test is unavailable</sys:String>
-    <sys:String x:Key="Common.Validate.Blacklisted">Input cannot contain {0}!</sys:String>
-    <sys:String x:Key="Common.Validate.Empty">Input cannot be empty!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.Duplicate">A folder with this name already exists!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.EndsWithDot">Folder name cannot end with a dot!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.EndsWithSpace">Folder name cannot end with a space!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.InvalidChar">Folder name cannot contain the character {0}!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.ReservedWord">"{0}" is a reserved folder name!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.SpecialFormat">Folder name cannot use this special format!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.StartsWithSpace">Folder name cannot start with a space!</sys:String>
-    <sys:String x:Key="Common.Validate.FolderPath.Malformed">The folder path contains an invalid segment!</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Invalid">Please enter an integer!</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Max">Cannot exceed {0}!</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Min">Cannot be less than {0}!</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Unreasonable">Please enter a reasonably sized number!</sys:String>
-    <sys:String x:Key="Common.Validate.InvalidUrl">The URL is invalid!</sys:String>
-    <sys:String x:Key="Common.Validate.Length.Exact">Length must be exactly {0} characters!</sys:String>
-    <sys:String x:Key="Common.Validate.Length.Max">Length must be at most {0} characters!</sys:String>
-    <sys:String x:Key="Common.Validate.Length.Min">Length must be at least {0} characters!</sys:String>
-    <sys:String x:Key="Common.Validate.RegexFailed">Regular expression check failed!</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.Duplicate">A file with this name already exists!</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.EndsWithDot">Name cannot end with a dot!</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.EndsWithSpace">Name cannot end with a space!</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.InvalidChar">Name cannot contain the character {0}!</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.ParentFolderMissing">Parent folder does not exist: {0}</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.ReservedWord">"{0}" is a reserved name!</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.SpecialFormat">Name cannot use this special format!</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.StartsWithSpace">Name cannot start with a space!</sys:String>
-    <sys:String x:Key="Instance.Setup.Advanced.DisableModUpdate">Disable mod update</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">Failed to handle the callback</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">Failed to parse callback parameters</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">Failed to read callback content</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.ProfileFetchFailed">Failed to fetch user information. Please try signing in again.</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Aurora">Aurora</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Hero">Hero</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">Twisted</sys:String>
-    <sys:String x:Key="Main.April.Hint1">Give up! All it takes is a single click on the little white flag in the bottom right…</sys:String>
-    <sys:String x:Key="Main.April.Hint2">See that little white flag in the bottom right?</sys:String>
-    <sys:String x:Key="Main.April.Hint3">Might I suggest clicking the little white flag in the bottom right to surrender.jpg</sys:String>
-    <sys:String x:Key="Main.April.Hint4">The little white flag in the bottom right will always be waiting for you…</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.FileConnections">Max connections per file</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.FileConnections.ToolTip">The most connections a large file may use at once. A higher value can help sources that cap each connection, but may also trigger source throttling.</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol">File download protocol</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto">Automatic (recommended)</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto.ToolTip">Prefer HTTP/2 for small files and batch downloads, and use HTTP/1.1 for large segmented downloads to balance concurrency and compatibility.</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11">HTTP/1.1</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11.ToolTip">Force HTTP/1.1 for all file downloads. This can help environments where independent connections improve large-file throughput.</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2">Prefer HTTP/2</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2.ToolTip">Prefer HTTP/2 for all file downloads, falling back to HTTP/1.1 when the source or proxy does not support it.</sys:String>
-    <sys:String x:Key="Setup.Misc.System.Telemetry.Unavailable">This version has been modified or is an unofficial build, so Sentry reporting is unavailable</sys:String>
-    <sys:String x:Key="Tools.Test.Dependency.Package.D3DMappingLayers">OpenGL compatibility pack</sys:String>
-    <sys:String x:Key="Tools.Test.Dependency.Package.WebpImageExtension">WebP component</sys:String>
-    <sys:String x:Key="Setup.Ui.Error.BackgroundVideoUnsupported">Failed to refresh the background. The video cannot be decoded. Make sure the file is intact, or re-encode it to a common format and try again.</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.ImageLoadFailed">Failed to load the image, trying to play the file as a video: {0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.PauseVideo">Pause video backgrounds whilst an instance is running</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">If enabled, the background cannot be refreshed whilst the game is running</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">Use hardware-accelerated decoding for video backgrounds</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration.ToolTip">Prefer FFmpeg hardware decoding to reduce CPU usage. Falls back to software decoding when unavailable. Hardware decoding may increase VRAM usage.</sys:String>
 </ResourceDictionary>

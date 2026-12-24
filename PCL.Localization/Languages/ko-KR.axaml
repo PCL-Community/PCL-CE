@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">ko-KR</sys:String>
+    <sys:String x:Key="Meta.Name">한국어 (대한민국)</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">언어 설정을 모두 초기화할까요? 이 작업은 되돌릴 수 없습니다.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">커뮤니티의 도움으로 PCL CE가 지원하는 언어가 늘고 있습니다.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">전 세계 더 많은 분이 PCL CE를 사용할 수 있도록 번역 플랫폼에서 번역에 참여하거나 GitHub에 풀 리퀘스트를 보내 주세요.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">번역과 검토, 개선에 참여해 주신 모든 분께 감사드립니다.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">풀 리퀘스트 보내기</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">함께 만드는</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">전 세계로!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">번역 플랫폼</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">언어</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">언어 설정을 변경했습니다</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">지역 형식</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">시스템 형식 사용</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">표시 언어에 맞춤</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">언어 설정을 초기화했습니다</sys:String>
+    <sys:String x:Key="Setup.Language.Title">언어</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">표시 언어</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">시스템 언어 사용 ({0})</sys:String>
+
+</ResourceDictionary>

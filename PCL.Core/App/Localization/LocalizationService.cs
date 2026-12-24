@@ -30,6 +30,12 @@ public sealed partial class LocalizationService
         "zh-CN",
         LocalizationFontProfile.SimplifiedChinese);
 
+    private static readonly LocalizationLanguage _EnglishLanguage = new(
+        "en-US",
+        "English (US)",
+        "en-US",
+        LocalizationFontProfile.English);
+
     private static bool _isLanguageResourcesApplied;
     private static CultureInfo _systemFormatCulture = CultureInfo.CurrentCulture;
     private static CultureInfo _systemUiCulture = CultureInfo.CurrentUICulture;
@@ -41,16 +47,31 @@ public sealed partial class LocalizationService
     public static CultureInfo CurrentFormatCulture { get; private set; } =
         CultureInfo.CurrentCulture;
 
-    /// <summary>受支持的 UI 语言。</summary>
-    public static IReadOnlyList<LocalizationLanguage> SupportedLanguages { get; } =
+    private static readonly LocalizationLanguage[] _LanguagesByPriority =
     [
         _DefaultLanguage,
         new("zh-TW", "繁體中文（台灣）", "zh-TW", LocalizationFontProfile.TraditionalChinese),
-        new("en-US", "English (US)", "en-US", LocalizationFontProfile.English),
+        _EnglishLanguage,
         new("en-GB", "English (United Kingdom)", "en-GB", LocalizationFontProfile.English),
         new("ja-JP", "日本語（日本）", "ja-JP", LocalizationFontProfile.Japanese),
         new("fr-FR", "Français (France)", "fr-FR", LocalizationFontProfile.Other),
-        new("es-ES", "Español (España)", "es-ES", LocalizationFontProfile.Other)
+        new("es-ES", "Español (España)", "es-ES", LocalizationFontProfile.Other),
+        new("ru-RU", "Русский (Россия)", "ru-RU", LocalizationFontProfile.Other),
+        new("pt-BR", "Português (Brasil)", "pt-BR", LocalizationFontProfile.Other),
+        new("de-DE", "Deutsch (Deutschland)", "de-DE", LocalizationFontProfile.Other),
+        new("ko-KR", "한국어 (대한민국)", "ko-KR", LocalizationFontProfile.Korean),
+        new("vi-VN", "Tiếng Việt (Việt Nam)", "vi-VN", LocalizationFontProfile.Other),
+        new("id-ID", "Bahasa Indonesia (Indonesia)", "id-ID", LocalizationFontProfile.Other),
+        new("it-IT", "Italiano (Italia)", "it-IT", LocalizationFontProfile.Other),
+        new("zh-MEME", "梗体中文（天朝）", "zh-CN", LocalizationFontProfile.SimplifiedChinese),
+        new("lzh", "文言（華夏）", "lzh", LocalizationFontProfile.TraditionalChinese),
+        new("tr-TR", "Türkçe (Türkiye)", "tr-TR", LocalizationFontProfile.Other)
+    ];
+
+    /// <summary>受支持的 UI 语言。</summary>
+    public static IReadOnlyList<LocalizationLanguage> SupportedLanguages { get; } =
+    [
+        .. _LanguagesByPriority.OrderBy(language => language.Code, StringComparer.OrdinalIgnoreCase)
     ];
 
     [RegisterConfigEvent]
@@ -158,7 +179,31 @@ public sealed partial class LocalizationService
         var normalizedCode = _NormalizeCultureCode(languageCode);
         return SupportedLanguages.FirstOrDefault(language =>
                 string.Equals(language.Code, normalizedCode, StringComparison.OrdinalIgnoreCase))
-            ?? _DefaultLanguage;
+            ?? _GetFallbackLanguage(normalizedCode);
+    }
+
+    public static IReadOnlyList<string> GetResourceLookupOrder(
+        string? languageCode,
+        string baseLanguageCode = DefaultLanguageCode)
+    {
+        if (string.IsNullOrWhiteSpace(languageCode)
+            || languageCode.Equals(baseLanguageCode, StringComparison.OrdinalIgnoreCase))
+            return [baseLanguageCode];
+
+        var fallback = _GetFallbackLanguage(languageCode).Code;
+        if (fallback.Equals(languageCode, StringComparison.OrdinalIgnoreCase)
+            || fallback.Equals(baseLanguageCode, StringComparison.OrdinalIgnoreCase))
+            return [languageCode, baseLanguageCode];
+
+        return [languageCode, fallback, baseLanguageCode];
+    }
+
+    private static LocalizationLanguage _GetFallbackLanguage(string languageCode)
+    {
+        return languageCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+            || languageCode.Equals("lzh", StringComparison.OrdinalIgnoreCase)
+                ? _DefaultLanguage
+                : _EnglishLanguage;
     }
 
     private static void _SaveConfigIfNeeded(
@@ -189,9 +234,9 @@ public sealed partial class LocalizationService
         if (exact is not null) return exact;
 
         var neutral = _systemUiCulture.TwoLetterISOLanguageName;
-        return SupportedLanguages.FirstOrDefault(language =>
-                language.Code.StartsWith(neutral + "-", StringComparison.OrdinalIgnoreCase))
-            ?? _DefaultLanguage;
+        return _LanguagesByPriority.FirstOrDefault(language =>
+                language.Code.StartsWith($"{neutral}-", StringComparison.OrdinalIgnoreCase))
+            ?? _GetFallbackLanguage(systemLanguage);
     }
 
     private static CultureInfo _ResolveFormatCulture(

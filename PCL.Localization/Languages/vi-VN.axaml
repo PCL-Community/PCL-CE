@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">vi-VN</sys:String>
+    <sys:String x:Key="Meta.Name">Tiếng Việt (Việt Nam)</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">Đặt lại tất cả cài đặt ngôn ngữ? Bạn không thể hoàn tác thao tác này.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">Nhờ sự hỗ trợ của cộng đồng, PCL CE đang bước sang một giai đoạn mới trong quá trình quốc tế hóa.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">Hãy giúp mọi người trên thế giới sử dụng PCL CE dễ dàng hơn. Bạn có thể tham gia dịch trên nền tảng của chúng tôi hoặc gửi pull request tới kho mã trên GitHub.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Cảm ơn các bạn đã dịch, hiệu đính và cải thiện bản dịch! Nhờ các bạn, PCL CE ngày càng tốt hơn cho mọi người.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Gửi pull request</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Cùng đưa</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">ra thế giới!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Mở nền tảng dịch</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">Ngôn ngữ</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">Đã cập nhật cài đặt ngôn ngữ</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">Định dạng khu vực</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">Theo hệ thống</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Theo ngôn ngữ giao diện</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">Đã đặt lại cài đặt ngôn ngữ</sys:String>
+    <sys:String x:Key="Setup.Language.Title">Ngôn ngữ</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">Ngôn ngữ giao diện</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">Theo hệ thống ({0})</sys:String>
+
+</ResourceDictionary>

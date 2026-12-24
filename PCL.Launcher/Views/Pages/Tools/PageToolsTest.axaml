@@ -16,6 +16,7 @@
                            ItemHeight="50">
                     <ui:MyButton x:Name="BtnClean"
                                  MinWidth="120"
+                                 Padding="10,0"
                                  Margin="0,0,15,15"
                                  Command="{Binding CleanCommand}"
                                  IsEnabled="{Binding CleanEnabled}"
@@ -28,6 +29,7 @@
                                  Text="{loc:Loc Tools.Test.Luck.Title}" />
                     <ui:MyButton x:Name="BtnCrash"
                                  MinWidth="100"
+                                 Padding="10,0"
                                  Margin="0,0,15,15"
                                  ColorType="Red"
                                  Command="{Binding CrashCommand}"
@@ -36,6 +38,7 @@
                                  ToolTip.Tip="{loc:Loc Tools.Test.Crash.ManualCrash}" />
                     <ui:MyButton x:Name="BtnShortcut"
                                  MinWidth="120"
+                                 Padding="10,0"
                                  Margin="0,0,15,15"
                                  Command="{Binding CreateShortcutCommand}"
                                  IsEnabled="{Binding ShortcutEnabled}"

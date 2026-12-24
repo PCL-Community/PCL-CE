@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">pt-BR</sys:String>
+    <sys:String x:Key="Meta.Name">Português (Brasil)</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">Redefinir todas as configurações de idioma? Essa ação não pode ser desfeita.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">Com o apoio da comunidade, o PCL CE dá mais um passo rumo à internacionalização.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">Ajude a tornar o PCL CE mais acessível no mundo todo. Colabore na nossa plataforma de tradução ou envie um pull request para o nosso repositório no GitHub.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Agradecemos a quem traduz, revisa e aprimora os textos. Com a ajuda de vocês, o PCL CE fica melhor para todos!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Enviar pull request</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Vamos levar o</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">ao mundo!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Acessar plataforma de tradução</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">Idioma</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">Configurações de idioma atualizadas</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">Formato regional</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">Usar o formato do sistema</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Usar o idioma da interface</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">Configurações de idioma redefinidas</sys:String>
+    <sys:String x:Key="Setup.Language.Title">Idioma</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">Idioma da interface</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">Idioma do sistema ({0})</sys:String>
+
+</ResourceDictionary>

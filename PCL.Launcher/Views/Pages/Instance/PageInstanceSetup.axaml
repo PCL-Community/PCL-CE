@@ -45,7 +45,7 @@
                                                ToolTip.BetweenShowDelay="0"
                                                ToolTip.HorizontalOffset="100"
                                                ToolTip.Tip="{loc:Loc Instance.Setup.Options.InstanceIsolation.Enabled.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Common.Action.Close}"
+                            <ui:MyComboBoxItem Content="{loc:Loc Common.Option.Off}"
                                                ToolTip.ShowDelay="0"
                                                ToolTip.BetweenShowDelay="0"
                                                ToolTip.HorizontalOffset="100"

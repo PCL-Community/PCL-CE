@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">tr-TR</sys:String>
+    <sys:String x:Key="Meta.Name">Türkçe (Türkiye)</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">Tüm dil ayarları sıfırlansın mı? Bu işlem geri alınamaz.</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">Topluluğun desteğiyle PCL CE’nin uluslararasılaşma sürecinde yeni bir sayfa açılıyor.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">PCL CE’yi dünyanın her yerinde daha erişilebilir hâle getirmemize yardımcı olun. Çeviri platformumuza katkıda bulunun veya GitHub depomuza bir çekme isteği gönderin.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">Metinleri çeviren, gözden geçiren ve iyileştiren herkese teşekkürler! Sayenizde PCL CE herkes için daha iyi hâle geliyor.</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">Çekme isteği gönder</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">Gelin,</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">dünyaya açılsın!</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">Çeviri platformuna git</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">Dil</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">Dil ayarları güncellendi</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">Bölgesel biçim</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">Sistem biçimini kullan</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">Arayüz diline göre ayarla</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">Dil ayarları sıfırlandı</sys:String>
+    <sys:String x:Key="Setup.Language.Title">Dil</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">Arayüz dili</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">Sistem dili ({0})</sys:String>
+
+</ResourceDictionary>
