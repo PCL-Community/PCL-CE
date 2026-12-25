@@ -80,7 +80,24 @@ public sealed class BackgroundLayer
         if (_removed || Lifecycle.HasShutdownStarted)
             return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
         if (!UiThread.CheckAccess())
-            return await UiThread.InvokeAsync(RefreshAsync).Unwrap();
+        {
+            var completion = new TaskCompletionSource<BackgroundRefreshResult>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            UiThread.Post(async () =>
+            {
+                try
+                {
+                    completion.TrySetResult(await RefreshAsync());
+                }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
+            });
+            if (Lifecycle.HasShutdownStarted)
+                completion.TrySetResult(new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled));
+            return await completion.Task;
+        }
         if (_plainOnly)
         {
             await AwaitPendingResetAsync();
@@ -475,6 +492,8 @@ public sealed class BackgroundLayer
                     completion.TrySetException(ex);
                 }
             });
+            if (Lifecycle.HasShutdownStarted)
+                completion.TrySetResult();
             await completion.Task;
             return;
         }
@@ -512,10 +531,25 @@ public sealed class BackgroundLayer
 
     private void ClearContent()
     {
-        _pendingReset = ResetVideoForClearAsync();
+        _pendingReset = ChainResetAsync(_pendingReset);
         _image.Clear();
         _surface.Clear();
         _lastError = null;
+    }
+
+    private async Task ChainResetAsync(Task? previous)
+    {
+        if (previous is not null)
+            try
+            {
+                await previous;
+            }
+            catch
+            {
+                // 前序重置已自行记录失败
+            }
+
+        await ResetVideoForClearAsync();
     }
 
     private async Task AwaitPendingResetAsync()

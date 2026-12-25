@@ -189,12 +189,8 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
         {
             var nsWindow = new ObjCObject(handle);
             nsWindow.SendMessage(_SetAnimationBehavior, DocumentWindowAnimationBehavior);
-            _ApplyWindowOpaque(nsWindow);
-            var plainOnlyObserver = new ConfigObserver(
-                ConfigEvent.Update,
-                _ => Dispatcher.UIThread.Post(() => _ApplyWindowOpaque(nsWindow)));
-            Config.Preference.Background.PlainOnlyConfig.Observe(plainOnlyObserver);
-            window.Closed += (_, _) => Config.Preference.Background.PlainOnlyConfig.Unobserve(plainOnlyObserver);
+            if (window is MainWindow)
+                ObserveMainWindowOpaque(window, nsWindow);
         }
         if (window is MainWindow mainWindow)
         {
@@ -213,9 +209,23 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
         }
     }
 
-    private static void _ApplyWindowOpaque(ObjCObject nsWindow)
+    private static void ObserveMainWindowOpaque(Window window, ObjCObject nsWindow)
     {
-        nsWindow.SendMessage(_SetOpaque, Config.Preference.Background.PlainOnly ? (byte)0 : (byte)1);
+        var closed = false;
+        void Apply()
+        {
+            if (!closed)
+                nsWindow.SendMessage(_SetOpaque, Config.Preference.Background.PlainOnly ? (byte)0 : (byte)1);
+        }
+
+        Apply();
+        var observer = new ConfigObserver(ConfigEvent.Update, _ => Dispatcher.UIThread.Post(Apply));
+        Config.Preference.Background.PlainOnlyConfig.Observe(observer);
+        window.Closed += (_, _) =>
+        {
+            closed = true;
+            Config.Preference.Background.PlainOnlyConfig.Unobserve(observer);
+        };
     }
 
     public void OnWindowCreated(Window window)
