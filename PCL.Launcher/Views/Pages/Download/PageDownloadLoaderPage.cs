@@ -515,7 +515,7 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
                 Theme = MyIconButton.Themes.Color
             };
             saveButton.SetLocalizedValue(ToolTip.TipProperty, "Download.Version.SaveAs");
-            // saveButton.Click += (_, _) => SaveLabyMod(isSnapshot);
+            saveButton.Click += (_, _) => SaveLabyMod(isSnapshot);
 
             var changelogButton = new MyIconButton
             {
@@ -529,7 +529,7 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
             changelogButton.Click += (_, _) =>
                 LauncherUi.Interaction?.OpenWebsite("https://www.labymod.net/zh_Hans/download");
             item.Buttons = [saveButton, changelogButton];
-            // item.Click += (_, _) => SaveLabyMod(isSnapshot);
+            item.Click += (_, _) => SaveLabyMod(isSnapshot);
             _panVersions.Children.Add(item);
         }
     }
