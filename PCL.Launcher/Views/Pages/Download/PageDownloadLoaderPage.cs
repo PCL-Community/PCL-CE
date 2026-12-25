@@ -773,7 +773,9 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
 
         foreach (var group in entries
                      .GroupBy(inheritSelector)
-                     .OrderByDescending(group => group.Key))
+                     .OrderByDescending(
+                         group => group.Key,
+                         Comparer<string>.Create(McVersionComparer.CompareVersion)))
         {
             var items = group.ToList();
             if (items.Count == 0)

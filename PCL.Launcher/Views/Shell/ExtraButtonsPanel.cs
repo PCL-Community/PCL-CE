@@ -171,7 +171,7 @@ public sealed class ExtraButtonsPanel : StackPanel
             _updateRestart.ShowRefresh();
             RefreshUpdateRestartTooltip();
             _backToTop.ShowRefresh();
-            _download.ShowRefresh();
+            RefreshDownloadButton();
             _april.ShowRefresh();
             _shutdown.ShowRefresh();
             _log.ShowRefresh();

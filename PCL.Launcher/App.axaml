@@ -18,5 +18,6 @@
         <StyleInclude Source="avares://PCL.Launcher/UI/Styles/Controls/Feedback.axaml" />
         <StyleInclude Source="avares://PCL.Launcher/UI/Styles/Controls/MyCard.axaml" />
         <StyleInclude Source="avares://PCL.Launcher/UI/Styles/Controls/ScrollBars.axaml" />
+        <StyleInclude Source="avares://PCL.Launcher/UI/Styles/Controls/Containers.axaml" />
     </Application.Styles>
 </Application>

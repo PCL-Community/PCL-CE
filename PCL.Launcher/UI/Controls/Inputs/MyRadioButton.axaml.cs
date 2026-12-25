@@ -243,7 +243,7 @@ public partial class MyRadioButton : UserControl
     /// <summary>执行选中语义；键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick()
     {
-        if (!IsEnabled || Checked) return;
+        if (!IsEffectivelyEnabled || Checked) return;
         SetChecked(true, true, true);
     }
 
@@ -506,7 +506,7 @@ public partial class MyRadioButton : UserControl
         LogoHostElement.Height = 16d;
         LogoHostElement.Margin = HasAnyIcon ? new Thickness(12d, 0d, 0d, 0d) : default;
         var textMargin = LabTextMargin;
-        LabTextElement.Margin = HasAnyIcon
+        LabTextElement.Margin = HasAnyIcon || IsSet(LabTextMarginProperty)
             ? textMargin
             : new Thickness(
                 Math.Max(textMargin.Left, textMargin.Right),
@@ -527,7 +527,8 @@ public partial class MyRadioButton : UserControl
     ///     重新计算当前状态的底色与前景色。
     /// </summary>
     /// <param name="animate">是否播放配色过渡；首次挂载或外部强制刷新时传 <c>false</c>。</param>
-    private void RefreshColor(bool animate = true)
+    /// <param name="overrideTime">覆盖过渡时长（毫秒）；深浅色切换时传入统一的主题过渡时长。</param>
+    private void RefreshColor(bool animate = true, int? overrideTime = null)
     {
         try
         {
@@ -617,6 +618,7 @@ public partial class MyRadioButton : UserControl
                 background = WithAlpha(ColorType == ColorState.White ? Colors.White : accent, (byte)alpha);
             }
 
+            time = overrideTime ?? time;
             var effective = animate && InputAnimation.CanAnimate(this);
 
             InputAnimation.ColorLiteral(
@@ -722,7 +724,7 @@ public partial class MyRadioButton : UserControl
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        RefreshColor(false);
+        RefreshColor(true, ThemeTransition.DurationMilliseconds);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer()
@@ -743,13 +745,13 @@ public partial class MyRadioButton : UserControl
                 ? Parent is Panel panel
                     ? panel
                         .Children.OfType<MyRadioButton>()
-                        .Where(x => x is { IsEnabled: true, IsVisible: true })
+                        .Where(x => x is { IsEffectivelyEnabled: true, IsVisible: true })
                         .ToList()
                     : []
                 :
                 [
                     .. GetGroupMembers(GroupName)
-                        .Where(x => x is { IsEnabled: true, IsVisible: true })
+                        .Where(x => x is { IsEffectivelyEnabled: true, IsVisible: true })
                 ];
             if (members.Count > 1)
             {

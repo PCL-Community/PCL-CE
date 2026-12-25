@@ -443,9 +443,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">正在查詢適合的遊戲實例……</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">輸入實例名稱</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">安裝世界</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">實例篩選：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">版本：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">我知道了</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">模組載入器篩選：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">載入器：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MC 百科</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">模組包下載</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">目前 Minecraft 資料夾中沒有找到適合此資源檔案的實例！</sys:String>
@@ -1655,7 +1655,8 @@
     <sys:String x:Key="Launch.Homepage.WpfMigrationToast">目前正在使用 WPF 自訂首頁，顯示可能會有問題。</sys:String>
     <sys:String x:Key="Launch.Homepage.News.Loading">載入中……</sys:String>
     <sys:String x:Key="Launch.Homepage.News.ViewDetail">檢視詳情</sys:String>
-    <sys:String x:Key="Launch.Homepage.Preset.EchoCave.Removed">回聲洞 因為只有空殼因此已被移除，請前往設定選擇其他預設首頁</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.OpenSettings">開啟個人化設定</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.Unavailable">目前的首頁預設無法使用，請在個人化設定中選擇其他首頁。</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">首頁載入過於緩慢（花費了 {0} 秒），請向首頁作者回饋此問題，或暫時停止使用該首頁</sys:String>
     <sys:String x:Key="Launch.Homepage.Task.Download">下載首頁</sys:String>
 
@@ -3247,7 +3248,6 @@
 
     <sys:String x:Key="Setup.Ui.Homepage.Preset">預設</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.DailyModpack">[WPF] 每日模組包推薦（作者：wkea）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.EchoCave">回聲洞 (已移除)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.GitHub">[WPF] PCL GitHub 儀錶板（作者：Deep-Dark-Forest）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Magazine">雜誌首頁（作者：正源 Neclyon）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McNews">[WPF] Minecraft 新聞（作者：Nattiden）</sys:String>
@@ -3811,8 +3811,6 @@
     <sys:String x:Key="Main.April.Hint2">看到右下角的那面小白旗了吗？</sys:String>
     <sys:String x:Key="Main.April.Hint3">这里建议点一下右下角的小白旗投降呢.jpg</sys:String>
     <sys:String x:Key="Main.April.Hint4">右下角的小白旗永远等着你……</sys:String>
-    <sys:String x:Key="Region.Feature.Restricted">Minecraft 下载、补全与整合包安装功能在你所在的国家或地区不可用。</sys:String>
-    <sys:String x:Key="Region.Feature.Unknown">无法获取区域信息，暂时无法使用 Minecraft 下载、补全与整合包安装功能。</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FileConnections">单文件最大连接数</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FileConnections.ToolTip">大文件最多同时使用的连接数。提高该值可能加快被单连接限速的下载，但也有可能更容易被下载源限速。</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.HttpProtocol">文件下载协议</sys:String>

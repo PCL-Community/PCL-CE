@@ -560,7 +560,7 @@ public class MyLoading : Grid
         _foregroundIsThemeOwned = true;
         var target = FeedbackAnimation.ThemeColor(
             this,
-            isError ? "ColorBrushError" : "ColorBrush3");
+            isError ? "ColorBrushRedLight" : "ColorBrush3");
         var wait = _errorAnimationWaiting ? 400 : 0;
 
         if (target is null || !FeedbackAnimation.CanAnimate(this))
@@ -641,7 +641,7 @@ public class MyLoading : Grid
         if (_foregroundIsThemeOwned)
         {
             var brush = InnerState == LoadingState.Error
-                ? FeedbackTheme.GetBrush(this, "ColorBrushError", Brushes.Red)
+                ? FeedbackTheme.GetBrush(this, "ColorBrushRedLight", Brushes.Red)
                 : FeedbackTheme.GetBrush(this, "ColorBrush3", Brushes.DodgerBlue);
             _foregroundBrush = brush as SolidColorBrush ?? new SolidColorBrush((brush as ISolidColorBrush)?.Color ?? Colors.Black);
 

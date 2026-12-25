@@ -9,7 +9,6 @@ using Avalonia.Threading;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
-using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Background;
 using PCL.Navigation;
 using PCL.UI;
@@ -57,7 +56,6 @@ public partial class MainWindow : Window
         PageRouter.Attach(PageLeftHost, PageRightHost);
         PageRouter.Navigated += OnNavigated;
         PageRouter.PageHostSwapped += OnPageHostSwapped;
-        PageRouter.PageChanged += OnPageChanged;
         PageLeftHost.SizeChanged += (_, _) => ScheduleLeftWidthUpdate();
         LocalizationService.LanguageChanged += OnLanguageChangedForLeftWidth;
 
@@ -129,11 +127,6 @@ public partial class MainWindow : Window
         ScheduleLeftWidthUpdate();
     }
 
-    private void OnPageChanged(PageRoute _)
-    {
-        _extraButtons.RefreshAllStates();
-    }
-
     private void OnLanguageChangedForLeftWidth()
     {
         Dispatcher.UIThread.Post(ScheduleLeftWidthUpdate, DispatcherPriority.Loaded);
@@ -188,6 +181,7 @@ public partial class MainWindow : Window
     private void UpdateLauncherDpi()
     {
         LauncherCommon.Dpi = (int)Math.Round(RenderScaling * 96d);
+        Resources["ListItemBorderThickness"] = new Thickness(1d / RenderScaling);
     }
 
     // macOS 改用系统标题栏，把圆角，阴影等交给系统处理，PCL因为窗口本身不支持最大化，因此绿灯保持禁用
@@ -249,23 +243,35 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private readonly Dictionary<WindowEdge, Cursor> _resizeCursors = [];
+
     private void OnResizePointerMoved(object? sender, PointerEventArgs e)
     {
         if (_useSystemWindowChrome) return;
-        Cursor = !CanResize || WindowState == WindowState.Maximized
-            ? null
-            : GetResizeEdge(e.GetPosition(this)) switch
-            {
-                WindowEdge.NorthWest => new Cursor(StandardCursorType.TopLeftCorner),
-                WindowEdge.North => new Cursor(StandardCursorType.TopSide),
-                WindowEdge.NorthEast => new Cursor(StandardCursorType.TopRightCorner),
-                WindowEdge.West => new Cursor(StandardCursorType.LeftSide),
-                WindowEdge.East => new Cursor(StandardCursorType.RightSide),
-                WindowEdge.SouthWest => new Cursor(StandardCursorType.BottomLeftCorner),
-                WindowEdge.South => new Cursor(StandardCursorType.BottomSide),
-                WindowEdge.SouthEast => new Cursor(StandardCursorType.BottomRightCorner),
-                _ => null
-            };
+        if (!CanResize
+            || WindowState == WindowState.Maximized
+            || GetResizeEdge(e.GetPosition(this)) is not { } edge)
+        {
+            if (Cursor is not null) Cursor = null;
+            return;
+        }
+
+        if (!_resizeCursors.TryGetValue(edge, out var cursor))
+            _resizeCursors[edge] = cursor = new Cursor(
+                edge switch
+                {
+                    WindowEdge.NorthWest => StandardCursorType.TopLeftCorner,
+                    WindowEdge.North => StandardCursorType.TopSide,
+                    WindowEdge.NorthEast => StandardCursorType.TopRightCorner,
+                    WindowEdge.West => StandardCursorType.LeftSide,
+                    WindowEdge.East => StandardCursorType.RightSide,
+                    WindowEdge.SouthWest => StandardCursorType.BottomLeftCorner,
+                    WindowEdge.South => StandardCursorType.BottomSide,
+                    WindowEdge.SouthEast => StandardCursorType.BottomRightCorner,
+                    _ => StandardCursorType.Arrow
+                });
+
+        if (Cursor != cursor) Cursor = cursor;
     }
 
     private WindowEdge? GetResizeEdge(Point point)
@@ -322,9 +328,11 @@ public partial class MainWindow : Window
     {
         try
         {
+            Cursor = null;
+            foreach (var cursor in _resizeCursors.Values) cursor.Dispose();
+            _resizeCursors.Clear();
             PageRouter.Navigated -= OnNavigated;
             PageRouter.PageHostSwapped -= OnPageHostSwapped;
-            PageRouter.PageChanged -= OnPageChanged;
             LocalizationService.LanguageChanged -= OnLanguageChangedForLeftWidth;
             BackgroundHost.Detach(_background);
             await _background.RemoveAsync();

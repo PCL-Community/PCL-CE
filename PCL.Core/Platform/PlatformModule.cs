@@ -6,6 +6,7 @@ namespace PCL.Core.Platform;
 /// <summary>平台服务门面。服务实例由组合根注册到 <see cref="ApplicationRuntime" />， 本类型不再保存服务袋数据，只保留平台元数据。</summary>
 public sealed class PlatformModule : IDisposable
 {
+    [AllowPlatformKind("保存应用初始化时识别的平台类型。")]
     public required PlatformKind Kind { get; init; }
     public required IPlatformCapabilities Capabilities { get; init; }
 
@@ -19,7 +20,6 @@ public sealed class PlatformModule : IDisposable
     public ISystemFacts SystemFacts => _Get<ISystemFacts>();
     public IHardwareInfo Hardware => _Get<IHardwareInfo>();
     public IShellLauncher Shell => _Get<IShellLauncher>();
-    public IRegionSignalProvider Region => _Get<IRegionSignalProvider>();
     public IRecycleBinService RecycleBin => _Get<IRecycleBinService>();
     public IFatalDialogService FatalDialog => _Get<IFatalDialogService>();
 

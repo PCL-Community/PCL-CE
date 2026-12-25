@@ -9,6 +9,8 @@
         <RootNamespace>PCL</RootNamespace>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
+        <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(RuntimeIdentifier)' != '' and ('$(Configuration)' == 'Release' or '$(Configuration)' == 'Beta')">true</PublishReadyToRun>
+        <TieredPGO Condition="'$(TieredPGO)' == '' and '$(PublishReadyToRun)' == 'true'">false</TieredPGO>
         <LangVersion>15.0</LangVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
@@ -51,6 +53,7 @@
     <ItemGroup>
         <Content Include="Assets\Images\icon.png" Link="Assets\Images\icon.png" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="LICENCE" Link="LICENCE.PCL.Launcher" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\PCL.Launcher.Core\LICENCE" Link="LICENCE.PCL.Launcher.Core" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
     <ItemGroup>
@@ -59,11 +62,24 @@
         <AvaloniaResource Include="Assets/Fonts/**" />
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="..\PCL.Core.SourceGenerators\PCL.Core.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <AdditionalFiles Include="..\PCL.Localization\Languages\zh-CN.axaml" />
+        <ProjectReference Include="..\PCL.Analyzers\PCL.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\PCL.SourceGenerators\PCL.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\PCL.Core.UI\PCL.Core.UI.csproj" />
         <ProjectReference Include="..\PCL.Launcher.Core\PCL.Launcher.Core.csproj" />
         <ProjectReference Include="..\PCL.Platform\PCL.Platform.csproj" />
     </ItemGroup>
+    <Target Name="SelectLauncherReadyToRunAssemblies"
+            AfterTargets="ComputeResolvedFilesToPublishList"
+            Condition="'$(PublishReadyToRun)' == 'true'">
+        <ItemGroup>
+            <_LauncherILOnly Include="@(ResolvedFileToPublish->'%(Filename)%(Extension)')"
+                    Condition="'%(ResolvedFileToPublish.Extension)' == '.dll'" />
+            <_LauncherILOnly Remove="PCL.Launcher.dll;PCL.Launcher.Core.dll;PCL.Core.dll;PCL.Core.UI.dll;PCL.Platform.dll" />
+            <_LauncherILOnly Remove="Avalonia.Base.dll;Avalonia.Controls.dll;Avalonia.Markup.Xaml.dll;Avalonia.Skia.dll;Avalonia.X11.dll;Avalonia.Wayland.dll;Avalonia.Win32.dll;Avalonia.Native.dll;SkiaSharp.dll" />
+            <PublishReadyToRunExclude Include="@(_LauncherILOnly)" />
+        </ItemGroup>
+    </Target>
     <Target Name="UpdateMacOsAppHostSdk"
             AfterTargets="CopyFilesToOutputDirectory"
             Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(DesignTimeBuild)' != 'true' and '$(UseAppHost)' == 'true' and Exists('$(TargetDir)$(AssemblyName)') and ('$(RuntimeIdentifier)' == '' or $(RuntimeIdentifier.StartsWith('osx-')))">

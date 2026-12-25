@@ -1,0 +1,74 @@
+<Grid xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:PCL"
+      xmlns:loc="using:PCL.Core.UI"
+      x:Class="PCL.UI.Controls.RamBar"
+      x:Name="Root"
+      x:DataType="vm:IRamDisplay"
+      x:CompileBindings="True"
+      ColumnDefinitions="4.7*,2.5*,0.7*"
+      RowDefinitions="*,4,*">
+    <Rectangle x:Name="RectRamUsed"
+               Grid.Row="1"
+               Grid.Column="0"
+               StrokeThickness="0">
+        <Rectangle.Fill>
+            <LinearGradientBrush StartPoint="0%,50%"
+                                 EndPoint="100%,50%">
+                <GradientStop Offset="0"
+                              Color="{DynamicResource ColorObject3}" />
+                <GradientStop Offset="0.5"
+                              Color="{DynamicResource ColorObject2}" />
+            </LinearGradientBrush>
+        </Rectangle.Fill>
+    </Rectangle>
+    <Rectangle x:Name="RectRamGame"
+               Grid.Row="1"
+               Grid.Column="1"
+               Fill="{DynamicResource ColorBrush3}"
+               Opacity="0.5"
+               StrokeThickness="0" />
+    <Rectangle x:Name="RectRamEmpty"
+               Grid.Row="1"
+               Grid.Column="2"
+               Fill="{DynamicResource ColorBrush6}"
+               Opacity="0.7"
+               StrokeThickness="0" />
+    <TextBlock x:Name="LabRamUsedTitle"
+               Grid.ColumnSpan="3"
+               Margin="2,0,0,5"
+               FontSize="11"
+               Opacity="0.7"
+               HorizontalAlignment="Left"
+               Text="{Binding #Root.UsedTitle}" />
+    <TextBlock x:Name="LabRamGameTitle"
+               Grid.ColumnSpan="3"
+               Margin="0,0,0,5"
+               FontSize="11"
+               Opacity="0.7"
+               HorizontalAlignment="Left"
+               Text="{loc:Loc Setup.Launch.Memory.GameAllocation}" />
+    <StackPanel Grid.Row="2"
+                Grid.ColumnSpan="3"
+                Margin="2,3,0,0"
+                HorizontalAlignment="Left"
+                Orientation="Horizontal">
+        <TextBlock x:Name="LabRamUsed"
+                   FontSize="16"
+                   Foreground="{DynamicResource ColorBrushMemory}"
+                   Text="{Binding RamUsedText}" />
+        <TextBlock x:Name="LabRamTotal"
+                   FontSize="16"
+                   Foreground="{DynamicResource ColorBrushMemory}"
+                   Text="{Binding RamTotalText}" />
+    </StackPanel>
+    <TextBlock x:Name="LabRamGame"
+               Grid.Row="2"
+               Grid.ColumnSpan="3"
+               Margin="0,3,0,0"
+               FontSize="16"
+               Foreground="{DynamicResource ColorBrushMemory}"
+               HorizontalAlignment="Left"
+               TextTrimming="CharacterEllipsis"
+               Text="{Binding RamGameText}" />
+</Grid>

@@ -35,12 +35,14 @@
         </ui:MyScrollViewer>
 
         <ui:MyCard Grid.Row="5"
+                   Height="30"
                    Margin="0,0,4,0"
                    HorizontalAlignment="Center"
                    CornerRadius="5">
             <StackPanel Margin="10,3,0,3"
                         Orientation="Horizontal">
                 <ui:MyIconButton x:Name="BtnNew"
+                                 Classes="ProfileAction"
                                  Width="24"
                                  Height="24"
                                  Margin="0,0.5,9,0"

@@ -15,6 +15,16 @@ public static class PlatformServiceRegistration
         services.AddSingleton<IElevationService, PlatformElevationService>();
         services.AddSingleton<IProcessLauncher, PlatformProcessLauncher>();
 
+        services.AddSingleton<IPlatformFontProvider>(sp => kind switch
+        {
+            PlatformKind.Windows
+                => new WindowsFontProvider(),
+            PlatformKind.Linux
+                => new LinuxFontProvider(sp.GetRequiredService<IExternalCommandRunner>()),
+            PlatformKind.MacOs
+                => new MacOsFontProvider(),
+            _ => throw _Throw(kind)
+        });
         services.AddSingleton<ISystemProxyProvider>(_ => kind switch
         {
             PlatformKind.Windows => new WindowsSystemProxyProvider(),
@@ -93,12 +103,6 @@ public static class PlatformServiceRegistration
             PlatformKind.Windows => new WindowsShellLauncher(),
             PlatformKind.Linux => new PosixShellLauncher("xdg-open"),
             PlatformKind.MacOs => new PosixShellLauncher("open"),
-            _ => throw _Throw(kind)
-        });
-        services.AddSingleton<IRegionSignalProvider>(_ => kind switch
-        {
-            PlatformKind.Windows => new WindowsRegionSignalProvider(),
-            PlatformKind.Linux or PlatformKind.MacOs => new PosixRegionSignalProvider(),
             _ => throw _Throw(kind)
         });
         services.AddSingleton<IRecycleBinService>(_ => kind switch

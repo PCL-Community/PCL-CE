@@ -37,7 +37,6 @@ public partial class PageDownloadCompDetail : MyPageRight
         _modLoaderFilterIndicator = new RadioButtonSelectionIndicator(
             PanModLoaderFilter, ModLoaderFilterIndicator, PanModLoaderFilterSelect);
         PanScroll = PanBack;
-        ShowAlwaysWhileLoading = false;
         PageLoaderInit(
             Load,
             PanLoad,
@@ -478,7 +477,7 @@ public partial class PageDownloadCompDetail : MyPageRight
                     return item;
                 })
                 {
-                    Height = 64d
+                    Height = MyCompItem.RowHeight
                 });
         }
 
@@ -1172,8 +1171,6 @@ public partial class PageDownloadCompDetail : MyPageRight
 
     private async Task InstallModpackAsync(Comp.CompFile file)
     {
-        if (!RestrictedFeatures.Check("online-modpack-install"))
-            return;
         if (ViewModel.Project is not { } project) return;
         var folder = GameFolders.mcFolderSelected;
         if (string.IsNullOrEmpty(folder))

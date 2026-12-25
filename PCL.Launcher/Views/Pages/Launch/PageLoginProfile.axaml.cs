@@ -143,6 +143,9 @@ public partial class PageLoginProfile : LoginPageBase
                 SvgIcon = svgIcon,
                 Margin = new Thickness(4, 0, 0, 0)
             };
+            ToolTip.SetPlacement(button, PlacementMode.Center);
+            ToolTip.SetVerticalOffset(button, 30d);
+            ToolTip.SetHorizontalOffset(button, 2d);
             button.SetLocalizedValue(ToolTip.TipProperty, toolTipKey);
             button.Click += (_, _) => action();
             buttons.Add(button);

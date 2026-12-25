@@ -4,6 +4,8 @@ namespace PCL.Core.IO.Storage.Cache;
 
 public record CacheOptions
 {
+    internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// SQLite database file path.
     /// </summary>
