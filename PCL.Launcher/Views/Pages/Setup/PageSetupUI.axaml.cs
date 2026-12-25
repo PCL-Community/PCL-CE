@@ -139,7 +139,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         {
             Config.Preference.Background.PlainOnly = CheckBackgroundPlainOnly.Checked == true;
             BackgroundHost.Current?.ApplyPlainOnlySetting();
-            ApplyPlainOnlyVisibility();
+            _ = RefreshBackgroundStateAsync();
         });
         CheckBackgroundColorful.Change += (_, _) => WriteIfReady(() =>
             Config.Preference.Background.BackgroundColorful =
