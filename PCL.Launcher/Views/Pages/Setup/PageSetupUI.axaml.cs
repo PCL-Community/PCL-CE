@@ -148,9 +148,8 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             Config.Preference.TopBarLeftAlign = CheckLogoLeft.Checked == true);
         CheckBlur.Change += (_, _) => WriteIfReady(() =>
         {
-            if (Config.Preference.Background.PlainOnly) return;
             Config.Preference.Blur.IsEnabled = CheckBlur.Checked == true;
-            PanBlurValue.IsVisible = CheckBlur.Checked == true;
+            PanBlurValue.IsVisible = !Config.Preference.Background.PlainOnly && CheckBlur.Checked == true;
         });
 
         CheckMusicRandom.Change += (_, _) => WriteIfReady(() =>

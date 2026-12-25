@@ -7,6 +7,7 @@ using PCL.Core.App.Configuration;
 using PCL.Core.App.Tools;
 using PCL.Core.Logging;
 using PCL.Core.Media;
+using PCL.Core.Platform;
 using PCL.Core.UI.Theme;
 
 namespace PCL.Core.UI.Background;
@@ -15,6 +16,8 @@ namespace PCL.Core.UI.Background;
 public sealed class BackgroundLayer
 {
     private readonly ConfigObserver _autoPauseObserver;
+    private readonly ConfigObserver _plainOnlyObserver;
+    private readonly IUiDispatcher? _dispatcher;
     private readonly Panel _formPan;
     private readonly BackgroundImageController _image;
     private readonly BackgroundSurfaceHost _surface;
@@ -33,6 +36,7 @@ public sealed class BackgroundLayer
 
     public BackgroundLayer(Panel formPan, Image image)
     {
+        _dispatcher = ApplicationRuntime.GetService<IUiDispatcher>();
         _formPan = formPan;
         _surface = new BackgroundSurfaceHost(formPan, image);
         _video = new BackgroundVideoController(GetViewport, GetSuitMode);
@@ -41,8 +45,8 @@ public sealed class BackgroundLayer
         _image.Changed += OnImageChanged;
 
         _plainOnly = Config.Preference.Background.PlainOnly;
-        Config.Preference.Background.PlainOnlyConfig.Observe(
-            new ConfigObserver(ConfigEvent.Update, _ => ApplyPlainOnlySetting()));
+        _plainOnlyObserver = new ConfigObserver(ConfigEvent.Update, _ => ApplyPlainOnlySetting());
+        Config.Preference.Background.PlainOnlyConfig.Observe(_plainOnlyObserver);
 
         AttachWindow();
         _formPan.AttachedToVisualTree += OnFormPanAttached;
@@ -73,19 +77,11 @@ public sealed class BackgroundLayer
     {
         if (_removed)
             return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
-        if (_plainOnly)
-        {
-            Clear();
-            RefreshColor();
-            ApplyPresentation();
-            BackgroundHost.NotifyStateChanged();
-            return new BackgroundRefreshResult(BackgroundRefreshStatus.NoContent);
-        }
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!UiThread.CheckAccess())
         {
             var completion = new TaskCompletionSource<BackgroundRefreshResult>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
-            Dispatcher.UIThread.Post(async () =>
+            UiThread.Post(async () =>
             {
                 try
                 {
@@ -98,7 +94,14 @@ public sealed class BackgroundLayer
             });
             return await completion.Task;
         }
-
+        if (_plainOnly)
+        {
+            Clear();
+            RefreshColor();
+            ApplyPresentation();
+            BackgroundHost.NotifyStateChanged();
+            return new BackgroundRefreshResult(BackgroundRefreshStatus.NoContent);
+        }
         if (_clearing)
             return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
 
@@ -420,12 +423,13 @@ public sealed class BackgroundLayer
     /// <summary>切换“窗口底色透明”后立即刷新背景层。</summary>
     public void ApplyPlainOnlySetting()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!UiThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(ApplyPlainOnlySetting);
+            UiThread.Post(ApplyPlainOnlySetting);
             return;
         }
 
+        if (_removed) return;
         var plainOnly = Config.Preference.Background.PlainOnly;
         if (_plainOnly == plainOnly) return;
         _plainOnly = plainOnly;
@@ -435,6 +439,9 @@ public sealed class BackgroundLayer
         if (!plainOnly) _ = RefreshAsync();
         BackgroundHost.NotifyStateChanged();
     }
+
+    private IUiDispatcher UiThread =>
+        _dispatcher ?? throw new InvalidOperationException("UI 线程调度器未注册");
 
     public void Remove()
     {
@@ -457,6 +464,7 @@ public sealed class BackgroundLayer
         ThemeService.ColorModeChanged -= _OnThemeChanged;
         ThemeService.ColorThemeChanged -= _OnThemeChanged;
         Config.Preference.Background.AutoPauseVideoConfig.Unobserve(_autoPauseObserver);
+        Config.Preference.Background.PlainOnlyConfig.Unobserve(_plainOnlyObserver);
 
         Interlocked.Increment(ref _refreshGeneration);
         var cts = _refreshCts;

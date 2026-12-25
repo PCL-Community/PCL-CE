@@ -22,6 +22,7 @@ public class BlurBorder : Border
 
     private bool _configSubscribed;
     private ConfigObserver? _enabledObserver;
+    private ConfigObserver? _plainOnlyObserver;
     private ConfigObserver? _radiusObserver;
 
     public BlurBorder()
@@ -55,8 +56,9 @@ public class BlurBorder : Border
         try
         {
             var blur = Config.Preference.Blur;
+            var enabled = blur.IsEnabled && !Config.Preference.Background.PlainOnly;
 
-            SetCurrentValue(BlurRadiusProperty, blur.IsEnabled ? Math.Max(blur.Radius, 0d) : 0d);
+            SetCurrentValue(BlurRadiusProperty, enabled ? Math.Max(blur.Radius, 0d) : 0d);
         }
         catch (Exception ex)
         {
@@ -80,8 +82,12 @@ public class BlurBorder : Border
 
             _radiusObserver = new ConfigObserver(ConfigEvent.Update, _ => _ApplyBlurSettings());
 
+            _plainOnlyObserver = new ConfigObserver(ConfigEvent.Update, _ => _ApplyBlurSettings());
+
             Config.Preference.Blur.IsEnabledConfig.Observe(_enabledObserver);
             Config.Preference.Blur.RadiusConfig.Observe(_radiusObserver);
+
+            Config.Preference.Background.PlainOnlyConfig.Observe(_plainOnlyObserver);
 
             _configSubscribed = true;
         }
@@ -115,8 +121,19 @@ public class BlurBorder : Border
             LogWrapper.Debug(ex, Module, "[BlurBorder] 取消模糊半径配置订阅失败");
         }
 
+        try
+        {
+            if (_plainOnlyObserver is not null)
+                Config.Preference.Background.PlainOnlyConfig.Unobserve(_plainOnlyObserver);
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Debug(ex, Module, "[BlurBorder] 取消透明模式配置订阅失败");
+        }
+
         _enabledObserver = null;
         _radiusObserver = null;
+        _plainOnlyObserver = null;
         _configSubscribed = false;
     }
 }
