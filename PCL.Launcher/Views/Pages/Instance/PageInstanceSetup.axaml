@@ -287,28 +287,25 @@
                                       ToolTip.Tip="{loc:Loc Instance.Setup.Server.AutoJoin.ToolTip}" />
                     </Grid>
 
-                    <ui:MyButton x:Name="BtnServerAuthLittle"
-                                 Height="35"
-                                 MinWidth="150"
-                                 Margin="0,12,0,0"
-                                 HorizontalAlignment="Left"
-                                 IsVisible="False"
-                                 ColorType="Highlight"
-                                 Text="{loc:Loc Instance.Setup.Server.SetLittleSkin}" />
-                    <ui:MyButton x:Name="BtnServerAuthLock"
-                                 Height="35"
-                                 MinWidth="150"
-                                 Margin="180,-35,0,0"
-                                 HorizontalAlignment="Left"
-                                 IsVisible="False"
-                                 Text="{loc:Loc Instance.Setup.Server.LockLoginMethod}" />
-                    <ui:MyButton x:Name="BtnServerNewProfile"
-                                 Height="35"
-                                 MinWidth="150"
-                                 Margin="360,-35,0,0"
-                                 HorizontalAlignment="Left"
-                                 IsVisible="False"
-                                 Text="{loc:Loc Instance.Setup.Server.CreateProfile}" />
+                    <WrapPanel Margin="-12,0"
+                               ItemsAlignment="End">
+                        <ui:MyIconTextButton x:Name="BtnServerAuthLittle"
+                                             Margin="0,10,0,0"
+                                             IsVisible="False"
+                                             ColorType="Highlight"
+                                             SvgIcon="lucide/shirt"
+                                             Text="{loc:Loc Instance.Setup.Server.SetLittleSkin}" />
+                        <ui:MyIconTextButton x:Name="BtnServerAuthLock"
+                                             Margin="0,10,0,0"
+                                             IsVisible="False"
+                                             SvgIcon="lucide/lock-keyhole"
+                                             Text="{loc:Loc Instance.Setup.Server.LockLoginMethod}" />
+                        <ui:MyIconTextButton x:Name="BtnServerNewProfile"
+                                             Margin="0,10,0,0"
+                                             IsVisible="False"
+                                             SvgIcon="lucide/user-plus"
+                                             Text="{loc:Loc Instance.Setup.Server.CreateProfile}" />
+                    </WrapPanel>
                 </StackPanel>
             </ui:MyCard>
 

@@ -1245,7 +1245,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Paste clipboard file</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Failed to paste save folder</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Pasted {0} folder(s)</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Quick actions</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Quick launch</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Failed to refresh save UI</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Save list ({0})</sys:String>
@@ -1343,7 +1342,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">Screenshot file not found!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Failed to open screenshot!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Open screenshots folder</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Quick actions</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2315,7 +2313,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">Background music cleared!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Playing: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">Background music refreshed: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Replaying: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">Export log file</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Log saved successfully!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Open log folder</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Log operations</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Temporarily stored logs ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Temporarily stored logs that have not been output</sys:String>
 
@@ -3582,7 +3578,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE has launched games for you {0} times.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">View launch count</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Check server</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Utilities</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3609,7 +3604,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Please select a skin first!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Select skin</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Select skin file</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Avatar size:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Avatar size</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Skin avatar generator</sys:String>
 
     <!-- Tools.Test.Clean -->

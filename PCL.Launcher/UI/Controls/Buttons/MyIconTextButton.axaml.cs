@@ -6,6 +6,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using PCL.Core.Logging;
 using PCL.UI.Controls.Common;
 
@@ -23,7 +24,8 @@ public partial class MyIconTextButton : Border
     public enum ColorState
     {
         Black,
-        Highlight
+        Highlight,
+        Red
     }
 
     public static readonly StyledProperty<string> TextProperty =
@@ -138,7 +140,6 @@ public partial class MyIconTextButton : Border
         set => SetValue(TextProperty, value);
     }
 
-    /// <summary>颜色类别：Black（默认文字色）/ Highlight（强调色）。</summary>
     public ColorState ColorType
     {
         get => GetValue(ColorTypeProperty);
@@ -203,27 +204,32 @@ public partial class MyIconTextButton : Border
         if (!IsLoaded)
             return;
 
-        var foreground = !IsEffectivelyEnabled
-            ? "ColorBrushGray5"
-            : IsPointerOver || ColorType == ColorState.Highlight
-                ? "ColorBrush3"
-                : "ColorBrush1";
+        var foreground = ColorType switch
+        {
+            _ when !IsEffectivelyEnabled => "ColorBrushGray5",
+            ColorState.Red => ActualThemeVariant == ThemeVariant.Dark
+                ? "ColorBrushRedLight"
+                : "ColorBrushRedDark",
+            ColorState.Highlight => "ColorBrush3",
+            _ => IsPointerOver ? "ColorBrush3" : "ColorBrush1"
+        };
 
-        var background = !IsEffectivelyEnabled
-            ? "ColorBrushTransparent"
-            : _isMouseDown
-                ? "ColorBrush6"
-                : IsPointerOver
-                    ? "ColorBrushBg1"
-                    : "ColorBrushSemiTransparent";
+        var background = ColorType switch
+        {
+            _ when !IsEffectivelyEnabled => "ColorBrushTransparent",
+            _ when _isMouseDown => "ColorBrush6",
+            ColorState.Red when IsPointerOver => "ColorBrushRedBack",
+            _ when IsPointerOver => "ColorBrushBg1",
+            _ => "ColorBrushSemiTransparent"
+        };
 
         var time = overrideTime ?? (_isMouseDown ? 70 : IsPointerOver ? 100 : 150);
 
         ButtonAnimation.ApplyColor(
             this,
             BackgroundProperty,
-            background ?? string.Empty,
-            background is null ? (NColor?)new NColor(Colors.Transparent) : null,
+            background,
+            null,
             time,
             animate,
             BackgroundKey);
@@ -249,9 +255,9 @@ public partial class MyIconTextButton : Border
 
     private void _ApplyColorClasses()
     {
-        var highlight = ColorType == ColorState.Highlight;
-        Classes.Set("color-black", !highlight);
-        Classes.Set("color-highlight", highlight);
+        Classes.Set("color-black", ColorType == ColorState.Black);
+        Classes.Set("color-highlight", ColorType == ColorState.Highlight);
+        Classes.Set("color-red", ColorType == ColorState.Red);
     }
 
     private void ApplyLogoScale()

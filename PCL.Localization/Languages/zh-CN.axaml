@@ -1279,7 +1279,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">粘贴剪贴板文件</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">粘贴存档文件夹失败</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">已粘贴 {0} 个文件夹</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">快捷操作</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">快捷启动</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">刷新存档UI失败</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">存档列表 ({0})</sys:String>
@@ -1377,7 +1376,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">截图文件不存在！</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">打开截图失败！</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">打开截图文件夹</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">快捷操作</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2361,7 +2359,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">背景音乐已清除！</sys:String>
     <sys:String x:Key="Music.Hint.Playing">正在播放：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">背景音乐已刷新：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">重新播放：{0}</sys:String>
@@ -3070,7 +3067,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">导出日志文件</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">日志保存成功！</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">打开日志目录</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">日志操作</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">临时存储的日志 ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">临时存储的未输出日志</sys:String>
 
@@ -3640,7 +3636,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE 已经为你启动了 {0} 次游戏了。</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">查看启动计数</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">瞅眼服务器</sys:String>
-    <sys:String x:Key="Tools.Test.Title">百宝箱</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3667,7 +3662,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">请先选择皮肤！</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">选择皮肤</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">选择皮肤文件</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">头像大小：</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">头像大小</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">皮肤头像生成器</sys:String>
 
     <!-- Tools.Test.Clean -->

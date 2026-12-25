@@ -7,6 +7,18 @@
                 x:DataType="vm:PageSetupAboutViewModel"
                 x:CompileBindings="True"
                 x:Class="PCL.Views.Pages.Setup.PageSetupAbout">
+    <ui:MyPageRight.Styles>
+        <Style Selector="ui|MyIconButton.AboutLink">
+            <Setter Property="Width"
+                    Value="28" />
+            <Setter Property="Height"
+                    Value="28" />
+            <Setter Property="Margin"
+                    Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment"
+                    Value="Center" />
+        </Style>
+    </ui:MyPageRight.Styles>
     <ui:MyScrollViewer x:Name="PanBack"
                        HorizontalScrollBarVisibility="Disabled"
                        VerticalScrollBarVisibility="Auto">
@@ -14,7 +26,7 @@
             <ui:MyCard Margin="0,15"
                        Title="{loc:Loc Setup.About.Title}">
                 <Grid Margin="21,40,21,16"
-                      ColumnDefinitions="40,*,150"
+                      ColumnDefinitions="40,*,Auto"
                       RowDefinitions="45,45,45">
                     <ui:MyImage Grid.Row="0"
                                 Width="34"
@@ -44,38 +56,44 @@
 
                     <ui:MyListItem Grid.Row="0"
                                    Grid.Column="1"
-                                   Margin="-5,0,15,0"
+                                   Margin="-5,0,0,0"
                                    IsHitTestVisible="False"
                                    Info="{loc:Loc Setup.About.OriginalAuthor.Info}"
                                    Title="{loc:Loc Setup.About.OriginalAuthor.Name}" />
                     <ui:MyListItem Grid.Row="1"
                                    Grid.Column="1"
-                                   Margin="-5,0,15,0"
+                                   Margin="-5,0,0,0"
                                    IsHitTestVisible="False"
                                    Info="{loc:Loc Setup.About.Community.Info}"
                                    Title="{loc:Loc Setup.About.Community.Name}" />
                     <ui:MyListItem x:Name="ItemAboutPcl"
                                    Grid.Row="2"
                                    Grid.Column="1"
-                                   Margin="-5,0,15,0"
+                                   Margin="-5,0,0,0"
                                    IsHitTestVisible="False"
                                    Info="{Binding AboutInfo}" />
 
-                    <ui:MyButton x:Name="BtnSponsorOriginalAuthor"
-                                 Grid.Row="0"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.SponsorOriginalAuthor}" />
-                    <ui:MyButton x:Name="BtnGitHubHome"
-                                 Grid.Row="1"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.GitHubHome}" />
-                    <ui:MyButton x:Name="BtnSourceCode"
-                                 Grid.Row="2"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.SourceCode}" />
+                    <ui:MyIconButton x:Name="BtnSponsorOriginalAuthor"
+                                     Grid.Row="0"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/hand-heart"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.SponsorOriginalAuthor}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.SponsorOriginalAuthor}" />
+                    <ui:MyIconButton x:Name="BtnGitHubHome"
+                                     Grid.Row="1"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/external-link"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.GitHubHome}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.GitHubHome}" />
+                    <ui:MyIconButton x:Name="BtnSourceCode"
+                                     Grid.Row="2"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/code-xml"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.SourceCode}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.SourceCode}" />
                 </Grid>
             </ui:MyCard>
 
@@ -83,7 +101,7 @@
                        Title="{loc:Loc Setup.About.SpecialThanks.Title}">
                 <Grid x:Name="PanThanks"
                       Margin="21,40,21,16"
-                      ColumnDefinitions="40,*,150"
+                      ColumnDefinitions="40,*,Auto"
                       RowDefinitions="45,45,45,45,45,45,45">
                     <ui:MyImage Grid.Row="0"
                                 Grid.Column="0"
@@ -99,11 +117,13 @@
                                    IsHitTestVisible="False"
                                    Info="{loc:Loc Setup.About.SpecialThanks.Info.Bmclapi}"
                                    Title="{loc:Loc Setup.About.SpecialThanks.Name.Bangbang93}" />
-                    <ui:MyButton x:Name="BtnSponsorMirror"
-                                 Grid.Row="0"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.SpecialThanks.SponsorMirror}" />
+                    <ui:MyIconButton x:Name="BtnSponsorMirror"
+                                     Grid.Row="0"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/hand-heart"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.SpecialThanks.SponsorMirror}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.SpecialThanks.SponsorMirror}" />
 
                     <ui:MyImage x:Name="ImgMcmod"
                                 Grid.Row="1"
@@ -121,11 +141,13 @@
                                    IsHitTestVisible="False"
                                    Info="{loc:Loc Setup.About.SpecialThanks.Info.Mcmod}"
                                    Title="{loc:Loc Setup.About.SpecialThanks.Name.Mcmod}" />
-                    <ui:MyButton x:Name="BtnMcmod"
-                                 Grid.Row="1"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.SpecialThanks.OpenMcmod}" />
+                    <ui:MyIconButton x:Name="BtnMcmod"
+                                     Grid.Row="1"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/book-open"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.SpecialThanks.OpenMcmod}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.SpecialThanks.OpenMcmod}" />
 
                     <ui:MyImage Grid.Row="2"
                                 Grid.Column="0"
@@ -142,11 +164,13 @@
                                    IsHitTestVisible="False"
                                    Info="{loc:Loc Setup.About.SpecialThanks.Info.Cloud}"
                                    Title="{loc:Loc Setup.About.SpecialThanks.Name.Pysio}" />
-                    <ui:MyButton x:Name="BtnPysioBlog"
-                                 Grid.Row="2"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.SpecialThanks.GoBlog}" />
+                    <ui:MyIconButton x:Name="BtnPysioBlog"
+                                     Grid.Row="2"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/scroll-text"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.SpecialThanks.GoBlog}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.SpecialThanks.GoBlog}" />
 
                     <ui:MyImage Grid.Row="3"
                                 Grid.Column="0"
@@ -163,11 +187,13 @@
                                    IsHitTestVisible="False"
                                    Info="{loc:Loc Setup.About.SpecialThanks.Info.Cloud}"
                                    Title="{loc:Loc Setup.About.SpecialThanks.Name.Yunmoan}" />
-                    <ui:MyButton x:Name="BtnYunmoanWebsite"
-                                 Grid.Row="3"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.SpecialThanks.OpenWebsite}" />
+                    <ui:MyIconButton x:Name="BtnYunmoanWebsite"
+                                     Grid.Row="3"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/globe"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.SpecialThanks.OpenWebsite}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.SpecialThanks.OpenWebsite}" />
 
                     <ui:MyImage Grid.Row="4"
                                 Grid.Column="0"
@@ -183,11 +209,13 @@
                                    IsHitTestVisible="False"
                                    Info="{loc:Loc Setup.About.SpecialThanks.Info.LinkModule}"
                                    Title="{loc:Loc Setup.About.SpecialThanks.Name.EasyTier}" />
-                    <ui:MyButton x:Name="BtnEasyTierWebsite"
-                                 Grid.Row="4"
-                                 Grid.Column="2"
-                                 Height="35"
-                                 Text="{loc:Loc Setup.About.SpecialThanks.OpenWebsite}" />
+                    <ui:MyIconButton x:Name="BtnEasyTierWebsite"
+                                     Grid.Row="4"
+                                     Grid.Column="2"
+                                     Classes="AboutLink"
+                                     SvgIcon="lucide/globe"
+                                     AutomationProperties.Name="{loc:Loc Setup.About.SpecialThanks.OpenWebsite}"
+                                     ToolTip.Tip="{loc:Loc Setup.About.SpecialThanks.OpenWebsite}" />
 
                     <ui:MyImage Grid.Row="5"
                                 Grid.Column="0"

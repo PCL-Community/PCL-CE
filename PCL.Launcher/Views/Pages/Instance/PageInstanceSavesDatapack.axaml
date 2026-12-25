@@ -20,40 +20,25 @@
 
                     <ui:MyCard x:Name="PanManage"
                                Margin="0,0,0,15">
-                        <WrapPanel Margin="15,8,0,15">
-                            <ui:MyButton x:Name="BtnManageOpen"
-                                         MinWidth="110"
-                                         Margin="0,7,15,0"
-                                         Padding="13,7"
-                                         HorizontalAlignment="Left"
-                                         ColorType="Highlight"
-                                         Text="{loc:Loc Common.Action.OpenFolder}" />
-                            <ui:MyButton x:Name="BtnManageInstall"
-                                         MinWidth="110"
-                                         Margin="0,7,15,0"
-                                         Padding="13,7"
-                                         HorizontalAlignment="Left"
-                                         Text="{loc:Loc Instance.Resource.InstallFromFiles}" />
-                            <ui:MyButton x:Name="BtnManageDownload"
-                                         MinWidth="110"
-                                         Margin="0,7,15,0"
-                                         Padding="13,7"
-                                         HorizontalAlignment="Left"
-                                         IsVisible="False"
-                                         Text="{loc:Loc Instance.Resource.Datapack.DownloadNew}" />
-                            <ui:MyButton x:Name="BtnManageSelectAll"
-                                         MinWidth="110"
-                                         Margin="0,7,15,0"
-                                         Padding="13,7"
-                                         HorizontalAlignment="Left"
-                                         Text="{loc:Loc Instance.Resource.SelectAll}" />
-                            <ui:MyButton x:Name="BtnManageInfoExport"
-                                         MinWidth="110"
-                                         Margin="0,7,15,0"
-                                         Padding="13,7"
-                                         HorizontalAlignment="Left"
-                                         Text="{loc:Loc Instance.Resource.ExportInfo}"
-                                         ToolTip.Tip="{loc:Loc Instance.Resource.Datapack.ExportInfo.ToolTip}" />
+                        <WrapPanel Classes="ActionBar">
+                            <ui:MyIconTextButton x:Name="BtnManageOpen"
+                                                 ColorType="Highlight"
+                                                 SvgIcon="lucide/folder-open"
+                                                 Text="{loc:Loc Common.Action.OpenFolder}" />
+                            <ui:MyIconTextButton x:Name="BtnManageInstall"
+                                                 SvgIcon="lucide/file-input"
+                                                 Text="{loc:Loc Instance.Resource.InstallFromFiles}" />
+                            <ui:MyIconTextButton x:Name="BtnManageDownload"
+                                                 IsVisible="False"
+                                                 SvgIcon="lucide/download"
+                                                 Text="{loc:Loc Instance.Resource.Datapack.DownloadNew}" />
+                            <ui:MyIconTextButton x:Name="BtnManageSelectAll"
+                                                 SvgIcon="lucide/list-checks"
+                                                 Text="{loc:Loc Instance.Resource.SelectAll}" />
+                            <ui:MyIconTextButton x:Name="BtnManageInfoExport"
+                                                 SvgIcon="lucide/file-output"
+                                                 Text="{loc:Loc Instance.Resource.ExportInfo}"
+                                                 ToolTip.Tip="{loc:Loc Instance.Resource.Datapack.ExportInfo.ToolTip}" />
                         </WrapPanel>
                     </ui:MyCard>
 
@@ -137,31 +122,19 @@
                     <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
-                    <TextBlock Margin="10,10,10,0"
-                               Classes="EmptyStateDescription"
+                    <TextBlock Classes="EmptyStateDescription"
                                Text="{loc:Loc Instance.Resource.Datapack.Empty.Description}" />
-                    <WrapPanel Margin="10,20,10,5"
-                               HorizontalAlignment="Center"
-                               Orientation="Horizontal">
-                        <ui:MyButton x:Name="BtnHintInstall"
-                                     Height="35"
-                                     MinWidth="130"
-                                     Margin="5,0"
-                                     Padding="12,0"
-                                     ColorType="Highlight"
-                                     Text="{loc:Loc Instance.Resource.InstallFromFiles}" />
-                        <ui:MyButton x:Name="BtnHintDownload"
-                                     Height="35"
-                                     MinWidth="130"
-                                     Margin="5,0"
-                                     Padding="12,0"
-                                     Text="{loc:Loc Instance.Resource.Datapack.DownloadNew}" />
-                        <ui:MyButton x:Name="BtnHintOpen"
-                                     Height="35"
-                                     MinWidth="130"
-                                     Margin="5,0"
-                                     Padding="12,0"
-                                     Text="{loc:Loc Common.Action.OpenFolder}" />
+                    <WrapPanel Classes="EmptyStateActions">
+                        <ui:MyIconTextButton x:Name="BtnHintInstall"
+                                             ColorType="Highlight"
+                                             SvgIcon="lucide/file-input"
+                                             Text="{loc:Loc Instance.Resource.InstallFromFiles}" />
+                        <ui:MyIconTextButton x:Name="BtnHintDownload"
+                                             SvgIcon="lucide/download"
+                                             Text="{loc:Loc Instance.Resource.Datapack.DownloadNew}" />
+                        <ui:MyIconTextButton x:Name="BtnHintOpen"
+                                             SvgIcon="lucide/folder-open"
+                                             Text="{loc:Loc Common.Action.OpenFolder}" />
                     </WrapPanel>
                 </StackPanel>
             </ui:MyCard>
@@ -173,25 +146,18 @@
                        IsVisible="False">
                 <StackPanel Margin="20,17"
                             HorizontalAlignment="Center">
-                    <TextBlock Margin="0,0,0,9"
-                               HorizontalAlignment="Center"
-                               FontSize="19"
-                               Foreground="{DynamicResource ColorBrush3}"
+                    <TextBlock Classes="EmptyStateTitle"
                                Text="{loc:Loc Instance.Saves.LoadListFailed}" />
                     <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
-                    <TextBlock Margin="10,12"
-                               Text="{Binding Error}"
-                               TextWrapping="Wrap" />
-                    <ui:MyButton x:Name="BtnErrorRetry"
-                                 Height="35"
-                                 MinWidth="140"
-                                 Margin="10,12,10,0"
-                                 Padding="13,0"
-                                 HorizontalAlignment="Center"
-                                 ColorType="Highlight"
-                                 Text="{loc:Loc Common.Action.Refresh}" />
+                    <TextBlock Classes="EmptyStateDescription"
+                               Text="{Binding Error}" />
+                    <ui:MyIconTextButton x:Name="BtnErrorRetry"
+                                         Margin="0,14,0,0"
+                                         ColorType="Highlight"
+                                         SvgIcon="lucide/rotate-cw"
+                                         Text="{loc:Loc Common.Action.Refresh}" />
                 </StackPanel>
             </ui:MyCard>
         </Grid>

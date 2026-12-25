@@ -19,7 +19,6 @@ public class MinecraftServerQuery : Grid
         "avares://PCL.Launcher/Assets/Images/Backgrounds/server_bg.png";
 
     private static readonly Bitmap? ServerBackground = LoadServerBackground();
-    private readonly MyButton _btnServerQuery;
 
     private readonly MyTextBox _labServerIp;
     private readonly Border _serverInfo;
@@ -28,12 +27,13 @@ public class MinecraftServerQuery : Grid
     {
         RowDefinitions = new RowDefinitions("Auto,Auto");
         ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        ColumnDefinitions[1].SharedSizeGroup = "ToolAction";
+        ColumnSpacing = 10d;
 
         _labServerIp = new MyTextBox
         {
             Name = "LabServerIp",
             HintText = string.Empty,
-            Margin = new Thickness(0d, 0d, 15d, 0d),
             VerticalAlignment = VerticalAlignment.Stretch
         };
         _labServerIp.SetLocalizedValue(
@@ -41,17 +41,20 @@ public class MinecraftServerQuery : Grid
             "Tools.ServerQuery.Address.Hint");
         _labServerIp.ValidateRules.Add(new BlacklistValidator(["/"]));
 
-        _btnServerQuery = new MyButton
+        var queryButton = new MyIconTextButton
         {
             Name = "BtnServerQuery",
-            Text = string.Empty,
-            Width = 60d,
-            Height = double.NaN,
-            MinHeight = 28d,
-            VerticalAlignment = VerticalAlignment.Stretch
+            Classes =
+            {
+                "Outlined"
+            },
+            ColorType = MyIconTextButton.ColorState.Highlight,
+            SvgIcon = "lucide/search"
         };
-        _btnServerQuery.SetLocalizedValue(MyButton.TextProperty, "Tools.ServerQuery.Action.Query");
-        _btnServerQuery.Click += (_, _) => _ = ServerQueryAsync();
+        queryButton.SetLocalizedValue(
+            MyIconTextButton.TextProperty,
+            "Tools.ServerQuery.Action.Query");
+        queryButton.Click += (_, _) => _ = ServerQueryAsync();
 
         Server = new MinecraftServer
         {
@@ -60,7 +63,7 @@ public class MinecraftServerQuery : Grid
         _serverInfo = new Border
         {
             Name = "ServerInfo",
-            Margin = new Thickness(0d, 7d, 0d, 0d),
+            Margin = new Thickness(0d, 12d, 0d, 0d),
             IsVisible = false,
             CornerRadius = new CornerRadius(5d),
             BorderThickness = new Thickness(2d),
@@ -81,8 +84,8 @@ public class MinecraftServerQuery : Grid
         SetColumnSpan(_serverInfo, 2);
 
         Children.Add(_labServerIp);
-        SetColumn(_btnServerQuery, 1);
-        Children.Add(_btnServerQuery);
+        SetColumn(queryButton, 1);
+        Children.Add(queryButton);
         Children.Add(_serverInfo);
 
         FeedbackTheme.AttachStyles(this);

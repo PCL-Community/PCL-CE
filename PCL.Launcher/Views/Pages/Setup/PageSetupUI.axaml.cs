@@ -46,7 +46,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
     private readonly List<ColorTheme> _themeColorOptions = [];
     private int _backgroundStateGeneration;
     private bool _backgroundStateSubscribed;
-    private bool _clearingBackground;
     private bool _loaded;
     private bool _reloading;
     private bool _selectingLogo;
@@ -203,17 +202,24 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         BtnBackgroundRefresh.Click += async (_, _) => await RefreshBackgroundAsync();
         BtnBackgroundClear.Click += async (_, _) => await ClearBackgroundAsync();
         BtnMusicOpen.Click += (_, _) => OpenFolder(MusicFolder);
-        BtnMusicRefresh.Click += (_, _) =>
+        BtnMusicRefresh.Click += async (_, _) =>
         {
-            if (MediaService.Current is not { IsMusicAvailable: true } media)
+            if (MediaService.Current is not { } media)
             {
                 HintService.Show(Hints.Error(Lang.Text("Music.Error.OperationFailed")));
                 RefreshMusicState();
                 return;
             }
 
-            media.RefreshMusic(true);
-            RefreshMusicState();
+            BtnMusicRefresh.IsEnabled = false;
+            try
+            {
+                await media.RefreshMusicAsync(true);
+            }
+            finally
+            {
+                RefreshMusicState();
+            }
         };
         BtnMusicClear.Click += async (_, _) => await ClearMusicAsync();
         BtnCustomRefresh.Click += (_, _) =>
@@ -510,12 +516,11 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 BackgroundContent.Count(BackgroundFolder));
             if (generation != Volatile.Read(ref _backgroundStateGeneration)) return;
 
-            var show = count > 0;
-            ViewModel.ApplyBackgroundState(show, count);
+            ViewModel.BackgroundCount = count;
 
             var paused = BackgroundHost.Current?.IsGaming == true
                 && Config.Preference.Background.AutoPauseVideo;
-            BtnBackgroundRefresh.IsEnabled = !paused && !_clearingBackground;
+            BtnBackgroundRefresh.IsEnabled = !paused && !ViewModel.IsClearingBackground;
             BtnBackgroundRefresh.SetLocalizedValue(
                 ToolTip.TipProperty,
                 paused
@@ -604,8 +609,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
     private async Task ClearBackgroundAsync()
     {
-        ViewModel.BackgroundClearEnabled = false;
-        _clearingBackground = true;
+        ViewModel.IsClearingBackground = true;
         BtnBackgroundRefresh.IsEnabled = false;
         try
         {
@@ -631,8 +635,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         }
         finally
         {
-            ViewModel.BackgroundClearEnabled = true;
-            _clearingBackground = false;
+            ViewModel.IsClearingBackground = false;
             BtnBackgroundRefresh.IsEnabled = true;
             await RefreshBackgroundStateAsync();
         }
@@ -651,9 +654,8 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             var service = MediaService.Current;
             var count = service?.MusicCount
                 ?? PageSetupUIViewModel.CountContentFiles(MusicFolder);
-            var hasMusic = count > 0;
-            var musicAvailable = !hasMusic || service?.IsMusicAvailable == true;
-            ViewModel.ApplyMusicState(hasMusic, count);
+            ViewModel.MusicCount = count;
+            var musicAvailable = count == 0 || service?.IsMusicAvailable == true;
             BtnMusicRefresh.IsEnabled = musicAvailable;
             BtnMusicRefresh.SetLocalizedValue(
                 ToolTip.TipProperty,
@@ -670,7 +672,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
     private async Task ClearMusicAsync()
     {
-        ViewModel.MusicClearEnabled = false;
+        ViewModel.IsClearingMusic = true;
         try
         {
             if (!await ViewModel.ConfirmMusicClearAsync()) return;
@@ -697,7 +699,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         }
         finally
         {
-            ViewModel.MusicClearEnabled = true;
+            ViewModel.IsClearingMusic = false;
         }
     }
 

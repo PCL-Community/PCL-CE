@@ -14,7 +14,7 @@
                        Title="{loc:Loc Setup.Log.Device.Title}"
                        CanSwap="True"
                        IsSwapped="True">
-                <StackPanel Margin="25,40,23,20">
+                <StackPanel Margin="25,40,25,20">
                     <Border MinHeight="150"
                             Padding="22"
                             CornerRadius="5"
@@ -86,18 +86,15 @@
                         </Grid>
                     </Border>
 
-                    <StackPanel Margin="0,10,0,0"
-                                HorizontalAlignment="Right"
-                                Orientation="Horizontal">
+                    <WrapPanel Classes="CardActions">
                         <ui:MyIconTextButton x:Name="BtnExportDeviceInfo"
-                                             Margin="0,0,7,0"
                                              ColorType="Highlight"
                                              SvgIcon="lucide/download"
                                              Text="{loc:Loc Setup.Log.Device.Export}" />
                         <ui:MyIconTextButton x:Name="BtnCopyDeviceInfo"
                                              SvgIcon="lucide/copy"
                                              Text="{loc:Loc Setup.Log.Device.Copy}" />
-                    </StackPanel>
+                    </WrapPanel>
 
                     <StackPanel x:Name="PanDeviceSections"
                                 Margin="0,16,0,0"
@@ -105,29 +102,22 @@
                 </StackPanel>
             </ui:MyCard>
             <ui:MyCard DockPanel.Dock="Top"
-                       Margin="25,10,25,5"
-                       Title="{loc:Loc Setup.Log.Operations}">
-                <WrapPanel Margin="25,40,20,20"
-                           ItemHeight="35">
-                    <ui:MyButton x:Name="BtnExport"
-                                 MinWidth="100"
-                                 Margin="0,0,15,0"
-                                 ColorType="Highlight"
-                                 Text="{loc:Loc Setup.Log.Export}" />
-                    <ui:MyButton x:Name="BtnExportAll"
-                                 MinWidth="120"
-                                 Margin="0,0,15,0"
-                                 ColorType="Normal"
-                                 Text="{loc:Loc Setup.Log.ExportAll}" />
-                    <ui:MyButton x:Name="BtnOpenDir"
-                                 MinWidth="120"
-                                 Margin="0,0,15,0"
-                                 ColorType="Normal"
-                                 Text="{loc:Loc Setup.Log.OpenDirectory}" />
-                    <ui:MyButton x:Name="BtnClear"
-                                 MinWidth="120"
-                                 ColorType="Red"
-                                 Text="{loc:Loc Setup.Log.ClearHistory}" />
+                       Margin="25,10,25,5">
+                <WrapPanel Classes="ActionBar">
+                    <ui:MyIconTextButton x:Name="BtnExport"
+                                         ColorType="Highlight"
+                                         SvgIcon="lucide/file-output"
+                                         Text="{loc:Loc Setup.Log.Export}" />
+                    <ui:MyIconTextButton x:Name="BtnExportAll"
+                                         SvgIcon="lucide/file-archive"
+                                         Text="{loc:Loc Setup.Log.ExportAll}" />
+                    <ui:MyIconTextButton x:Name="BtnOpenDir"
+                                         SvgIcon="lucide/folder-open"
+                                         Text="{loc:Loc Setup.Log.OpenDirectory}" />
+                    <ui:MyIconTextButton x:Name="BtnClear"
+                                         ColorType="Red"
+                                         SvgIcon="lucide/trash-2"
+                                         Text="{loc:Loc Setup.Log.ClearHistory}" />
                 </WrapPanel>
             </ui:MyCard>
             <ui:MyCard Margin="25,10,25,25"

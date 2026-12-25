@@ -9,43 +9,24 @@
                HorizontalAlignment="Center"
                VerticalAlignment="Center"
                Margin="40">
-        <Grid Margin="20,17"
-              RowDefinitions="Auto,Auto,Auto,Auto"
-              ColumnDefinitions="*,Auto,Auto,*">
-            <TextBlock Grid.Row="0"
-                       Grid.ColumnSpan="4"
-                       Classes="EmptyStateTitle"
+        <StackPanel Margin="20,17">
+            <TextBlock Classes="EmptyStateTitle"
                        Text="{loc:Loc Instance.Resource.Mod.Disabled.Title}" />
-            <Rectangle Grid.Row="1"
-                       Grid.ColumnSpan="4"
-                       Height="2"
+            <Rectangle Height="2"
                        HorizontalAlignment="Stretch"
                        Fill="{DynamicResource ColorBrush3}" />
-            <TextBlock Grid.Row="2"
-                       Grid.ColumnSpan="4"
-                       Margin="10,15,10,5"
-                       Text="{loc:Loc Instance.Resource.Mod.Disabled.Message}"
-                       Classes="EmptyStateDescription" />
-            <ui:MyButton x:Name="BtnDownload"
-                         Grid.Row="3"
-                         Grid.Column="1"
-                         Height="35"
-                         Margin="10,10,10,0"
-                         Padding="13,0"
-                         MinWidth="140"
-                         HorizontalAlignment="Center"
-                         ColorType="Highlight"
-                         IsVisible="{Binding IsDownloadVisible}"
-                         Text="{loc:Loc Instance.Resource.Mod.Disabled.GoDownload}" />
-            <ui:MyButton x:Name="BtnVersion"
-                         Grid.Row="3"
-                         Grid.Column="2"
-                         Height="35"
-                         Margin="10,10,10,0"
-                         Padding="13,0"
-                         MinWidth="140"
-                         HorizontalAlignment="Center"
-                         Text="{loc:Loc Instance.Resource.Mod.Disabled.SelectInstance}" />
-        </Grid>
+            <TextBlock Classes="EmptyStateDescription"
+                       Text="{loc:Loc Instance.Resource.Mod.Disabled.Message}" />
+            <WrapPanel Classes="EmptyStateActions">
+                <ui:MyIconTextButton x:Name="BtnDownload"
+                                     ColorType="Highlight"
+                                     IsVisible="{Binding IsDownloadVisible}"
+                                     SvgIcon="lucide/download"
+                                     Text="{loc:Loc Instance.Resource.Mod.Disabled.GoDownload}" />
+                <ui:MyIconTextButton x:Name="BtnVersion"
+                                     SvgIcon="lucide/layout-list"
+                                     Text="{loc:Loc Instance.Resource.Mod.Disabled.SelectInstance}" />
+            </WrapPanel>
+        </StackPanel>
     </ui:MyCard>
 </ui:MyPageRight>
