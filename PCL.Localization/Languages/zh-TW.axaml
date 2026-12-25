@@ -303,8 +303,8 @@
     <!-- Download -->
 
     <sys:String x:Key="Download.Error.OperationFailed">下載頁面操作失敗。請檢視錯誤詳情。</sys:String>
-    <sys:String x:Key="Download.Feature.Migrating">Migrating</sys:String>
-    <sys:String x:Key="Download.Feature.Migrating.Description">Migrating download data, please wait.</sys:String>
+    <sys:String x:Key="Download.Feature.Migrating">正在移轉</sys:String>
+    <sys:String x:Key="Download.Feature.Migrating.Description">正在移轉下載資料，請稍候。</sys:String>
 
     <!-- Download.Comp -->
 
@@ -662,22 +662,22 @@
     <!-- Download.Install -->
 
     <sys:String x:Key="Download.Install.Error.OperationFailed">安裝版本清單操作失敗。請檢視錯誤詳情。</sys:String>
-    <sys:String x:Key="Download.Install.Finished">Installation finished</sys:String>
+    <sys:String x:Key="Download.Install.Finished">安裝完成</sys:String>
     <sys:String x:Key="Download.Install.Hint.MinecraftBack">點擊 Minecraft 項即可返回遊戲主版本選擇畫面！</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Cancel">取消下載</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Continue">繼續</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Message">你尚未開啟實例隔離，多個 Minecraft 實例會共用同一個模組資料夾。&#xD;因此，遊戲可能會因為讀取到與目前實例不符的模組而崩潰。&#xD;推薦先在 設定 → 啟動選項 → 預設實例隔離 中開啟實例隔離！</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Title">實例隔離提示</sys:String>
-    <sys:String x:Key="Download.Install.InstanceLocation">Instance location</sys:String>
-    <sys:String x:Key="Download.Install.InstanceName">Instance name</sys:String>
-    <sys:String x:Key="Download.Install.Loader.Unsupported">Unsupported loader</sys:String>
-    <sys:String x:Key="Download.Install.NameInvalid">Invalid instance name</sys:String>
-    <sys:String x:Key="Download.Install.NoFolder">No folder selected</sys:String>
-    <sys:String x:Key="Download.Install.Section.Instance">Instance</sys:String>
-    <sys:String x:Key="Download.Install.Section.Loader">Loader</sys:String>
-    <sys:String x:Key="Download.Install.Section.Version">Version</sys:String>
+    <sys:String x:Key="Download.Install.InstanceLocation">實例位置</sys:String>
+    <sys:String x:Key="Download.Install.InstanceName">實例名稱</sys:String>
+    <sys:String x:Key="Download.Install.Loader.Unsupported">不支援此載入器</sys:String>
+    <sys:String x:Key="Download.Install.NameInvalid">實例名稱無效</sys:String>
+    <sys:String x:Key="Download.Install.NoFolder">尚未選取資料夾</sys:String>
+    <sys:String x:Key="Download.Install.Section.Instance">實例</sys:String>
+    <sys:String x:Key="Download.Install.Section.Loader">載入器</sys:String>
+    <sys:String x:Key="Download.Install.Section.Version">版本</sys:String>
     <sys:String x:Key="Download.Install.StartDownload">開始下載</sys:String>
-    <sys:String x:Key="Download.Install.Title">Install</sys:String>
+    <sys:String x:Key="Download.Install.Title">安裝</sys:String>
     <sys:String x:Key="Download.Install.Warning.FabricApi">如果不安裝 Fabric API，大多數模組都會無法使用！</sys:String>
     <sys:String x:Key="Download.Install.Warning.LegacyFabricApi">如果不安裝 Legacy Fabric API，大多數模組都會無法使用！</sys:String>
     <sys:String x:Key="Download.Install.Warning.LegacyOptiFabric">安裝結束後，請在模組下載中搜尋 LegacyOptiFabric 並下載，否則 OptiFine 會無法使用！</sys:String>
@@ -1253,9 +1253,9 @@
     <sys:String x:Key="Instance.Saves.CreationTime">建立時間：{0}，最後修改時間：{1}</sys:String>
     <sys:String x:Key="Instance.Saves.Delete.ConfirmMessage">你確定要刪除存檔 {0} 嗎？&#xA;該存檔將被移至回收站。</sys:String>
     <sys:String x:Key="Instance.Saves.Delete.ConfirmPermanent">你確定要永久刪除存檔 {0} 嗎？&#xA;目前系統或磁碟不支援回收站，刪除後無法復原！</sys:String>
-    <sys:String x:Key="Instance.Saves.Delete.ConfirmTitle">Delete save</sys:String>
+    <sys:String x:Key="Instance.Saves.Delete.ConfirmTitle">刪除存檔</sys:String>
     <sys:String x:Key="Instance.Saves.DeleteFailed">刪除存檔失敗！</sys:String>
-    <sys:String x:Key="Instance.Saves.DeletedPermanent">Permanently deleted</sys:String>
+    <sys:String x:Key="Instance.Saves.DeletedPermanent">已永久刪除</sys:String>
     <sys:String x:Key="Instance.Saves.DeletedToRecycleBin">已將存檔移至資源回收筒！</sys:String>
     <sys:String x:Key="Instance.Saves.Deleting">刪除中……</sys:String>
     <sys:String x:Key="Instance.Saves.Detail">詳情</sys:String>
@@ -1323,7 +1323,7 @@
 
     <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmMessage">你確定要刪除資料包 {0} 嗎？&#xA;該資料包將被移至回收站。</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmPermanent">你確定要永久刪除資料包 {0} 嗎？&#xA;目前系統或磁碟不支援回收站，刪除後無法復原！</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmTitle">Delete datapack</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmTitle">刪除資料包</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Delete.FileOccupied">由於檔案被佔用，刪除失敗，請嘗試關閉正在執行的遊戲後再試！</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentMultiple">已徹底刪除 {0} 個專案！</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentSingle">已徹底刪除 {0}！</sys:String>
@@ -2405,12 +2405,12 @@
 
     <!-- PageLaunch -->
 
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Error.Missing">Custom homepage file does not exist</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Source">Source</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Title">Custom homepage</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Unsupported">This homepage is not supported yet</sys:String>
-    <sys:String x:Key="PageLaunch.Login.ProfileEdit.Unavailable">This account does not support profile name editing</sys:String>
-    <sys:String x:Key="PageLaunch.Login.SkinUpload.Unavailable">This account does not support skin changes</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Error.Missing">自訂首頁檔案不存在</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Source">來源</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Title">自訂首頁</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Unsupported">目前不支援此首頁</sys:String>
+    <sys:String x:Key="PageLaunch.Login.ProfileEdit.Unavailable">此帳號不支援變更玩家名稱</sys:String>
+    <sys:String x:Key="PageLaunch.Login.SkinUpload.Unavailable">此帳號不支援變更外觀</sys:String>
 
     <!-- Select -->
 
@@ -2489,7 +2489,7 @@
     <sys:String x:Key="Select.Instance.Delete.IsolatedWarning">由於該實例開啟了實例隔離，刪除時該實例對應的存檔、資源包、模組等檔案也將被一併刪除！</sys:String>
     <sys:String x:Key="Select.Instance.Delete.PermanentSuccess">實例 {0} 已永久刪除！</sys:String>
     <sys:String x:Key="Select.Instance.Delete.RecycleBinSuccess">實例 {0} 已刪除到資源回收筒！</sys:String>
-    <sys:String x:Key="Select.Instance.Delete.RecycleBinUnavailable">Recycle bin is unavailable; files will be permanently deleted</sys:String>
+    <sys:String x:Key="Select.Instance.Delete.RecycleBinUnavailable">無法使用資源回收筒，檔案將永久刪除</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Download">下載遊戲</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Message">未找到任何遊戲實例，請先下載一個遊戲實例。&#xA;若有已存在的實例，請在左邊的清單中選擇新增資料夾，選擇 .minecraft 資料夾將其匯入。</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Title">無可用實例</sys:String>
@@ -3144,7 +3144,7 @@
 
     <sys:String x:Key="Setup.Misc.Network.DoH">使用 DoH 解析位址</sys:String>
     <sys:String x:Key="Setup.Misc.Network.DoH.ToolTip">使用 DoH 解析位址可取得品質較佳的 IP 結果，改善啟動器的網路連線。如果您已部署 DoH 解析服務，可以關閉此功能。</sys:String>
-    <sys:String x:Key="Setup.Misc.Network.HttpProxy">HTTP Proxy</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.HttpProxy">HTTP 代理伺服器</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Title">網路</sys:String>
 
     <!-- Setup.Misc.Network.Proxy -->

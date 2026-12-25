@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using Humanizer;
 using PCL.Core.App.IoC;
-using PCL.Core.IO;
 using PCL.Core.Platform;
 
 namespace PCL.Core.App.Localization;
@@ -39,8 +38,11 @@ public static class Lang
         "zh-CN"
     ];
 
+    internal static DisplayFormatter Formatter { get; private set; } =
+        DisplayFormatter.ForCulture(CultureInfo.CurrentCulture);
+
     /// <summary>当前代码侧本地化格式化使用的展示区域性。</summary>
-    public static CultureInfo Culture { get; private set; } = CultureInfo.CurrentCulture;
+    public static CultureInfo Culture => Formatter.Culture;
 
     /// <summary>当前功能是否不受限制。</summary>
     public static bool IsFeaturesUnrestricted =>
@@ -58,7 +60,7 @@ public static class Lang
     /// <param name="culture">新的展示区域性。</param>
     internal static void SyncCulture(CultureInfo culture)
     {
-        Culture = culture;
+        Formatter = DisplayFormatter.ForCulture(culture);
     }
 
     /// <summary>获取指定资源键对应的本地化文本。</summary>
@@ -90,7 +92,7 @@ public static class Lang
     /// <returns>使用当前展示区域性格式化后的本地化文本。</returns>
     public static string Text(string key, params object?[] args)
     {
-        return string.Format(Culture, Text(key), args);
+        return string.Format(Formatter.Provider, Text(key), args);
     }
 
     /// <summary>读取保留格式占位符的本地化模板，供调用方稍后填入参数。</summary>
@@ -107,7 +109,7 @@ public static class Lang
     /// <returns>使用当前展示区域性格式化后的日期时间文本。</returns>
     public static string Date(DateTime value, string format = "G")
     {
-        return value.ToString(format, Culture);
+        return Formatter.Format(value, format);
     }
 
     /// <summary>
@@ -118,7 +120,7 @@ public static class Lang
     /// <returns>使用当前展示区域性格式化后的日期时间文本。</returns>
     public static string Date(DateTimeOffset value, string format = "G")
     {
-        return value.ToString(format, Culture);
+        return Formatter.Format(value, format);
     }
 
     /// <summary>使用当前展示区域性格式化时间间隔。</summary>
@@ -144,11 +146,7 @@ public static class Lang
         var isPast = span.TotalMilliseconds < 0;
         if (isPast) span = span.Negate();
 
-        var text = span.Humanize(
-            precision,
-            maxUnit: maxUnit,
-            minUnit: minUnit,
-            culture: Culture);
+        var text = Formatter.Duration(span, precision, maxUnit, minUnit);
 
         return addAffixes
             ? Text(isPast ? "Common.Format.TimeSpan.Past" : "Common.Format.TimeSpan.Future", text)
@@ -162,7 +160,7 @@ public static class Lang
     /// <returns>使用当前展示区域性格式化后的文本。</returns>
     public static string Number<T>(T value, string? format = null) where T : IFormattable
     {
-        return value.ToString(format, Culture);
+        return Formatter.Format(value, format);
     }
 
     /// <summary>使用当前展示区域性格式化紧凑数值，例如下载量。</summary>
@@ -174,7 +172,7 @@ public static class Lang
         var sign = value < 0 ? -1 : 1;
 
         // 使用 4 位进位
-        if (_IsEastAsianCulture(Culture.Name))
+        if (Formatter.UsesMyriadGrouping)
             return absValue switch
             {
                 > 1_000_000_000_000d => Text(
@@ -211,13 +209,7 @@ public static class Lang
     /// <returns>格式化后的文件大小文本。</returns>
     public static string FileSize(long length, int startUnit = 0)
     {
-        return ByteStream.GetReadableLength(length, startUnit, Culture);
-    }
-
-    private static bool _IsEastAsianCulture(string cultureName)
-    {
-        return cultureName.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
-            || cultureName is "ja-JP" or "ko-KR" or "lzh";
+        return Formatter.FileSize(length, startUnit);
     }
 
     private static object? _LifecycleSafeFindResource(string key)

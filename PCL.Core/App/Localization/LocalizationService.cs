@@ -59,6 +59,7 @@ public sealed partial class LocalizationService
         new("ru-RU", "Русский (Россия)", "ru-RU", LocalizationFontProfile.Other),
         new("pt-BR", "Português (Brasil)", "pt-BR", LocalizationFontProfile.Other),
         new("de-DE", "Deutsch (Deutschland)", "de-DE", LocalizationFontProfile.Other),
+        new("el-GR", "Ελληνικά (Ελλάδα)", "el-GR", LocalizationFontProfile.Other),
         new("ko-KR", "한국어 (대한민국)", "ko-KR", LocalizationFontProfile.Korean),
         new("vi-VN", "Tiếng Việt (Việt Nam)", "vi-VN", LocalizationFontProfile.Other),
         new("id-ID", "Bahasa Indonesia (Indonesia)", "id-ID", LocalizationFontProfile.Other),
