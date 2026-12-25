@@ -1,8 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
@@ -58,6 +56,11 @@ public sealed class KeyboardHandler
         window.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
     }
 
+    private Control? LeftPage =>
+        _leftHost?.Content is PageViewport viewport
+            ? viewport.Content
+            : _leftHost?.Content as Control;
+
     private bool IsDialogLayerVisible =>
         _window.FindControl<Panel>("PanDialogLayer") is { IsVisible: true };
 
@@ -85,7 +88,7 @@ public sealed class KeyboardHandler
         switch (e.Key)
         {
             case Key.Escape:
-                if (HasOpenComboBox()) return;
+                if (KeyboardActivation.IsFromOpenComboBox(e)) return;
                 PageRouter.Back();
                 e.Handled = true;
                 break;
@@ -111,15 +114,6 @@ public sealed class KeyboardHandler
                 e.Handled = true;
                 break;
         }
-    }
-
-    private bool HasOpenComboBox()
-    {
-        var focused = _window.FocusManager?.GetFocusedElement();
-        if (focused is ComboBox { IsDropDownOpen: true })
-            return true;
-        return focused is Visual visual
-            && visual.FindAncestorOfType<ComboBox>() is { IsDropDownOpen: true };
     }
 
     private bool HasInteractiveFocus()
@@ -171,7 +165,7 @@ public sealed class KeyboardHandler
             refreshed = true;
         }
 
-        if (_leftHost?.Content is IRefreshable left)
+        if (LeftPage is IRefreshable left)
         {
             left.Refresh();
             refreshed = true;
@@ -201,7 +195,7 @@ public sealed class KeyboardHandler
     private IShellShortcutTarget? FindShortcutTarget()
     {
         return UnwrapShortcutTarget(PageRouter.CurrentPage)
-            ?? UnwrapShortcutTarget(_leftHost?.Content as Control);
+            ?? UnwrapShortcutTarget(LeftPage);
     }
 
     private static IShellShortcutTarget? UnwrapShortcutTarget(Control? page)

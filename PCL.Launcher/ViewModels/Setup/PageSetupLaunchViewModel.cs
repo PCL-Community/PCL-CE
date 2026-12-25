@@ -10,7 +10,7 @@ using PCL.Core.ViewModel;
 namespace PCL;
 
 /// <summary>设置页面中「启动」页的视图模型。</summary>
-public partial class PageSetupLaunchViewModel : ViewModelBase
+public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
 {
     [ObservableProperty] private bool _checkAdvanceRunWaitVisible;
 
@@ -225,13 +225,45 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
         }
     }
 
-    /// <summary>计算内存显示文本与 32 位 Java / 内存过高警告；返回供视图绘制宽度条的数据。</summary>
-    public RamVisualState? BuildRamVisual()
+    private int _ramRequest;
+    private readonly SemaphoreSlim _ramPreviewLock = new(1, 1);
+
+    internal void CancelRamPreview()
+    {
+        _ramRequest++;
+    }
+
+    public async Task<RamVisualState?> BuildRamVisualAsync()
     {
         try
         {
             var instance = InstanceList.McMcInstanceSelected;
-            var ramGame = Math.Round(MemorySettings.Current?.GetRam(instance!) ?? 0d, 5);
+            var is32BitJava = !JavaRuntime.IsGameSet64BitJava();
+            var request = ++_ramRequest;
+            var settings = MemorySettings.Current;
+            (double Maximum, double? Initial)? preview;
+            if (instance is not null && Config.Launch.MemoryAllocationMode == 0)
+            {
+                await _ramPreviewLock.WaitAsync();
+                try
+                {
+                    if (request != _ramRequest) return null;
+                    preview =
+                        await Task.Run(() => settings?.GetGlobalPreview(instance, is32BitJava));
+                    if (request != _ramRequest || instance != InstanceList.McMcInstanceSelected)
+                        return null;
+                }
+                finally
+                {
+                    _ramPreviewLock.Release();
+                }
+            }
+            else
+            {
+                preview = settings?.GetGlobalPreview(instance, is32BitJava);
+            }
+
+            var ramGame = Math.Round(preview?.Maximum ?? 0d, 5);
             var phyRam = LauncherCommon.GetMemoryInfo();
             var ramTotal = Math.Round(phyRam.TotalBytes / 1024d / 1024d / 1024d, 1);
             var ramAvailable = Math.Round(phyRam.AvailableBytes / 1024d / 1024d / 1024d, 1);
@@ -247,11 +279,9 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
                 _ => (int)Math.Round(Math.Floor((ramTotal - 16d) / 2d) + 33d)
             };
 
-            var ramInitial = MemorySettings.Current?.GetInitialRam(instance!);
-
             _ramGame = ramGame;
             _ramGameActual = ramGameActual;
-            _ramInitial = ramInitial;
+            _ramInitial = preview?.Initial;
             _ramLimited = ramGame != ramGameActual;
             _ramTotal = ramTotal;
             _ramUsed = ramUsed;
@@ -259,7 +289,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             OnPropertyChanged(nameof(RamUsedText));
             OnPropertyChanged(nameof(RamTotalText));
             RamWarnVisible = ramGame == 1d
-                && !JavaRuntime.IsGameSet64BitJava(instance)
+                && is32BitJava
                 && !SystemInfo.Is32BitSystem
                 && JavaRuntime.Javas.ExistAnyJava();
             RamTooHighVisible = ramGame / ramTotal > 0.75d;

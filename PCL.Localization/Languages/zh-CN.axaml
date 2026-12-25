@@ -476,9 +476,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">正在查找适合的游戏实例……</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">输入实例名称</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">安装世界</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">实例筛选：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">版本：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">我知道了</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">模组加载器筛选：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">加载器：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MC 百科</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">整合包下载</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">当前 MC 文件夹中没有找到适合此资源文件的实例！</sys:String>
@@ -1694,7 +1694,8 @@
     <sys:String x:Key="Launch.Homepage.WpfMigrationToast">当前正在使用 WPF 自定义主页，显示可能存在问题。</sys:String>
     <sys:String x:Key="Launch.Homepage.News.Loading">加载中……</sys:String>
     <sys:String x:Key="Launch.Homepage.News.ViewDetail">查看详情</sys:String>
-    <sys:String x:Key="Launch.Homepage.Preset.EchoCave.Removed">回声洞 因为只有空壳因此已被移除，请前往设置选择其他预设主页</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.OpenSettings">打开个性化设置</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.Unavailable">当前主页预设不可用，请在个性化设置中选择其他主页。</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">主页加载过于缓慢（花费了 {0} 秒），请向主页作者反馈此问题，或暂时停止使用该主页</sys:String>
     <sys:String x:Key="Launch.Homepage.Task.Download">下载主页</sys:String>
 
@@ -2381,10 +2382,6 @@
     <sys:String x:Key="Music.Error.PropertyChangeUnsupported">无法播放 {0}：PCL CE 不支持播放过程中变更音频属性的文件。</sys:String>
     <sys:String x:Key="Music.Error.UnsupportedFormat">无法播放 {0}：PCL CE 可能不支持此格式，请转换为 .wav、.mp3 或 .flac。</sys:String>
 
-    <!-- Region -->
-
-    <sys:String x:Key="Region.Feature.Restricted">Minecraft 下载、补全与整合包安装功能在你所在的国家或地区不可用。</sys:String>
-    <sys:String x:Key="Region.Feature.Unknown">无法获取区域信息，暂时无法使用 Minecraft 下载、补全与整合包安装功能。</sys:String>
     <!-- Select -->
 
     <sys:String x:Key="Select.Error.OperationFailed">实例选择操作失败。请查看错误详情。</sys:String>
@@ -3308,7 +3305,6 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset">预设</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Bangumi">[WPF] Bangumi 番剧主页（作者：wzyaeu）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.DailyModpack">[WPF] 每日整合包推荐（作者：wkea）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.EchoCave">回声洞 (已移除)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.GitHub">[WPF] PCL GitHub 仪表盘（作者：Deep-Dark-Forest）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Magazine">杂志主页（作者：正源 Neclyon）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McNews">[WPF] Minecraft 新闻（作者：最亮的信标）</sys:String>

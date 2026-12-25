@@ -12,6 +12,8 @@
     </Style>
 
     <Style Selector="TextBlock">
+            <Setter Property="ClipToBounds"
+                    Value="False" />
         <Setter Property="FontFamily"
                 Value="{DynamicResource LaunchFontFamily}" />
         <Setter Property="FontSize"
@@ -84,7 +86,35 @@
         <Setter Property="Opacity"
                 Value="0.6" />
         <Setter Property="Margin"
-                Value="13,18,5,4" />
+                Value="13,15,5,3" />
+    </Style>
+        <Style Selector="Border.ListItemTagBubble">
+                <Setter Property="MinHeight"
+                        Value="15" />
+        </Style>
+        <Style Selector="ui|MyIconButton.ProfileAction">
+                <Setter Property="ToolTip.Placement"
+                        Value="Center" />
+                <Setter Property="ToolTip.VerticalOffset"
+                        Value="35" />
+                <Setter Property="ToolTip.HorizontalOffset"
+                        Value="1" />
+                <Setter Property="ToolTip.ShowDelay"
+                        Value="50" />
+        </Style>
+        <Style Selector="TextBlock.EmptyStateTitle">
+                <Setter Property="HorizontalAlignment"
+                        Value="Center" />
+                <Setter Property="FontSize"
+                        Value="19" />
+                <Setter Property="Margin"
+                        Value="0,0,0,9" />
+                <Setter Property="Foreground"
+                        Value="{DynamicResource ColorBrush3}" />
+        </Style>
+        <Style Selector="TextBlock.EmptyStateDescription">
+                <Setter Property="TextWrapping"
+                        Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.RowTitle">
         <Setter Property="FontSize"

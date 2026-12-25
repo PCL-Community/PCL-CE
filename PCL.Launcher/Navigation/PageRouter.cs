@@ -7,7 +7,6 @@ using PCL.Core.UI.Dialogs;
 using PCL.UI.Controls;
 using PCL.UI.SystemIntegration;
 using PCL.Views.Pages;
-using PCL.Views.Shell;
 
 namespace PCL.Navigation;
 
@@ -22,9 +21,10 @@ public static class PageRouter
     private const string TransitionAnimationKey = "PageTransition";
 
     private static ContentControl? _leftHost;
-    private static ContentControl? _rightHost;
+    private static PageViewport? _leftViewport;
+    private static PageViewport? _rightHost;
     private static Control? _leftPage;
-    private static Control? _mountedLeft;
+    private static Control? _enteredLeft;
     private static Control? _mountedRight;
     private static int _transitionGeneration;
     private static readonly PageNavigationStateMachine NavigationState = new();
@@ -46,8 +46,13 @@ public static class PageRouter
     public static void Attach(ContentControl? leftHost, ContentControl rightHost)
     {
         _leftHost = leftHost;
-        _rightHost = rightHost;
-        _leftHost?.IsVisible = false;
+        rightHost.Content = _rightHost = new PageViewport();
+        _leftViewport = leftHost is null ? null : new PageViewport();
+        if (leftHost is not null)
+        {
+            leftHost.Content = _leftViewport;
+            leftHost.IsVisible = false;
+        }
     }
 
     public static void ShowStandalone(Control page)
@@ -65,12 +70,12 @@ public static class PageRouter
         CancelPendingTransition();
         if (_leftHost is not null)
         {
-            _leftHost.Content = null;
+            _leftViewport!.Content = null;
             _leftHost.IsVisible = false;
         }
 
         _rightHost.Content = page;
-        _mountedLeft = null;
+        _enteredLeft = null;
         _mountedRight = page;
     }
 
@@ -170,16 +175,6 @@ public static class PageRouter
             PublishState();
             PageChanged?.Invoke(route);
 
-            try
-            {
-                ExtraButtonsPanel.Current?.RefreshBackButton();
-                ExtraButtonsPanel.Current?.RefreshDownloadButton();
-            }
-            catch (Exception ex)
-            {
-                LogWrapper.Warn("UI", $"刷新快捷按钮失败：{ex.Message}");
-            }
-
             LogWrapper.Debug("UI", $"切换页面：{route.Page}/{route.SubPage}");
         }
         catch (Exception ex)
@@ -200,7 +195,7 @@ public static class PageRouter
         var generation = ++_transitionGeneration;
         AnimationService.CancelAnimationByName(TransitionAnimationKey);
 
-        var oldLeft = _mountedLeft;
+        var oldLeft = _enteredLeft;
         var oldRight = _mountedRight;
         var animateLeft = !ReferenceEquals(oldLeft, left);
         _leftPage = left;
@@ -214,9 +209,45 @@ public static class PageRouter
             return;
         }
 
-        if (oldLeft is IPageView oldLeftView) oldLeftView.OnNavigatedFrom();
-        if (animateLeft && oldLeft is IPageLeftContainer oldLeftPage)
-            oldLeftPage.TriggerHideAnimation();
+        if (animateLeft
+            && left is not null
+            && _leftViewport is { } sidebar
+            && (route.Page == PageIds.Setup
+                || route.Page == PageIds.Download
+                || route.Page == PageIds.Tools))
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (generation == _transitionGeneration
+                        && !ReferenceEquals(sidebar.Content, left))
+                        sidebar.Prepare(left);
+                },
+                DispatcherPriority.Background);
+
+        if (route.Page == PageIds.Setup
+            || route.Page == PageIds.Tools
+            || route.SubPage == SubPageIds.VersionOverall
+            || route.SubPage == SubPageIds.VersionSetup)
+        {
+            var viewport = _rightHost;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (generation == _transitionGeneration
+                        && !ReferenceEquals(_mountedRight, right))
+                        viewport.Prepare(right);
+                },
+                DispatcherPriority.Background);
+        }
+
+        if (oldLeft is IPageView oldLeftView)
+            oldLeftView.OnNavigatedFrom();
+        if (animateLeft)
+        {
+            _enteredLeft = null;
+            if (oldLeft is IPageLeftContainer oldLeftPage)
+                oldLeftPage.TriggerHideAnimation();
+        }
         if (oldRight is IPageView oldRightView) oldRightView.OnNavigatedFrom();
         if (oldRight is IPageRightContainer oldRightPage) oldRightPage.PageOnExit();
 
@@ -266,7 +297,7 @@ public static class PageRouter
         {
             if (animateLeft && left is IPageLeftContainer)
                 left.Opacity = 0d;
-            _leftHost.Content = left;
+            _leftViewport!.Content = left;
             _leftHost.IsVisible = left is not null;
             _leftHost.Width = double.NaN;
         }
@@ -274,7 +305,6 @@ public static class PageRouter
         if (!ReferenceEquals(_rightHost?.Content, right))
             _rightHost!.Content = right;
         right.Opacity = 0d;
-        _mountedLeft = left;
         _mountedRight = right;
     }
 
@@ -287,13 +317,15 @@ public static class PageRouter
         try
         {
             right.Opacity = 1d;
+            if (left is IPageView leftView)
+                leftView.OnNavigatedTo(route.Parameter);
+            _enteredLeft = left;
             if (animateLeft && left is IPageLeftContainer newLeftPage)
             {
                 left.Opacity = 1d;
                 newLeftPage.TriggerShowAnimation();
             }
 
-            if (left is IPageView leftView) leftView.OnNavigatedTo(route.Parameter);
             if (right is IPageView rightView) rightView.OnNavigatedTo(route.Parameter);
             if (right is IPageRightContainer newRightPage) newRightPage.PageOnEnter();
             LayoutProbe.CheckAfterLayout(right, $"{route.Page}/{route.SubPage}");
@@ -341,6 +373,7 @@ public static class PageRouter
 
     private static void CancelPendingTransition()
     {
+        ++_transitionGeneration;
         AnimationService.CancelAnimationByName(TransitionAnimationKey);
     }
 

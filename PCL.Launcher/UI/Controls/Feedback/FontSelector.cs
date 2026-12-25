@@ -31,6 +31,7 @@ public class FontSelector : ContentControl
     private bool _isInitializing;
     private bool _isListeningLanguageChanged;
     private string? _pendingFontTag;
+    private LocalizationFontProfile? _previewProfile;
 
     public FontSelector()
     {
@@ -127,7 +128,7 @@ public class FontSelector : ContentControl
         if (CustomFontCollection.Count == 0)
             LoadFonts();
         else
-            RefreshDefaultFont();
+            RefreshFonts();
     }
 
     private void FontSelector_Unloaded()
@@ -153,20 +154,26 @@ public class FontSelector : ContentControl
 
     private void LocalizationService_LanguageChanged()
     {
-        RefreshDefaultFont();
+        RefreshFonts();
     }
 
-    private void RefreshDefaultFont()
+    private void RefreshFonts()
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(RefreshDefaultFont);
+            Dispatcher.UIThread.Post(RefreshFonts);
             return;
         }
 
         var defaultFont = GetDefaultFont();
         defaultFont?.NotifyNameChanged();
-        defaultFont?.Font = LaunchFonts.ForCurrentLanguage();
+        if (_previewProfile == LocalizationService.CurrentLanguage.FontProfile) return;
+
+        _previewProfile = LocalizationService.CurrentLanguage.FontProfile;
+        defaultFont?.Font = LaunchFonts.Default;
+        foreach (var item in CustomFontCollection)
+            if (!string.IsNullOrEmpty(item.RawName))
+                item.InvalidatePreview();
     }
 
     private void LoadFonts()
@@ -197,7 +204,8 @@ public class FontSelector : ContentControl
             });
         _comboFont.SelectedIndex = 0;
 
-        var availableFonts = new List<(string Name, FontFamily Font)>();
+        _previewProfile = LocalizationService.CurrentLanguage.FontProfile;
+        var availableFonts = new List<string>();
 
         foreach (var font in FontManager.Current.SystemFonts)
             try
@@ -208,27 +216,21 @@ public class FontSelector : ContentControl
                 if (name.StartsWith("Global ", StringComparison.Ordinal))
                     continue;
 
-                // 不直接使用 SystemFonts 返回的 FontFamily，因为它带有 fonts:SystemFonts Key，
-                // 缺失字体不会触发回退，而会在下拉框测量文本时抛出异常。
-                // 逐项验证 GlyphTypeface 又会让整个页面卡数秒，所以这里使用安全的字体链。
-                availableFonts.Add((name, LaunchFonts.BuildPreviewFont(name)));
+                availableFonts.Add(name);
             }
             catch (Exception ex)
             {
                 LogWrapper.Debug(ex, "FontSelector", $"[FontSelector] 发现了一个无法加载的异常的字体：{font}");
             }
 
-        availableFonts.Sort((left, right) => string.Compare(
-            left.Name,
-            right.Name,
-            StringComparison.Ordinal));
+        availableFonts.Sort(StringComparer.Ordinal);
 
         CustomFontCollection.Clear();
         CustomFontCollection.Add(
             new CustomFontProperties
             {
                 NameKey = "Common.Option.Default",
-                Font = LaunchFonts.ForCurrentLanguage(),
+                Font = LaunchFonts.Default,
                 Tag = string.Empty
             });
 
@@ -236,9 +238,8 @@ public class FontSelector : ContentControl
             CustomFontCollection.Add(
                 new CustomFontProperties
                 {
-                    RawName = font.Name,
-                    Font = font.Font,
-                    Tag = font.Name
+                    RawName = font,
+                    Tag = font
                 });
 
         if (_pendingFontTag is not null)
@@ -281,11 +282,24 @@ public class FontSelector : ContentControl
             set => SetField(ref field, value);
         }
 
+        private FontFamily? _font;
+
         public FontFamily Font
         {
-            get;
-            set => SetField(ref field, value);
-        } = LaunchFonts.Default;
+            get =>
+                _font ??= string.IsNullOrEmpty(RawName)
+                    ? FontFamily.Default
+                    : LaunchFonts.BuildPreviewFont(RawName);
+            set => SetField(ref _font, value);
+        }
+
+        internal void InvalidatePreview()
+        {
+            if (_font is null)
+                return;
+            _font = null;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Font)));
+        }
 
         public string Tag
         {

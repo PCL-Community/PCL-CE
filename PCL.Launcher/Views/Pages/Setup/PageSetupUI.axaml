@@ -127,6 +127,12 @@
                                 Background="{DynamicResource ColorBrush8}"
                                 CornerRadius="5"
                                 IsVisible="{Binding LightCustomVisible}">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background"
+                                                     Duration="0:0:0.3" />
+                                </Transitions>
+                            </Border.Transitions>
                             <StackPanel Spacing="10">
                                 <TextBlock FontSize="12"
                                            FontWeight="Bold"
@@ -150,7 +156,14 @@
                                     <Border Height="20"
                                             Margin="0,0,2,0"
                                             Background="{Binding}"
-                                            CornerRadius="2" />
+                                            CornerRadius="2">
+                                        <Border.Transitions>
+                                            <Transitions>
+                                                <BrushTransition Property="Background"
+                                                                 Duration="0:0:0.3" />
+                                            </Transitions>
+                                        </Border.Transitions>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -180,6 +193,12 @@
                                 Background="{DynamicResource ColorBrush8}"
                                 CornerRadius="5"
                                 IsVisible="{Binding DarkCustomVisible}">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <BrushTransition Property="Background"
+                                                     Duration="0:0:0.3" />
+                                </Transitions>
+                            </Border.Transitions>
                             <StackPanel Spacing="10">
                                 <TextBlock FontSize="12"
                                            FontWeight="Bold"
@@ -203,7 +222,14 @@
                                     <Border Height="20"
                                             Margin="0,0,2,0"
                                             Background="{Binding}"
-                                            CornerRadius="2" />
+                                            CornerRadius="2">
+                                        <Border.Transitions>
+                                            <Transitions>
+                                                <BrushTransition Property="Background"
+                                                                 Duration="0:0:0.3" />
+                                            </Transitions>
+                                        </Border.Transitions>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -240,6 +266,12 @@
                             CornerRadius="4"
                             IsVisible="{Binding LauncherHideVisible}"
                             Background="{DynamicResource ColorBrushToolTip}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background"
+                                                 Duration="0:0:0.3" />
+                            </Transitions>
+                        </Border.Transitions>
                         <StackPanel Margin="20"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center">
@@ -762,24 +794,14 @@
                         <ui:MyComboBox x:Name="ComboCustomPreset"
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
-                                       SelectedIndex="{Binding CustomPresetSelectedIndex, Mode=TwoWay}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.Trivia}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.EchoCave}"
-                                               IsVisible="False" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.McNews}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.DailyModpack}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.McSkin}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.OpenBmclapi}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.PclManual}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.Magazine}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.GitHub}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.McUpdateSummary}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.NewsToday}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.MinecraftKnowledge}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.ModpackRecommendation}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.Bangumi}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.PclAnnouncement}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Ui.Homepage.Preset.McOfficialFeed}" />
+                                       HintText="{loc:Loc Launch.Homepage.Preset.Unavailable}"
+                                       ItemsSource="{Binding HomepagePresets}"
+                                       SelectedItem="{Binding SelectedHomepagePreset, Mode=TwoWay}">
+                            <ui:MyComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HomepagePresetOption">
+                                    <TextBlock Text="{Binding Name.Value}" />
+                                </DataTemplate>
+                            </ui:MyComboBox.ItemTemplate>
                         </ui:MyComboBox>
                     </Grid>
                 </StackPanel>

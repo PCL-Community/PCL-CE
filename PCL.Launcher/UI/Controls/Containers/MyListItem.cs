@@ -10,6 +10,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PCL.Core.App;
+using PCL.Core.UI.Animation.Motion;
+using PCL.Core.UI.Animation;
+using PCL.UI.Animation;
 using PCL.UI.Controls.Common;
 using Path = Avalonia.Controls.Shapes.Path;
 using SvgIconControl = PCL.UI.Controls.SvgIcon.SvgIcon;
@@ -41,6 +44,7 @@ public partial class MyListItem : Grid, IMyRadio
     private bool _isSyncingGroup;
     private bool _isUserInteraction;
     private MyListItem? _checkedSource;
+    private LeadingEdgeStretchVisiblePose? _checkedSourcePose;
     private bool _showButtonsOnKeyboardFocus;
 
     private string? _stateLast;
@@ -70,7 +74,7 @@ public partial class MyListItem : Grid, IMyRadio
         LostFocus += (_, _) => OnFocusLost();
         KeyboardActivation.Attach(this, modifiers => PerformClick(modifiers), null, false);
         Loaded += (_, _) => MyListItem_Loaded();
-        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        ActualThemeVariantChanged += (_, _) => OnActualThemeModeChanged();
         ThemeRefreshWatcher.Watch(this, () => OnActualThemeVariantChanged(this, EventArgs.Empty));
     }
 
@@ -310,7 +314,14 @@ public partial class MyListItem : Grid, IMyRadio
     public bool Checked
     {
         get => GetValue(CheckedProperty);
-        set => SetChecked(value, false, value != Checked);
+        // 属性赋同一个值必须是无操作：选中后各页面会反复把当前项再写一次 true，
+        // 若把这种同值写入转成 SetChecked(..., anime: false)，就会请求瞬时终态，取消正在进行的滑动/回收动画并让指示条生硬跳回。
+        // 需要强制取消动画并落到终态的调用方请显式调用 SetChecked(value, user, anime: false)。
+        set
+        {
+            if (value != Checked)
+                SetChecked(value, false, true);
+        }
     }
 
     /// <summary>标签：String（以 | 分隔）或字符串集合，内容按本地化资源键解析。</summary>
@@ -400,21 +411,97 @@ public partial class MyListItem : Grid, IMyRadio
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        // 主题过渡中途离树时先恢复各颜色属性到动态资源，避免复用控件残留插值中的一次性颜色。
+        if (AnimationService.IsAnimationRunning(ThemeAnimationKey))
+            RestoreThemeAnimatedProperties();
         AnimationService.CancelAnimationByName("ListItem Color " + Uuid);
+        AnimationService.CancelAnimationByName("MyListItem Theme " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid);
         AnimationService.CancelAnimationByName("MyListItem Checked " + Uuid + " Color");
+        ResetCheckTransforms();
+        // 取消淡出后按选中状态恢复不透明度，避免复用的未选中项残留半透明指示条、或选中项停在淡出中途。
+        RectCheckElement.Opacity = Checked && Type is CheckType.RadioBox or CheckType.CheckBox ? 1d : 0d;
         _isMouseDown = false;
         _stateLast = null;
         base.OnDetachedFromVisualTree(e);
     }
 
+    /// <summary>深浅色切换：从当前颜色平滑过渡到新主题色；动画不可用时直接落到终态。</summary>
+    private void OnActualThemeModeChanged()
+    {
+        if (AnimateThemeColors())
+            return;
+
+        RestoreThemeAnimatedProperties();
+    }
+
+    /// <summary>主题色变化（不改变深浅）：沿用直接赋终值的处理。</summary>
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
+        RestoreThemeAnimatedProperties();
+    }
+
+    private string ThemeAnimationKey => "MyListItem Theme " + Uuid;
+
+    /// <summary>
+    ///     深浅色切换时只让背景、边框、选中条与文字颜色平滑过渡，不触碰悬停/选中的缩放与位移状态。
+    ///     控件尚不可动画或动画关闭时返回 <see langword="false" />，由调用方直接落到终态。
+    /// </summary>
+    private bool AnimateThemeColors()
+    {
+        if (!ContainerAnimation.CanAnimate(this))
+            return false;
+
+        var state = RectBackElement.Opacity <= 0d ? "Idle" : _stateLast ?? "Idle";
+        var backKey = state switch
+        {
+            "MouseDown" => "ColorBrush6",
+            "MouseOver" or "Checked" => "ColorBrushBg1",
+            _ => "ColorBrush7"
+        };
+        var foregroundKey = Checked && Type is CheckType.RadioBox or CheckType.CheckBox
+            ? CheckedForegroundKey
+            : "ColorBrush1";
+        var time = ThemeTransition.DurationMilliseconds;
+
+        AnimationService.CancelAnimationByName(ThemeAnimationKey);
+        AnimationService.Run(
+            new List<IAnimation>
+            {
+                new ColorAnimation(RectBackElement, Border.BackgroundProperty, backKey, time),
+                new ColorAnimation(RectBackElement, Border.BorderBrushProperty, "ColorBrush6", time),
+                new ColorAnimation(this, ForegroundProperty, foregroundKey, time),
+                new ColorAnimation(this, BackgroundProperty, "ColorBrushSemiTransparent", time),
+                new ColorAnimation(RectCheckElement, Border.BackgroundProperty, "ColorBrush3", time)
+            },
+            ThemeAnimationKey);
+        return true;
+    }
+
+    /// <summary>
+    ///     停止主题过渡并把被它驱动的颜色恢复为动态资源绑定，随后由调用方写入当前状态对应的终态。
+    ///     避免过渡中途发生状态切换时颜色停留在中间值。
+    /// </summary>
+    private void RestoreThemeAnimatedProperties()
+    {
+        AnimationService.CancelAnimationByName(ThemeAnimationKey);
         ApplyCheckedForeground();
-        if (RectBackElement.Opacity <= 0d)
-            BindRectBackIdle();
-        else
-            ApplyColorStateInstant(_stateLast ?? "Idle");
+        ContainerTheme.BindDynamic(this, BackgroundProperty, "ColorBrushSemiTransparent");
+        ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrush7");
+        ContainerTheme.BindDynamic(RectBackElement, Border.BorderBrushProperty, "ColorBrush6");
+        ContainerTheme.BindDynamic(RectCheckElement, Border.BackgroundProperty, "ColorBrush3");
+        var state = RectBackElement.Opacity <= 0d ? "Idle" : _stateLast ?? "Idle";
+        if (state == "MouseDown")
+            ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrush6");
+        else if (state is "MouseOver" or "Checked")
+            ContainerTheme.BindDynamic(RectBackElement, Border.BackgroundProperty, "ColorBrushBg1");
+    }
+
+    /// <summary>主题过渡进行中若发生悬停/选中/禁用等状态切换，先收尾受影响的颜色再播放状态动画。</summary>
+    private void FinishThemeTransitionIfRunning()
+    {
+        if (AnimationService.IsAnimationRunning(ThemeAnimationKey))
+            RestoreThemeAnimatedProperties();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -426,7 +513,7 @@ public partial class MyListItem : Grid, IMyRadio
             EnsureSingleChecked();
             RefreshCheckedVisual(change.NewValue is true, true);
         }
-        else if (change.Property == IsEnabledProperty
+        else if (change.Property == IsEffectivelyEnabledProperty
                  || change.Property == IsVisibleProperty
                  || change.Property == IsHitTestVisibleProperty
                  || change.Property == CommandProperty
@@ -478,6 +565,7 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>悬停/按下/离开时的颜色、背景缩放与右侧按钮过渡。</summary>
     public void RefreshColor(object? sender, EventArgs e)
     {
+        FinishThemeTransitionIfRunning();
         string stateNew;
         int time;
         if (_isMouseDown && !(Type == CheckType.RadioBox && Checked))
@@ -489,6 +577,11 @@ public partial class MyListItem : Grid, IMyRadio
         {
             stateNew = "MouseOver";
             time = AnimationTimeIn;
+        }
+        else if (Type == CheckType.CheckBox && Checked)
+        {
+            stateNew = "Checked";
+            time = AnimationTimeOut;
         }
         else
         {
@@ -512,7 +605,7 @@ public partial class MyListItem : Grid, IMyRadio
         AddButtonAnimations(animations, showButtons, time);
 
         var back = RectBackElement;
-        if (stateNew is "MouseOver" or "MouseDown")
+        if (stateNew is "MouseOver" or "MouseDown" or "Checked")
         {
             animations.Add(
                 new OpacityAnimation(
@@ -582,6 +675,7 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>无动画路径：直接写入悬停/按下/离开的终态。</summary>
     private void ApplyColorStateInstant(string stateNew)
     {
+        FinishThemeTransitionIfRunning();
         var showButtons = ShouldShowButtons(stateNew);
         if (buttonStack is not null)
         {
@@ -602,6 +696,7 @@ public partial class MyListItem : Grid, IMyRadio
                 ContainerTheme.BindDynamic(back, Border.BackgroundProperty, "ColorBrush6");
                 break;
             case "MouseOver":
+            case "Checked":
                 ContainerTheme.BindDynamic(back, Border.BackgroundProperty, "ColorBrushBg1");
                 break;
             default:
@@ -912,11 +1007,20 @@ public partial class MyListItem : Grid, IMyRadio
             if (Type == CheckType.RadioBox)
             {
                 if (value && anime && _checkedSource is null && Parent is Panel panel)
+                {
                     _checkedSource = panel.Children.OfType<MyListItem>().FirstOrDefault(item =>
                         item.Type == CheckType.RadioBox
                         && item.IsVisible
                         && item.Checked
                         && !ReferenceEquals(item, this));
+                    // 在旧项被取消选中（其变换随即复位、隐藏）之前记录它当前可见的指示条位姿：
+                    // 旧项的指示条可能正在滑动或拉伸，必须把进行中的平移、缩放及两项高度差一起算进去，
+                    // 下一次动画才能从同一可见位置与可见长度原地接续。
+                    var coordinateHost = LeadingEdgeStretchRetarget.ResolveCoordinateHost(this);
+                    _checkedSourcePose = _checkedSource is { } source && coordinateHost is not null
+                        ? LeadingEdgeStretchRetarget.TryCapture(source.RectCheckElement, coordinateHost)
+                        : null;
+                }
 
                 if (IsInitialized && value != Checked)
                 {
@@ -965,7 +1069,11 @@ public partial class MyListItem : Grid, IMyRadio
                 EnsureSingleChecked();
             }
 
-            RefreshCheckedVisual(value, anime);
+            // 页面导航后会再次同步所有条目的选中状态，其中也包括刚刚选中、动画仍在回收的条目。
+            // 选中态未变化且仍允许动画时不能重走表现层：否则会取消正在运行的动画，把残余伸长量一帧内重置为静止。
+            // 但调用方明确要求瞬时同步（anime 为 false）时，即使选中值未变也要落到稳定终态并取消进行中的动画。
+            if (rawValue != value || !anime)
+                RefreshCheckedVisual(value, anime);
 
             if (_isUserInteraction && Checked != rawValue)
                 ExecuteCheckCommand();
@@ -983,6 +1091,7 @@ public partial class MyListItem : Grid, IMyRadio
     private void RevertChecked(bool rawValue)
     {
         _checkedSource = null;
+        _checkedSourcePose = null;
         SetCheckedValue(rawValue);
         RefreshCheckedVisual(rawValue, false);
     }
@@ -1006,6 +1115,12 @@ public partial class MyListItem : Grid, IMyRadio
             return;
         if (Parent is not Panel panel)
             return;
+        if (panel is RadioGroupPanel group)
+        {
+            if (Checked)
+                group.SelectItem(this);
+            return;
+        }
 
         var radioBoxList = panel
             .Children
@@ -1053,19 +1168,28 @@ public partial class MyListItem : Grid, IMyRadio
         }
     }
 
-    /// <summary>切换选中时竖条从上一项滑到当前项；没有可用起点时仅淡入。</summary>
+    /// <summary>
+    ///     切换选中时竖条的前缘沿贝塞尔曲线从上一项滑到当前项并精确停靠，
+    ///     行进中纵向只向后缘方向拉伸、到站后速度单调递减地平滑回收；没有可用起点时仅淡入。
+    ///     复选框沿用弹出式缩放动画；瞬时同步时直接落到静止终态。
+    /// </summary>
     private void RefreshCheckedVisual(bool value, bool anime)
     {
+        FinishThemeTransitionIfRunning();
         var animationKey = "MyListItem Checked " + Uuid;
         var colorKey = animationKey + " Color";
         var check = RectCheckElement;
-        var canAnimate = anime && ContainerAnimation.CanAnimatePage(this);
+        // 自定义动画按时间采样；瞬时模式（速度 >= 200）下直接落到终态，避免停在起点。
+        var canAnimate = anime
+            && ContainerAnimation.CanAnimatePage(this)
+            && !AnimationService.IsInstant;
         AnimationService.CancelAnimationByName(animationKey);
         AnimationService.CancelAnimationByName(colorKey);
 
         if (Type is CheckType.None or CheckType.Clickable)
         {
             _checkedSource = null;
+            _checkedSourcePose = null;
             check.IsVisible = false;
             check.Opacity = 0d;
             ApplyCheckedForeground();
@@ -1074,58 +1198,130 @@ public partial class MyListItem : Grid, IMyRadio
 
         check.IsVisible = true;
         PrepareCheckBar(check);
-        var translate = check.RenderTransform as TranslateTransform ?? new TranslateTransform();
-        check.RenderTransform = translate;
-
-        if (!value)
+        if (!canAnimate)
         {
-            translate.Y = 0d;
-            if (!canAnimate)
-            {
-                check.Opacity = 0d;
-                ApplyCheckedForeground();
-                return;
-            }
-
-            var animations = new List<IAnimation>();
+            // 瞬时同步：取消进行中的缩放/滑动并把指示条复位到静止终态，不能残留半截缩放或位移。
+            _checkedSource = null;
+            _checkedSourcePose = null;
+            ResetCheckTransforms();
+            check.Opacity = value ? 1d : 0d;
+            ApplyCheckedForeground();
             if (Type == CheckType.CheckBox)
-            {
-                var scale = ContainerAnimation.EnsureScale(check);
-                animations.Add(new DoubleAnimation(
-                    d => scale.ScaleY = Math.Max(0d, scale.ScaleY + d), -scale.ScaleY, 120, ease: new FluentEaseIn(EasePower.Weak)));
-                animations.Add(new OpacityAnimation(check, -check.Opacity, 70, 40));
-            }
-            else
-            {
-                check.Opacity = 0d;
-            }
-
-            animations.Add(new ColorAnimation(this, ForegroundProperty, "ColorBrush1", 120));
-            animations.Add(new ActionAnimation(ApplyCheckedForeground, after: true));
-            AnimationService.Run(animations, animationKey);
+                RefreshColor(this, EventArgs.Empty);
             return;
         }
 
+        var multiple = Type == CheckType.CheckBox;
+        if (multiple)
+        {
+            _checkedSource = null;
+            _checkedSourcePose = null;
+            AnimateCheckBar(check, value, animationKey);
+            RefreshColor(this, EventArgs.Empty);
+        }
+        else if (value)
+        {
+            SlideRadioBar(check, animationKey);
+        }
+        else
+        {
+            // 取消选中单选项：复位可能残留的伸缩/位移，清除起点并直接隐藏指示条。
+            _checkedSource = null;
+            _checkedSourcePose = null;
+            ResetCheckTransforms();
+            check.Opacity = 0d;
+        }
+
+        var foreground = value ? CheckedForegroundKey : "ColorBrush1";
+        var duration = value ? multiple ? 200 : 180 : 120;
+        AnimationService.Run(
+            new List<IAnimation>
+            {
+                new ColorAnimation(this, ForegroundProperty, foreground, duration),
+                new ActionAnimation(ApplyCheckedForeground, true)
+            },
+            colorKey);
+    }
+
+    private static void AnimateCheckBar(Border check, bool value, string animationKey)
+    {
+        var scale = ContainerAnimation.EnsureScale(check, 1d, check.Opacity);
+        if (value)
+        {
+            check.Opacity = 1d;
+            AnimationService.Run(
+                new DoubleAnimation(
+                    delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
+                    1d - scale.ScaleY,
+                    300,
+                    ease: new BackEaseWithPowerOut(EasePower.Weak)),
+                animationKey);
+        }
+        else
+        {
+            AnimationService.Run(
+                new List<IAnimation>
+                {
+                    new DoubleAnimation(
+                        delta => scale.ScaleY = Math.Max(0d, scale.ScaleY + delta),
+                        -scale.ScaleY,
+                        120,
+                        ease: new FluentEaseIn(EasePower.Weak)),
+                    new OpacityAnimation(check, -check.Opacity, 70, 40)
+                },
+                animationKey);
+        }
+    }
+
+    /// <summary>
+    ///     单选指示条：前缘沿行程曲线从源项滑到目标项并精确停靠，纵向只拉伸后缘并按回收曲线收回。
+    ///     起点取自 <see cref="_checkedSourcePose" />（在旧项复位前捕获），使快速连续切选从当前可见中心与可见长度接续。
+    /// </summary>
+    private void SlideRadioBar(Border check, string animationKey)
+    {
+        var (translate, scale) = PrepareCheckTransforms(check);
+        scale.ScaleX = 1d;
+        scale.ScaleY = 1d;
         var source = _checkedSource;
+        var sourcePose = _checkedSourcePose;
         _checkedSource = null;
-        var sourcePoint = canAnimate ? source?.TranslatePoint(default, this) : null;
-        var canSlide = sourcePoint is not null
-            && source!.Bounds.Height > 0d
-            && Bounds.Height > 0d;
+        _checkedSourcePose = null;
+        // 所有位置都换算到源项与目标项共同的父容器坐标（通常是承载单选项的 Panel）：
+        // 目标指示条在 PanBackElement 内纵向居中，取容器中心映射后的可见中心（含目标项自身的悬停缩放）；
+        // 源可见中心与其之差除以该项内层容器当前的纵向缩放，才是指示条的局部平移量。
+        // 源与目标的高度差、间距、列表滚动与祖先变换都已完整体现在两个根坐标的差里，不会再额外叠加。
+        var targetLayoutExtent = check.Height;
+        var targetAncestorScale = LeadingEdgeStretchRetarget.ReadVerticalScale(PanBackElement);
+        var coordinateHost = LeadingEdgeStretchRetarget.ResolveCoordinateHost(this);
+        var targetRestCenter = coordinateHost is not null && PanBackElement.Bounds.Height > 0d
+            ? PanBackElement.TranslatePoint(
+                new Point(0d, PanBackElement.Bounds.Height * 0.5d), coordinateHost)?.Y ?? double.NaN
+            : double.NaN;
+        var initialTranslateY = 0d;
+        var initialStretch = 0d;
+        var canSlide = source is not null
+            && sourcePose is { } pose
+            && coordinateHost is not null
+            && Bounds.Height > 0d
+            && targetLayoutExtent > 0d
+            && LeadingEdgeStretchRetarget.TryResolveInitialPose(
+                pose, targetRestCenter, targetLayoutExtent, targetAncestorScale,
+                out initialTranslateY, out initialStretch);
 
         translate.X = 0d;
-        translate.Y = canSlide
-            ? sourcePoint!.Value.Y + (source!.Bounds.Height - Bounds.Height) * 0.5d
-            : 0d;
+        // 先把目标写成与源当前一致的可见位姿，避免新动画第一帧到来前闪回未拉伸的静止尺寸。
+        translate.Y = canSlide ? initialTranslateY : 0d;
+        if (canSlide)
+            scale.ScaleY = 1d + initialStretch;
 
         check.Opacity = 1d;
-        if (!canAnimate)
+        if (canSlide)
         {
-            translate.Y = 0d;
-        }
-        else if (canSlide)
-        {
-            RadioButtonSelectionIndicator.SlideTo(check, translate, default, animationKey, true, 180);
+            AnimationService.Run(
+                new LeadingEdgeStretchAnimation(
+                    LeadingEdgeStretchMotion.Default, translate, scale, StretchAxis.Vertical,
+                    translate.Y, 0d, check.Height, fromStretch: initialStretch),
+                animationKey);
         }
         else
         {
@@ -1133,17 +1329,37 @@ public partial class MyListItem : Grid, IMyRadio
             check.Opacity = 0d;
             AnimationService.Run(new OpacityAnimation(check, 1d, 160), animationKey);
         }
+    }
 
-        if (canAnimate)
-            AnimationService.Run(
-                new List<IAnimation>
-                {
-                    new ColorAnimation(this, ForegroundProperty, CheckedForegroundKey, 180),
-                    new ActionAnimation(ApplyCheckedForeground, after: true)
-                },
-                colorKey);
-        else
-            ApplyCheckedForeground();
+    /// <summary>
+    ///     选中标记同时需要位移与纵向缩放：统一挂到由平移、缩放组成的变换组上，
+    ///     已有的变换组直接复用，避免打断进行中的动画；以标记中心为缩放原点，
+    ///     上下边缘对称伸出相同的 halfHeight*(ScaleY-1)，动画把中心向运动反方向回移半个伸长量，
+    ///     使运动前缘精确停在目标位置，伸长只朝后缘展开。
+    /// </summary>
+    private static (TranslateTransform Translate, ScaleTransform Scale) PrepareCheckTransforms(Border check)
+    {
+        return LeadingEdgeStretchTransforms.Prepare(check);
+    }
+
+    /// <summary>把选中标记的位移与缩放恢复到静止状态，动画被取消或控件卸载时调用。</summary>
+    private void ResetCheckTransforms()
+    {
+        var check = RectCheckElement;
+        switch (check.RenderTransform)
+        {
+            case TransformGroup:
+                LeadingEdgeStretchTransforms.Reset(check);
+                break;
+            case ScaleTransform scale:
+                scale.ScaleX = 1d;
+                scale.ScaleY = 1d;
+                break;
+            case TranslateTransform translate:
+                translate.X = 0d;
+                translate.Y = 0d;
+                break;
+        }
     }
 
     private static void PrepareCheckBar(Border check)
@@ -1343,7 +1559,7 @@ public partial class MyListItem : Grid, IMyRadio
         KeyModifiers modifiers = KeyModifiers.None,
         PointerReleasedEventArgs? pointerArgs = null)
     {
-        if (!IsEnabled)
+        if (!IsEffectivelyEnabled)
             return;
         LastClickKeyModifiers = modifiers;
         Click?.Invoke(this, pointerArgs);
@@ -1392,6 +1608,11 @@ public partial class MyListItem : Grid, IMyRadio
     }
 
     private void Button_MouseLeave(object? sender, PointerEventArgs e)
+    {
+        ResetPointerState();
+    }
+
+    internal void CancelPressState()
     {
         ResetPointerState();
     }
@@ -1447,7 +1668,8 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void UpdateInteractivity()
     {
-        var interactive = IsEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
+        var interactive =
+            IsEffectivelyEnabled && IsVisible && IsHitTestVisible && IsInteractiveItem;
 
         Focusable = interactive;
         IsTabStop = interactive;

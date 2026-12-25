@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
@@ -31,7 +31,7 @@ public partial class GameLogContentViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool IsKillEnabled { get; set; }
 
-    [ObservableProperty] public partial ObservableCollection<GameLogEntry>? Lines { get; set; }
+    [ObservableProperty] public partial AvaloniaList<GameLogEntry>? Lines { get; set; }
 
     [ObservableProperty]
     public partial int MaxLogLines { get; set; } = Math.Clamp(Config.System.MaxGameLog, 0, 29);

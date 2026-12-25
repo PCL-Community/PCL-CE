@@ -5,9 +5,11 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using PCL.Core.Logging;
 using PCL.UI.Controls.Common;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -28,8 +30,33 @@ public class MyCard : Grid
     private const int ShadowColorTime = 90;
     private const int ThemeColorTime = 300;
 
-    /// <summary>高度变化超过该值时直接完成布局，不再逐帧播放高度动画。</summary>
+    /// <summary>开合高度变化超过该值时改用无回弹的分段高度动画。</summary>
     private const double MaxAnimatedHeightDelta = 1200d;
+
+    // 卡片开合弹簧比下拉框的默认弹簧（ζ=0.69、ω=30、260ms）更慢、阻尼更大，但保留清晰可见的回弹：
+    // 固有角频率从 30 降到 24 rad/s，时长从 260ms 拉长到 320ms。
+
+    /// <summary>开合弹簧的固有角频率（弧度/秒）。</summary>
+    private const double SwapSpringAngularFrequency = 24d;
+
+    /// <summary>开合弹簧的归一化时长（秒）与（毫秒），传给 <see cref="SmoothSpringEasing" /> 与高度动画的值必须一致。</summary>
+    private const double SwapSpringDurationSeconds = 0.32d;
+
+    private const int SwapSpringDurationMilliseconds = 320;
+
+    /// <summary>
+    ///     卡片展开（内容向下露出）使用阻尼适中的轻欠阻尼弹簧：约 147ms 越过自然高度、191ms 到达 +3.3% 的峰值
+    ///     （260px 行程约 8.7px，此前 ζ=0.80 时只有约 3px 几乎看不出来），320ms 收回停稳。
+    /// </summary>
+    private static readonly SmoothSpringEasing ExpandHeightSpring =
+        new(0.73d, SwapSpringAngularFrequency, SwapSpringDurationSeconds);
+
+    /// <summary>
+    ///     卡片折叠使用略大一点的阻尼：约 167ms 收拢到标题高度（<see cref="SwapedHeight" />），约 209ms 越过终点并
+    ///     下探约 1.7% 行程（260px 行程约 4.4px，此前 ζ=0.82 时只有约 2px），随后回弹并在 320ms 停稳在标题高度。
+    /// </summary>
+    private static readonly SmoothSpringEasing CollapseHeightSpring =
+        new(0.78d, SwapSpringAngularFrequency, SwapSpringDurationSeconds);
 
     public static readonly StyledProperty<string> TitleProperty =
         AvaloniaProperty.Register<MyCard, string>(nameof(Title), string.Empty);
@@ -57,6 +84,7 @@ public class MyCard : Grid
     private static int _uuidSeed;
 
     private readonly BlurBorder _mainBorder;
+    private bool _hovered;
     private readonly Grid _mainGrid;
 
     public readonly int uuid = Interlocked.Increment(ref _uuidSeed);
@@ -86,12 +114,18 @@ public class MyCard : Grid
             IsHitTestVisible = true
         };
         Children.Insert(1, _mainBorder);
-        _mainGrid = new Grid();
+        _mainGrid = new Grid
+        {
+            Height = SwapedHeight,
+            VerticalAlignment = VerticalAlignment.Top
+        };
         Children.Add(_mainGrid);
 
         Loaded += (_, _) => Init();
         SizeChanged += _OnSizeChanged;
-        PointerEntered += _OnPointerEntered;
+        PointerEntered += (_, _) => SetHovered(true);
+        AddHandler(PointerMovedEvent, TrackCapturedPointer, RoutingStrategies.Bubble, true);
+        AddHandler(PointerReleasedEvent, TrackCapturedPointer, RoutingStrategies.Bubble, true);
         PointerExited += _OnPointerExited;
         PointerPressed += _OnPointerPressed;
         PointerReleased += _OnPointerReleased;
@@ -166,8 +200,8 @@ public class MyCard : Grid
             _mainTextBlock = new TextBlock
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(15d, 12d, 0d, 0d),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(15d, 0d, 0d, 0d),
                 FontWeight = FontWeight.Bold,
                 FontSize = 13d,
                 IsHitTestVisible = false,
@@ -192,11 +226,11 @@ public class MyCard : Grid
                 _mainSwap = new Path
                 {
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Stretch = Stretch.Uniform,
                     Height = 6d,
                     Width = 10d,
-                    Margin = new Thickness(0d, 17d, 16d, 0d),
+                    Margin = new Thickness(0d, 0d, 16d, 0d),
                     Data = Geometry.Parse("M2,4 l-2,2 10,10 10,-10 -2,-2 -8,8 -8,-8 z"),
                     RenderTransform = new RotateTransform(180d),
                     RenderTransformOrigin = new RelativePoint(0.5d, 0.5d, RelativeUnit.Relative),
@@ -265,6 +299,24 @@ public class MyCard : Grid
             ? new Size(availableSize.Width, double.PositiveInfinity)
             : availableSize);
 
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (!_isHeightAnimating
+            || SwapControl is not { IsVisible: true } swapControl
+            || RowDefinitions.Count > 0
+            || ColumnDefinitions.Count > 0)
+            return base.ArrangeOverride(finalSize);
+
+        var swapHeight = Math.Max(swapControl.DesiredSize.Height, SwapedHeight);
+        foreach (var child in Children)
+        {
+            var childHeight = ReferenceEquals(child, swapControl) ? swapHeight : finalSize.Height;
+            child.Arrange(new Rect(0d, 0d, finalSize.Width, childHeight));
+        }
+
+        return finalSize;
+    }
+
     #region 高度改变动画
 
     private bool _isHeightAnimating;
@@ -290,10 +342,21 @@ public class MyCard : Grid
         StartHeightAnimation(deltaHeight, e.PreviousSize.Height);
     }
 
-    /// <summary>启动卡片高度变化的动画效果。 根据变化距离的大小采用不同策略：短距离用简单缓动，长距离拆成匀速段 + 减速段。</summary>
+    /// <summary>
+    ///     启动卡片高度变化的动画效果。内容增减时根据变化距离的大小采用不同策略：短距离用简单缓动，长距离拆成匀速段 + 减速段；
+    ///     折叠与展开则传入各自的弹簧缓动，由底部收拢或向外回弹。
+    /// </summary>
     /// <param name="delta">高度变化量。</param>
     /// <param name="previousHeight">之前的高度。</param>
-    private void StartHeightAnimation(double delta, double previousHeight, double? endHeight = null)
+    /// <param name="endHeight">动画结束时恢复的高度，<see cref="double.NaN" /> 表示交还给内容自然撑开。</param>
+    /// <param name="spring">开合专用的弹簧缓动；为 <see langword="null" /> 时按内容增减处理。</param>
+    /// <param name="durationMilliseconds">弹簧动画时长（毫秒），仅当传入 <paramref name="spring" /> 时使用。</param>
+    private void StartHeightAnimation(
+        double delta,
+        double previousHeight,
+        double? endHeight = null,
+        SmoothSpringEasing? spring = null,
+        int durationMilliseconds = 0)
     {
         if (_isHeightAnimating || !ContainerAnimation.CanAnimate(this))
             return;
@@ -301,7 +364,17 @@ public class MyCard : Grid
         var animList = new List<IAnimation>();
         var absDelta = Math.Abs(delta);
 
-        if (absDelta <= 800d)
+        if (spring is not null)
+        {
+            // 欠阻尼弹簧的进度会短暂超过 1，HeightAnimation 按相对增量逐帧写入，最终由 ActionAnimation 恢复自然高度或折叠高度。
+            animList.Add(
+                new HeightAnimation(
+                    this,
+                    delta,
+                    durationMilliseconds,
+                    ease: spring));
+        }
+        else if (absDelta <= 800d)
         {
             // 短距离，直接使用 150 ms 的缓动动画
             animList.Add(
@@ -522,22 +595,30 @@ public class MyCard : Grid
             {
                 if (start - SwapedHeight > MaxAnimatedHeightDelta)
                 {
-                    TriggerForceResize();
-                    SwapControl.IsVisible = false;
+                    StartHeightAnimation(SwapedHeight - start, start, SwapedHeight);
                 }
                 else
                 {
-                    StartHeightAnimation(SwapedHeight - start, start, SwapedHeight);
+                    StartHeightAnimation(
+                        SwapedHeight - start,
+                        start,
+                        SwapedHeight,
+                        CollapseHeightSpring,
+                        SwapSpringDurationMilliseconds);
                 }
             }
             else
             {
                 var full = MeasureExpandedHeight();
-                // 长列表逐帧改变高度会触发整页重排，内容较多时直接展开。
                 if (full - start > MaxAnimatedHeightDelta)
-                    TriggerForceResize();
-                else
                     StartHeightAnimation(full - start, start, double.NaN);
+                else
+                    StartHeightAnimation(
+                        full - start,
+                        start,
+                        double.NaN,
+                        ExpandHeightSpring,
+                        SwapSpringDurationMilliseconds);
             }
         }
 
@@ -573,21 +654,31 @@ public class MyCard : Grid
         Children[Children.IndexOf(placeholder)] = SwapControl = content;
     }
 
-    private void _OnPointerEntered(object? sender, PointerEventArgs e)
+    private void SetHovered(bool hovered)
     {
+        if (_hovered == hovered)
+            return;
+        _hovered = hovered;
         if (HasMouseAnimation)
-            AnimateShadow(true);
-
+            AnimateShadow(hovered);
         AnimateTitleColors(true);
+    }
+
+    private bool HasCapturedChild(PointerEventArgs e)
+    {
+        return e.Pointer.Captured is Visual captured && this.IsVisualAncestorOf(captured);
+    }
+
+    private void TrackCapturedPointer(object? sender, PointerEventArgs e)
+    {
+        if (HasCapturedChild(e))
+            SetHovered(new Rect(Bounds.Size).Contains(e.GetPosition(this)));
     }
 
     private void _OnPointerExited(object? sender, PointerEventArgs e)
     {
         _isSwapMouseDown = false;
-        if (HasMouseAnimation)
-            AnimateShadow(false);
-
-        AnimateTitleColors(true);
+        SetHovered(HasCapturedChild(e) && new Rect(Bounds.Size).Contains(e.GetPosition(this)));
     }
 
     private void _OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -743,7 +834,7 @@ public class MyCard : Grid
     private bool HasSharedSizeScope()
     {
         for (IStyleHost? host = this; host is not null; host = host.StylingParent)
-            if (host is Control control && Grid.GetIsSharedSizeScope(control))
+            if (host is Control control && GetIsSharedSizeScope(control))
                 return true;
         return false;
     }
@@ -790,7 +881,7 @@ public class MyCard : Grid
     /// <summary>标题与折叠箭头的颜色：悬停时为强调色，其余情况跟随主题文本色。 悬停与主题切换调用同一段逻辑，后发起的过渡会接管正在进行的过渡。</summary>
     private void AnimateTitleColors(bool animate)
     {
-        var hover = IsPointerOver && HasMouseAnimation;
+        var hover = _hovered && HasMouseAnimation;
         var brush = ContainerTheme.Brush(
             this,
             hover ? "ColorBrush2" : "ColorBrush1",

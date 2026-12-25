@@ -15,8 +15,7 @@ public static partial class GameLaunch
 
     private static void McLaunchNatives(Loading.LoaderTask<List<Libraries.McLibToken>, int> loader)
     {
-        var target = $"{GetNativesFolder()}{Path.DirectorySeparatorChar}";
-        Directory.CreateDirectory(target);
+        using var target = new ExtractionDirectory(GetNativesFolder());
 
         McLaunchLog("正在解压 Natives 文件");
         var existFiles = new List<string>();
@@ -28,7 +27,7 @@ public static partial class GameLaunch
 
     private static void _ExtractNativeArchive(
         Libraries.McLibToken native,
-        string target,
+        ExtractionDirectory target,
         List<string> existFiles)
     {
         ZipArchive zip;
@@ -52,47 +51,42 @@ public static partial class GameLaunch
                 if (!NativeLibraryExtensions.Any(extension => fileName.EndsWithF(extension, true)))
                     continue;
 
-                var filePath = target + fileName;
+                var filePath = target.GetPath(fileName);
                 existFiles.Add(filePath);
                 var originalFile = new FileInfo(filePath);
-                if (originalFile.Exists)
+                if (originalFile.Exists && originalFile.Length == entry.Length)
                 {
-                    if (originalFile.Length == entry.Length)
-                    {
-                        if (LauncherCommon.ModeDebug)
-                            McLaunchLog($"无需解压：{filePath}");
-                        continue;
-                    }
-
-                    try
-                    {
-                        File.Delete(filePath);
-                    }
-                    catch (UnauthorizedAccessException ex)
-                    {
-                        McLaunchLog(
-                            $"删除原 dll 访问被拒绝，这通常代表有一个 MC 正在运行，跳过解压：{filePath}");
-                        McLaunchLog($"实际的错误信息：{ex}");
-                        break;
-                    }
+                    if (LauncherCommon.ModeDebug)
+                        McLaunchLog($"无需解压：{filePath}");
+                    continue;
                 }
 
-                Files.WriteAllStream(filePath, entry.Open());
+                using var stream = entry.Open();
+                try
+                {
+                    using var output = target.CreateFile(fileName);
+                    stream.CopyTo(output);
+                }
+                catch (UnauthorizedAccessException ex) when (originalFile.Exists)
+                {
+                    McLaunchLog($"无法替换正在使用的动态库：{filePath}，{ex.Message}");
+                    break;
+                }
                 McLaunchLog($"已解压：{filePath}");
             }
         }
     }
 
-    private static void _CleanupStaleNatives(string target, List<string> existFiles)
+    private static void _CleanupStaleNatives(ExtractionDirectory target, List<string> existFiles)
     {
-        foreach (var fileName in Directory.GetFiles(target))
+        foreach (var fileName in Directory.GetFiles(target.FullName))
         {
             if (existFiles.Contains(fileName))
                 continue;
             try
             {
                 McLaunchLog($"删除：{fileName}");
-                File.Delete(fileName);
+                target.DeleteFile(Path.GetFileName(fileName));
             }
             catch (UnauthorizedAccessException ex)
             {
