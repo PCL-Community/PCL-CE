@@ -21,6 +21,14 @@ public static class BackgroundPalette
     {
         try
         {
+            if (Config.Preference.Background.PlainOnly)
+            {
+                BackgroundSolidTransition.Cancel();
+                BackgroundGradientTransition.Cancel();
+                formPan.Background = Brushes.Transparent;
+                return;
+            }
+
             if (!Config.Preference.Background.BackgroundColorful)
             {
                 BackgroundGradientTransition.Cancel();

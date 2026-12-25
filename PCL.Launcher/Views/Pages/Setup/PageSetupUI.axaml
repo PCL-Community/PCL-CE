@@ -297,6 +297,11 @@
                                    Height="22"
                                    Margin="-1,0,0,7"
                                    Text="{loc:Loc Setup.Ui.Basic.ShowTriviaHint}" />
+                    <ui:MyCheckBox x:Name="CheckBackgroundPlainOnly"
+                                   Height="22"
+                                   Margin="-1,0,0,7"
+                                   Text="{loc:Loc Setup.Ui.Basic.PlainOnly}"
+                                   ToolTip.Tip="{loc:Loc Setup.Ui.Basic.PlainOnly.ToolTip}" />
 
                     <StackPanel x:Name="PanelBlur"
                                 Margin="0,0,0,10">
@@ -372,7 +377,13 @@
             <ui:MyCard x:Name="CardBackground"
                        Margin="0,0,0,15"
                        Title="{Binding BackgroundTitle}">
-                <StackPanel Margin="25,40,25,20">
+                <TextBlock x:Name="LabBackgroundDisabled"
+                           Margin="25,40,25,20"
+                           Text="{loc:Loc Setup.Ui.Background.DisabledUnsupported}"
+                           TextWrapping="Wrap"
+                           IsVisible="False" />
+                <StackPanel x:Name="PanBackgroundContent"
+                            Margin="25,40,25,20">
                     <Grid x:Name="PanBackgroundSuit"
                           Height="28"
                           Margin="0,0,0,10"
@@ -420,24 +431,6 @@
                                      MaxValue="1000"
                                      ValueByKey="10"
                                      Value="{Binding BackgroundOpacity, Mode=TwoWay}" />
-                    </Grid>
-                    <Grid x:Name="PanBackgroundBlur"
-                          Height="22"
-                          Margin="0,0,0,10"
-                          IsVisible="{Binding BackgroundBlurVisible}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Name" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center"
-                                   Margin="0,0,25,0"
-                                   Text="{loc:Loc Setup.Ui.Background.Blur}" />
-                        <ui:MySlider x:Name="SliderBackgroundBlur"
-                                     Grid.Column="1"
-                                     MaxValue="40"
-                                     Value="{Binding BackgroundBlur, Mode=TwoWay}"
-                                     ToolTip.Tip="{loc:Loc Setup.Ui.Background.Blur.ToolTip}" />
                     </Grid>
                     <ui:MyCheckBox x:Name="CheckAutoPauseVideo"
                                    Height="22"

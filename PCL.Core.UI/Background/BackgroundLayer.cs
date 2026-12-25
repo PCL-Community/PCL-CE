@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
@@ -21,6 +22,7 @@ public sealed class BackgroundLayer
 
     private bool _clearing;
     private bool _isMinimized;
+    private bool _plainOnly;
     private string? _lastError;
     private TaskCompletionSource<bool>? _refreshCompletion;
     private CancellationTokenSource? _refreshCts;
@@ -37,6 +39,10 @@ public sealed class BackgroundLayer
         _image = new BackgroundImageController(GetImageViewport);
         _video.ViewChanged += OnVideoViewChanged;
         _image.Changed += OnImageChanged;
+
+        _plainOnly = Config.Preference.Background.PlainOnly;
+        Config.Preference.Background.PlainOnlyConfig.Observe(
+            new ConfigObserver(ConfigEvent.Update, _ => ApplyPlainOnlySetting()));
 
         AttachWindow();
         _formPan.AttachedToVisualTree += OnFormPanAttached;
@@ -67,6 +73,14 @@ public sealed class BackgroundLayer
     {
         if (_removed)
             return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
+        if (_plainOnly)
+        {
+            Clear();
+            RefreshColor();
+            ApplyPresentation();
+            BackgroundHost.NotifyStateChanged();
+            return new BackgroundRefreshResult(BackgroundRefreshStatus.NoContent);
+        }
         if (!Dispatcher.UIThread.CheckAccess())
         {
             var completion = new TaskCompletionSource<BackgroundRefreshResult>(
@@ -391,8 +405,35 @@ public sealed class BackgroundLayer
             Config.Preference.Background.WallpaperOpacity / 1000d,
             0d,
             1d);
+        _formPan.Effect = null;
+        if (_plainOnly)
+        {
+            _formPan.Background = Brushes.Transparent;
+            _surface.Clear();
+            return;
+        }
+
         var blur = Math.Max(Config.Preference.Background.WallpaperBlurRadius, 0);
         _surface.ApplyPresentation(_video.View, opacity, blur);
+    }
+
+    /// <summary>切换“窗口底色透明”后立即刷新背景层。</summary>
+    public void ApplyPlainOnlySetting()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(ApplyPlainOnlySetting);
+            return;
+        }
+
+        var plainOnly = Config.Preference.Background.PlainOnly;
+        if (_plainOnly == plainOnly) return;
+        _plainOnly = plainOnly;
+        if (plainOnly) Clear();
+        RefreshColor();
+        ApplyPresentation();
+        if (!plainOnly) _ = RefreshAsync();
+        BackgroundHost.NotifyStateChanged();
     }
 
     public void Remove()
