@@ -319,15 +319,24 @@ internal sealed class CrashReportExporter
                     scanFolders.Add(versionSubFolder);
             }
 
-            var activeMods = new List<LocalComp.LocalCompFile>();
-            foreach (var folder in scanFolders)
-            foreach (var file in Directory.GetFiles(folder))
-            {
-                if (!LocalComp.LocalCompFile.IsModFile(file))
-                    continue;
+            var modFilePaths = scanFolders
+                .SelectMany(Directory.GetFiles)
+                .Where(static path => LocalComp.LocalCompFile.IsModFile(path)
+                    && !path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
+                    && !path.EndsWith(".old", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
 
-                var mod = new LocalComp.LocalCompFile(file);
-                mod.Load();
+            var parseResults = modFilePaths.Length == 0
+                ? []
+                : LocalModParser.ParseManyAsync(modFilePaths)
+                    .GetAwaiter()
+                    .GetResult();
+
+            var activeMods = new List<LocalComp.LocalCompFile>(modFilePaths.Length);
+            for (var i = 0; i < modFilePaths.Length; i++)
+            {
+                var mod = new LocalComp.LocalCompFile(modFilePaths[i]);
+                mod.ApplyParseResult(parseResults[i]);
                 if (mod.State == LocalComp.LocalCompFile.LocalFileStatus.Fine)
                     activeMods.Add(mod);
             }
@@ -349,6 +358,29 @@ internal sealed class CrashReportExporter
                 if (mod.Name != mod.FileName)
                     line += $" [{mod.FileName}]";
                 sb.AppendLine(line);
+
+                if (mod.JarTree is not { NestedJars.Count: > 0 })
+                    continue;
+
+                foreach (var nested in mod.JarTree.Descendants())
+                {
+                    var indent = "|  " + new string(' ', nested.Depth * 2);
+                    var nestedName = nested.Mods.Count > 0
+                        ? string.Join(", ", nested.Mods.Select(static m =>
+                            string.IsNullOrWhiteSpace(m.Name) ? m.Id : $"{m.Name} ({m.Id})"))
+                        : nested.Artifact?.ToString() ?? Path.GetFileName(nested.Path);
+                    var nestedVersion = nested.Mods.Count > 0
+                        ? _CleanVersion(nested.Mods[0].Version)
+                        : nested.Artifact?.Version;
+                    var sourceTag = LocalModParser.FormatJarInJarSource(nested.Source);
+
+                    var nestedLine = $"{indent}|-> {nestedName}";
+                    if (!string.IsNullOrWhiteSpace(nestedVersion))
+                        nestedLine += $" ({nestedVersion})";
+                    if (!string.IsNullOrEmpty(sourceTag))
+                        nestedLine += $" [JiJ:{sourceTag}]";
+                    sb.AppendLine(nestedLine);
+                }
             }
 
             CrashFileIo.WriteText(

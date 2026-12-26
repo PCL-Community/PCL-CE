@@ -1162,17 +1162,22 @@
     <sys:String x:Key="Instance.Resource.Item.Info.Dependency">Depends on: </sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.DependencyVersion">{0}, version: {1}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.DetailedError">Detailed error: </sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.EmbeddedJars">Embedded Mods &amp; Libraries ({0}):</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.EmbeddedJarsCount">Embedded Jar-in-Jar: {0}</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.EmbeddedJarsMore">... and {0} more embedded jars</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.EmptyFolder">Empty folder</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FailedMessage">Unable to read information for this resource.</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FailedMessage.WithDetail">Unable to read information for this resource.&#xA;&#xA;Details:&#xA;{0}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FailedTitle">Failed to Read Resource</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.File">File: {0} ({1})</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.FolderNotFound">Folder not found</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.Loader">Loader: {0}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.LoadingDetail">Loading details...</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.McMod">Search on MCMod</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.ModId">Mod ID: {0}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.OpenWebsite">Open website</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.Path">Path: {0}</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.Info.Problems">Parse warnings: {0}</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.Return">Return</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Info.Version">Version: {0}</sys:String>
 

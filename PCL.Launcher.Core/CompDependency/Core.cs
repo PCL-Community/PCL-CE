@@ -56,14 +56,29 @@ public static partial class CompDependency
         if (string.IsNullOrWhiteSpace(targetModsFolder) || !Directory.Exists(targetModsFolder))
             return result;
 
-        foreach (var path in Directory.GetFiles(targetModsFolder))
-        {
-            if (!LocalCompFile.IsModFile(path)) continue;
+        var modPaths = Directory
+            .GetFiles(targetModsFolder)
+            .Where(static path => LocalCompFile.IsModFile(path)
+                && !path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
+                && !path.EndsWith(".old", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (modPaths.Length == 0)
+            return result;
 
+        var parseResults = LocalModParser
+            .ParseManyAsync(modPaths)
+            .GetAwaiter()
+            .GetResult();
+
+        for (var i = 0; i < modPaths.Length; i++)
+        {
+            var path = modPaths[i];
             try
             {
                 var localFile = new LocalCompFile(path);
-                localFile.Load();
+                localFile.ApplyParseResult(parseResults[i]);
+                if (localFile.State != LocalCompFile.LocalFileStatus.Fine)
+                    continue;
 
                 var source = localFile.Comp is null
                     ? null
@@ -76,46 +91,69 @@ public static partial class CompDependency
                         .ToList()
                     ?? [];
                 var loaders = ToLoaderNames(localFile.CompFile?.ModLoaders);
+                if (loaders.Count == 0 && localFile.DetectedLoaders.Count > 0)
+                {
+                    loaders =
+                    [
+                        .. localFile.DetectedLoaders
+                            .Select(LocalModParser.ToLoaderName)
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                    ];
+                }
 
+                string? sourceProjectId = null;
+                string? resolvedSource = null;
                 if (!string.IsNullOrWhiteSpace(localFile.Comp?.Id)
                     && !string.IsNullOrWhiteSpace(source))
                 {
-                    result.Add(
-                        new InstalledModIdentity
-                        {
-                            SourceProjectId = localFile.Comp.Id,
-                            Source = source,
-                            ModId = localFile.ModId,
-                            GameVersions = gameVersions,
-                            Loaders = loaders
-                        });
-                    continue;
+                    sourceProjectId = localFile.Comp.Id;
+                    resolvedSource = source;
                 }
-
-                if (!string.IsNullOrWhiteSpace(localFile.CompFile?.ProjectId))
+                else if (!string.IsNullOrWhiteSpace(localFile.CompFile?.ProjectId))
                 {
-                    var fileSource = GetSource(localFile.CompFile.FromCurseForge);
-                    result.Add(
-                        new InstalledModIdentity
-                        {
-                            SourceProjectId = localFile.CompFile.ProjectId,
-                            Source = fileSource,
-                            ModId = localFile.ModId,
-                            GameVersions = gameVersions,
-                            Loaders = loaders
-                        });
-                    continue;
+                    sourceProjectId = localFile.CompFile.ProjectId;
+                    resolvedSource = GetSource(localFile.CompFile.FromCurseForge);
                 }
 
                 result.Add(
                     new InstalledModIdentity
                     {
-                        SourceProjectId = null,
-                        Source = null,
+                        SourceProjectId = sourceProjectId,
+                        Source = resolvedSource,
                         ModId = localFile.ModId,
                         GameVersions = gameVersions,
                         Loaders = loaders
                     });
+
+                if (localFile.JarTree is null)
+                    continue;
+
+                var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!string.IsNullOrWhiteSpace(localFile.ModId))
+                    seenIds.Add(localFile.ModId);
+
+                foreach (var node in localFile.JarTree.DescendantsAndSelf())
+                {
+                    foreach (var mod in node.Mods)
+                    {
+                        var modLoaderList = new List<string> { LocalModParser.ToLoaderName(mod.Loader) };
+                        foreach (var id in mod.Provides.Prepend(mod.Id))
+                        {
+                            if (string.IsNullOrWhiteSpace(id) || !seenIds.Add(id))
+                                continue;
+
+                            result.Add(
+                                new InstalledModIdentity
+                                {
+                                    SourceProjectId = null,
+                                    Source = null,
+                                    ModId = id,
+                                    GameVersions = gameVersions,
+                                    Loaders = modLoaderList
+                                });
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {

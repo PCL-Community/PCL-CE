@@ -351,3 +351,7 @@ MaskFiles/
 
 # 本地发布产物
 /dist/
+
+#vscode编译配置
+.vscode/launch.json
+.vscode/tasks.json

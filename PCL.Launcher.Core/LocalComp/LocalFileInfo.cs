@@ -1,6 +1,5 @@
-﻿using System.Buffers;
-using System.Globalization;
-using PCL.Core.IO;
+﻿using PCL.Core.IO;
+using PCL.Core.Minecraft.ModParser;
 using PCL.Core.Utils;
 
 namespace PCL;
@@ -16,55 +15,90 @@ public static partial class LocalComp
             Unavailable = 2
         }
 
-        private static readonly SearchValues<char> DescriptionTrailingChars =
-            SearchValues.Create("qwertyuiopasdfghjklzxcvbnm0123456789");
-
         /// <summary>资源的文件的地址。</summary>
         public readonly string path = path;
 
         private string? _authors;
-
-        private Dictionary<string, string?> _dependencies = new();
-
+        private IReadOnlyList<ModLoader> _detectedLoaders = [];
+        private Dictionary<string, string?> _dependencies = new(StringComparer.OrdinalIgnoreCase);
+        private IReadOnlyList<DependencyLink> _dependencyLinks = [];
         private string? _description;
+        private int _embeddedJarCount;
 
         private string? _litematicEnclosingSize;
-
         private string? _litematicOriginalName;
-
         private int? _litematicRegionCount;
-
         private long? _litematicTimeCreated;
-
         private long? _litematicTimeModified;
-
         private int? _litematicTotalBlocks;
-
         private int? _litematicTotalVolume;
-
         private int? _litematicVersion;
 
         private string? _modId;
-
         private string? _name;
 
         /// <summary>NBT数据是否已加载（用于延迟加载优化）。</summary>
         private bool _nbtDataLoaded;
 
         private string? _schemOriginalName;
-
         private int? _spongeVersion;
-
         private string? _structureAuthor;
-
         private int? _structureDataVersion;
-
         private string? _structureGameVersion = null;
-
+        private string? _url;
         private string? _version;
 
-        /// <summary>其他可能的 ModID。</summary>
-        public List<string> possibleModId = [];
+        /// <summary>解析得到的完整 Jar 与 Jar-in-Jar 树（仅压缩包模组可用）。</summary>
+        public JarNode? JarTree { get; private set; }
+
+        /// <summary>该文件根 Jar 声明的所有模组。</summary>
+        public IReadOnlyList<ModInfo> Mods => JarTree?.Mods ?? [];
+
+        /// <summary>该文件直接内嵌的 JiJ 节点。</summary>
+        public IReadOnlyList<JarNode> NestedJars => JarTree?.NestedJars ?? [];
+
+        /// <summary>解析该文件及其内嵌 JiJ 时发现的非致命问题。</summary>
+        public IReadOnlyList<JarProblem> JarProblems => JarTree?.Problems ?? [];
+
+        /// <summary>该文件内模组与内嵌 JiJ 之间的依赖链接结果。</summary>
+        public IReadOnlyList<DependencyLink> DependencyLinks
+        {
+            get
+            {
+                Load();
+                return _dependencyLinks;
+            }
+        }
+
+        /// <summary>检测到的模组加载器列表。</summary>
+        public IReadOnlyList<ModLoader> DetectedLoaders
+        {
+            get
+            {
+                Load();
+                return _detectedLoaders;
+            }
+        }
+
+        /// <summary>是否包含 Jar-in-Jar 内嵌文件。</summary>
+        public bool HasEmbeddedJars
+        {
+            get
+            {
+                Load();
+                return JarTree is { NestedJars.Count: > 0 };
+            }
+        }
+
+        /// <summary>递归内嵌的 Jar-in-Jar 数量。</summary>
+        public int EmbeddedJarCount
+        {
+            get
+            {
+                Load();
+                return _embeddedJarCount;
+            }
+        }
 
         /// <summary>是否为文件夹项。</summary>
         public bool IsFolder => path.EndsWithF($"{Path.DirectorySeparatorChar}__FOLDER__", true);
@@ -87,7 +121,7 @@ public static partial class LocalComp
         /// <summary>Mod 资源的完整文件名，去除最后的 .disabled 和 .old。</summary>
         public string RawFileName => FileName.Replace(".disabled", "").Replace(".old", "");
 
-        /// <summary>资源的状态。对于 Mod 有 Disabled</summary>
+        /// <summary>资源的状态。对于 Mod 有 Disabled。</summary>
         public LocalFileStatus State
         {
             get
@@ -118,15 +152,6 @@ public static partial class LocalComp
                     : Path.GetFileNameWithoutExtension(path);
                 return _name;
             }
-            set
-            {
-                if (_name is null
-                    && !value.Contains("modname")
-                    && !value.Equals("name", StringComparison.CurrentCultureIgnoreCase)
-                    && value.Length > 1
-                    && LauncherText.Val(value).ToString(CultureInfo.InvariantCulture) != value)
-                    _name = value;
-            }
         }
 
         /// <summary>Mod 的描述信息。</summary>
@@ -139,15 +164,6 @@ public static partial class LocalComp
                 if (_description is null && _fileUnavailableReason is not null)
                     _description = _fileUnavailableReason.Message;
                 return _description;
-            }
-            set
-            {
-                if (_description is not null || value is null || value.Length <= 2)
-                    return;
-                _description = value.Trim('\n');
-                if (_description.ToLower().AsSpan().LastIndexOfAny(DescriptionTrailingChars)
-                    == _description.Length - 1)
-                    _description += ".";
             }
         }
 
@@ -189,17 +205,9 @@ public static partial class LocalComp
                     Load();
                 return _version;
             }
-            set
-            {
-                if (_version is not null && _version.RegexCheck(@"[0-9.\-]+"))
-                    return;
-                if (value?.ContainsF("version", true) == true)
-                    value = "version";
-                _version = value;
-            }
         }
 
-        /// <summary>用于依赖检查的 ModID。</summary>
+        /// <summary>用于依赖检查的主 ModID。</summary>
         public string? ModId
         {
             get
@@ -208,22 +216,6 @@ public static partial class LocalComp
                     Load();
                 return _modId;
             }
-            set
-            {
-                if (value is null)
-                    return;
-                value = value.RegexSeek(RegexPatterns.ModIdMatch);
-                if (value is null
-                    || value.Length <= 1
-                    || LauncherText.Val(value).ToString(CultureInfo.InvariantCulture) == value)
-                    return;
-                if (value.Equals("name", StringComparison.OrdinalIgnoreCase)
-                    || value.Equals("modid", StringComparison.OrdinalIgnoreCase))
-                    return;
-                if (!possibleModId.Contains(value))
-                    possibleModId.Add(value);
-                _modId ??= value;
-            }
         }
 
         /// <summary>Mod 的主页。</summary>
@@ -231,14 +223,9 @@ public static partial class LocalComp
         {
             get
             {
-                if (field is null)
+                if (_url is null)
                     Load();
-                return field;
-            }
-            set
-            {
-                if (field is null && value is not null && value.StartsWithF("http"))
-                    field = value;
+                return _url;
             }
         }
 
@@ -250,11 +237,6 @@ public static partial class LocalComp
                 if (_authors is null)
                     Load();
                 return _authors;
-            }
-            set
-            {
-                if (_authors is null && !string.IsNullOrWhiteSpace(value))
-                    _authors = value;
             }
         }
 
@@ -391,7 +373,7 @@ public static partial class LocalComp
         /// <summary>Mod 图标路径。</summary>
         public string? Logo { get; set; }
 
-        /// <summary>依赖项，其中包括了 Minecraft 的版本要求。格式为 ModID - VersionRequirement，若无版本要求则为 Nothing。</summary>
+        /// <summary>未被同文件 JiJ 满足的外部必需依赖项（排除加载器自身）。格式为 ModID - VersionRange。</summary>
         public Dictionary<string, string?> Dependencies
         {
             get
@@ -401,42 +383,70 @@ public static partial class LocalComp
             }
         }
 
-        private void AddDependency(
-            string modId,
-            string? versionRequirement = null)
+        /// <summary>判断该文件（含其所有 JiJ 内嵌模组与 Provides 声明）是否提供了指定 ModID。</summary>
+        public bool ContainsModId(string modId)
         {
-            if (modId.Length < 2)
-                return;
+            if (string.IsNullOrWhiteSpace(modId))
+                return false;
 
-            modId = modId.ToLower();
-            if (DependencyIds.IsLoaderId(modId))
-                return;
+            Load();
+            if (string.Equals(_modId, modId, StringComparison.OrdinalIgnoreCase))
+                return true;
 
-            if (modId == "name"
-                || LauncherText.Val(modId).ToString(CultureInfo.InvariantCulture) == modId)
-                return;
+            if (JarTree is null)
+                return false;
 
-            var normalizedVersion = _NormalizeVersionRange(versionRequirement);
-            if (_dependencies.TryAdd(modId, normalizedVersion))
-                return;
+            foreach (var node in JarTree.DescendantsAndSelf())
+            {
+                foreach (var mod in node.Mods)
+                {
+                    if (string.Equals(mod.Id, modId, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                    if (mod.Provides.Any(p => string.Equals(p, modId, StringComparison.OrdinalIgnoreCase)))
+                        return true;
+                }
+            }
 
-            _dependencies[modId] ??= normalizedVersion;
+            return false;
         }
 
-        private static string? _NormalizeVersionRange(string? versionRequirement)
+        /// <summary>判断该文件（含 JiJ 内嵌模组与 Provides）是否匹配任意候选 ModID。</summary>
+        public bool MatchesAnyModId(IReadOnlyCollection<string> modIds)
         {
-            if (versionRequirement is null
-                || (!versionRequirement.Contains('.') && !versionRequirement.Contains('-'))
-                || versionRequirement.Contains('$'))
-                return null;
+            if (modIds.Count == 0)
+                return false;
 
-            if (!versionRequirement.StartsWithF("[")
-                && !versionRequirement.StartsWithF("(")
-                && !versionRequirement.EndsWithF("]")
-                && !versionRequirement.EndsWithF(")"))
-                return $"[{versionRequirement},)";
+            Load();
+            var targets = modIds as HashSet<string>;
+            if (targets is null || targets.Comparer != StringComparer.OrdinalIgnoreCase)
+            {
+                targets = new HashSet<string>(modIds.Count, StringComparer.OrdinalIgnoreCase);
+                foreach (var id in modIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(id))
+                        targets.Add(id);
+                }
 
-            return versionRequirement;
+                if (targets.Count == 0)
+                    return false;
+            }
+
+            if (_modId is not null && targets.Contains(_modId))
+                return true;
+
+            if (JarTree is null)
+                return false;
+
+            foreach (var node in JarTree.DescendantsAndSelf())
+            {
+                foreach (var mod in node.Mods)
+                {
+                    if (targets.Contains(mod.Id) || mod.Provides.Any(targets.Contains))
+                        return true;
+                }
+            }
+
+            return false;
         }
     }
 }

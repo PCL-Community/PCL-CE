@@ -62,6 +62,8 @@ public static partial class LocalComp
         {
             if (Comp?.LogoUrl != null)
                 return Comp.LogoUrl;
+
+            EnsureLocalLogoExtracted();
             if (Logo is not null)
                 return Logo;
 
