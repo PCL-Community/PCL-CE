@@ -10,6 +10,7 @@ public static partial class LocalComp
         private readonly Lock _loadLock = new();
 
         private Exception? _fileUnavailableReason;
+        private IReadOnlyList<string> _iconCandidates = [];
         private volatile bool _isLoaded;
         private volatile bool _logoExtractionAttempted;
         private int _logoExtractionQueued;
@@ -52,6 +53,7 @@ public static partial class LocalComp
             _url = null;
             Logo = null;
             JarTree = null;
+            _iconCandidates = [];
             _detectedLoaders = [];
             _embeddedJarCount = 0;
         }
@@ -161,8 +163,9 @@ public static partial class LocalComp
                     return;
 
                 _logoExtractionAttempted = true;
-                var isModArchive = JarTree is { Mods.Count: > 0 } || IsModFile(path);
-                Logo = LocalArchiveIconExtractor.TryExtractIcon(path, isModArchive);
+                Logo = JarTree is not null
+                    ? LocalArchiveIconExtractor.TryExtractIcon(path, _iconCandidates)
+                    : LocalArchiveIconExtractor.TryExtractIcon(path, IsModFile(path));
             }
         }
 
@@ -306,6 +309,7 @@ public static partial class LocalComp
             _url = summary.Url;
             _detectedLoaders = summary.Loaders;
             _dependencyLinks = summary.DependencyLinks;
+            _iconCandidates = LocalArchiveIconExtractor.CollectCandidates(jar.Mods, summary.PrimaryMod);
 
             _dependencies = new Dictionary<string, string?>(
                 summary.ExternalDependencies,

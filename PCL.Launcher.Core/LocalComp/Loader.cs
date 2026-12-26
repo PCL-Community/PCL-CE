@@ -257,6 +257,8 @@ public static partial class LocalComp
             }
         }
 
+        List<LocalCompFile>? iconExtractionTargets = null;
+
         foreach (var modEntry in modList)
         {
             loader.Progress += 0.94d / modList.Count;
@@ -282,7 +284,7 @@ public static partial class LocalComp
             {
                 modEntry.FromJson(cachedJson);
                 if (modEntry.Comp?.LogoUrl is null)
-                    modEntry.EnsureLocalLogoExtracted();
+                    (iconExtractionTargets ??= []).Add(modEntry);
 
                 var cacheTime = cachedJson["Comp"]?["CacheTime"];
 
@@ -291,11 +293,27 @@ public static partial class LocalComp
                     && DateTime.Now - cacheTime.ToObject<DateTime>() < new TimeSpan(6, 0, 0))
                     continue;
             }
-
-            if (modEntry.Comp?.LogoUrl is null)
-                modEntry.EnsureLocalLogoExtracted();
+            else if (modEntry.Comp?.LogoUrl is null)
+            {
+                (iconExtractionTargets ??= []).Add(modEntry);
+            }
 
             modUpdateList.Add(modEntry);
+        }
+
+        if (iconExtractionTargets is { Count: > 0 })
+        {
+            try
+            {
+                Parallel.ForEach(
+                    iconExtractionTargets,
+                    new ParallelOptions { CancellationToken = loader.AbortedToken },
+                    static entry => entry.EnsureLocalLogoExtracted());
+            }
+            catch (OperationCanceledException) when (loader.IsAborted)
+            {
+                return false;
+            }
         }
 
         return true;

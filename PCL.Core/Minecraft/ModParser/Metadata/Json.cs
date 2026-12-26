@@ -169,6 +169,44 @@ internal static class Json
         static string? Join(string separator, List<string> items) => items.Count == 0 ? null : string.Join(separator, items);
     }
 
+    /// <summary>
+    /// Reads an icon path: a string, or a size-keyed object such as <c>{"32": "small.png", "128": "large.png"}</c>
+    /// (picking the largest declared size).
+    /// </summary>
+    public static string? ReadIconPath(ref Utf8JsonReader reader)
+    {
+        reader.Read();
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String:
+                var single = reader.GetString();
+                return string.IsNullOrWhiteSpace(single) ? null : single.Trim();
+            case JsonTokenType.StartObject:
+                string? best = null;
+                var bestSize = -1;
+                while (NextProperty(ref reader))
+                {
+                    var parsedSize = int.TryParse(reader.GetString(), out var size) ? size : 0;
+                    var value = ReadString(ref reader);
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        continue;
+                    }
+
+                    if (best is null || parsedSize >= bestSize)
+                    {
+                        best = value.Trim();
+                        bestSize = parsedSize;
+                    }
+                }
+
+                return best;
+            default:
+                reader.Skip();
+                return null;
+        }
+    }
+
     /// <summary>Skips a property value.</summary>
     public static void SkipValue(ref Utf8JsonReader reader)
     {

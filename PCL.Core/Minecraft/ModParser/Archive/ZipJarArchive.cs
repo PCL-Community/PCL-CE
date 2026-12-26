@@ -24,6 +24,7 @@ internal sealed class ZipJarArchive : IJarArchive
     private const int EndSize = 22;
     private const int Zip64LocatorSize = 20;
     private const int Zip64EndSize = 56;
+    private const int FastTailSize = 4096;
     private const int MaxTailSize = EndSize + ushort.MaxValue; // End record plus the longest possible comment.
     private const ushort Stored = 0;
     private const ushort Deflated = 8;
@@ -76,6 +77,70 @@ internal sealed class ZipJarArchive : IJarArchive
 
         entry = default;
         return false;
+    }
+
+    public void FindNamedEntries(ReadOnlySpan<byte[]> utf8Names, Span<ArchiveEntry?> results)
+    {
+        results.Clear();
+        if (utf8Names.IsEmpty)
+        {
+            return;
+        }
+
+        var minLen = int.MaxValue;
+        var maxLen = 0;
+        var remaining = 0;
+        for (var i = 0; i < utf8Names.Length; i++)
+        {
+            var len = utf8Names[i].Length;
+            if (len == 0)
+            {
+                continue;
+            }
+
+            remaining++;
+            if (len < minLen)
+            {
+                minLen = len;
+            }
+
+            if (len > maxLen)
+            {
+                maxLen = len;
+            }
+        }
+
+        if (remaining == 0)
+        {
+            return;
+        }
+
+        var directory = _directory.Span;
+        for (int position = 0, next; position < directory.Length; position = next)
+        {
+            var name = ReadRecordName(directory, position, out next);
+            if (name.Length < minLen || name.Length > maxLen)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < utf8Names.Length; i++)
+            {
+                if (results[i].HasValue || utf8Names[i].Length != name.Length)
+                {
+                    continue;
+                }
+
+                if (name.SequenceEqual(utf8Names[i]))
+                {
+                    results[i] = ReadRecord(directory[position..]);
+                    if (--remaining == 0)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     public IReadOnlyList<string> FindEntries(string extension)
@@ -137,7 +202,7 @@ internal sealed class ZipJarArchive : IJarArchive
 
     private static ZipJarArchive ReadCentralDirectory(IByteSource source)
     {
-        var tailSize = (int)Math.Min(source.Length, MaxTailSize);
+        var tailSize = (int)Math.Min(source.Length, FastTailSize);
         var tailStart = source.Length - tailSize;
         var tail = new RentedBuffer(tailSize);
         var owner = tail;
@@ -146,7 +211,25 @@ internal sealed class ZipJarArchive : IJarArchive
             var span = tail.Memory.Span;
             source.ReadExactly(tailStart, span);
 
-            var end = FindEndRecord(span);
+            if (!TryFindEndRecord(span, out var end))
+            {
+                if (tailSize >= source.Length || tailSize >= MaxTailSize)
+                {
+                    throw Corrupt("End of central directory not found: not a zip archive.");
+                }
+
+                tail.Dispose();
+                tailSize = (int)Math.Min(source.Length, MaxTailSize);
+                tailStart = source.Length - tailSize;
+                tail = new RentedBuffer(tailSize);
+                owner = tail;
+                span = tail.Memory.Span;
+                source.ReadExactly(tailStart, span);
+                if (!TryFindEndRecord(span, out end))
+                {
+                    throw Corrupt("End of central directory not found: not a zip archive.");
+                }
+            }
             var endPosition = tailStart + end;
             long directorySize = ReadUInt32(span, end + 12);
             long directoryOffset = ReadUInt32(span, end + 16);
@@ -203,7 +286,7 @@ internal sealed class ZipJarArchive : IJarArchive
         }
     }
 
-    private static int FindEndRecord(ReadOnlySpan<byte> tail)
+    private static bool TryFindEndRecord(ReadOnlySpan<byte> tail, out int endOffset)
     {
         ReadOnlySpan<byte> signature = [0x50, 0x4b, 0x05, 0x06];
         var searchEnd = tail.Length - EndSize + signature.Length;
@@ -217,13 +300,15 @@ internal sealed class ZipJarArchive : IJarArchive
 
             if (index + EndSize + ReadUInt16(tail, index + 20) <= tail.Length)
             {
-                return index;
+                endOffset = index;
+                return true;
             }
 
             searchEnd = index + signature.Length - 1;
         }
 
-        throw Corrupt("End of central directory not found: not a zip archive.");
+        endOffset = -1;
+        return false;
     }
 
     /// <summary>Validates the central directory record at <paramref name="position"/> and returns its name.</summary>

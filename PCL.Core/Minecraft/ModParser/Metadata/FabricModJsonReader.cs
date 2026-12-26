@@ -15,7 +15,7 @@ internal sealed class FabricModJsonReader : IJarMetadataReader
     public void Read(ReadOnlySpan<byte> content, IJarMetadataSink sink)
     {
         var reader = Json.ReadRootObject(content);
-        string? id = null, version = null, name = null, description = null, url = null;
+        string? id = null, version = null, name = null, description = null, url = null, icon = null;
         List<string> authors = [], provides = [];
         List<ModDependency> dependencies = [];
         while (Json.NextProperty(ref reader))
@@ -43,6 +43,10 @@ internal sealed class FabricModJsonReader : IJarMetadataReader
             else if (reader.ValueTextEquals("contact"u8))
             {
                 url = ReadHomepage(ref reader);
+            }
+            else if (reader.ValueTextEquals("icon"u8))
+            {
+                icon = Json.ReadIconPath(ref reader);
             }
             else if (reader.ValueTextEquals("provides"u8))
             {
@@ -76,6 +80,7 @@ internal sealed class FabricModJsonReader : IJarMetadataReader
             Description = description,
             Authors = authors,
             Url = url,
+            IconPath = icon,
             Dependencies = dependencies,
             Provides = provides,
         };
