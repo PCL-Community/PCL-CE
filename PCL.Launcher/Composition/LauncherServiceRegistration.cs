@@ -43,6 +43,8 @@ public static class LauncherServiceRegistration
         services.AddLauncherUi();
         UiServiceRegistration.Validate(services);
         services.AddInstanceCategories();
+        services.AddDownloadLoaders();
+        services.AddInstallSelection();
 
         services.AddSingleton<IUpdatePolicy>(_ => kind switch
         {

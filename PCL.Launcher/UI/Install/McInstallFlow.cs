@@ -3,7 +3,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
-using PCL.Views.Pages.Download;
+using PCL.Install.Selection;
 
 namespace PCL.UI.Install;
 

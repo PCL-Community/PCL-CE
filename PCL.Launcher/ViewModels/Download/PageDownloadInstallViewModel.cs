@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using PCL.Core.App.Localization;
 using PCL.Core.ViewModel;
-using PCL.Views.Pages.Download;
+using PCL.Install.Selection;
 
 namespace PCL;
 
