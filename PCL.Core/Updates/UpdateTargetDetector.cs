@@ -12,13 +12,11 @@ public static class UpdateTargetDetector
     [AllowPlatformKind("识别当前宿主系统以选择更新包。")]
     public static UpdateTarget DetectCurrent()
     {
-        var platform = PlatformDetector.Detect();
-        var arch = RuntimeInformation.ProcessArchitecture;
-        var package = platform == PlatformKind.Linux
-            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FLATPAK_ID"))
-                ? "flatpak"
-                : Paths.PackageKind;
-        return Detect(platform, arch, package, Basics.ExecutablePath);
+        return Detect(
+            PlatformDetector.Detect(),
+            RuntimeInformation.ProcessArchitecture,
+            Paths.PackageKind,
+            Basics.ExecutablePath);
     }
 
     [AllowPlatformKind("根据目标平台、架构和安装包类型选择更新方式。")]
@@ -42,34 +40,33 @@ public static class UpdateTargetDetector
                 "unsupported",
                 UpdateInstallMode.Unsupported);
 
-        var normalizedKind = packageKind?.Trim().ToLowerInvariant();
+        var normalizedKind = packageKind?.Trim().ToLowerInvariant() ?? string.Empty;
 
         switch (platform)
         {
-            case PlatformKind.Windows:
-                // Windows Portable 使用单文件分发（.zip 内单 .exe 或单文件）
+            case PlatformKind.Windows when normalizedKind is "" or "portable":
                 return new UpdateTarget(
                     "windows",
                     archSlug,
                     "portable",
                     UpdateInstallMode.SingleFile);
 
-            case PlatformKind.Linux:
-                if (normalizedKind is "deb" or "rpm" or "flatpak")
-                    return new UpdateTarget(
-                        "linux",
-                        archSlug,
-                        normalizedKind,
-                        UpdateInstallMode.PackageManagerOnly,
-                        "tar-gz");
+            case PlatformKind.Linux when normalizedKind is "deb" or "rpm":
+                return new UpdateTarget(
+                    "linux",
+                    archSlug,
+                    normalizedKind,
+                    UpdateInstallMode.PackageManagerOnly,
+                    "tar-gz");
 
+            case PlatformKind.Linux when normalizedKind is "" or "tar-gz":
                 return new UpdateTarget(
                     "linux",
                     archSlug,
                     "tar-gz",
                     UpdateInstallMode.Directory);
 
-            case PlatformKind.MacOs:
+            case PlatformKind.MacOs when normalizedKind is "" or "macos-app" or "macos-dmg":
             {
                 var isTranslocated = IsMacAppTranslocated(executablePath);
                 return normalizedKind == "macos-dmg"

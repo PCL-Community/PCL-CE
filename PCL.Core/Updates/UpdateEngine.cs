@@ -123,7 +123,7 @@ public sealed class UpdateEngine : IDisposable
                         UpdateStage.Unsupported,
                         Target,
                         Channel,
-                        Error: "当前平台或架构暂不支持 APIv3 更新"));
+                        Error: "当前平台、架构或安装包类型暂不支持 APIv3 更新"));
 
             var previousPending = Snapshot.PendingInstall;
             _SetSnapshot(new UpdateSnapshot(UpdateStage.Checking, Target, Channel));
@@ -532,8 +532,6 @@ public sealed class UpdateEngine : IDisposable
                           "TARGET_NOT_FOUND",
                           StringComparison.OrdinalIgnoreCase)))
         {
-            // deb / rpm / macos-dmg 在 better-apiv3 尚未扩展 package_repo / appcast 前，
-            // 回退至同平台同架构的 direct 签名清单仅用于版本检查。
             LogWrapper.Debug(
                 "Update",
                 $"目标 {Target.PackageFormat} 暂不支持直接清单（{ex.ErrorCode}），回退查询 {Target.FallbackCheckPackageFormat} 检查版本");

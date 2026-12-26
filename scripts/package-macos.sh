@@ -29,6 +29,12 @@ TEMP="$OUT/.publish-$RID"
 
 fail() { echo "[macos-package] $*" >&2; exit 1; }
 
+MACOS_PACKAGE_KIND="${PCL_MACOS_PACKAGE_KIND:-macos-app}"
+case "$MACOS_PACKAGE_KIND" in
+  macos-app|macos-dmg) ;;
+  *) fail "unsupported PCL_MACOS_PACKAGE_KIND (expected macos-app or macos-dmg)" ;;
+esac
+
 SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
 if [ "${PCL_REQUIRE_APPLE_SIGNING:-0}" = 1 ]; then
   [ "${PCL_SKIP_CODESIGN:-0}" != 1 ] && [ "${PCL_SKIP_NOTARIZATION:-0}" != 1 ] \
@@ -61,8 +67,6 @@ cp "$ROOT/PCL.Launcher/Assets/Images/icon.icns" "$APP/Contents/Resources/icon.ic
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/PCL.Launcher/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher"
 cp "$ROOT/PCL.Launcher.Core/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher.Core"
-# 默认写入 macos-app（同时兼容 zip 与已签名 dmg）；后续接入 Sparkle 独立 dmg 构建时可通过 PCL_MACOS_PACKAGE_KIND=macos-dmg 覆盖
-MACOS_PACKAGE_KIND="${PCL_MACOS_PACKAGE_KIND:-macos-app}"
 printf '%s\n' "$MACOS_PACKAGE_KIND" > "$APP/Contents/Resources/package-kind"
 
 BUILD_VERSION="${PCL_BUILD_VERSION:-}"

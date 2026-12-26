@@ -70,17 +70,10 @@ public sealed class CrossPlatformUpdateTests
             "rpm",
             "/opt/pcl-ce/PCL.Launcher");
         Assert.AreEqual("rpm", linuxRpm.PackageFormat);
-        Assert.AreEqual(UpdateInstallMode.PackageManagerOnly, linuxRpm.InstallMode);
+        Assert.AreEqual("tar-gz", linuxRpm.FallbackCheckPackageFormat);
+        Assert.IsTrue(linuxRpm.IsPackageManaged);
+        Assert.IsFalse(linuxRpm.SupportsInAppSelfUpdate);
         Assert.IsTrue(Paths.IsSystemInstalledPackage("rpm"));
-
-        var flatpak = UpdateTargetDetector.Detect(
-            PlatformKind.Linux,
-            Architecture.X64,
-            "flatpak",
-            "/app/bin/PCL.Launcher");
-        Assert.IsFalse(flatpak.SupportsInAppSelfUpdate);
-        Assert.IsTrue(flatpak.IsPackageManaged);
-        Assert.AreEqual("tar-gz", flatpak.FallbackCheckPackageFormat);
 
         var macApp = UpdateTargetDetector.Detect(
             PlatformKind.MacOs,
@@ -108,6 +101,19 @@ public sealed class CrossPlatformUpdateTests
             "/Applications/PCL CE.app/Contents/MacOS/PCL.Launcher");
         Assert.AreEqual(UpdateInstallMode.ExternalSparkle, macDmg.InstallMode);
         Assert.AreEqual("macos-app", macDmg.FallbackCheckPackageFormat);
+    }
+
+    [TestMethod]
+    [DataRow(PlatformKind.Windows, "deb")]
+    [DataRow(PlatformKind.Linux, "unknown")]
+    [DataRow(PlatformKind.MacOs, "tar-gz")]
+    public void RejectsPackageMarkersThatDoNotMatchThePlatform(PlatformKind platform, string kind)
+    {
+        var target = UpdateTargetDetector.Detect(platform, Architecture.X64, kind, null);
+
+        Assert.AreEqual(UpdateInstallMode.Unsupported, target.InstallMode);
+        Assert.IsFalse(target.SupportsInAppSelfUpdate);
+        Assert.IsNull(target.FallbackCheckPackageFormat);
     }
 
     [TestMethod]

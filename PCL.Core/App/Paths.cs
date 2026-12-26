@@ -149,8 +149,7 @@ public static class Paths
                 "deb"
                 or "rpm"
                 or "macos-app"
-                or "macos-dmg"
-                or "macos-zip";
+                or "macos-dmg";
     }
 
     private static bool _CanWriteDirectory(string directory)
