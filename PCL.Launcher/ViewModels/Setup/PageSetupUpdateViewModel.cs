@@ -131,6 +131,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     {
         if (_checking) return;
         _checking = true;
+        ChannelEnabled = false;
         ShowUpdateCard = false;
         ShowCheckCard = true;
         SetStatusText("Setup.Update.Checking");
@@ -152,6 +153,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         finally
         {
             _checking = false;
+            ChannelEnabled = !UpdateManager.IsDownloading;
             CheckAgainEnabled = true;
         }
     }
@@ -181,12 +183,6 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
             }
         }
 
-        if (!target.SupportsInAppSelfUpdate)
-        {
-            OpenReleasesPage(_latestRelease?.VersionName);
-            return;
-        }
-
         if (target.IsAppTranslocated)
         {
             await Dialog.ShowAsync(
@@ -197,6 +193,12 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                     Buttons = DialogButtons.Ok,
                     IsWarn = true
                 });
+            return;
+        }
+
+        if (!target.SupportsInAppSelfUpdate)
+        {
+            OpenReleasesPage(_latestRelease?.VersionName);
             return;
         }
 
@@ -262,6 +264,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     /// <summary>切换更新通道；返回 false 表示用户取消，调用方需要把下拉恢复原值。</summary>
     public async Task<bool> ChangeChannelAsync(int index)
     {
+        if (_checking || UpdateManager.IsDownloading) return false;
         ChannelEnabled = false;
         try
         {
@@ -347,16 +350,25 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
 
     private void OnSnapshotChanged(object? sender, UpdateSnapshot snapshot)
     {
-        LauncherCommon.RunInUi(() => ApplySnapshot(snapshot, false));
+        LauncherCommon.RunInUi(() =>
+        {
+            if (_attached && ReferenceEquals(snapshot, UpdateManager.Snapshot))
+                ApplySnapshot(snapshot, false);
+        });
     }
 
     private void ApplySnapshot(UpdateSnapshot snapshot, bool showFailureHint)
     {
-        if (snapshot.Release is { } release)
+        ChannelEnabled = !_checking
+            && snapshot.Stage is not
+                (UpdateStage.Checking or UpdateStage.Downloading or UpdateStage.Verifying);
+        if (!ReferenceEquals(_latestRelease, snapshot.Release))
         {
-            _latestRelease = release;
-            UpdateNameText = "PCL CE " + VersionNameFormat(release.VersionName);
-            _changelogSummary = ExtractSummary(release.EffectiveChangelog);
+            _latestRelease = snapshot.Release;
+            UpdateNameText = _latestRelease is null
+                ? string.Empty
+                : "PCL CE " + VersionNameFormat(_latestRelease.VersionName);
+            _changelogSummary = ExtractSummary(_latestRelease?.EffectiveChangelog);
             OnPropertyChanged(nameof(ChangelogText));
             OnPropertyChanged(nameof(LatestChangelog));
         }
@@ -385,16 +397,10 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                 break;
 
             case UpdateStage.UpdateAvailable:
-                ShowUpdateCard = true;
-                ShowCheckCard = false;
-                SetUpdateButtonState(DefaultActionButtonState);
-                UpdateButtonEnabled = true;
-                break;
-
             case UpdateStage.PackageManagerUpdateAvailable:
                 ShowUpdateCard = true;
                 ShowCheckCard = false;
-                SetUpdateButtonState(UpdateButtonState.PackageManager);
+                SetUpdateButtonState(DefaultActionButtonState);
                 UpdateButtonEnabled = true;
                 break;
 

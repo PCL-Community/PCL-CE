@@ -1,9 +1,10 @@
 using System;
-using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
+using PCL.Core.App.Essentials;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Platform;
@@ -32,7 +33,7 @@ public interface IUpdateUi
         Action? button2Action = null,
         Action? button3Action = null);
 
-    Task ShowAnnouncementDialogAsync(ApiV3AnnouncementItem announcement);
+    Task<bool> ShowAnnouncementDialogAsync(ApiV3AnnouncementItem announcement);
 
     void ShowHint(string text, UpdateHintSeverity severity = UpdateHintSeverity.Info);
 
@@ -113,6 +114,7 @@ public static class UpdateManager
 
         _ = Task.Run(async () =>
         {
+            UpdateService.CleanupCompletedUpdates(Path.Combine(Paths.Temp, "Update"));
             await _RunStartupAnnouncementsAsync().ConfigureAwait(false);
             await _RunAutoUpdateAsync().ConfigureAwait(false);
         });
@@ -179,7 +181,7 @@ public static class UpdateManager
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, "Update", "启动更新替换进程失败");
+            LogWrapper.Debug(ex, "Update", "启动更新替换进程失败");
             UpdateUi.Current?.ShowHint(
                 Lang.Text("Update.Error.OperationFailed"),
                 UpdateHintSeverity.Error);
@@ -194,16 +196,14 @@ public static class UpdateManager
             if (unread.Count == 0)
                 return;
 
-            var shownIds = new List<string>(unread.Count);
             foreach (var item in unread)
-                if (UpdateUi.Current is { } ui)
-                {
-                    await ui.ShowAnnouncementDialogAsync(item).ConfigureAwait(false);
-                    shownIds.Add(item.Id);
-                }
+            {
+                if (UpdateUi.Current is not { } ui
+                    || !await ui.ShowAnnouncementDialogAsync(item).ConfigureAwait(false))
+                    break;
 
-            if (shownIds.Count > 0)
-                AnnouncementManager.MarkAsShown(shownIds);
+                AnnouncementManager.MarkAsShown([item.Id]);
+            }
         }
         catch (Exception ex)
         {

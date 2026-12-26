@@ -42,8 +42,11 @@ public sealed class ApiV3ClientAndRollbackTests
         res.Headers.TryAddWithoutValidation("ETag", etag);
         res.Headers.TryAddWithoutValidation(
             "Link",
-            $"<https://api.test.local/sigs/{vector.Sha256}.json.mldsa>; rel=\"signature\"; type=\"application/octet-stream\"; title=\"ml-dsa-87\", "
+            $"</v3/pcl-community/pcl-ce/manifests/{vector.Sha256}.json.mldsa>; rel=\"signature\"; type=\"application/octet-stream\"; title=\"ml-dsa-87\", "
             + $"<https://api.test.local/sigs/{vector.Sha256}.json.rsa>; rel=\"signature\"; type=\"application/octet-stream\"; title=\"rsa-4096\"");
+        res.Headers.TryAddWithoutValidation(
+            "Link",
+            "<https://another.example/sig.rsa>; rel=signature, <//another.example/sig.mldsa>; rel=signature");
         if (stale)
             res.Headers.TryAddWithoutValidation("Warning", "110 - \"Response is Stale\"");
         return res;
@@ -65,7 +68,10 @@ public sealed class ApiV3ClientAndRollbackTests
             using var http = new HttpClient(
                 new StubHttpMessageHandler((req, _) =>
                 {
-                    var path = req.RequestUri!.AbsolutePath;
+                    Assert.AreEqual(
+                        "https://api.test.local",
+                        req.RequestUri!.GetLeftPart(UriPartial.Authority));
+                    var path = req.RequestUri.AbsolutePath;
                     if (path.EndsWith("/updates/stable", StringComparison.Ordinal))
                     {
                         var query = req.RequestUri.Query;
@@ -135,10 +141,58 @@ public sealed class ApiV3ClientAndRollbackTests
             Assert.IsTrue(second.IsStale);
             Assert.AreEqual(first.Sha256, second.Sha256);
 
+            var restrictedClient = new ApiV3Client(
+                TestOptions,
+                ApiV3TrustStore.FromJson("""{"keys":[]}"""),
+                new ApiV3StateStore(statePath),
+                () => http,
+                time);
+            var rejection = await Assert.ThrowsAsync<ApiV3SecurityException>(() =>
+                restrictedClient.GetVerifiedManifestAsync(
+                    "stable",
+                    "windows",
+                    "x64",
+                    "portable",
+                    TestContext.CancellationToken));
+            Assert.AreEqual(ApiV3SecurityFailureKind.UntrustedOrRevokedKey, rejection.Kind);
+
+            const string key = "stable:windows:x64:portable";
+            var saved = client.StateStore.GetTargetState(key)!;
+            client.StateStore.UpdateTargetState(
+                key,
+                saved with
+                {
+                    CachedManifestRawJson = "{"
+                });
+            var recovered = await client.GetVerifiedManifestAsync(
+                "stable",
+                "windows",
+                "x64",
+                "portable",
+                TestContext.CancellationToken);
+            Assert.IsFalse(recovered.FromCache);
+            Assert.AreEqual(first.Sha256, recovered.Sha256);
+
+            client.StateStore.UpdateTargetState(
+                key,
+                saved with
+                {
+                    CachedRsaSignature = "!"
+                });
+            Assert.AreEqual(10, client.StateStore.GetTargetState(key)!.LastSequence);
+            var refreshed = await client.GetVerifiedManifestAsync(
+                "stable",
+                "windows",
+                "x64",
+                "portable",
+                TestContext.CancellationToken);
+            Assert.IsFalse(refreshed.FromCache);
+            Assert.AreEqual(first.Sha256, refreshed.Sha256);
+
             // 3. 推进时间超过缓存 expiresAt，服务器即使返回 304 也必须触发无条件刷新获取续签清单
             time.CurrentUtc = new DateTimeOffset(2027, 2, 1, 0, 0, 0, TimeSpan.Zero);
             activeVector = vectors.ReleaseSeq10Pub2Renewal;
-            activeEtag = "\"v10-2\"";
+            var hitsBeforeRenewal = manifestHits;
 
             var third = await client.GetVerifiedManifestAsync(
                 "stable",
@@ -149,7 +203,7 @@ public sealed class ApiV3ClientAndRollbackTests
             Assert.IsFalse(third.FromCache);
             Assert.AreEqual(10, third.Manifest.Deployment.Sequence);
             Assert.AreEqual(2, third.Manifest.Deployment.PublicationSequence);
-            Assert.IsGreaterThanOrEqualTo(3, manifestHits);
+            Assert.AreEqual(hitsBeforeRenewal + 2, manifestHits);
         }
         finally
         {
@@ -234,11 +288,16 @@ public sealed class ApiV3ClientAndRollbackTests
     }
 
     [TestMethod]
-    public async Task PauseManifestClearsPendingInstallAndReportsPausedStage()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DiscardsPendingInstallOnPauseOrTrustChange(bool trustChanged)
     {
         var vectors = ApiV3TestFixtureLoader.Vectors;
         var statePath = CreateTempStateFile();
-        var fakeStagingRoot = Path.Combine(Path.GetDirectoryName(statePath)!, "staged");
+        const string deploymentId = "10000000-0000-4000-8000-000000000010";
+        var fakeStagingRoot = Path.Combine(
+            Path.GetDirectoryName(statePath)!,
+            $"{deploymentId}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(fakeStagingRoot);
         var fakeExe = Path.Combine(fakeStagingRoot, "PCL.Launcher.exe");
         await File.WriteAllTextAsync(fakeExe, "staged-binary", TestContext.CancellationToken);
@@ -248,12 +307,25 @@ public sealed class ApiV3ClientAndRollbackTests
             var time =
                 new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero));
             var stateStore = new ApiV3StateStore(statePath);
+            var release = vectors.ReleaseSeq10Pub1;
+            stateStore.UpdateTargetState(
+                "stable:windows:x64:portable",
+                new ApiV3TargetState
+                {
+                    LastDeploymentId = deploymentId,
+                    LastSequence = 10,
+                    LastPublicationSequence = 1,
+                    CachedManifestSha256 = release.Sha256,
+                    CachedManifestRawJson = release.RawJson,
+                    CachedMlDsaSignature = release.MlDsaSignatureBase64,
+                    CachedRsaSignature = release.RsaSignatureBase64
+                });
             stateStore.SetPendingInstall(
                 new ApiV3PendingInstallState
                 {
                     Channel = "stable",
                     TargetKey = "stable:windows:x64:portable",
-                    DeploymentId = "dep-10-1",
+                    DeploymentId = deploymentId,
                     DeploymentSequence = 10,
                     VersionName = "2.15.0",
                     VersionCode = 21500,
@@ -261,7 +333,7 @@ public sealed class ApiV3ClientAndRollbackTests
                     StagedPath = fakeExe,
                     StagingRoot = fakeStagingRoot,
                     StagedExecutablePath = fakeExe,
-                    AssetSha256 = new string('a', 64)
+                    AssetSha256 = new string('b', 64)
                 });
 
             using var http = new HttpClient(
@@ -288,7 +360,9 @@ public sealed class ApiV3ClientAndRollbackTests
 
             var client = new ApiV3Client(
                 TestOptions,
-                vectors.CreateTrustStore(),
+                trustChanged
+                    ? ApiV3TrustStore.FromJson("""{"keys":[]}""")
+                    : vectors.CreateTrustStore(),
                 stateStore,
                 () => http,
                 time);
@@ -303,7 +377,16 @@ public sealed class ApiV3ClientAndRollbackTests
                 target: target,
                 initialChannel: UpdateChannel.Release,
                 currentVersionCodeProvider: () => 21400,
-                currentVersionNameProvider: () => "2.14.0");
+                currentVersionNameProvider: () => "2.14.0",
+                stagingParentDirectory: Path.GetDirectoryName(statePath)!);
+
+            if (trustChanged)
+            {
+                Assert.IsFalse(engine.Snapshot.IsReadyToInstall);
+                Assert.IsNull(stateStore.GetPendingInstall());
+                Assert.IsFalse(Directory.Exists(fakeStagingRoot));
+                return;
+            }
 
             Assert.IsTrue(engine.Snapshot.IsReadyToInstall);
 
@@ -323,7 +406,11 @@ public sealed class ApiV3ClientAndRollbackTests
     }
 
     [TestMethod]
-    public async Task LinuxDebFallsBackToTarGzManifestOnTargetNotDirectAndFetchesLocalizedNotes()
+    [DataRow("rel-21600", true)]
+    [DataRow("rel-21500", false)]
+    public async Task LinuxDebFallsBackToTarGzManifestOnTargetNotDirectAndFetchesLocalizedNotes(
+        string notesReleaseId,
+        bool useLocalizedNotes)
     {
         var vectors = ApiV3TestFixtureLoader.Vectors;
         var statePath = CreateTempStateFile();
@@ -383,20 +470,20 @@ public sealed class ApiV3ClientAndRollbackTests
                             "/releases/rel-21600/notes",
                             StringComparison.Ordinal))
                     {
-                        const string notesJson =
+                        var notesJson =
                             // language=JSON
-                            """
-                            {
-                              "releaseId": "rel-21600",
-                              "version": "2.16.0",
-                              "versionCode": 21600,
-                              "locale": "zh-CN",
-                              "requestedLocale": "zh-CN",
-                              "fallbackUsed": false,
-                              "availableLocales": ["zh-CN", "en-US"],
-                              "notesMarkdown": "## 更新内容\n- 完整接入 APIv3"
-                            }
-                            """;
+                            $$"""
+                              {
+                                "releaseId": "{{notesReleaseId}}",
+                                "version": "2.16.0",
+                                "versionCode": 21600,
+                                "locale": "zh-CN",
+                                "requestedLocale": "zh-CN",
+                                "fallbackUsed": false,
+                                "availableLocales": ["zh-CN", "en-US"],
+                                "notesMarkdown": "## 更新内容\n- 完整接入 APIv3"
+                              }
+                              """;
                         return Task.FromResult(
                             new HttpResponseMessage(HttpStatusCode.OK)
                             {
@@ -434,7 +521,12 @@ public sealed class ApiV3ClientAndRollbackTests
             Assert.AreEqual(UpdateStage.PackageManagerUpdateAvailable, snapshot.Stage);
             Assert.IsNotNull(snapshot.Release);
             Assert.AreEqual("2.16.0", snapshot.Release.VersionName);
-            Assert.Contains("完整接入 APIv3", snapshot.Release.EffectiveChangelog);
+            if (useLocalizedNotes)
+                Assert.Contains("完整接入 APIv3", snapshot.Release.EffectiveChangelog);
+            else
+                Assert.AreEqual(
+                    snapshot.Release.FallbackChangelog,
+                    snapshot.Release.EffectiveChangelog);
         }
         finally
         {
@@ -485,7 +577,8 @@ public sealed class ApiV3ClientAndRollbackTests
         Assert.AreEqual("a2", importantOnly[0].Id);
 
         Assert.IsTrue(AnnouncementManager.IsSafeActionUrl("https://www.pclc.cc/news"));
-        Assert.IsTrue(AnnouncementManager.IsSafeActionUrl("http://example.com"));
+        Assert.IsFalse(AnnouncementManager.IsSafeActionUrl("http://example.com"));
+        Assert.IsFalse(AnnouncementManager.IsSafeActionUrl("https://user@example.com"));
         Assert.IsFalse(AnnouncementManager.IsSafeActionUrl("file:///etc/passwd"));
         Assert.IsFalse(AnnouncementManager.IsSafeActionUrl("javascript:alert(1)"));
         Assert.IsFalse(AnnouncementManager.IsSafeActionUrl("cmd.exe /c calc"));
@@ -520,6 +613,17 @@ public sealed class ApiV3ClientAndRollbackTests
         Assert.AreEqual(LobbyHealthState.Maintenance, maintenance.State);
         Assert.IsTrue(maintenance.BlocksLobbyUsage);
         Assert.HasCount(1, maintenance.AffectedServices);
+
+        var expired = LobbyStatusService.Normalize(
+            new ApiV3LobbyStatusResponse
+            {
+                Status = "unavailable",
+                ValidUntil = DateTimeOffset.UnixEpoch,
+                DegradedReason = "Outage"
+            });
+        Assert.AreEqual(LobbyHealthState.Unknown, expired.State);
+        Assert.IsFalse(expired.BlocksLobbyUsage);
+        Assert.IsNull(expired.DegradedReason);
 
         var degraded = LobbyStatusService.Normalize(
             new ApiV3LobbyStatusResponse

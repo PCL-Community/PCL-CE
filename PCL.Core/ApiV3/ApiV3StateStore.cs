@@ -27,6 +27,12 @@ public sealed record ApiV3TargetState
     [JsonPropertyName("cachedManifestRawJson")]
     public string? CachedManifestRawJson { get; init; }
 
+    [JsonPropertyName("cachedMlDsaSignature")]
+    public string? CachedMlDsaSignature { get; init; }
+
+    [JsonPropertyName("cachedRsaSignature")]
+    public string? CachedRsaSignature { get; init; }
+
     [JsonPropertyName("isPaused")] public bool IsPaused { get; init; }
 
     [JsonPropertyName("lastCheckedAtUtc")] public DateTimeOffset LastCheckedAtUtc { get; init; }
@@ -99,19 +105,29 @@ public static class AntiRollbackValidator
     public static void Validate(ApiV3TargetState? previous, ApiV3Manifest incoming)
     {
         ArgumentNullException.ThrowIfNull(incoming);
-        if (previous is null)
-            return;
+        ValidateSequence(
+            previous,
+            incoming.Deployment.Sequence,
+            incoming.Deployment.PublicationSequence);
+    }
 
-        if (incoming.Deployment.Sequence < previous.LastSequence)
+    internal static void ValidateSequence(
+        ApiV3TargetState? previous,
+        long sequence,
+        long publication)
+    {
+        if (previous is null) return;
+
+        if (sequence < previous.LastSequence)
             throw new ApiV3SecurityException(
                 ApiV3SecurityFailureKind.RollbackDetected,
-                $"检测到更新清单部署序号回滚：本地记录 sequence={previous.LastSequence}，收到 sequence={incoming.Deployment.Sequence}");
+                $"检测到更新清单部署序号回滚：本地记录 sequence={previous.LastSequence}，收到 sequence={sequence}");
 
-        if (incoming.Deployment.Sequence == previous.LastSequence
-            && incoming.Deployment.PublicationSequence < previous.LastPublicationSequence)
+        if (sequence == previous.LastSequence
+            && publication < previous.LastPublicationSequence)
             throw new ApiV3SecurityException(
                 ApiV3SecurityFailureKind.RollbackDetected,
-                $"检测到更新清单发布序号回滚：本地记录 publicationSequence={previous.LastPublicationSequence}，收到 publicationSequence={incoming.Deployment.PublicationSequence}");
+                $"检测到更新清单发布序号回滚：本地记录 publicationSequence={previous.LastPublicationSequence}，收到 publicationSequence={publication}");
     }
 }
 
@@ -123,29 +139,35 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
         WriteIndented = true
     };
 
+    private static readonly Lock _Sync = new();
+
     private readonly string _stateFilePath = string.IsNullOrWhiteSpace(stateFilePath)
         ? Path.Combine(Paths.State, "apiv3-state.json")
         : stateFilePath;
 
-    private readonly Lock _sync = new();
-
     public ApiV3PersistedState Load()
     {
-        lock (_sync)
+        lock (_Sync)
         {
             try
             {
-                if (!File.Exists(_stateFilePath))
-                    return new ApiV3PersistedState();
-
                 var json = File.ReadAllText(_stateFilePath);
-                return JsonSerializer.Deserialize<ApiV3PersistedState>(json, _SerializerOptions)
-                    ?? new ApiV3PersistedState();
+                var state =
+                    JsonSerializer.Deserialize<ApiV3PersistedState>(json, _SerializerOptions);
+                return state?.Targets is null ? new ApiV3PersistedState() : state;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
-                LogWrapper.Warn(ex, "ApiV3", "读取本地 APIv3 状态失败，已重置为空状态");
                 return new ApiV3PersistedState();
+            }
+            catch (JsonException ex)
+            {
+                LogWrapper.Debug(ex, "ApiV3", "本地 APIv3 状态格式错误，已重置为空状态");
+                return new ApiV3PersistedState();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new IOException("无法读取本地更新状态", ex);
             }
         }
     }
@@ -158,9 +180,13 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
 
     public void UpdateTargetState(string targetKey, ApiV3TargetState targetState)
     {
-        lock (_sync)
+        lock (_Sync)
         {
             var state = Load();
+            AntiRollbackValidator.ValidateSequence(
+                state.Targets.GetValueOrDefault(targetKey),
+                targetState.LastSequence,
+                targetState.LastPublicationSequence);
             var targets = new Dictionary<string, ApiV3TargetState>(
                 state.Targets,
                 StringComparer.OrdinalIgnoreCase)
@@ -182,9 +208,17 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
 
     public void SetPendingInstall(ApiV3PendingInstallState? pendingInstall)
     {
-        lock (_sync)
+        lock (_Sync)
         {
             var state = Load();
+            if (pendingInstall is not null
+                && (!state.Targets.TryGetValue(pendingInstall.TargetKey, out var target)
+                    || target is null
+                    || target.IsPaused
+                    || target.LastDeploymentId != pendingInstall.DeploymentId
+                    || target.LastSequence != pendingInstall.DeploymentSequence))
+                throw new InvalidOperationException("更新部署已变更，请重新检查更新");
+
             _SaveLocked(
                 state with
                 {
@@ -193,42 +227,45 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
         }
     }
 
-    public void ClearPendingInstallIfMatches(string targetKey)
+    internal void ClearPendingInstallIfMatches(ApiV3PendingInstallState pending)
     {
-        lock (_sync)
+        lock (_Sync)
         {
             var state = Load();
-            if (state.PendingInstall is null)
-                return;
-            if (!string.Equals(
-                    state.PendingInstall.TargetKey,
-                    targetKey,
-                    StringComparison.OrdinalIgnoreCase))
-                return;
-            _SaveLocked(
-                state with
-                {
-                    PendingInstall = null
-                });
+            if (state.PendingInstall == pending)
+                _SaveLocked(
+                    state with
+                    {
+                        PendingInstall = null
+                    });
         }
     }
 
     private void _SaveLocked(ApiV3PersistedState state)
     {
+        var tempPath = $"{_stateFilePath}.tmp.{Guid.NewGuid():N}";
         try
         {
             var dir = Path.GetDirectoryName(_stateFilePath);
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
 
-            var tempPath = $"{_stateFilePath}.tmp.{Guid.NewGuid():N}";
             var json = JsonSerializer.Serialize(state, _SerializerOptions);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, _stateFilePath, true);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            LogWrapper.Warn(ex, "ApiV3", "写入本地 APIv3 状态失败");
+            try
+            {
+                File.Delete(tempPath);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                LogWrapper.Debug(cleanup, "ApiV3", "删除临时更新状态文件失败");
+            }
+
+            throw new IOException("无法写入本地更新状态", ex);
         }
     }
 }

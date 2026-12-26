@@ -25,8 +25,12 @@ public sealed record StagedUpdateArtifact(
     string StagedExecutablePath);
 
 /// <summary>APIv3 更新产物下载、增量补丁（仅单文件匹配时）、SHA-256 流式校验与跨平台安全解包器。</summary>
-public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory = null)
+public sealed class UpdateArtifactDownloader(
+    Func<HttpClient>? httpClientFactory = null,
+    TimeProvider? timeProvider = null)
 {
+    private static readonly TimeSpan _ReadTimeout = TimeSpan.FromSeconds(30);
+
     private readonly Func<HttpClient> _httpClientFactory =
         httpClientFactory ?? (() => NetworkService.GetClient());
 
@@ -40,6 +44,7 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
     {
         ArgumentNullException.ThrowIfNull(release);
         ArgumentNullException.ThrowIfNull(target);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var parentDir = string.IsNullOrWhiteSpace(stagingParentDirectory)
             ? Path.Combine(Paths.Temp, "Update")
@@ -72,22 +77,18 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                         cancellationToken)
                     .ConfigureAwait(false);
 
-            await VerifyFileHashAndSizeAsync(
-                    downloadedPath,
-                    release.AssetSha256,
-                    release.AssetSize,
-                    cancellationToken)
-                .ConfigureAwait(false);
-
             progress?.Report(0.95d);
+            cancellationToken.ThrowIfCancellationRequested();
 
             var staged = StageVerifiedArtifact(
                 downloadedPath,
                 stagingRoot,
                 release.AssetFormat,
-                target);
+                target,
+                cancellationToken);
 
             progress?.Report(1d);
+            cancellationToken.ThrowIfCancellationRequested();
             return staged;
         }
         catch
@@ -120,7 +121,7 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
             currentSha256 = await ComputeSha256Async(currentExecutablePath, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -142,11 +143,10 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                     patch.Urls,
                     patchPath,
                     patch.Size,
-                    new Progress<double>(p => progress?.Report(p * 0.85d)),
+                    patch.Sha256,
+                    progress,
+                    0.85d,
                     cancellationToken)
-                .ConfigureAwait(false);
-
-            await VerifyFileHashAndSizeAsync(patchPath, patch.Sha256, patch.Size, cancellationToken)
                 .ConfigureAwait(false);
 
             var baseBytes = await File
@@ -155,12 +155,19 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
             var patchBytes = await File
                 .ReadAllBytesAsync(patchPath, cancellationToken)
                 .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             var patchedBytes =
                 await new BsDiff().ApplyAsync(baseBytes, patchBytes).ConfigureAwait(false);
             await File
                 .WriteAllBytesAsync(outputPath, patchedBytes, cancellationToken)
                 .ConfigureAwait(false);
 
+            await VerifyFileHashAndSizeAsync(
+                    outputPath,
+                    release.AssetSha256,
+                    release.AssetSize,
+                    cancellationToken)
+                .ConfigureAwait(false);
             LogWrapper.Info("Update", $"增量补丁应用成功：{patch.Name}");
             return true;
         }
@@ -189,7 +196,9 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                 release.Downloads,
                 outputPath,
                 release.AssetSize,
-                new Progress<double>(p => progress?.Report(p * 0.90d)),
+                release.AssetSha256,
+                progress,
+                0.90d,
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -198,11 +207,14 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         IReadOnlyList<string> urls,
         string destinationPath,
         long expectedSize,
+        string expectedSha256,
         IProgress<double>? progress,
+        double progressScale,
         CancellationToken cancellationToken)
     {
         Exception? lastException = null;
         var client = _httpClientFactory();
+        var buffer = new byte[81920];
 
         foreach (var url in urls)
         {
@@ -225,7 +237,9 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                     .ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
 
-                var totalBytes = response.Content.Headers.ContentLength ?? expectedSize;
+                if (response.Content.Headers.ContentLength is { } length && length != expectedSize)
+                    throw new InvalidDataException("镜像返回的文件大小与清单不符");
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 await using var input = await response
                     .Content.ReadAsStreamAsync(cancellationToken)
                     .ConfigureAwait(false);
@@ -237,28 +251,56 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                     81920,
                     true);
 
-                var buffer = new byte[81920];
                 long readTotal = 0;
-                int bytesRead;
-                while ((bytesRead =
-                           await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false))
-                       > 0)
+                using var idle = new CancellationTokenSource(
+                    _ReadTimeout,
+                    timeProvider ?? TimeProvider.System);
+                using var read = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken,
+                    idle.Token);
+                while (true)
                 {
+                    idle.CancelAfter(_ReadTimeout);
+                    int bytesRead;
+                    try
+                    {
+                        bytesRead = await input.ReadAsync(buffer, read.Token).ConfigureAwait(false);
+                    }
+                    catch (IOException ex)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        throw new HttpRequestException("读取更新镜像数据失败", ex);
+                    }
+
+                    idle.CancelAfter(Timeout.InfiniteTimeSpan);
+                    if (bytesRead == 0) break;
+
+                    readTotal += bytesRead;
+                    if (readTotal > expectedSize)
+                        throw new InvalidDataException("镜像返回的文件超过清单大小");
+                    hash.AppendData(buffer, 0, bytesRead);
                     await output
                         .WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken)
                         .ConfigureAwait(false);
-                    readTotal += bytesRead;
-                    if (totalBytes > 0)
-                        progress?.Report(Math.Clamp((double)readTotal / totalBytes, 0d, 1d));
+                    progress?.Report(progressScale * readTotal / expectedSize);
                 }
 
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+                var actualSha256 = Convert.ToHexStringLower(hash.GetHashAndReset());
+                if (readTotal != expectedSize
+                    || !actualSha256.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("镜像返回的文件与更新清单不符");
                 return;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+                                       && ex is HttpRequestException
+                                           or HttpIOException
+                                           or OperationCanceledException
+                                           or InvalidDataException
+                                           or UriFormatException)
             {
                 lastException = ex;
-                LogWrapper.Warn(ex, "Update", $"从镜像下载更新失败，尝试下一镜像：{url}");
+                LogWrapper.Debug(ex, "Update", "从镜像下载更新失败，尝试下一镜像");
                 _TryDeleteFile(destinationPath);
             }
         }
@@ -270,8 +312,10 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         string downloadedPath,
         string stagingRoot,
         string assetFormat,
-        UpdateTarget target)
+        UpdateTarget target,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var extractDir = Path.Combine(stagingRoot, "extracted");
 
         switch (target.InstallMode)
@@ -293,7 +337,7 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                         StringComparison.OrdinalIgnoreCase))
                     throw new NotSupportedException($"SingleFile 模式不支持资产格式：{assetFormat}");
 
-                _ExtractZipSafely(downloadedPath, extractDir);
+                _ExtractZipSafely(downloadedPath, extractDir, cancellationToken);
                 var exePath = _LocateSingleExecutable(extractDir, target.Platform);
                 _EnsureExecutableBit(exePath, target.Platform);
                 _TryDeleteFile(downloadedPath);
@@ -308,13 +352,13 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                         StringComparison.OrdinalIgnoreCase)
                     || downloadedPath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
                     || downloadedPath.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase))
-                    _ExtractTarGzSafely(downloadedPath, extractDir);
+                    _ExtractTarGzSafely(downloadedPath, extractDir, cancellationToken);
                 else if (string.Equals(
                              assetFormat,
                              ApiV3AssetFormats.Zip,
                              StringComparison.OrdinalIgnoreCase)
                          || downloadedPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                    _ExtractZipSafely(downloadedPath, extractDir);
+                    _ExtractZipSafely(downloadedPath, extractDir, cancellationToken);
                 else
                     throw new NotSupportedException($"Directory 模式不支持资产格式：{assetFormat}");
 
@@ -331,12 +375,12 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
                         assetFormat,
                         ApiV3AssetFormats.TarGz,
                         StringComparison.OrdinalIgnoreCase))
-                    _ExtractTarGzSafely(downloadedPath, extractDir);
+                    _ExtractTarGzSafely(downloadedPath, extractDir, cancellationToken);
                 else if (string.Equals(
                              assetFormat,
                              ApiV3AssetFormats.Zip,
                              StringComparison.OrdinalIgnoreCase))
-                    _ExtractZipSafely(downloadedPath, extractDir);
+                    _ExtractZipSafely(downloadedPath, extractDir, cancellationToken);
                 else
                     throw new NotSupportedException($"MacAppBundle 模式不支持资产格式：{assetFormat}");
 
@@ -391,7 +435,10 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         return Convert.ToHexStringLower(hash);
     }
 
-    private static void _ExtractZipSafely(string zipPath, string destinationDir)
+    private static void _ExtractZipSafely(
+        string zipPath,
+        string destinationDir,
+        CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(destinationDir);
         var fullDest = Path.GetFullPath(destinationDir);
@@ -399,6 +446,7 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         using var archive = ZipFile.OpenRead(zipPath);
         foreach (var entry in archive.Entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var entryName = entry.FullName.Replace('\\', '/').TrimStart('/');
             if (string.IsNullOrEmpty(entryName))
                 continue;
@@ -425,7 +473,10 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         typeof(OperatingSystem),
         nameof(OperatingSystem.IsWindows),
         "解压更新包时，仅在非 Windows 系统上还原 tar 条目的 Unix 权限。")]
-    private static void _ExtractTarGzSafely(string tarGzPath, string destinationDir)
+    private static void _ExtractTarGzSafely(
+        string tarGzPath,
+        string destinationDir,
+        CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(destinationDir);
         var fullDest = Path.GetFullPath(destinationDir);
@@ -436,6 +487,7 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
 
         while (tarReader.GetNextEntry() is { } entry)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var entryName = entry.Name.Replace('\\', '/').TrimStart('/');
             if (string.IsNullOrEmpty(entryName) || entryName == ".")
                 continue;

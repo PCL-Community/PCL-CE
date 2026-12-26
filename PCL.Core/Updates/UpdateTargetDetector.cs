@@ -14,7 +14,11 @@ public static class UpdateTargetDetector
     {
         var platform = PlatformDetector.Detect();
         var arch = RuntimeInformation.ProcessArchitecture;
-        return Detect(platform, arch, Paths.PackageKind, Basics.ExecutablePath);
+        var package = platform == PlatformKind.Linux
+            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FLATPAK_ID"))
+                ? "flatpak"
+                : Paths.PackageKind;
+        return Detect(platform, arch, package, Basics.ExecutablePath);
     }
 
     [AllowPlatformKind("根据目标平台、架构和安装包类型选择更新方式。")]
@@ -51,7 +55,7 @@ public static class UpdateTargetDetector
                     UpdateInstallMode.SingleFile);
 
             case PlatformKind.Linux:
-                if (normalizedKind is "deb" or "rpm")
+                if (normalizedKind is "deb" or "rpm" or "flatpak")
                     return new UpdateTarget(
                         "linux",
                         archSlug,

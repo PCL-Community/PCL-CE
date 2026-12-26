@@ -41,7 +41,7 @@ public static class UpdateHelper
         var source = Path.GetFullPath(sourceFile);
         var target = Path.GetFullPath(targetFile);
         var backup =
-            $"{target}.bak.{DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}";
+            $"{target}.bak.{DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}-{Guid.NewGuid():N}";
 
         Exception? failure = null;
         var movedToBackup = false;
@@ -76,9 +76,12 @@ public static class UpdateHelper
                     if (File.Exists(target)) File.Delete(target);
                     File.Move(backup, target, true);
                 }
-                catch
+                catch (Exception rollbackError)
                 {
-                    // best effort rollback
+                    failure = new AggregateException(
+                        $"恢复旧版本失败，备份保留在 {backup}",
+                        ex,
+                        rollbackError);
                 }
         }
         finally
@@ -110,6 +113,7 @@ public static class UpdateHelper
 
         var backedUpRelativePaths = new List<string>();
         var createdRelativePaths = new List<string>();
+        var rollbackErrors = new List<Exception>();
         Exception? failure = null;
 
         try
@@ -126,10 +130,28 @@ public static class UpdateHelper
                 .Select(path => Path.GetRelativePath(sourceRoot, path))
                 .ToList();
 
-            var filesToBackup = new HashSet<string>(newFiles, StringComparer.Ordinal);
-            foreach (var oldFile in oldManifestFiles)
-                filesToBackup.Add(oldFile);
-            filesToBackup.Add(InstallManifest.FileName);
+            if (File.Exists(Path.Combine(sourceRoot, InstallManifest.FileName)))
+            {
+                var packaged = new HashSet<string>(
+                    _ReadInstallManifestFiles(sourceRoot),
+                    StringComparer.Ordinal);
+                packaged.Remove(InstallManifest.FileName);
+                if (!packaged.Contains("PCL.Launcher"))
+                    throw new InvalidDataException("更新包安装清单缺少启动器入口或无法读取");
+
+                packaged.Add(InstallManifest.FileName);
+                newFiles.RemoveAll(path => !packaged.Contains(path.Replace('\\', '/')));
+                if (newFiles.Count != packaged.Count)
+                    throw new InvalidDataException("更新包缺少安装清单中的文件");
+            }
+
+            HashSet<string> filesToBackup =
+            [
+                with(StringComparer.Ordinal),
+                .. newFiles,
+                .. oldManifestFiles,
+                InstallManifest.FileName
+            ];
 
             // 1. 备份将要覆盖或移除的旧应用文件（不碰用户文件）
             foreach (var relPath in filesToBackup)
@@ -160,9 +182,9 @@ public static class UpdateHelper
                 if (!string.IsNullOrEmpty(dstParent))
                     Directory.CreateDirectory(dstParent);
 
+                createdRelativePaths.Add(relPath);
                 _ExecuteWithRetry(() => File.Copy(srcFile, dstFile, true));
                 _CopyPosixModeIfApplicable(srcFile, dstFile);
-                createdRelativePaths.Add(relPath);
             }
 
             // 3. 确保 .install-manifest.json 存在，供下一次更新精准清理
@@ -180,8 +202,8 @@ public static class UpdateHelper
                         .OrderBy(f => f, StringComparer.Ordinal)
                         .ToArray()
                 };
-                File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
                 createdRelativePaths.Add(InstallManifest.FileName);
+                File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
             }
 
             _EnsureExecutableIfPosix(Path.Combine(targetRoot, "PCL.Launcher"));
@@ -199,20 +221,25 @@ public static class UpdateHelper
                 {
                     var backupFile = Path.GetFullPath(Path.Combine(backupRoot, relPath));
                     var targetFile = Path.GetFullPath(Path.Combine(targetRoot, relPath));
-                    if (!File.Exists(backupFile)) continue;
                     var parent = Path.GetDirectoryName(targetFile);
                     if (!string.IsNullOrEmpty(parent))
                         Directory.CreateDirectory(parent);
                     File.Move(backupFile, targetFile, true);
                 }
-                catch
+                catch (Exception rollbackError)
                 {
-                    // best effort rollback
+                    rollbackErrors.Add(rollbackError);
                 }
+
+            if (rollbackErrors.Count > 0)
+                failure = new AggregateException(
+                    $"恢复旧版本失败，备份保留在 {backupRoot}",
+                    rollbackErrors.Prepend(ex));
         }
         finally
         {
-            _TryDeleteDirectory(backupRoot);
+            if (rollbackErrors.Count == 0)
+                _TryDeleteDirectory(backupRoot);
         }
 
         return failure;
@@ -231,7 +258,7 @@ public static class UpdateHelper
             $".{Path.GetFileName(target)}.new.{Guid.NewGuid():N}");
         var backup = Path.Combine(
             parentDir,
-            $".{Path.GetFileName(target)}.bak.{DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}");
+            $".{Path.GetFileName(target)}.bak.{DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}-{Guid.NewGuid():N}");
 
         var movedTargetToBackup = false;
         Exception? failure = null;
@@ -264,9 +291,12 @@ public static class UpdateHelper
                 {
                     Directory.Move(backup, target);
                 }
-                catch
+                catch (Exception rollbackError)
                 {
-                    // best effort rollback
+                    failure = new AggregateException(
+                        $"恢复旧版本失败，备份保留在 {backup}",
+                        ex,
+                        rollbackError);
                 }
         }
         finally
@@ -338,7 +368,7 @@ public static class UpdateHelper
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 lastError = ex;
-                Thread.Sleep(_RetryDelay);
+                if (attempt + 1 < DefaultRetryCount) Thread.Sleep(_RetryDelay);
             }
 
         throw lastError ?? new IOException("文件系统操作重试后仍失败");

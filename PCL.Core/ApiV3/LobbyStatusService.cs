@@ -51,6 +51,14 @@ public sealed class LobbyStatusService(ApiV3Client? client = null)
 
     public static LobbyHealthSnapshot Normalize(ApiV3LobbyStatusResponse response)
     {
+        if (response.ValidUntil <= DateTimeOffset.UtcNow)
+            return new LobbyHealthSnapshot(
+                LobbyHealthState.Unknown,
+                null,
+                response.ObservedAt,
+                response.ValidUntil,
+                []);
+
         var state = response.Status.Trim().ToLowerInvariant() switch
         {
             "operational" => LobbyHealthState.Operational,

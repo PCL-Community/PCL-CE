@@ -3404,6 +3404,7 @@
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">Unable to retrieve latest version information. Please check your network connection.</sys:String>
     <sys:String x:Key="Setup.Update.Install">Download and install</sys:String>
     <sys:String x:Key="Setup.Update.OpenDownload">Open download page</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">View links</sys:String>
     <sys:String x:Key="Setup.Update.Announcement.Title">Launcher Announcement</sys:String>
     <sys:String x:Key="Setup.Update.AppTranslocated.Message">PCL CE is currently running from a temporary read-only location (App Translocation) and cannot apply in-app updates.&#xA;Please move PCL CE.app to your Applications folder (/Applications), relaunch it, and try updating again.</sys:String>
     <sys:String x:Key="Setup.Update.AppTranslocated.Title">In-app update unavailable</sys:String>

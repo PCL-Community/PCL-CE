@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.App;
+using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Updates;
 
@@ -15,6 +16,8 @@ namespace PCL.Core.ApiV3;
 /// </summary>
 public sealed class AnnouncementManager(ApiV3Client? client = null)
 {
+    private const int MaxPages = 5;
+    private const int MaxUnread = 20;
     private readonly ApiV3Client _client = client ?? new ApiV3Client();
 
     /// <summary>获取本次启动应当展示的未读公告列表（置顶公告优先，按发布时间倒序）。</summary>
@@ -23,32 +26,65 @@ public sealed class AnnouncementManager(ApiV3Client? client = null)
         UpdateTarget? target = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var solution = States.System.AnnounceSolution;
         if (solution > 1)
             return [];
 
-        var showed = GetShowedAnnouncementIds();
-        var effectiveTarget = target ?? UpdateTargetDetector.DetectCurrent();
-        var channelSlug = ApiV3Options.ToChannelSlug(channel ?? Config.Update.UpdateChannel);
+        return await FetchUnreadPagesAsync(
+                channel ?? Config.Update.UpdateChannel,
+                target ?? UpdateTargetDetector.DetectCurrent(),
+                GetShowedAnnouncementIds(),
+                solution == 1,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
 
+    internal async Task<IReadOnlyList<ApiV3AnnouncementItem>> FetchUnreadPagesAsync(
+        UpdateChannel channel,
+        UpdateTarget target,
+        ISet<string> showedIds,
+        bool importantOnly,
+        CancellationToken cancellationToken)
+    {
+        var locale = LocalizationService.CurrentLanguage.Code;
+        var channelSlug = ApiV3Options.ToChannelSlug(channel);
+        var cursors = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+        IReadOnlyList<ApiV3AnnouncementItem> unread = [];
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            var response = await _client
-                .GetAnnouncementsAsync(
-                    channel: channelSlug,
-                    platform: effectiveTarget.Platform,
-                    packageFormat: effectiveTarget.PackageFormat,
-                    limit: 20,
-                    cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-
-            return FilterUnread(response.Items, showed, solution == 1);
+            for (var page = 0; page < MaxPages; page++)
+            {
+                timeout.Token.ThrowIfCancellationRequested();
+                var response = await _client
+                    .GetAnnouncementsAsync(
+                        locale,
+                        channelSlug,
+                        target.Platform,
+                        target.PackageFormat,
+                        cursor,
+                        MaxUnread,
+                        timeout.Token)
+                    .ConfigureAwait(false);
+                unread = FilterUnread(unread.Concat(response.Items), showedIds, importantOnly);
+                cursor = response.NextCursor;
+                if (unread.Count >= MaxUnread
+                    || string.IsNullOrWhiteSpace(cursor)
+                    || !cursors.Add(cursor)
+                    || (importantOnly && response.Items.Any(item => !item.Pinned)))
+                    break;
+            }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            LogWrapper.Warn(ex, "ApiV3", "获取 APIv3 启动器公告失败");
-            return [];
+            LogWrapper.Debug(ex, "ApiV3", "获取 APIv3 启动器公告失败");
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return unread.Take(MaxUnread).ToArray();
     }
 
     public static IReadOnlyList<ApiV3AnnouncementItem> FilterUnread(
@@ -64,6 +100,7 @@ public sealed class AnnouncementManager(ApiV3Client? client = null)
                 .Where(item => !importantOnly || item.Pinned)
                 .OrderByDescending(item => item.Pinned)
                 .ThenByDescending(item => item.PublishedAt)
+                .DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
         ];
     }
 
@@ -91,7 +128,7 @@ public sealed class AnnouncementManager(ApiV3Client? client = null)
     {
         return !string.IsNullOrWhiteSpace(url)
             && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
-            && (uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-                || uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase));
+            && uri.Scheme == Uri.UriSchemeHttps
+            && uri.UserInfo.Length == 0;
     }
 }

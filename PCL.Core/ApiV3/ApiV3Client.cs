@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -75,29 +76,25 @@ public sealed partial class ApiV3Client
             && previous is not null
             && !string.IsNullOrWhiteSpace(previous.CachedManifestRawJson))
         {
-            var cachedManifest =
-                JsonSerializer.Deserialize<ApiV3Manifest>(previous.CachedManifestRawJson);
-            if (cachedManifest is
-                    { SchemaVersion: ManifestSignatureVerifier.SupportedSchemaVersion }
-                && (cachedManifest.Paused || cachedManifest.Asset is not null)
-                && _timeProvider.GetUtcNow() <= cachedManifest.ExpiresAt)
-                return new VerifiedManifestResult(
-                    cachedManifest,
-                    previous.CachedManifestSha256 ?? string.Empty,
-                    previous.CachedManifestRawJson,
-                    true,
-                    isStale);
-
-            return await _FetchAndVerifyManifestUnconditionalAsync(
-                    uri,
-                    targetKey,
-                    previous,
-                    channel,
-                    platform,
-                    arch,
-                    packageFormat,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var cached = VerifyCachedManifest(
+                previous,
+                channel,
+                platform,
+                arch,
+                packageFormat,
+                response.Headers.Date,
+                isStale);
+            return cached
+                ?? await _FetchAndVerifyManifestUnconditionalAsync(
+                        uri,
+                        targetKey,
+                        previous,
+                        channel,
+                        platform,
+                        arch,
+                        packageFormat,
+                        cancellationToken)
+                    .ConfigureAwait(false);
         }
 
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
@@ -115,6 +112,50 @@ public sealed partial class ApiV3Client
             .ConfigureAwait(false);
     }
 
+    internal VerifiedManifestResult? VerifyCachedManifest(
+        ApiV3TargetState state,
+        string channel,
+        string platform,
+        string arch,
+        string packageFormat,
+        DateTimeOffset? serverDate = null,
+        bool isStale = false)
+    {
+        if (string.IsNullOrWhiteSpace(state.CachedManifestRawJson)
+            || string.IsNullOrWhiteSpace(state.CachedMlDsaSignature)
+            || string.IsNullOrWhiteSpace(state.CachedRsaSignature))
+            return null;
+
+        try
+        {
+            var manifest = _verifier.Verify(
+                Encoding.UTF8.GetBytes(state.CachedManifestRawJson),
+                Convert.FromBase64String(state.CachedMlDsaSignature),
+                Convert.FromBase64String(state.CachedRsaSignature),
+                new ManifestVerificationExpectation(
+                    channel,
+                    platform,
+                    arch,
+                    packageFormat,
+                    state.CachedManifestSha256,
+                    serverDate),
+                out var sha256);
+            var key = AntiRollbackValidator.BuildTargetKey(channel, platform, arch, packageFormat);
+            AntiRollbackValidator.Validate(StateStore.GetTargetState(key), manifest);
+            return new VerifiedManifestResult(
+                manifest,
+                sha256,
+                state.CachedManifestRawJson,
+                true,
+                isStale);
+        }
+        catch (Exception ex) when (ex is ApiV3SecurityException or FormatException)
+        {
+            LogWrapper.Debug(ex, "ApiV3", "缓存清单校验失败");
+            return null;
+        }
+    }
+
     /// <summary>获取本地化发布说明（Markdown）。</summary>
     public async Task<ApiV3ReleaseNotesResponse> GetReleaseNotesAsync(
         string releaseId,
@@ -129,11 +170,14 @@ public sealed partial class ApiV3Client
         using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
-        var bytes = await response
-            .Content.ReadAsByteArrayAsync(cancellationToken)
+        var notes = await response
+            .Content
+            .ReadFromJsonAsync<ApiV3ReleaseNotesResponse>(cancellationToken)
             .ConfigureAwait(false);
-        return JsonSerializer.Deserialize<ApiV3ReleaseNotesResponse>(bytes)
-            ?? throw new ApiV3Exception(response.StatusCode, "INVALID_RESPONSE", "发布说明响应为空");
+        if (notes is null
+            || !string.Equals(notes.ReleaseId, releaseId, StringComparison.OrdinalIgnoreCase))
+            throw new ApiV3Exception(response.StatusCode, "INVALID_RESPONSE", "发布说明与请求的版本不匹配");
+        return notes;
     }
 
     /// <summary>获取按语言与作用域过滤后的公开公告分页列表。</summary>
@@ -166,10 +210,10 @@ public sealed partial class ApiV3Client
         using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
-        var bytes = await response
-            .Content.ReadAsByteArrayAsync(cancellationToken)
-            .ConfigureAwait(false);
-        return JsonSerializer.Deserialize<ApiV3AnnouncementListResponse>(bytes)
+        return await response
+                .Content
+                .ReadFromJsonAsync<ApiV3AnnouncementListResponse>(cancellationToken)
+                .ConfigureAwait(false)
             ?? new ApiV3AnnouncementListResponse();
     }
 
@@ -286,11 +330,11 @@ public sealed partial class ApiV3Client
                 LastETag = etag,
                 CachedManifestSha256 = verifiedSha256,
                 CachedManifestRawJson = rawJson,
+                CachedMlDsaSignature = Convert.ToBase64String(mlDsaTask.Result),
+                CachedRsaSignature = Convert.ToBase64String(rsaTask.Result),
                 IsPaused = manifest.Paused,
                 LastCheckedAtUtc = _timeProvider.GetUtcNow()
             });
-
-        if (manifest.Paused) StateStore.ClearPendingInstallIfMatches(targetKey);
 
         return new VerifiedManifestResult(
             manifest,
@@ -317,10 +361,12 @@ public sealed partial class ApiV3Client
                     && !paramsText.Contains("rel=signature", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                if (href.EndsWith(".mldsa", StringComparison.OrdinalIgnoreCase))
-                    mlDsaUri = Options.ResolveRelativeUri(href);
-                else if (href.EndsWith(".rsa", StringComparison.OrdinalIgnoreCase))
-                    rsaUri = Options.ResolveRelativeUri(href);
+                var uri = Options.ResolveSignatureUri(href);
+                if (uri is null) continue;
+                if (uri.AbsolutePath.EndsWith(".mldsa", StringComparison.OrdinalIgnoreCase))
+                    mlDsaUri = uri;
+                else if (uri.AbsolutePath.EndsWith(".rsa", StringComparison.OrdinalIgnoreCase))
+                    rsaUri = uri;
             }
 
         mlDsaUri ??= Options.BuildProjectUri($"manifests/{manifestSha256}.json.mldsa");
@@ -336,7 +382,8 @@ public sealed partial class ApiV3Client
         request.Headers.Accept.Clear();
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
 
-        using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response =
+            await _SendAsync(request, cancellationToken, 64 * 1024).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
         return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -353,15 +400,31 @@ public sealed partial class ApiV3Client
         return request;
     }
 
-    private Task<HttpResponseMessage> _SendAsync(
+    private async Task<HttpResponseMessage> _SendAsync(
         HttpRequestMessage request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int maxBytes = 16 * 1024 * 1024)
     {
         var client = _httpClientFactory();
-        return client.SendAsync(
-            request,
-            HttpCompletionOption.ResponseContentRead,
-            cancellationToken);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(client.Timeout);
+        var response = await client
+            .SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                deadline.Token)
+            .ConfigureAwait(false);
+        try
+        {
+            var limit = response.IsSuccessStatusCode ? maxBytes : 64 * 1024;
+            await response.Content.LoadIntoBufferAsync(limit, deadline.Token).ConfigureAwait(false);
+            return response;
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     private static async Task _EnsureSuccessAsync(
@@ -372,25 +435,22 @@ public sealed partial class ApiV3Client
             return;
 
         ApiV3ProblemDetails? problem = null;
-        string? rawBody = null;
         try
         {
-            rawBody = await response
+            var rawBody = await response
                 .Content.ReadAsStringAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(rawBody))
                 problem = JsonSerializer.Deserialize<ApiV3ProblemDetails>(rawBody);
         }
-        catch
+        catch (JsonException)
         {
-            // ignore non-JSON error body
+            problem = null;
         }
 
         var message = problem?.Detail
             ?? problem?.Title
-            ?? (!string.IsNullOrWhiteSpace(rawBody)
-                ? rawBody
-                : $"APIv3 请求失败（HTTP {(int)response.StatusCode}）");
+            ?? $"APIv3 请求失败（HTTP {(int)response.StatusCode}）";
 
         throw new ApiV3Exception(response.StatusCode, problem?.Code, message, problem?.RequestId);
     }

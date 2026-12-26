@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using PCL.Core.App.IoC;
+using PCL.Core.Logging;
 using PCL.Core.Platform;
 using PCL.Core.Updates;
 using PCL.Core.Utils.Exts;
@@ -12,6 +13,7 @@ namespace PCL.Core.App.Essentials;
 [LifecycleService(LifecycleState.BeforeLoading)]
 public sealed class UpdateService : GeneralService
 {
+    private const string CompletedJob = "update-completed.json";
     private static LifecycleContext? _context;
 
     private UpdateService() : base("update", "更新", false)
@@ -47,7 +49,7 @@ public sealed class UpdateService : GeneralService
                 return;
 
             case ["update_finished", var toDelete]:
-                _TryDeleteFileOrDirectory(toDelete);
+                _TryDeleteFile(toDelete);
                 Context.Debug("更新来源文件已删除");
                 Context.DeclareStopped();
                 return;
@@ -78,14 +80,20 @@ public sealed class UpdateService : GeneralService
             var job = JsonSerializer.Deserialize<UpdateJobManifest>(File.ReadAllText(jobPath))
                 ?? throw new InvalidDataException("无法解析更新作业描述文件");
 
-            _WaitForOldProcessExit(job.OldProcessId);
+            WaitForOldProcessExit(job.OldProcessId);
 
             Context.Debug($"正在应用更新（mode={job.InstallMode}, target={job.TargetPath}）");
             var ex = UpdateHelper.ApplyJob(job);
             if (ex is null)
+            {
                 Context.Info("更新文件替换完成");
+                if (!job.Restart)
+                    MarkCompletedUpdate(jobPath, Path.Combine(Paths.Temp, "Update"));
+            }
             else
-                Context.Error("替换更新文件出错，已执行回滚", ex);
+            {
+                Context.Error("替换更新文件出错", ex);
+            }
 
             if (job.Restart)
             {
@@ -124,7 +132,7 @@ public sealed class UpdateService : GeneralService
             Lifecycle.PendingLogFileName = "LastPending_Update.log";
 
             var oldProcessId = args[1].Convert<int>();
-            _WaitForOldProcessExit(oldProcessId);
+            WaitForOldProcessExit(oldProcessId);
 
             var target = args[2];
             var source = args[3];
@@ -157,21 +165,23 @@ public sealed class UpdateService : GeneralService
         Context.RequestExit();
     }
 
-    private static void _WaitForOldProcessExit(int oldProcessId)
+    internal static void WaitForOldProcessExit(int oldProcessId, int timeoutMilliseconds = 15_000)
     {
-        if (oldProcessId <= 0)
-            return;
-
-        Context.Debug($"等待旧版本进程退出（PID={oldProcessId}）");
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(oldProcessId);
+        Process oldProcess;
         try
         {
-            using var oldProcess = Process.GetProcessById(oldProcessId);
-            if (!oldProcess.WaitForExit(15_000))
-                Context.Warn($"等待旧进程 {oldProcessId} 退出超时，继续尝试替换");
+            oldProcess = Process.GetProcessById(oldProcessId);
         }
-        catch
+        catch (ArgumentException)
         {
-            // 进程已退出
+            return;
+        }
+
+        using (oldProcess)
+        {
+            if (!oldProcess.WaitForExit(timeoutMilliseconds))
+                throw new TimeoutException($"等待旧进程 {oldProcessId} 退出超时，已取消更新");
         }
     }
 
@@ -227,6 +237,49 @@ public sealed class UpdateService : GeneralService
         }
     }
 
+    internal static void MarkCompletedUpdate(string jobPath, string stagingParent)
+    {
+        if (Path.GetFileName(jobPath) != "update-job.json"
+            || Path.GetDirectoryName(jobPath) is not { } root
+            || !UpdateEngine.IsStagingDirectory(root, stagingParent))
+            return;
+
+        try
+        {
+            File.Move(jobPath, Path.Combine(root, CompletedJob));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogWrapper.Debug(ex, "Update", "记录更新完成状态失败");
+        }
+    }
+
+    internal static void CleanupCompletedUpdates(string stagingParent)
+    {
+        if (!Directory.Exists(stagingParent)) return;
+        try
+        {
+            foreach (var root in Directory.EnumerateDirectories(stagingParent))
+            {
+                if (!File.Exists(Path.Combine(root, CompletedJob))
+                    || !UpdateEngine.IsStagingDirectory(root, stagingParent))
+                    continue;
+                try
+                {
+                    Directory.Delete(root, true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    LogWrapper.Debug(ex, "Update", "清理已安装更新失败");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogWrapper.Debug(ex, "Update", "读取更新暂存目录失败");
+        }
+    }
+
     private static void _CleanupDirectory(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -234,7 +287,8 @@ public sealed class UpdateService : GeneralService
 
         try
         {
-            if (Directory.Exists(path))
+            if (UpdateEngine.IsStagingDirectory(path, Path.Combine(Paths.Temp, "Update"))
+                && File.Exists(Path.Combine(path, "update-job.json")))
             {
                 Directory.Delete(path, true);
                 Context.Debug($"已清理更新暂存目录：{path}");
@@ -246,14 +300,12 @@ public sealed class UpdateService : GeneralService
         }
     }
 
-    private static void _TryDeleteFileOrDirectory(string path)
+    private static void _TryDeleteFile(string path)
     {
         try
         {
             if (File.Exists(path))
                 File.Delete(path);
-            else if (Directory.Exists(path))
-                Directory.Delete(path, true);
         }
         catch
         {

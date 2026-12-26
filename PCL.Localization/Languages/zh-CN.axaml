@@ -3404,9 +3404,10 @@
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">无法获取最新版本信息，请检查网络连接</sys:String>
     <sys:String x:Key="Setup.Update.Install">下载并安装</sys:String>
     <sys:String x:Key="Setup.Update.OpenDownload">打开下载页</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">查看链接</sys:String>
     <sys:String x:Key="Setup.Update.Announcement.Title">启动器公告</sys:String>
-    <sys:String x:Key="Setup.Update.AppTranslocated.Message">当前 PCL CE 正从临时只读目录（App Translocation）运行，无法直接应用应用内更新。&#xA;请先将 PCL CE.app 移动至「应用程序（/Applications）」目录后重新启动，再尝试更新。</sys:String>
-    <sys:String x:Key="Setup.Update.AppTranslocated.Title">无法应用应用内更新</sys:String>
+    <sys:String x:Key="Setup.Update.AppTranslocated.Message">PCL CE 正在临时只读目录中运行，无法直接更新。&#xA;请将 PCL CE.app 移到「应用程序」文件夹，重新启动后再试。</sys:String>
+    <sys:String x:Key="Setup.Update.AppTranslocated.Title">无法在应用内更新</sys:String>
     <sys:String x:Key="Setup.Update.Latest">已是最新版本</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 是 PCL CE 的第一个主要更新，带来了让人眼前一亮的新设计，使用了最新开发技术，完全重构了基础体验，并更支持 macOS、Linux 等其他平台。</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Title">其他更新选项 - 升级到 AquaCL</sys:String>

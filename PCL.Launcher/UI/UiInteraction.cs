@@ -10,6 +10,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Watcher;
 using PCL.Core.Platform;
+using PCL.Core.UI;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Core.Updates;
@@ -374,50 +375,12 @@ public sealed class UpdateUiBridge : IUpdateUi
             button3Action);
     }
 
-    public async Task ShowAnnouncementDialogAsync(ApiV3AnnouncementItem announcement)
+    public Task<bool> ShowAnnouncementDialogAsync(ApiV3AnnouncementItem announcement)
     {
-        ArgumentNullException.ThrowIfNull(announcement);
-
-        var buttons = new List<DialogButton>
-        {
-            DialogButton.Create(Lang.Text("Common.Action.Confirm"))
-        };
-
-        if (announcement.Actions is { Count: > 0 })
-            foreach (var action in announcement.Actions)
-            {
-                if (buttons.Count >= 3)
-                    break;
-                if (string.IsNullOrWhiteSpace(action.Label))
-                    continue;
-                if (!AnnouncementManager.IsSafeActionUrl(action.Url))
-                    continue;
-
-                var capturedUrl = action.Url.Trim();
-                buttons.Add(
-                    DialogButton.Create(
-                        action.Label.Trim(),
-                        () => UiInteraction.OpenWebsite(capturedUrl)));
-            }
-
-        var isWarn = announcement.Pinned;
-
-        var markdown = string.IsNullOrWhiteSpace(announcement.BodyMarkdown)
-            ? announcement.Title
-            : announcement.BodyMarkdown;
-
-        await DialogService
-            .Instance.ShowAsync(
-                new MarkdownDialogRequest
-                {
-                    Title = string.IsNullOrWhiteSpace(announcement.Title)
-                        ? Lang.Text("Setup.Update.Announcement.Title")
-                        : announcement.Title,
-                    Content = markdown,
-                    Buttons = DialogButtons.From(buttons.ToArray()),
-                    IsWarn = isWarn
-                })
-            .ConfigureAwait(false);
+        return ShowAnnouncementDialogAsync(
+            announcement,
+            DialogService.Instance,
+            UiInteraction.OpenWebsite);
     }
 
     public void ShowHint(string text, UpdateHintSeverity severity = UpdateHintSeverity.Info)
@@ -468,6 +431,66 @@ public sealed class UpdateUiBridge : IUpdateUi
 
             UiInteraction.Shutdown();
         });
+    }
+
+    internal static async Task<bool> ShowAnnouncementDialogAsync(
+        ApiV3AnnouncementItem announcement,
+        IDialogService dialogs,
+        Action<string> openWebsite)
+    {
+        ArgumentNullException.ThrowIfNull(announcement);
+
+        var links = (
+            from action in announcement.Actions
+            where !string.IsNullOrWhiteSpace(action.Label)
+                && AnnouncementManager.IsSafeActionUrl(action.Url)
+            let url = new Uri(action.Url.Trim(), UriKind.Absolute)
+            select new DialogOption
+            {
+                Text = action.Label.Trim(),
+                Description = url.IdnHost,
+                Tag = url.AbsoluteUri
+            }).ToList();
+
+        var title = string.IsNullOrWhiteSpace(announcement.Title)
+            ? Lang.Text("Setup.Update.Announcement.Title")
+            : announcement.Title;
+        var markdown = string.IsNullOrWhiteSpace(announcement.BodyMarkdown)
+            ? title
+            : announcement.BodyMarkdown;
+
+        var result = await dialogs
+            .ShowAsync(
+                new MarkdownDialogRequest
+                {
+                    Title = title,
+                    Content = markdown,
+                    Buttons = links.Count == 0
+                        ? DialogButtons.Ok
+                        : DialogButtons.Create(
+                            "Setup.Update.Announcement.Links",
+                            "Common.Action.Close"),
+                    IsWarn = announcement.Pinned
+                })
+            .ConfigureAwait(false);
+        if (!result.IsConfirmed || links.Count == 0)
+            return result.Button != 0;
+
+        var choice = await dialogs
+            .ShowAsync(
+                new SelectDialogRequest
+                {
+                    Title = title,
+                    Options = links,
+                    Buttons = DialogButtons.Create("Common.Action.Open", "Common.Action.Cancel")
+                })
+            .ConfigureAwait(false);
+        if (choice is { IsConfirmed: true, SelectedIndex: { } index }
+            && (uint)index < links.Count
+            && links[index].Tag is string urlToOpen)
+            openWebsite(urlToOpen);
+
+        return true;
     }
 }
 
@@ -524,15 +547,6 @@ public sealed class LaunchUiBridge : ILaunchUi
     public void PrepareLaunchNavigation()
     {
         PageRouter.Navigate(PageIds.Launch);
-    }
-
-    private static void WithLaunchPage(Action<PageLaunchHost> action)
-    {
-        UiInteraction.RunOnUi(() =>
-        {
-            if (PageRegistry.GetHost(PageIds.Launch) is PageLaunchHost host)
-                action(host);
-        });
     }
 
     public void RefreshLaunchButtons()
@@ -600,6 +614,15 @@ public sealed class LaunchUiBridge : ILaunchUi
     {
         var window = UiInteraction.MainWindow;
         return window is null ? (0, 0) : (window.Bounds.Width, window.Bounds.Height);
+    }
+
+    private static void WithLaunchPage(Action<PageLaunchHost> action)
+    {
+        UiInteraction.RunOnUi(() =>
+        {
+            if (PageRegistry.GetHost(PageIds.Launch) is PageLaunchHost host)
+                action(host);
+        });
     }
 }
 

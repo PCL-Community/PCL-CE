@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using ICSharpCode.SharpZipLib.BZip2;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -15,8 +16,9 @@ using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.App.Essentials;
 using PCL.Core.Platform;
-using PCL.Test.ApiV3;
 using PCL.Core.Updates;
+using PCL.Test.ApiV3;
+using FakeTimeProvider = Microsoft.Extensions.Time.Testing.FakeTimeProvider;
 
 namespace PCL.Test.Updates;
 
@@ -71,6 +73,15 @@ public sealed class CrossPlatformUpdateTests
         Assert.AreEqual(UpdateInstallMode.PackageManagerOnly, linuxRpm.InstallMode);
         Assert.IsTrue(Paths.IsSystemInstalledPackage("rpm"));
 
+        var flatpak = UpdateTargetDetector.Detect(
+            PlatformKind.Linux,
+            Architecture.X64,
+            "flatpak",
+            "/app/bin/PCL.Launcher");
+        Assert.IsFalse(flatpak.SupportsInAppSelfUpdate);
+        Assert.IsTrue(flatpak.IsPackageManaged);
+        Assert.AreEqual("tar-gz", flatpak.FallbackCheckPackageFormat);
+
         var macApp = UpdateTargetDetector.Detect(
             PlatformKind.MacOs,
             Architecture.Arm64,
@@ -97,6 +108,322 @@ public sealed class CrossPlatformUpdateTests
             "/Applications/PCL CE.app/Contents/MacOS/PCL.Launcher");
         Assert.AreEqual(UpdateInstallMode.ExternalSparkle, macDmg.InstallMode);
         Assert.AreEqual("macos-app", macDmg.FallbackCheckPackageFormat);
+    }
+
+    [TestMethod]
+    [DataRow("channel")]
+    [DataRow("paused")]
+    [DataRow("replaced")]
+    [DataRow("foreign")]
+    [DataRow("missing")]
+    [DataRow("malformed")]
+    public void DiscardsInvalidPendingUpdateWithoutDeletingUnrelatedFiles(string scenario)
+    {
+        var root = Directory.CreateTempSubdirectory("pcl-pending-");
+        try
+        {
+            var parent = Path.Combine(root.FullName, "updates");
+            var staging = Directory.CreateDirectory(
+                Path.Combine(
+                    scenario == "foreign" ? root.FullName : parent,
+                    $"dep-1-{Guid.NewGuid():N}"));
+            var exe = Path.Combine(staging.FullName, "PCL.Launcher.exe");
+            File.WriteAllText(exe, "pending");
+            const string key = "stable:windows:x64:portable";
+            var statePath = Path.Combine(root.FullName, "state.json");
+            var store = new ApiV3StateStore(statePath);
+            store.UpdateTargetState(
+                key,
+                new ApiV3TargetState
+                {
+                    LastDeploymentId = "dep-1",
+                    LastSequence = 1
+                });
+            var pending = new ApiV3PendingInstallState
+            {
+                Channel = "stable",
+                TargetKey = key,
+                DeploymentId = "dep-1",
+                DeploymentSequence = 1,
+                VersionName = "2.15.2",
+                VersionCode = 525,
+                InstallMode = nameof(UpdateInstallMode.SingleFile),
+                StagedPath = exe,
+                StagedExecutablePath = exe,
+                StagingRoot = staging.FullName,
+                AssetSha256 = new string('a', 64)
+            };
+            if (scenario is "missing" or "malformed")
+            {
+                if (scenario == "missing") File.Delete(statePath);
+                else File.WriteAllText(statePath, "{");
+                Assert.Throws<InvalidOperationException>(() => store.SetPendingInstall(pending));
+                Assert.IsNull(store.GetPendingInstall());
+                return;
+            }
+
+            store.SetPendingInstall(pending);
+            Assert.IsNotNull(store.GetPendingInstall());
+            store.UpdateTargetState(
+                key,
+                new ApiV3TargetState
+                {
+                    LastDeploymentId = scenario == "replaced" ? "dep-2" : "dep-1",
+                    LastSequence = scenario == "replaced" ? 2 : 1,
+                    IsPaused = scenario == "paused"
+                });
+
+            using var engine = new UpdateEngine(
+                new ApiV3Client(stateStore: store),
+                target: UpdateTargetDetector.Detect(
+                    PlatformKind.Windows,
+                    Architecture.X64,
+                    null,
+                    null),
+                initialChannel: scenario == "channel" ? UpdateChannel.Beta : UpdateChannel.Release,
+                currentVersionCodeProvider: () => 524,
+                stagingParentDirectory: parent);
+            Assert.IsFalse(engine.Snapshot.IsReadyToInstall);
+            Assert.IsNull(store.GetPendingInstall());
+            Assert.AreEqual(scenario == "foreign", File.Exists(exe));
+            if (scenario is "paused" or "replaced")
+                Assert.Throws<InvalidOperationException>(() => store.SetPendingInstall(pending));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public async Task DownloadRetriesTimedOutAndMismatchedMirrors(
+        bool cancelByCaller,
+        bool cancelAfterStage)
+    {
+        var root = Directory.CreateTempSubdirectory("pcl-mirrors-");
+        try
+        {
+            var bytes = "valid"u8.ToArray();
+            var clock = new FakeTimeProvider();
+            using var caller = CancellationTokenSource.CreateLinkedTokenSource(
+                TestContext.CancellationToken);
+            var attempts = 0;
+            using var http = new HttpClient(
+                new StubHttpMessageHandler((request, _) =>
+                {
+                    attempts++;
+                    var host = request.RequestUri!.Host;
+                    if (host == "timeout.test") throw new TaskCanceledException("timeout");
+                    return Task.FromResult(
+                        new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = host == "wrong.test"
+                                ? new ByteArrayContent("other"u8.ToArray())
+                                : new StreamContent(
+                                    new TimedStream(
+                                        bytes,
+                                        () =>
+                                        {
+                                            if (cancelByCaller) caller.Cancel();
+                                            clock.Advance(
+                                                TimeSpan.FromSeconds(
+                                                    host == "stalled.test" ? 31 : 15));
+                                        }))
+                        });
+                }));
+            var release = new UpdateReleaseInfo(
+                "dep-1",
+                1,
+                null,
+                "stable",
+                "2.15.2",
+                525,
+                "PCL.Launcher.exe",
+                ApiV3AssetFormats.SingleFile,
+                Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                bytes.Length,
+                [
+                    "https://stalled.test/app", "https://timeout.test/app",
+                    "https://wrong.test/app", "https://valid.test/app"
+                ],
+                [],
+                string.Empty,
+                DateTimeOffset.UtcNow,
+                "direct");
+            var target = UpdateTargetDetector.Detect(
+                PlatformKind.Windows,
+                Architecture.X64,
+                null,
+                null);
+            var download = new UpdateArtifactDownloader(() => http, clock).DownloadAndStageAsync(
+                release,
+                target,
+                root.FullName,
+                "current.exe",
+                cancelAfterStage ? new CancelAfterStage(caller) : null,
+                caller.Token);
+            if (cancelByCaller || cancelAfterStage)
+            {
+                await Assert.ThrowsAsync<OperationCanceledException>(() => download);
+                Assert.AreEqual(cancelByCaller ? 1 : 4, attempts);
+                Assert.IsEmpty(root.GetFileSystemInfos());
+                return;
+            }
+
+            var staged = await download;
+            Assert.AreEqual(4, attempts);
+            Assert.AreSequenceEqual(
+                bytes,
+                await File.ReadAllBytesAsync(staged.StagedExecutablePath, caller.Token));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
+    public async Task DisposingEngineCancelsActiveManifestRequest()
+    {
+        var root = Directory.CreateTempSubdirectory("pcl-cancel-");
+        try
+        {
+            using var http = new HttpClient(
+                new StubHttpMessageHandler(async (_, token) =>
+                {
+                    await Task.Delay(Timeout.Infinite, token);
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }));
+            var client = new ApiV3Client(
+                stateStore: new ApiV3StateStore(Path.Combine(root.FullName, "state.json")),
+                httpClientFactory: () => http);
+            using var engine = new UpdateEngine(
+                client,
+                target: UpdateTargetDetector.Detect(
+                    PlatformKind.Windows,
+                    Architecture.X64,
+                    null,
+                    null),
+                initialChannel: UpdateChannel.Release,
+                stagingParentDirectory: root.FullName);
+
+            var check =
+                engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+            Assert.AreEqual(UpdateStage.Checking, engine.Snapshot.Stage);
+            engine.Dispose();
+
+            await Assert.ThrowsAsync<OperationCanceledException>(() => check);
+            Assert.AreEqual(UpdateStage.Idle, engine.Snapshot.Stage);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
+    public void OnlyCompletedUpdatesAreCleanedUpOnNextStartup()
+    {
+        var root = Directory.CreateTempSubdirectory("pcl-finished-");
+        try
+        {
+            var parent = root.CreateSubdirectory("Update");
+            var complete = parent.CreateSubdirectory($"dep-1-{Guid.NewGuid():N}");
+            var pending = parent.CreateSubdirectory($"dep-2-{Guid.NewGuid():N}");
+            var other = parent.CreateSubdirectory("user-data");
+            var elsewhere = root.CreateSubdirectory($"dep-3-{Guid.NewGuid():N}");
+            foreach (
+                var dir in new[]
+                {
+                    complete,
+                    pending,
+                    other,
+                    elsewhere
+                })
+            {
+                var job = Path.Combine(dir.FullName, "update-job.json");
+                File.WriteAllText(job, "{}");
+                if (dir != pending)
+                    UpdateService.MarkCompletedUpdate(job, parent.FullName);
+            }
+
+            UpdateService.CleanupCompletedUpdates(parent.FullName);
+
+            Assert.IsFalse(Directory.Exists(complete.FullName));
+            foreach (
+                var dir in new[]
+                {
+                    pending,
+                    other,
+                    elsewhere
+                })
+                Assert.IsTrue(File.Exists(Path.Combine(dir.FullName, "update-job.json")));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
+    public void UpdateWaitAbortsIfOldProcessIsStillRunning()
+    {
+        Assert.Throws<TimeoutException>(() =>
+            UpdateService.WaitForOldProcessExit(Basics.CurrentProcessId, 0));
+    }
+
+    [TestMethod]
+    public void StateStoreReportsWriteFailureWhenParentIsAFile()
+    {
+        var root = Directory.CreateTempSubdirectory("pcl-state-");
+        try
+        {
+            var parent = Path.Combine(root.FullName, "blocked");
+            File.WriteAllText(parent, "keep");
+            var store = new ApiV3StateStore(Path.Combine(parent, "state.json"));
+            Assert.Throws<IOException>(() =>
+                store.UpdateTargetState("stable:windows:x64:portable", new ApiV3TargetState()));
+            Assert.AreEqual("keep", File.ReadAllText(parent));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
+    public void DirectoryRollbackKeepsBackupWhenOldFileCannotBeRestored()
+    {
+        var root = Directory.CreateTempSubdirectory("pcl-rollback-");
+        try
+        {
+            var target = root.CreateSubdirectory("target");
+            var staged = root.CreateSubdirectory("staged");
+            var oldManifest = JsonSerializer.Serialize(
+                new InstallManifest
+                {
+                    Files = []
+                });
+            File.WriteAllText(Path.Combine(target.FullName, InstallManifest.FileName), oldManifest);
+            var conflict = staged.CreateSubdirectory(InstallManifest.FileName);
+            File.WriteAllText(Path.Combine(conflict.FullName, "new.bin"), "new");
+
+            var error = UpdateHelper.ReplaceDirectory(staged.FullName, target.FullName);
+
+            Assert.IsInstanceOfType<AggregateException>(error);
+            var backups = root.GetDirectories(".pcl-ce-update-bak-*");
+            Assert.HasCount(1, backups);
+            Assert.AreEqual(
+                oldManifest,
+                File.ReadAllText(Path.Combine(backups[0].FullName, InstallManifest.FileName)));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
     }
 
     [TestMethod]
@@ -158,6 +485,8 @@ public sealed class CrossPlatformUpdateTests
                     }));
 
             // 新版暂存文件（移除 OldLib.dll，新增 NewLib.dll）
+            Directory.CreateDirectory(Path.Combine(stagedDir, "PCL"));
+            File.WriteAllText(Path.Combine(stagedDir, "PCL", "Setup.ini"), "updater-config");
             File.WriteAllText(Path.Combine(stagedDir, "PCL.Launcher"), "new-bin");
             File.WriteAllText(Path.Combine(stagedDir, "NewLib.dll"), "new-lib");
             File.WriteAllText(Path.Combine(stagedDir, "Assets", "icon.png"), "new-icon");
@@ -601,5 +930,24 @@ public sealed class CrossPlatformUpdateTests
         }
 
         return ms.ToArray();
+    }
+
+    private sealed class CancelAfterStage(CancellationTokenSource source) : IProgress<double>
+    {
+        public void Report(double value)
+        {
+            if (value >= 1d) source.Cancel();
+        }
+    }
+
+    private sealed class TimedStream(byte[] bytes, Action beforeRead) : MemoryStream(bytes)
+    {
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            beforeRead();
+            return base.ReadAsync(buffer[..1], cancellationToken);
+        }
     }
 }

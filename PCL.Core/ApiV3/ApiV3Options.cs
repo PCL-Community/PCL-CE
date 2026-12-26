@@ -34,14 +34,16 @@ public sealed record ApiV3Options(
         return new Uri($"{prefix}/{path}", UriKind.Absolute);
     }
 
-    /// <summary>将相对路径（例如 Link 响应头中的 /v3/...）解析为绝对 URI。</summary>
-    public Uri ResolveRelativeUri(string pathOrUrl)
+    internal Uri? ResolveSignatureUri(string pathOrUrl)
     {
-        if (Uri.TryCreate(pathOrUrl, UriKind.Absolute, out var absolute))
-            return absolute;
-
         var baseUri = new Uri(NormalizedBaseUrl + "/", UriKind.Absolute);
-        return new Uri(baseUri, pathOrUrl);
+        return Uri.TryCreate(baseUri, pathOrUrl, out var uri)
+            && uri.UserInfo.Length == 0
+            && uri.Scheme == baseUri.Scheme
+            && uri.IdnHost == baseUri.IdnHost
+            && uri.Port == baseUri.Port
+                ? uri
+                : null;
     }
 
     /// <summary>将客户端更新通道枚举映射为 APIv3 渠道 slug。</summary>
