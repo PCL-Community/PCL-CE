@@ -18,6 +18,9 @@ internal interface IJarArchive : IDisposable
     /// <summary>Finds the file entry with exactly the given path.</summary>
     bool TryGetEntry(string path, out ArchiveEntry entry);
 
+    /// <summary>Finds entries for multiple UTF-8 encoded paths in a single pass over the directory.</summary>
+    void FindNamedEntries(ReadOnlySpan<byte[]> utf8Names, Span<ArchiveEntry?> results);
+
     /// <summary>Lists the paths of file entries whose name ends with <paramref name="extension"/> (ASCII, case-insensitive).</summary>
     IReadOnlyList<string> FindEntries(string extension);
 

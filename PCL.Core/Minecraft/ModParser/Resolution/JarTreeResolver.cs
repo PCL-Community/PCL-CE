@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using PCL.Core.Minecraft.ModParser.Archive;
@@ -14,6 +16,8 @@ namespace PCL.Core.Minecraft.ModParser.Resolution;
 /// </summary>
 internal sealed class JarTreeResolver(IReadOnlyList<IJarMetadataReader> readers, JarParserOptions options)
 {
+    private readonly byte[][] _readerPaths = readers.Select(static r => Encoding.UTF8.GetBytes(r.EntryPath)).ToArray();
+
     public JarNode Resolve(IJarArchive archive, string path, CancellationToken cancellationToken) =>
         Inspect(archive, new NestedJarDeclaration(path, JarInJarSource.None, null), depth: 0, cancellationToken);
 
@@ -21,10 +25,20 @@ internal sealed class JarTreeResolver(IReadOnlyList<IJarMetadataReader> readers,
     {
         cancellationToken.ThrowIfCancellationRequested();
         var metadata = new JarMetadataCollector();
-        foreach (var reader in readers)
+        Span<ArchiveEntry?> entries = _readerPaths.Length <= 32
+            ? stackalloc ArchiveEntry?[_readerPaths.Length]
+            : new ArchiveEntry?[_readerPaths.Length];
+        archive.FindNamedEntries(_readerPaths, entries);
+
+        for (var i = 0; i < readers.Count; i++)
         {
+            if (entries[i] is not { } entry)
+            {
+                continue;
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
-            ReadMetadata(archive, reader, metadata);
+            ReadMetadata(archive, readers[i], entry, metadata);
         }
 
         var nestedJars = options.ScanNestedJars ? InspectNestedJars(archive, metadata, depth, cancellationToken) : [];
@@ -43,19 +57,43 @@ internal sealed class JarTreeResolver(IReadOnlyList<IJarMetadataReader> readers,
         }
 
         var declarations = metadata.NestedJars;
-        var nestedJars = declarations.Count == 0 ? [] : new JarNode[declarations.Count];
+        if (declarations.Count == 0)
+        {
+            return [];
+        }
+
+        var nestedJars = new JarNode[declarations.Count];
+        if (declarations.Count == 1)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var entry = archive.TryGetEntry(declarations[0].Path, out var found) ? found : (ArchiveEntry?)null;
+            nestedJars[0] = InspectNested(archive, declarations[0], entry, depth + 1, cancellationToken);
+            return nestedJars;
+        }
+
+        var nestedPaths = new byte[declarations.Count][];
+        for (var i = 0; i < declarations.Count; i++)
+        {
+            nestedPaths[i] = Encoding.UTF8.GetBytes(declarations[i].Path);
+        }
+
+        Span<ArchiveEntry?> nestedEntries = declarations.Count <= 64
+            ? stackalloc ArchiveEntry?[declarations.Count]
+            : new ArchiveEntry?[declarations.Count];
+        archive.FindNamedEntries(nestedPaths, nestedEntries);
+
         for (var i = 0; i < nestedJars.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            nestedJars[i] = InspectNested(archive, declarations[i], depth + 1, cancellationToken);
+            nestedJars[i] = InspectNested(archive, declarations[i], nestedEntries[i], depth + 1, cancellationToken);
         }
 
         return nestedJars;
     }
 
-    private JarNode InspectNested(IJarArchive parent, NestedJarDeclaration jar, int depth, CancellationToken cancellationToken)
+    private JarNode InspectNested(IJarArchive parent, NestedJarDeclaration jar, ArchiveEntry? foundEntry, int depth, CancellationToken cancellationToken)
     {
-        if (!parent.TryGetEntry(jar.Path, out var entry))
+        if (foundEntry is not { } entry)
         {
             return Leaf(jar, 0, JarProblemKind.MissingEntry, "The declared nested jar does not exist.");
         }
@@ -82,13 +120,8 @@ internal sealed class JarTreeResolver(IReadOnlyList<IJarMetadataReader> readers,
         }
     }
 
-    private void ReadMetadata(IJarArchive archive, IJarMetadataReader reader, JarMetadataCollector metadata)
+    private void ReadMetadata(IJarArchive archive, IJarMetadataReader reader, in ArchiveEntry entry, JarMetadataCollector metadata)
     {
-        if (!archive.TryGetEntry(reader.EntryPath, out var entry))
-        {
-            return;
-        }
-
         if (entry.UncompressedSize > options.MaxMetadataSize)
         {
             metadata.AddProblem(JarProblemKind.LimitExceeded, reader.EntryPath,

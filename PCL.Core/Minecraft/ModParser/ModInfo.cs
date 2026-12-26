@@ -29,6 +29,9 @@ public sealed record ModInfo
     /// <summary>The homepage, if declared.</summary>
     public string? Url { get; init; }
 
+    /// <summary>The relative path to the mod icon inside the archive, if declared.</summary>
+    public string? IconPath { get; init; }
+
     /// <summary>The dependencies, incompatibilities and suggestions declared by the mod.</summary>
     public IReadOnlyList<ModDependency> Dependencies { get; init; } = [];
 
@@ -44,6 +47,7 @@ public sealed record ModInfo
         && Name == other.Name
         && Description == other.Description
         && Url == other.Url
+        && IconPath == other.IconPath
         && Authors.SequenceEqual(other.Authors)
         && Dependencies.SequenceEqual(other.Dependencies)
         && Provides.SequenceEqual(other.Provides);

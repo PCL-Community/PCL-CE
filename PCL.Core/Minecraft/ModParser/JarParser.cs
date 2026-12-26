@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Threading;
 using PCL.Core.Minecraft.ModParser.Archive;
 using PCL.Core.Minecraft.ModParser.Resolution;
@@ -49,5 +50,84 @@ public sealed class JarParser : IJarParser
         IByteSource source = stream.CanSeek ? new StreamByteSource(stream) : MemoryByteSource.CopyFrom(stream);
         using var archive = ZipJarArchive.Open(source);
         return _resolver.Resolve(archive, name ?? (stream as FileStream)?.Name ?? "<stream>", cancellationToken);
+    }
+
+    /// <summary>
+    /// Extracts the first matching entry from <paramref name="archivePath"/> using zero-allocation central directory
+    /// scanning. <paramref name="resolveTargetPath"/> receives <c>(archiveLength, uncompressedSize, compressedSize)</c>
+    /// before decompression; if the returned file already exists on disk, decompression is skipped.
+    /// </summary>
+    public static string? TryExtractEntry(
+        string archivePath,
+        ReadOnlySpan<string> candidatePaths,
+        Func<long, long, long, string> resolveTargetPath,
+        int maxEntrySize = 8 * 1024 * 1024)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(archivePath);
+        ArgumentNullException.ThrowIfNull(resolveTargetPath);
+        if (candidatePaths.IsEmpty)
+        {
+            return null;
+        }
+
+        var encodedPaths = new byte[candidatePaths.Length][];
+        var validCount = 0;
+        for (var i = 0; i < candidatePaths.Length; i++)
+        {
+            var normalized = candidatePaths[i].Trim().TrimStart('/').Replace('\\', '/');
+            if (normalized.Length == 0)
+            {
+                encodedPaths[i] = [];
+                continue;
+            }
+
+            encodedPaths[i] = Encoding.UTF8.GetBytes(normalized);
+            validCount++;
+        }
+
+        if (validCount == 0)
+        {
+            return null;
+        }
+
+        using var archive = ZipJarArchive.Open(FileByteSource.Open(archivePath));
+        Span<ArchiveEntry?> found = encodedPaths.Length <= 16
+            ? stackalloc ArchiveEntry?[encodedPaths.Length]
+            : new ArchiveEntry?[encodedPaths.Length];
+        archive.FindNamedEntries(encodedPaths, found);
+
+        ArchiveEntry matched = default;
+        var hasMatch = false;
+        for (var i = 0; i < found.Length; i++)
+        {
+            if (found[i] is { } entry && entry.UncompressedSize > 0 && entry.UncompressedSize <= maxEntrySize)
+            {
+                matched = entry;
+                hasMatch = true;
+                break;
+            }
+        }
+
+        if (!hasMatch)
+        {
+            return null;
+        }
+
+        var targetPath = resolveTargetPath(archive.Length, matched.UncompressedSize, matched.CompressedSize);
+        if (File.Exists(targetPath))
+        {
+            return targetPath;
+        }
+
+        using var content = archive.ReadEntry(matched);
+        var parentDir = Path.GetDirectoryName(targetPath);
+        if (!string.IsNullOrEmpty(parentDir))
+        {
+            Directory.CreateDirectory(parentDir);
+        }
+
+        using var output = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+        output.Write(content.Memory.Span);
+        return targetPath;
     }
 }

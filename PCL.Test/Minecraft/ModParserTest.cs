@@ -439,6 +439,45 @@ public sealed class ModParserTest
         Assert.AreEqual("2.5.1", JarParser.Default.Parse(dollarPlaceholderPath).Mods.Single().Version);
     }
 
+    [TestMethod]
+    public void ReadsIconPathsAcrossLoadersAndExtractsEntryWithCacheHit()
+    {
+        byte[] iconBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        var fabricPath = Path.Combine(_root, "icon-fabric.jar");
+        WriteZip(
+            fabricPath,
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "iconmod",
+                  "version": "1.0.0",
+                  "icon": { "32": "assets/icon-32.png", "128": "assets/icon-128.png" }
+                }
+                """),
+            ("assets/icon-128.png", iconBytes));
+
+        var tree = JarParser.Default.Parse(fabricPath);
+        Assert.AreEqual("assets/icon-128.png", tree.Mods.Single().IconPath);
+
+        var outPath = Path.Combine(_root, "extracted.png");
+        var first = JarParser.TryExtractEntry(
+            fabricPath,
+            [tree.Mods.Single().IconPath!, "pack.png"],
+            (_, _, _) => outPath);
+        Assert.AreEqual(outPath, first);
+        CollectionAssert.AreEqual(iconBytes, File.ReadAllBytes(outPath));
+
+        // Overwrite cached file with sentinel to prove cache hit skips decompression.
+        byte[] sentinel = [1, 2, 3];
+        File.WriteAllBytes(outPath, sentinel);
+        var second = JarParser.TryExtractEntry(
+            fabricPath,
+            [tree.Mods.Single().IconPath!, "pack.png"],
+            (_, _, _) => outPath);
+        Assert.AreEqual(outPath, second);
+        CollectionAssert.AreEqual(sentinel, File.ReadAllBytes(outPath));
+    }
+
     private sealed class CancelingReader(string entryPath, CancellationTokenSource cts) : IJarMetadataReader
     {
         public string EntryPath => entryPath;

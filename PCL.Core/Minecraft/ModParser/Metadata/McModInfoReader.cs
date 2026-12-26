@@ -61,7 +61,7 @@ internal sealed class McModInfoReader : IJarMetadataReader
 
     private static void ReadMod(ref Utf8JsonReader reader, IJarMetadataSink sink)
     {
-        string? id = null, version = null, name = null, description = null, url = null, minecraft = null;
+        string? id = null, version = null, name = null, description = null, url = null, minecraft = null, logoFile = null;
         List<string> authors = [];
         List<ModDependency> dependencies = [];
         while (Json.NextProperty(ref reader))
@@ -85,6 +85,10 @@ internal sealed class McModInfoReader : IJarMetadataReader
             else if (reader.ValueTextEquals("url"u8))
             {
                 url = Json.ReadString(ref reader);
+            }
+            else if (reader.ValueTextEquals("logoFile"u8))
+            {
+                logoFile = Json.ReadString(ref reader);
             }
             else if (reader.ValueTextEquals("mcversion"u8))
             {
@@ -127,6 +131,7 @@ internal sealed class McModInfoReader : IJarMetadataReader
             Description = description,
             Authors = authors,
             Url = string.IsNullOrWhiteSpace(url) ? null : url,
+            IconPath = string.IsNullOrWhiteSpace(logoFile) ? null : logoFile.Trim(),
             Dependencies = dependencies,
         });
     }

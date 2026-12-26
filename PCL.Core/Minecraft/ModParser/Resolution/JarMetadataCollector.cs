@@ -42,6 +42,7 @@ internal sealed class JarMetadataCollector : IJarMetadataSink
                 {
                     Description = existing.Description ?? modInfo.Description,
                     Url = existing.Url ?? modInfo.Url,
+                    IconPath = existing.IconPath ?? modInfo.IconPath,
                     Authors = existing.Authors.Count > 0 ? existing.Authors : modInfo.Authors,
                 };
                 return;

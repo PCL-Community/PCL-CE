@@ -32,7 +32,7 @@ internal sealed class QuiltModJsonReader : IJarMetadataReader
             return;
         }
 
-        string? id = null, version = null;
+        string? id = null, version = null, loaderIcon = null;
         var metadata = new Metadata();
         List<ModDependency> dependencies = [];
         List<string> provides = [];
@@ -49,6 +49,10 @@ internal sealed class QuiltModJsonReader : IJarMetadataReader
             else if (reader.ValueTextEquals("metadata"u8))
             {
                 metadata = ReadMetadata(ref reader);
+            }
+            else if (reader.ValueTextEquals("icon"u8))
+            {
+                loaderIcon = Json.ReadIconPath(ref reader);
             }
             else if (reader.ValueTextEquals("depends"u8))
             {
@@ -86,6 +90,7 @@ internal sealed class QuiltModJsonReader : IJarMetadataReader
                 Description = metadata.Description,
                 Authors = metadata.Contributors,
                 Url = metadata.Url,
+                IconPath = metadata.Icon ?? loaderIcon,
                 Dependencies = dependencies,
                 Provides = provides,
             });
@@ -117,6 +122,10 @@ internal sealed class QuiltModJsonReader : IJarMetadataReader
             else if (reader.ValueTextEquals("contact"u8))
             {
                 metadata.Url = FabricModJsonReader.ReadHomepage(ref reader);
+            }
+            else if (reader.ValueTextEquals("icon"u8))
+            {
+                metadata.Icon = Json.ReadIconPath(ref reader);
             }
             else
             {
@@ -223,5 +232,7 @@ internal sealed class QuiltModJsonReader : IJarMetadataReader
         public List<string> Contributors { get; set; } = [];
 
         public string? Url { get; set; }
+
+        public string? Icon { get; set; }
     }
 }

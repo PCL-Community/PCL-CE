@@ -20,32 +20,38 @@ internal sealed class ModsTomlReader(string entryPath, ModLoader loader) : IJarM
         var dependencies = new List<(string Owner, DependencyBuilder Dependency)>();
         ModBuilder? mod = null;
         DependencyBuilder? dependency = null;
+        var inRoot = true;
+        string? rootLogoFile = null;
 
         var scanner = new TomlScanner(content);
         while (scanner.Read())
         {
             if (scanner.Token == TomlToken.ArrayTable && scanner.Name.SequenceEqual("mods"u8))
             {
-                (mod, dependency) = (new ModBuilder(), null);
+                (mod, dependency, inRoot) = (new ModBuilder(), null, false);
                 mods.Add(mod);
             }
             else if (scanner.Token == TomlToken.ArrayTable && scanner.Name.StartsWith("dependencies."u8))
             {
-                (mod, dependency) = (null, new DependencyBuilder());
+                (mod, dependency, inRoot) = (null, new DependencyBuilder(), false);
                 var owner = System.Text.Encoding.UTF8.GetString(scanner.Name[DependencyTablePrefix.Length..]).Trim('"', '\'');
                 dependencies.Add((owner, dependency));
             }
             else if (scanner.Token != TomlToken.KeyValue)
             {
-                (mod, dependency) = (null, null);
+                (mod, dependency, inRoot) = (null, null, false);
             }
             else if (mod is not null)
             {
                 mod.Read(ref scanner);
             }
-            else
+            else if (dependency is not null)
             {
-                dependency?.Read(ref scanner);
+                dependency.Read(ref scanner);
+            }
+            else if (inRoot && scanner.Name.SequenceEqual("logoFile"u8))
+            {
+                rootLogoFile = scanner.GetString();
             }
         }
 
@@ -72,6 +78,7 @@ internal sealed class ModsTomlReader(string entryPath, ModLoader loader) : IJarM
                 Description = builder.Description?.Trim(),
                 Authors = builder.Authors,
                 Url = builder.Url,
+                IconPath = TrimOrNull(builder.LogoFile) ?? TrimOrNull(rootLogoFile),
                 Dependencies = owned,
             });
         }
@@ -90,6 +97,8 @@ internal sealed class ModsTomlReader(string entryPath, ModLoader loader) : IJarM
         public List<string> Authors { get; private set; } = [];
 
         public string? Url { get; private set; }
+
+        public string? LogoFile { get; private set; }
 
         public void Read(ref TomlScanner scanner)
         {
@@ -118,8 +127,14 @@ internal sealed class ModsTomlReader(string entryPath, ModLoader loader) : IJarM
             {
                 Url = scanner.GetString();
             }
+            else if (key.SequenceEqual("logoFile"u8))
+            {
+                LogoFile = scanner.GetString();
+            }
         }
     }
+
+    private static string? TrimOrNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private sealed class DependencyBuilder
     {
