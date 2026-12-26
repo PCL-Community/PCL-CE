@@ -195,7 +195,9 @@ public sealed class ModParserTest
                         "values": {
                           "modid": { "value": "knownmod" },
                           "name": { "value": "Should Not Override" },
-                          "version": { "value": "9.9.9" }
+                          "version": { "value": "9.9.9" },
+                          "acceptedMinecraftVersions": { "value": "[1.12,1.13)" },
+                          "dependencies": { "value": "required-after:cofhcore@[4.6,)" }
                         }
                       }
                     ]
@@ -223,6 +225,8 @@ public sealed class ModParserTest
         var extra = tree.Mods.Single(m => m.Id == "extramod");
         Assert.AreEqual("Known From McModInfo", known.Name);
         Assert.AreEqual("1.0.0", known.Version);
+        Assert.IsTrue(known.Dependencies.Any(d => d.ModId == "minecraft" && d.VersionRange == "[1.12,1.13)" && d.Kind == DependencyKind.Required));
+        Assert.IsTrue(known.Dependencies.Any(d => d.ModId == "cofhcore" && d.VersionRange == "[4.6,)" && d.Kind == DependencyKind.Required));
         Assert.AreEqual("Extra Mod", extra.Name);
         Assert.AreEqual("2.3.4", extra.Version);
         Assert.IsTrue(extra.Dependencies.Any(d => d.ModId == "baubles" && d.VersionRange == "[1.5,)" && d.Kind == DependencyKind.Required));

@@ -11,6 +11,7 @@ internal sealed class JarMetadataCollector : IJarMetadataSink
 {
     private const string JarVersionPlaceholder = "${file.jarVersion}";
     private const string McModInfoEntry = "mcmod.info";
+    private const string FmlCacheAnnotationEntry = "META-INF/fml_cache_annotation.json";
 
     private List<ModInfo>? _mods;
     private List<NestedJarDeclaration>? _nestedJars;
@@ -31,20 +32,76 @@ internal sealed class JarMetadataCollector : IJarMetadataSink
 
         // LiteLoader mods often ship an mcmod.info that only describes them (they contain no Forge @Mod): it completes
         // the LiteLoader mod instead of defining a Forge one.
-        var liteMod = CurrentEntry == McModInfoEntry ? _mods.FindIndex(m => m.Loader == ModLoader.LiteLoader && m.Id == modInfo.Id) : -1;
-        if (liteMod < 0)
+        if (CurrentEntry == McModInfoEntry)
         {
-            _mods.Add(modInfo);
-            return;
+            var liteMod = _mods.FindIndex(m => m.Loader == ModLoader.LiteLoader && m.Id == modInfo.Id);
+            if (liteMod >= 0)
+            {
+                var existing = _mods[liteMod];
+                _mods[liteMod] = existing with
+                {
+                    Description = existing.Description ?? modInfo.Description,
+                    Url = existing.Url ?? modInfo.Url,
+                    Authors = existing.Authors.Count > 0 ? existing.Authors : modInfo.Authors,
+                };
+                return;
+            }
         }
 
-        var existing = _mods[liteMod];
-        _mods[liteMod] = existing with
+        // Legacy Forge mods declare display metadata in mcmod.info and runtime dependencies in @Mod annotations
+        // (META-INF/fml_cache_annotation.json): merge annotation dependencies without overriding mcmod.info display fields.
+        if (CurrentEntry == FmlCacheAnnotationEntry)
         {
-            Description = existing.Description ?? modInfo.Description,
-            Url = existing.Url ?? modInfo.Url,
-            Authors = existing.Authors.Count > 0 ? existing.Authors : modInfo.Authors,
-        };
+            var forgeMod = _mods.FindIndex(m => m.Loader == ModLoader.Forge && m.Id == modInfo.Id);
+            if (forgeMod >= 0)
+            {
+                var existing = _mods[forgeMod];
+                _mods[forgeMod] = existing with
+                {
+                    Name = existing.Name ?? modInfo.Name,
+                    Version = existing.Version ?? modInfo.Version,
+                    Dependencies = MergeDependencies(existing.Dependencies, modInfo.Dependencies),
+                };
+                return;
+            }
+        }
+
+        _mods.Add(modInfo);
+    }
+
+    private static IReadOnlyList<ModDependency> MergeDependencies(
+        IReadOnlyList<ModDependency> primary,
+        IReadOnlyList<ModDependency> secondary)
+    {
+        if (secondary.Count == 0)
+        {
+            return primary;
+        }
+
+        if (primary.Count == 0)
+        {
+            return secondary;
+        }
+
+        var merged = new List<ModDependency>(primary.Count + secondary.Count);
+        merged.AddRange(primary);
+        foreach (var dep in secondary)
+        {
+            var existingIndex = merged.FindIndex(d =>
+                string.Equals(d.ModId, dep.ModId, StringComparison.OrdinalIgnoreCase)
+                && d.Kind == dep.Kind
+                && d.Side == dep.Side);
+            if (existingIndex < 0)
+            {
+                merged.Add(dep);
+            }
+            else if (merged[existingIndex].VersionRange is null && dep.VersionRange is not null)
+            {
+                merged[existingIndex] = merged[existingIndex] with { VersionRange = dep.VersionRange };
+            }
+        }
+
+        return merged;
     }
 
     public void AddNestedJar(string path, JarInJarSource source, MavenArtifact? artifact = null)
