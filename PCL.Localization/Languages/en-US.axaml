@@ -807,6 +807,7 @@
     <sys:String x:Key="Download.Version.Type.Release">Release</sys:String>
     <sys:String x:Key="Download.Version.Type.Snapshot">Snapshot</sys:String>
     <sys:String x:Key="Download.Version.Type.Stable">Stable</sys:String>
+    <sys:String x:Key="Download.Version.Type.Production">Production</sys:String>
 
     <!-- Event -->
 

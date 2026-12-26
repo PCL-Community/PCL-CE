@@ -4,10 +4,10 @@ using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
-using PCL.Core.IO.Net.Http;
 using PCL.Core.Minecraft.Java;
 using PCL.Core.Platform;
 using PCL.Core.Utils;
+using PCL.Download.Loaders;
 using PCL.Network;
 using PCL.Network.Loaders;
 
@@ -404,41 +404,9 @@ internal static class LoaderSpecialInstall
         GameDownload.DlOptiFineListEntry entry,
         Loading.LoaderBase task)
     {
-        var inherit = entry.Inherit ?? "";
-        var displayName = entry.DisplayName ?? "";
-        var bmclapiInherit = inherit is "1.8" or "1.9" ? $"{inherit}.0" : inherit;
-        var sources = new List<string>
-        {
-            entry.IsPreview
-                ? $"https://bmclapi2.bangbang93.com/optifine/{bmclapiInherit}/HD_U_{displayName.Replace($"{inherit} ", "").Replace(" ", "/")}"
-                : $"https://bmclapi2.bangbang93.com/optifine/{bmclapiInherit}/HD_U/{displayName.Replace($"{inherit} ", "")}"
-        };
-
-        try
-        {
-            using var response = HttpRequest
-                .Create($"https://optifine.net/adloadx?f={entry.NameFile}")
-                .WithHeader("Accept", "text/html")
-                .WithHeader("Accept-Language", "en-US,en;q=0.5")
-                .WithHeader("X-Requested-With", "XMLHttpRequest")
-                .SendAsync()
-                .GetAwaiter()
-                .GetResult();
-            response.EnsureSuccessStatusCode();
-            var page = response.AsString();
-            var link = page.RegexSeek(@"downloadx\?f=[^""']+");
-            if (!string.IsNullOrEmpty(link))
-            {
-                sources.Add($"https://optifine.net/{link}");
-                task.Progress = 0.8d;
-            }
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, $"获取 OptiFine {entry.DisplayName} 官方下载地址失败");
-        }
-
-        return [.. sources.Distinct()];
+        return [.. OptiFineDownloadUrlResolver.Default.Resolve(
+            entry,
+            progress => task.Progress = progress)];
     }
 
     private static string InstallLegacyOptiFine(
