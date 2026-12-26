@@ -326,6 +326,11 @@ public static partial class Config
             [ConfigItem<bool>("UiBackgroundColorful", true, ConfigSource.Local)] public partial bool BackgroundColorful { get; set; }
 
             /// <summary>
+            /// 窗口底色透明，且不读取图片和视频背景。
+            /// </summary>
+            [ConfigItem<bool>("UiBackgroundPlainOnly", false, ConfigSource.Local)] public partial bool PlainOnly { get; set; }
+
+            /// <summary>
             /// 透明度。
             /// </summary>
             [ConfigItem<int>("UiBackgroundOpacity", 1000, ConfigSource.Local)] public partial int WallpaperOpacity { get; set; }

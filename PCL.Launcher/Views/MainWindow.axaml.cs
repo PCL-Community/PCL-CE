@@ -189,7 +189,7 @@ public partial class MainWindow : Window
     {
         _useSystemWindowChrome = true;
         WindowDecorations = WindowDecorations.Full;
-        TransparencyLevelHint = [WindowTransparencyLevel.None];
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         CanMaximize = false;
 
         ShadowHost.ShadowRadius = 0d;

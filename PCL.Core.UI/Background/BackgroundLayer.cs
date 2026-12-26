@@ -1,11 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
+using PCL.Core.App.IoC;
 using PCL.Core.App.Tools;
 using PCL.Core.Logging;
 using PCL.Core.Media;
+using PCL.Core.Platform;
 using PCL.Core.UI.Theme;
 
 namespace PCL.Core.UI.Background;
@@ -14,6 +17,8 @@ namespace PCL.Core.UI.Background;
 public sealed class BackgroundLayer
 {
     private readonly ConfigObserver _autoPauseObserver;
+    private readonly ConfigObserver _plainOnlyObserver;
+    private readonly IUiDispatcher? _dispatcher;
     private readonly Panel _formPan;
     private readonly BackgroundImageController _image;
     private readonly BackgroundSurfaceHost _surface;
@@ -21,6 +26,8 @@ public sealed class BackgroundLayer
 
     private bool _clearing;
     private bool _isMinimized;
+    private Task? _pendingReset;
+    private bool _plainOnly;
     private string? _lastError;
     private TaskCompletionSource<bool>? _refreshCompletion;
     private CancellationTokenSource? _refreshCts;
@@ -31,12 +38,17 @@ public sealed class BackgroundLayer
 
     public BackgroundLayer(Panel formPan, Image image)
     {
+        _dispatcher = ApplicationRuntime.GetService<IUiDispatcher>();
         _formPan = formPan;
         _surface = new BackgroundSurfaceHost(formPan, image);
         _video = new BackgroundVideoController(GetViewport, GetSuitMode);
         _image = new BackgroundImageController(GetImageViewport);
         _video.ViewChanged += OnVideoViewChanged;
         _image.Changed += OnImageChanged;
+
+        _plainOnly = Config.Preference.Background.PlainOnly;
+        _plainOnlyObserver = new ConfigObserver(ConfigEvent.Update, _ => ApplyPlainOnlySetting());
+        Config.Preference.Background.PlainOnlyConfig.Observe(_plainOnlyObserver);
 
         AttachWindow();
         _formPan.AttachedToVisualTree += OnFormPanAttached;
@@ -65,13 +77,13 @@ public sealed class BackgroundLayer
     /// <summary>重新加载背景内容。</summary>
     public async Task<BackgroundRefreshResult> RefreshAsync()
     {
-        if (_removed)
+        if (_removed || Lifecycle.HasShutdownStarted)
             return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!UiThread.CheckAccess())
         {
             var completion = new TaskCompletionSource<BackgroundRefreshResult>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
-            Dispatcher.UIThread.Post(async () =>
+            UiThread.Post(async () =>
             {
                 try
                 {
@@ -82,9 +94,24 @@ public sealed class BackgroundLayer
                     completion.TrySetException(ex);
                 }
             });
+            if (Lifecycle.HasShutdownStarted)
+                completion.TrySetResult(new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled));
             return await completion.Task;
         }
-
+        if (_plainOnly)
+        {
+            await AwaitPendingResetAsync();
+            if (_removed || Lifecycle.HasShutdownStarted)
+                return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
+            ClearContent();
+            RefreshColor();
+            ApplyPresentation();
+            BackgroundHost.NotifyStateChanged();
+            return new BackgroundRefreshResult(BackgroundRefreshStatus.NoContent);
+        }
+        await AwaitPendingResetAsync();
+        if (_removed || Lifecycle.HasShutdownStarted)
+            return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
         if (_clearing)
             return new BackgroundRefreshResult(BackgroundRefreshStatus.Canceled);
 
@@ -391,9 +418,55 @@ public sealed class BackgroundLayer
             Config.Preference.Background.WallpaperOpacity / 1000d,
             0d,
             1d);
+        _formPan.Effect = null;
+        if (_plainOnly)
+        {
+            _formPan.Background = Brushes.Transparent;
+            _surface.Clear();
+            return;
+        }
+
         var blur = Math.Max(Config.Preference.Background.WallpaperBlurRadius, 0);
         _surface.ApplyPresentation(_video.View, opacity, blur);
     }
+
+    /// <summary>切换“窗口底色透明”后立即刷新背景层。</summary>
+    public void ApplyPlainOnlySetting()
+    {
+        if (!UiThread.CheckAccess())
+        {
+            UiThread.Post(ApplyPlainOnlySetting);
+            return;
+        }
+
+        if (_removed) return;
+        var plainOnly = Config.Preference.Background.PlainOnly;
+        if (_plainOnly == plainOnly) return;
+        _plainOnly = plainOnly;
+        if (plainOnly) Clear();
+        else RefreshColor();
+        ApplyPresentation();
+        _ = CompletePlainOnlySettingAsync(plainOnly);
+        BackgroundHost.NotifyStateChanged();
+    }
+
+    private async Task CompletePlainOnlySettingAsync(bool plainOnly)
+    {
+        await AwaitPendingResetAsync();
+        if (_removed || Lifecycle.HasShutdownStarted || _plainOnly != plainOnly) return;
+        if (plainOnly)
+        {
+            RefreshColor();
+            ApplyPresentation();
+            BackgroundHost.NotifyStateChanged();
+            return;
+        }
+
+        await RefreshAsync();
+    }
+
+    private IUiDispatcher UiThread =>
+        _dispatcher ?? throw new InvalidOperationException("UI 线程调度器未注册");
 
     public void Remove()
     {
@@ -402,9 +475,26 @@ public sealed class BackgroundLayer
 
     public async Task RemoveAsync()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!UiThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => _ = RemoveAsync());
+            if (Lifecycle.HasShutdownStarted) return;
+            var completion = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            UiThread.Post(async () =>
+            {
+                try
+                {
+                    await RemoveAsync();
+                    completion.TrySetResult();
+                }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
+            });
+            if (Lifecycle.HasShutdownStarted)
+                completion.TrySetResult();
+            await completion.Task;
             return;
         }
 
@@ -416,6 +506,7 @@ public sealed class BackgroundLayer
         ThemeService.ColorModeChanged -= _OnThemeChanged;
         ThemeService.ColorThemeChanged -= _OnThemeChanged;
         Config.Preference.Background.AutoPauseVideoConfig.Unobserve(_autoPauseObserver);
+        Config.Preference.Background.PlainOnlyConfig.Unobserve(_plainOnlyObserver);
 
         Interlocked.Increment(ref _refreshGeneration);
         var cts = _refreshCts;
@@ -430,6 +521,7 @@ public sealed class BackgroundLayer
         }
 
         _surface.Clear();
+        await AwaitPendingResetAsync();
         _video.ViewChanged -= OnVideoViewChanged;
         await _video.DisposeAsync();
         _image.Changed -= OnImageChanged;
@@ -439,10 +531,43 @@ public sealed class BackgroundLayer
 
     private void ClearContent()
     {
-        _ = ResetVideoForClearAsync();
+        _pendingReset = ChainResetAsync(_pendingReset);
         _image.Clear();
         _surface.Clear();
         _lastError = null;
+    }
+
+    private async Task ChainResetAsync(Task? previous)
+    {
+        if (previous is not null)
+            try
+            {
+                await previous;
+            }
+            catch
+            {
+                // 前序重置已自行记录失败
+            }
+
+        await ResetVideoForClearAsync();
+    }
+
+    private async Task AwaitPendingResetAsync()
+    {
+        var pending = _pendingReset;
+        if (pending is null) return;
+        try
+        {
+            await pending;
+        }
+        catch
+        {
+            // ResetVideoForClearAsync 已记录失败
+        }
+        finally
+        {
+            if (ReferenceEquals(_pendingReset, pending)) _pendingReset = null;
+        }
     }
 
     private async Task ResetVideoForClearAsync()

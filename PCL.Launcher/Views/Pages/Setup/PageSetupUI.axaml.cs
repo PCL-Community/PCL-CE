@@ -70,8 +70,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             new Func<object, object>(PageSetupUIViewModel.FormatLauncherOpacityHint);
         SliderBackgroundOpacity.getHintText =
             new Func<object, object>(PageSetupUIViewModel.FormatBackgroundOpacityHint);
-        SliderBackgroundBlur.getHintText =
-            new Func<object, object>(PageSetupUIViewModel.FormatPixelHint);
         SliderBlurValue.getHintText =
             new Func<object, object>(PageSetupUIViewModel.FormatPixelHint);
         SliderMusicVolume.getHintText =
@@ -137,6 +135,12 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             Config.Preference.LockWindowSize = CheckLockWindowSize.Checked == true);
         CheckShowLaunchingHint.Change += (_, _) => WriteIfReady(() =>
             Config.Preference.ShowLaunchingHint = CheckShowLaunchingHint.Checked == true);
+        CheckBackgroundPlainOnly.Change += (_, _) => WriteIfReady(() =>
+        {
+            Config.Preference.Background.PlainOnly = CheckBackgroundPlainOnly.Checked == true;
+            BackgroundHost.Current?.ApplyPlainOnlySetting();
+            _ = RefreshBackgroundStateAsync();
+        });
         CheckBackgroundColorful.Change += (_, _) => WriteIfReady(() =>
             Config.Preference.Background.BackgroundColorful =
                 CheckBackgroundColorful.Checked == true);
@@ -145,7 +149,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         CheckBlur.Change += (_, _) => WriteIfReady(() =>
         {
             Config.Preference.Blur.IsEnabled = CheckBlur.Checked == true;
-            PanBlurValue.IsVisible = CheckBlur.Checked == true;
+            PanBlurValue.IsVisible = !Config.Preference.Background.PlainOnly && CheckBlur.Checked == true;
         });
 
         CheckMusicRandom.Change += (_, _) => WriteIfReady(() =>
@@ -323,11 +327,12 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             CheckShowLaunchingHint.Checked = Config.Preference.ShowLaunchingHint;
 
             CheckBlur.Checked = Config.Preference.Blur.IsEnabled;
-            PanBlurValue.IsVisible = Config.Preference.Blur.IsEnabled;
 
             ComboUiFont.SelectedFontTag = Config.Preference.Font;
             ComboUiMotdFont.SelectedFontTag = Config.Preference.MotdFont;
 
+            CheckBackgroundPlainOnly.Checked = Config.Preference.Background.PlainOnly;
+            ApplyPlainOnlyVisibility();
             CheckBackgroundColorful.Checked = Config.Preference.Background.BackgroundColorful;
 
             CheckLogoLeft.Checked = Config.Preference.TopBarLeftAlign;
@@ -354,6 +359,15 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
         _ = RefreshBackgroundStateAsync();
         RefreshMusicState();
+    }
+
+    private void ApplyPlainOnlyVisibility()
+    {
+        var plainOnly = Config.Preference.Background.PlainOnly;
+        PanelBlur.IsVisible = !plainOnly;
+        PanBlurValue.IsVisible = !plainOnly && CheckBlur.Checked == true;
+        LabBackgroundDisabled.IsVisible = plainOnly;
+        PanBackgroundContent.IsVisible = !plainOnly;
     }
 
     private void WriteIfReady(Action action)
@@ -510,8 +524,9 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 BackgroundContent.Count(BackgroundFolder));
             if (generation != Volatile.Read(ref _backgroundStateGeneration)) return;
 
-            var show = count > 0;
-            ViewModel.ApplyBackgroundState(show, count);
+            var plainOnly = Config.Preference.Background.PlainOnly;
+            ViewModel.ApplyBackgroundState(count > 0 && !plainOnly, count);
+            ApplyPlainOnlyVisibility();
 
             var paused = BackgroundHost.Current?.IsGaming == true
                 && Config.Preference.Background.AutoPauseVideo;

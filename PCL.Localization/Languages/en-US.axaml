@@ -3832,6 +3832,9 @@
     <sys:String x:Key="Tools.GameLink.Unavailable.NatTest">NAT test is unavailable</sys:String>
     <sys:String x:Key="Setup.Ui.Error.BackgroundVideoUnsupported">Failed to refresh the background. The video cannot be decoded. Make sure the file is intact, or re-encode it to a common format and try again.</sys:String>
     <sys:String x:Key="Setup.Ui.Background.ImageLoadFailed">Failed to load the image, trying to play the file as a video: {0}</sys:String>
+    <sys:String x:Key="Setup.Ui.Basic.PlainOnly">Transparent window backdrop</sys:String>
+    <sys:String x:Key="Setup.Ui.Basic.PlainOnly.ToolTip">Shows the desktop or window below. Advanced material and background content are unavailable in this mode; advanced material consumes significant GPU resources.</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.DisabledUnsupported">Background content is unavailable in this mode. Turn off "Transparent window backdrop" first.</sys:String>
     <sys:String x:Key="Setup.Ui.Background.PauseVideo">Pause video backgrounds while an instance is running</sys:String>
     <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">If enabled, the background cannot be refreshed while the game is running</sys:String>
     <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">Use hardware-accelerated decoding for video backgrounds</sys:String>

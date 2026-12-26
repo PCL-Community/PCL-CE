@@ -189,7 +189,8 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
         {
             var nsWindow = new ObjCObject(handle);
             nsWindow.SendMessage(_SetAnimationBehavior, DocumentWindowAnimationBehavior);
-            nsWindow.SendMessage(_SetOpaque, (byte)1);
+            if (window is MainWindow)
+                ObserveMainWindowOpaque(window, nsWindow);
         }
         if (window is MainWindow mainWindow)
         {
@@ -206,6 +207,25 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
             Config.Preference.MacTitleBarStyleConfig.Observe(observer);
             mainWindow.Closed += (_, _) => Config.Preference.MacTitleBarStyleConfig.Unobserve(observer);
         }
+    }
+
+    private static void ObserveMainWindowOpaque(Window window, ObjCObject nsWindow)
+    {
+        var closed = false;
+        void Apply()
+        {
+            if (!closed)
+                nsWindow.SendMessage(_SetOpaque, Config.Preference.Background.PlainOnly ? (byte)0 : (byte)1);
+        }
+
+        Apply();
+        var observer = new ConfigObserver(ConfigEvent.Update, _ => Dispatcher.UIThread.Post(Apply));
+        Config.Preference.Background.PlainOnlyConfig.Observe(observer);
+        window.Closed += (_, _) =>
+        {
+            closed = true;
+            Config.Preference.Background.PlainOnlyConfig.Unobserve(observer);
+        };
     }
 
     public void OnWindowCreated(Window window)

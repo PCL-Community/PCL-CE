@@ -456,6 +456,7 @@ public sealed class DialogPresenter : IDialogPresenter
                 ? new NColor(80d, 0d, 0d, 140d)
                 : new NColor(0d, 0d, 0d, 90d)
             : new NColor(0d, 0d, 0d, 0d);
+        var blurEnabled = Config.Preference.Blur.IsEnabled && !Config.Preference.Background.PlainOnly;
         if (!_CanAnimate(mask))
         {
             _SetMaskColor(
@@ -463,7 +464,7 @@ public sealed class DialogPresenter : IDialogPresenter
                 (byte)Math.Round(target.R),
                 (byte)Math.Round(target.G),
                 (byte)Math.Round(target.B));
-            if (Config.Preference.Blur.IsEnabled)
+            if (blurEnabled)
                 mask.SetValue(
                     BlurBorder.BlurRadiusProperty,
                     show ? Config.Preference.Blur.Radius : 0d);
@@ -482,7 +483,7 @@ public sealed class DialogPresenter : IDialogPresenter
                 ease: new FluentEaseOut())
         ];
 
-        if (Config.Preference.Blur.IsEnabled)
+        if (blurEnabled)
         {
             var ani = new DoubleFromToAnimation
             {

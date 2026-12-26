@@ -32,12 +32,6 @@ public partial class PageSetupUIViewModel : ViewModelBase
 
     private IReadOnlyList<ColorTheme> _themeColorOptions = [];
 
-    [ObservableProperty]
-    public partial int BackgroundBlur { get; set; } =
-        Config.Preference.Background.WallpaperBlurRadius;
-
-    [ObservableProperty] public partial bool BackgroundBlurVisible { get; set; }
-
     [ObservableProperty] public partial bool BackgroundClearEnabled { get; set; } = true;
 
     [ObservableProperty] public partial bool BackgroundClearVisible { get; set; }
@@ -222,11 +216,6 @@ public partial class PageSetupUIViewModel : ViewModelBase
         if (!_reloading) Config.Preference.Background.WallpaperOpacity = value;
     }
 
-    partial void OnBackgroundBlurChanged(int value)
-    {
-        if (!_reloading) Config.Preference.Background.WallpaperBlurRadius = value;
-    }
-
     partial void OnBlurRadiusChanged(int value)
     {
         if (!_reloading) Config.Preference.Blur.Radius = value;
@@ -254,7 +243,6 @@ public partial class PageSetupUIViewModel : ViewModelBase
             BlurRadius = Config.Preference.Blur.Radius;
 
             BackgroundOpacity = Config.Preference.Background.WallpaperOpacity;
-            BackgroundBlur = Config.Preference.Background.WallpaperBlurRadius;
             BackgroundSuitSelectedIndex = Math.Clamp(
                 Config.Preference.Background.WallpaperSuitMode,
                 0,
@@ -367,7 +355,6 @@ public partial class PageSetupUIViewModel : ViewModelBase
     public void ApplyBackgroundState(bool show, int count)
     {
         BackgroundOpacityVisible = show;
-        BackgroundBlurVisible = show;
         BackgroundSuitVisible = show;
         BackgroundClearVisible = show;
         _hasBackground = show;
