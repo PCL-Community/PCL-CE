@@ -429,7 +429,12 @@
             image.src = url;
         }).catch(() => {});
         fetch("/status", { cache: "no-store" }).then(async response => {
-            if (!response.ok) throw new Error(format(texts.StatusFetchFailed, response.status));
+            if (!response.ok) {
+                const code = document.documentElement.lang === "lzh"
+                    ? response.status.toLocaleString("zh-u-nu-hanidec")
+                    : response.status;
+                throw new Error(format(texts.StatusFetchFailed, code));
+            }
             showStatus(await response.json());
         }).catch(error => showStatus({ Success: false, Message: error.message }));
     }

@@ -11,7 +11,8 @@
              x:Class="PCL.Views.Pages.Launch.PageLoginAuth"
              d:DesignWidth="317.6">
     <Grid RowDefinitions="Auto,10,Auto,10,Auto,10,Auto,Auto,20,30"
-          ColumnDefinitions="50,*">
+          ColumnDefinitions="Auto,*"
+          ColumnSpacing="10">
         <Grid x:Name="PanOAuth"
               Grid.Row="0"
               Grid.RowSpan="8"
@@ -62,6 +63,7 @@
         <TextBlock x:Name="TextNameTitle"
                    Grid.Row="4"
                    Grid.Column="0"
+                   MinWidth="40"
                    VerticalAlignment="Center"
                    Text="{loc:Loc Launch.Account.Auth.Email}" />
         <ui:MyTextBox x:Name="TextName"
@@ -133,8 +135,9 @@
         <ui:MyButton x:Name="BtnLogin"
                      Grid.Row="9"
                      Grid.Column="1"
-                     Width="50"
-                     Margin="20,0,0,0"
+                     MinWidth="60"
+                     Padding="5,0"
+                     Margin="40,0,0,0"
                      HorizontalAlignment="Center"
                      ColorType="Highlight"
                      Command="{Binding LoginCommand}"

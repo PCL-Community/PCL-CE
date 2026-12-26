@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-06-28T17:16:52. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -18,18 +18,21 @@
     <sys:String x:Key="Application.Control.Loading.NetworkUnstable">網路連線狀況不佳，請稍後再試，或使用 VPN 改善網路連線。</sys:String>
     <sys:String x:Key="Application.Control.Loading.UnknownError">未知錯誤</sys:String>
     <sys:String x:Key="Application.Control.MessageBox.Error.OperationFailed">訊息對話方塊操作失敗。請檢視錯誤詳情。</sys:String>
+    <sys:String x:Key="Application.InitializationError.Path">PCL CE 所在路徑：{0}</sys:String>
+    <sys:String x:Key="Application.InitializationError.PathUnavailable">取得失敗</sys:String>
+    <sys:String x:Key="Application.InitializationError.Title">PCL CE 初始化錯誤</sys:String>
+    <sys:String x:Key="Application.Loader.Error.OperationFailed">任務載入操作失敗。請檢視錯誤詳情。</sys:String>
+
+    <!-- Application.EnvironmentWarning -->
+
     <sys:String x:Key="Application.EnvironmentWarning.IKnow">我知道了</sys:String>
+    <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- macOS 版本低於建議需求；建議使用 macOS 15 Sequoia 或更新版本，並考慮升級 macOS</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.Message">PCL CE 在啟動時偵測到環境問題：&#xA;&#xA;{0}&#xA;&#xA;不解決這些問題可能會導致部分功能無法正常運作……</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.SocialSoftwareFolder">- PCL CE 正在 QQ、微信、TIM 等社交軟體的下載資料夾執行，請考慮移動到其他位置，否則可能導致遊戲存檔或設定遺失</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.System32Bit">- 目前系統為 32 位元，不受 PCL CE 和新版 Minecraft 支援，強烈建議重灌為 64 位元系統後再進行遊戲</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.TempFolder">- PCL CE 正在暫存資料夾執行，請將 PCL CE 從壓縮檔中解壓縮後再使用，否則可能導致遊戲存檔或設定遺失</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.Title">環境警告</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.WindowsVersion">- Windows 版本低於建議需求；建議使用 Windows 10 21H2 或更新版本，並考慮升級 Windows</sys:String>
-    <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- macOS 版本低於建議需求；建議使用 macOS 15 Sequoia 或更新版本，並考慮升級 macOS</sys:String>
-    <sys:String x:Key="Application.InitializationError.Path">PCL CE 所在路徑：{0}</sys:String>
-    <sys:String x:Key="Application.InitializationError.PathUnavailable">取得失敗</sys:String>
-    <sys:String x:Key="Application.InitializationError.Title">PCL CE 初始化錯誤</sys:String>
-    <sys:String x:Key="Application.Loader.Error.OperationFailed">任務載入操作失敗。請檢視錯誤詳情。</sys:String>
 
     <!-- Common -->
 
@@ -46,32 +49,12 @@
     <sys:String x:Key="Common.Hint.CopyFailed">無法複製文字，剪貼簿可能正由其他程式使用。</sys:String>
     <sys:String x:Key="Common.Hint.DoNotShowAgain">不再提示</sys:String>
     <sys:String x:Key="Common.Hint.FilesPasted">已貼上 {0} 個檔案及 {1} 個資料夾。</sys:String>
-    <sys:String x:Key="Common.Option.All">全部</sys:String>
-    <sys:String x:Key="Common.Option.Auto">自動</sys:String>
-    <sys:String x:Key="Common.Option.Customize">自訂</sys:String>
-    <sys:String x:Key="Common.Option.Default">預設</sys:String>
-    <sys:String x:Key="Common.Option.IDontKnow">我不知道</sys:String>
-    <sys:String x:Key="Common.Option.No">否</sys:String>
-    <sys:String x:Key="Common.Option.Yes">是</sys:String>
     <sys:String x:Key="Common.State.Loading">載入中……</sys:String>
     <sys:String x:Key="Common.State.Unknown">未知</sys:String>
     <sys:String x:Key="Common.Status.Cancelled">已取消！</sys:String>
     <sys:String x:Key="Common.Status.Failure">失敗：</sys:String>
     <sys:String x:Key="Common.Status.Success">成功！</sys:String>
     <sys:String x:Key="Common.Status.TaskSuccess">{0}成功！</sys:String>
-
-    <!-- Main.Menu -->
-
-    <sys:String x:Key="Main.Menu.About">關於 PCL CE</sys:String>
-    <sys:String x:Key="Main.Menu.CloseWindow">關閉視窗</sys:String>
-    <sys:String x:Key="Main.Menu.Help">說明</sys:String>
-    <sys:String x:Key="Main.Menu.Hide">隱藏 PCL CE</sys:String>
-    <sys:String x:Key="Main.Menu.HideOthers">隱藏其他</sys:String>
-    <sys:String x:Key="Main.Menu.Minimize">最小化</sys:String>
-    <sys:String x:Key="Main.Menu.Quit">結束 PCL CE</sys:String>
-    <sys:String x:Key="Main.Menu.Settings">設定⋯</sys:String>
-    <sys:String x:Key="Main.Menu.ShowAll">顯示全部</sys:String>
-    <sys:String x:Key="Main.Menu.Window">視窗</sys:String>
 
     <!-- Common.Action -->
 
@@ -114,6 +97,50 @@
     <sys:String x:Key="Common.Installation.OptiFine">OptiFine</sys:String>
     <sys:String x:Key="Common.Installation.Quilt">Quilt</sys:String>
 
+    <!-- Common.Option -->
+
+    <sys:String x:Key="Common.Option.All">全部</sys:String>
+    <sys:String x:Key="Common.Option.Auto">自動</sys:String>
+    <sys:String x:Key="Common.Option.Customize">自訂</sys:String>
+    <sys:String x:Key="Common.Option.Default">預設</sys:String>
+    <sys:String x:Key="Common.Option.IDontKnow">我不知道</sys:String>
+    <sys:String x:Key="Common.Option.No">否</sys:String>
+    <sys:String x:Key="Common.Option.Off">關閉</sys:String>
+    <sys:String x:Key="Common.Option.Yes">是</sys:String>
+
+    <!-- Common.Validate -->
+
+    <sys:String x:Key="Common.Validate.Blacklisted">输入内容不能包含 {0}！</sys:String>
+    <sys:String x:Key="Common.Validate.Empty">输入内容不能为空！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.Duplicate">不可与现有文件夹重名！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.EndsWithDot">文件夹名不能以小数点结尾！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.EndsWithSpace">文件夹名不能以空格结尾！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.InvalidChar">文件夹名不可包含 {0} 字符！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.ReservedWord">文件夹名不可为 {0}！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.SpecialFormat">文件夹名不能包含这一特殊格式！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderName.StartsWithSpace">文件夹名不能以空格开头！</sys:String>
+    <sys:String x:Key="Common.Validate.FolderPath.Malformed">文件夹路径存在错误！</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Invalid">请输入一个整数！</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Max">不可超过 {0}！</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Min">不可低于 {0}！</sys:String>
+    <sys:String x:Key="Common.Validate.Int.Unreasonable">请输入一个大小合理的数字！</sys:String>
+    <sys:String x:Key="Common.Validate.InvalidUrl">输入的网址无效！</sys:String>
+    <sys:String x:Key="Common.Validate.Length.Exact">长度必须为 {0} 个字符！</sys:String>
+    <sys:String x:Key="Common.Validate.Length.Max">长度最长为 {0} 个字符！</sys:String>
+    <sys:String x:Key="Common.Validate.Length.Min">长度至少为 {0} 个字符！</sys:String>
+    <sys:String x:Key="Common.Validate.RegexFailed">正则检查失败！</sys:String>
+
+    <!-- Common.Validate.FileName -->
+
+    <sys:String x:Key="Common.Validate.FileName.Duplicate">不可与现有文件重名！</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.EndsWithDot">文件名不能以小数点结尾！</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.EndsWithSpace">文件名不能以空格结尾！</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.InvalidChar">文件名不可包含 {0} 字符！</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.ParentFolderMissing">父文件夹不存在：{0}</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.ReservedWord">文件名不可为 {0}！</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.SpecialFormat">文件名不能包含这一特殊格式！</sys:String>
+    <sys:String x:Key="Common.Validate.FileName.StartsWithSpace">文件名不能以空格开头！</sys:String>
+
     <!-- Config -->
 
     <sys:String x:Key="Config.Error.InvalidFormat.RecoveryMessage">設定初始化失敗，目前位於 {0} 階段。&#xA;&#xA;設定檔 {1} 的內容出現問題，已備份到 {2}。&#xA;為盡可能防止重複故障，若存在上一版本，PCL CE 已嘗試將設定復原至上一版本。若曾手動更改過設定檔，請修復問題並取代目前的設定檔。&#xA;&#xA;如果你不知道發生了什麼事，可以先忽略。重新開啟啟動器後，相關設定項可能會復原為預設值，但通常不影響正常使用。</sys:String>
@@ -123,7 +150,6 @@
     <sys:String x:Key="Config.Error.SaveFailed.Message">無法儲存設定檔。&#xA;&#xA;路徑：{0}</sys:String>
     <sys:String x:Key="Config.Error.SaveFailed.Title">儲存設定檔失敗</sys:String>
     <sys:String x:Key="Config.Error.StorageFallback">無法存取設定儲存 {0}，本次工作階段將使用記憶體中的預設設定，修改不會儲存。&#xA;&#xA;{1}</sys:String>
-    <sys:String x:Key="Startup.SingleInstance.Unavailable">無法建立單例鎖定，啟動器將以多執行個體模式繼續執行。&#xA;&#xA;{0}</sys:String>
 
     <!-- Crash -->
 
@@ -210,6 +236,8 @@
     <!-- Crash.Report -->
 
     <sys:String x:Key="Crash.Report.Export.Success">錯誤報告已匯出！</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Directory">目錄：{0}</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Section">=== 模組清單 ===</sys:String>
     <sys:String x:Key="Crash.Report.SaveDialog.DefaultFileName">錯誤報告-{0}.zip</sys:String>
     <sys:String x:Key="Crash.Report.SaveDialog.Filter">Minecraft 錯誤報告(*.zip)|*.zip</sys:String>
     <sys:String x:Key="Crash.Report.SaveDialog.Title">選擇儲存位置</sys:String>
@@ -229,11 +257,6 @@
     <sys:String x:Key="Crash.Report.Environment.ProfileName">檔案名：{0} (驗證方式：{1})</sys:String>
     <sys:String x:Key="Crash.Report.Environment.ProfileSection">- 檔案資訊 -</sys:String>
     <sys:String x:Key="Crash.Report.Environment.SelectedJava">選定的 Java 虛擬機器：{0}</sys:String>
-
-    <!-- Crash.Report.ModList -->
-
-    <sys:String x:Key="Crash.Report.ModList.Section">=== 模組清單 ===</sys:String>
-    <sys:String x:Key="Crash.Report.ModList.Directory">目錄：{0}</sys:String>
 
     <!-- Crash.Suggestion -->
 
@@ -280,6 +303,8 @@
     <!-- Download -->
 
     <sys:String x:Key="Download.Error.OperationFailed">下載頁面操作失敗。請檢視錯誤詳情。</sys:String>
+    <sys:String x:Key="Download.Feature.Migrating">正在移轉</sys:String>
+    <sys:String x:Key="Download.Feature.Migrating.Description">正在移轉下載資料，請稍候。</sys:String>
 
     <!-- Download.Comp -->
 
@@ -637,12 +662,28 @@
     <!-- Download.Install -->
 
     <sys:String x:Key="Download.Install.Error.OperationFailed">安裝版本清單操作失敗。請檢視錯誤詳情。</sys:String>
+    <sys:String x:Key="Download.Install.Finished">安裝完成</sys:String>
     <sys:String x:Key="Download.Install.Hint.MinecraftBack">點擊 Minecraft 項即可返回遊戲主版本選擇畫面！</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Cancel">取消下載</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Continue">繼續</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Message">你尚未開啟實例隔離，多個 Minecraft 實例會共用同一個模組資料夾。&#xD;因此，遊戲可能會因為讀取到與目前實例不符的模組而崩潰。&#xD;推薦先在 設定 → 啟動選項 → 預設實例隔離 中開啟實例隔離！</sys:String>
     <sys:String x:Key="Download.Install.InstanceIsolation.Warning.Title">實例隔離提示</sys:String>
+    <sys:String x:Key="Download.Install.InstanceLocation">實例位置</sys:String>
+    <sys:String x:Key="Download.Install.InstanceName">實例名稱</sys:String>
+    <sys:String x:Key="Download.Install.Loader.Unsupported">不支援此載入器</sys:String>
+    <sys:String x:Key="Download.Install.NameInvalid">實例名稱無效</sys:String>
+    <sys:String x:Key="Download.Install.NoFolder">尚未選取資料夾</sys:String>
+    <sys:String x:Key="Download.Install.Section.Instance">實例</sys:String>
+    <sys:String x:Key="Download.Install.Section.Loader">載入器</sys:String>
+    <sys:String x:Key="Download.Install.Section.Version">版本</sys:String>
     <sys:String x:Key="Download.Install.StartDownload">開始下載</sys:String>
+    <sys:String x:Key="Download.Install.Title">安裝</sys:String>
+    <sys:String x:Key="Download.Install.Warning.FabricApi">如果不安裝 Fabric API，大多數模組都會無法使用！</sys:String>
+    <sys:String x:Key="Download.Install.Warning.LegacyFabricApi">如果不安裝 Legacy Fabric API，大多數模組都會無法使用！</sys:String>
+    <sys:String x:Key="Download.Install.Warning.LegacyOptiFabric">安裝結束後，請在模組下載中搜尋 LegacyOptiFabric 並下載，否則 OptiFine 會無法使用！</sys:String>
+    <sys:String x:Key="Download.Install.Warning.ModOptiFine">OptiFine 與一部分模組的相容性不佳，請謹慎安裝。</sys:String>
+    <sys:String x:Key="Download.Install.Warning.OptiFabric">必須安裝 OptiFabric 才能正常使用 OptiFine！</sys:String>
+    <sys:String x:Key="Download.Install.Warning.OptiFabricOld">安裝結束後，請在模組下載中搜尋 OptiFabric Origins 並下載，否則 OptiFine 會無法使用！</sys:String>
 
     <!-- Download.Install.Compat -->
 
@@ -668,15 +709,6 @@
     <sys:String x:Key="Download.Install.State.NoAvailableVersion">沒有可用版本</sys:String>
     <sys:String x:Key="Download.Install.State.NoVersion">無可用實例</sys:String>
     <sys:String x:Key="Download.Install.State.UnknownUnloaded">未知錯誤，狀態為 Unloaded</sys:String>
-
-    <!-- Download.Install.Warning -->
-
-    <sys:String x:Key="Download.Install.Warning.FabricApi">如果不安裝 Fabric API，大多數模組都會無法使用！</sys:String>
-    <sys:String x:Key="Download.Install.Warning.LegacyFabricApi">如果不安裝 Legacy Fabric API，大多數模組都會無法使用！</sys:String>
-    <sys:String x:Key="Download.Install.Warning.LegacyOptiFabric">安裝結束後，請在模組下載中搜尋 LegacyOptiFabric 並下載，否則 OptiFine 會無法使用！</sys:String>
-    <sys:String x:Key="Download.Install.Warning.ModOptiFine">OptiFine 與一部分模組的相容性不佳，請謹慎安裝。</sys:String>
-    <sys:String x:Key="Download.Install.Warning.OptiFabric">必須安裝 OptiFabric 才能正常使用 OptiFine！</sys:String>
-    <sys:String x:Key="Download.Install.Warning.OptiFabricOld">安裝結束後，請在模組下載中搜尋 OptiFabric Origins 並下載，否則 OptiFine 會無法使用！</sys:String>
 
     <!-- Download.Left -->
 
@@ -841,6 +873,7 @@
     <sys:String x:Key="Instance.Export.Task.CopyContent">複製匯出內容</sys:String>
     <sys:String x:Key="Instance.Export.Task.CreateArchive">建立壓縮檔</sys:String>
     <sys:String x:Key="Instance.Export.Task.FetchFileInfo">連線取得檔案資訊</sys:String>
+    <sys:String x:Key="Instance.Export.Task.Prefix">匯出實例</sys:String>
     <sys:String x:Key="Instance.Export.ZipFilter">壓縮檔案(*.zip)|*.zip</sys:String>
 
     <!-- Instance.Export.Advanced -->
@@ -900,6 +933,8 @@
     <sys:String x:Key="Instance.Export.Option.Mod.Desc">模組</sys:String>
     <sys:String x:Key="Instance.Export.Option.ModSettings">模組設定</sys:String>
     <sys:String x:Key="Instance.Export.Option.OptiFine">OptiFine 設定</sys:String>
+    <sys:String x:Key="Instance.Export.Option.OtherFolders">其他資料夾</sys:String>
+    <sys:String x:Key="Instance.Export.Option.OtherFolders.Desc">未被上方選項覆蓋的資料夾</sys:String>
     <sys:String x:Key="Instance.Export.Option.Patchouli">帕秋莉手冊個人資訊</sys:String>
     <sys:String x:Key="Instance.Export.Option.Patchouli.Desc">教學書的已讀紀錄、書籤、閱讀歷史紀錄等</sys:String>
     <sys:String x:Key="Instance.Export.Option.Replay">錄影重播</sys:String>
@@ -909,8 +944,6 @@
     <sys:String x:Key="Instance.Export.Option.Saves">單人遊戲存檔</sys:String>
     <sys:String x:Key="Instance.Export.Option.Saves.Desc">世界/地圖</sys:String>
     <sys:String x:Key="Instance.Export.Option.Screenshots">截圖</sys:String>
-    <sys:String x:Key="Instance.Export.Option.OtherFolders">其他資料夾</sys:String>
-    <sys:String x:Key="Instance.Export.Option.OtherFolders.Desc">未被上方選項覆蓋的資料夾</sys:String>
     <sys:String x:Key="Instance.Export.Option.Servers">多人遊戲伺服器清單</sys:String>
     <sys:String x:Key="Instance.Export.Option.ShaderPacks">光影包</sys:String>
     <sys:String x:Key="Instance.Export.Option.Structures">匯出的結構</sys:String>
@@ -1142,11 +1175,11 @@
 
     <sys:String x:Key="Instance.Resource.Item.ErrorSuffix"> [錯誤]</sys:String>
     <sys:String x:Key="Instance.Resource.Item.FolderTag">資料夾</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.InfoUnavailable">存在錯誤，無法取得資訊</sys:String>
     <sys:String x:Key="Instance.Resource.Item.LitematicTag">投影原理圖</sys:String>
+    <sys:String x:Key="Instance.Resource.Item.OpenChangelogFailed">開啟更新紀錄出現錯誤</sys:String>
     <sys:String x:Key="Instance.Resource.Item.SchematicTag">Schematic 結構</sys:String>
     <sys:String x:Key="Instance.Resource.Item.StructureTag">原版結構</sys:String>
-    <sys:String x:Key="Instance.Resource.Item.InfoUnavailable">存在錯誤，無法取得資訊</sys:String>
-    <sys:String x:Key="Instance.Resource.Item.OpenChangelogFailed">開啟更新紀錄出現錯誤</sys:String>
     <sys:String x:Key="Instance.Resource.Item.Update">更新</sys:String>
     <sys:String x:Key="Instance.Resource.Item.UpdateCompare">目前版本：{0} ({1})&#xA;最新版本：{2} ({3})</sys:String>
     <sys:String x:Key="Instance.Resource.Item.UpdateConfirm.Message">是否要更新 {0}？</sys:String>
@@ -1219,7 +1252,11 @@
     <sys:String x:Key="Instance.Saves.CopyPasteWarning">注意！在貼上之前進行刪除操作會導致存檔遺失！</sys:String>
     <sys:String x:Key="Instance.Saves.CopySave">複製存檔</sys:String>
     <sys:String x:Key="Instance.Saves.CreationTime">建立時間：{0}，最後修改時間：{1}</sys:String>
+    <sys:String x:Key="Instance.Saves.Delete.ConfirmMessage">你確定要刪除存檔 {0} 嗎？&#xA;該存檔將被移至回收站。</sys:String>
+    <sys:String x:Key="Instance.Saves.Delete.ConfirmPermanent">你確定要永久刪除存檔 {0} 嗎？&#xA;目前系統或磁碟不支援回收站，刪除後無法復原！</sys:String>
+    <sys:String x:Key="Instance.Saves.Delete.ConfirmTitle">刪除存檔</sys:String>
     <sys:String x:Key="Instance.Saves.DeleteFailed">刪除存檔失敗！</sys:String>
+    <sys:String x:Key="Instance.Saves.DeletedPermanent">已永久刪除</sys:String>
     <sys:String x:Key="Instance.Saves.DeletedToRecycleBin">已將存檔移至資源回收筒！</sys:String>
     <sys:String x:Key="Instance.Saves.Deleting">刪除中……</sys:String>
     <sys:String x:Key="Instance.Saves.Detail">詳情</sys:String>
@@ -1261,11 +1298,6 @@
 
     <!-- Instance.Saves.Datapack -->
 
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.FileOccupied">由於檔案被佔用，刪除失敗，請嘗試關閉正在執行的遊戲後再試！</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentMultiple">已徹底刪除 {0} 個專案！</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentSingle">已徹底刪除 {0}！</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleMultiple">已將 {0} 個專案刪除到資源回收筒！</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleSingle">已將 {0} 刪除到資源回收筒！</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Export.Mode.Message">TXT 格式：僅匯出目前的資料包檔名資訊&#xA;CSV 格式：匯出詳細的資料包資訊，包括檔名、專案 ID、版本資訊等詳細資訊</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Info.Author">作者：</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Info.DatapackId">資料包 ID：</sys:String>
@@ -1287,6 +1319,17 @@
     <sys:String x:Key="Instance.Saves.Datapack.Update.Warning.Confirm">我已了解風險，繼續更新</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Update.Warning.Message">新版本資料包可能不與舊存檔或其他資料包相容，這可能導致遊戲崩潰或存檔損壞！&#xA;&#xA;在更新前，請先備份存檔。&#xA;如果更新後出現問題，你也可以在資源回收筒找回更新前的資料包。</sys:String>
     <sys:String x:Key="Instance.Saves.Datapack.Update.Warning.Title">資料包更新警告</sys:String>
+
+    <!-- Instance.Saves.Datapack.Delete -->
+
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmMessage">你確定要刪除資料包 {0} 嗎？&#xA;該資料包將被移至回收站。</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmPermanent">你確定要永久刪除資料包 {0} 嗎？&#xA;目前系統或磁碟不支援回收站，刪除後無法復原！</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmTitle">刪除資料包</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.FileOccupied">由於檔案被佔用，刪除失敗，請嘗試關閉正在執行的遊戲後再試！</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentMultiple">已徹底刪除 {0} 個專案！</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.PermanentSingle">已徹底刪除 {0}！</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleMultiple">已將 {0} 個專案刪除到資源回收筒！</sys:String>
+    <sys:String x:Key="Instance.Saves.Datapack.Delete.RecycleSingle">已將 {0} 刪除到資源回收筒！</sys:String>
 
     <!-- Instance.Saves.Info -->
 
@@ -1404,6 +1447,7 @@
     <sys:String x:Key="Instance.Setup.Advanced.Classpath.ToolTip">文字方塊中的內容將被作為 Classpath 新增到該實例的啟動參數中的 Classpath 頭部。&#xA;需要使用絕對路徑。若有多個，請以半形（英文）分號分隔。</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.DisableFileVerification">關閉檔案校驗</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.DisableFileVerification.ToolTip">完全不更改 Assets；不校驗 Libraries、第三方登入庫與實例主 Jar 檔案是否被修改。&#xA;如果你沒有修改相關檔案，請勿勾選此項。</sys:String>
+    <sys:String x:Key="Instance.Setup.Advanced.DisableModUpdate">禁止更新模组</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.GameArgs.ToolTip">文字方塊中的內容將會被直接拼合在啟動參數的末尾。&#xA;例如，輸入 --demo 則會以試玩模式啟動遊戲。&#xA;支援 Minecraft 實例 JSON 中的字串取代標記，例如 ${library_directory}。&#xA;&#xA;若留空，則跟隨全域設定的值。</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.IgnoreJavaCompatibility">忽略 Java 相容性警告</sys:String>
     <sys:String x:Key="Instance.Setup.Advanced.IgnoreJavaCompatibility.ToolTip">如果手動選擇了與目前實例不相容的 Java，則自動跳過相容性警告對話方塊，強制使用手動選擇的 Java。</sys:String>
@@ -1493,6 +1537,13 @@
     <sys:String x:Key="Launch.Account.Error.SwitchPage">切換登入分頁失敗（{0}）</sys:String>
     <sys:String x:Key="Launch.Account.Login">登入</sys:String>
     <sys:String x:Key="Launch.Account.LoginCancelled">已取消登入！</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Error.OperationFailed">Microsoft 登入操作失敗。請檢視錯誤詳情。</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Error.Unknown">未知錯誤！</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Message">微軟登入驗證失敗，請考慮在 [設定 → 其他] 中關閉 [在微軟登入時驗證 SSL 證書]，然後再試。&#xA;&#xA;原始錯誤資訊：</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Title">微軟登入嘗試失敗</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Purchase">»   購買游戲</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Start">開始微軟驗證</sys:String>
+    <sys:String x:Key="Launch.Account.Microsoft.Website">»   前往官網</sys:String>
     <sys:String x:Key="Launch.Account.Type.Microsoft">微軟驗證</sys:String>
     <sys:String x:Key="Launch.Account.Type.Offline">離線驗證</sys:String>
     <sys:String x:Key="Launch.Account.Type.ThirdParty">第三方驗證</sys:String>
@@ -1509,20 +1560,27 @@
     <sys:String x:Key="Launch.Account.Auth.Login">登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.LoginFailed">第三方登入嘗試失敗</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Logout">退出登入</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuthLogin">開始 OAuth 登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Password">密碼</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Preset.LittleSkin">預設 - LittleSkin</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Register">註冊帳戶</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.ServerLabel">驗證伺服器: {0}</sys:String>
     <sys:String x:Key="Launch.Account.Auth.SelectServer">選擇驗證伺服器</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuthLogin">開始 OAuth 登入</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.UsePassword">»   使用密碼登入</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.ServerLabel">驗證伺服器: {0}</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UseOAuth">»   使用 OAuth 登入</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.UsePassword">»   使用密碼登入</sys:String>
+
+    <!-- Launch.Account.Auth.OAuth -->
+
+    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">处理回调出错</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">回调参数解析出错</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">读取回调内容出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">發生錯誤</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">授權失敗，請返回啟動器重試。</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">無法取得授權結果（HTTP {0}）。</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Success">已完成登入授權，現在可以安全關閉瀏覽器視窗。</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Title">授權結果已傳回</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Welcome">歡迎回來，{0}！</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.ProfileFetchFailed">获取用户信息失败，请尝试重新登录</sys:String>
 
     <!-- Launch.Account.LoginDialog -->
 
@@ -1538,16 +1596,6 @@
     <sys:String x:Key="Launch.Account.LoginDialog.ReopenWebpage">重新開啟網頁</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Success">網頁登入成功！</sys:String>
     <sys:String x:Key="Launch.Account.LoginDialog.Title">測試標題文字</sys:String>
-
-    <!-- Launch.Account.Microsoft -->
-
-    <sys:String x:Key="Launch.Account.Microsoft.Error.OperationFailed">Microsoft 登入操作失敗。請檢視錯誤詳情。</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Error.Unknown">未知錯誤！</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Message">微軟登入驗證失敗，請考慮在 [設定 → 其他] 中關閉 [在微軟登入時驗證 SSL 證書]，然後再試。&#xA;&#xA;原始錯誤資訊：</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.LoginFailed.Title">微軟登入嘗試失敗</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Purchase">»   購買游戲</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Start">開始微軟驗證</sys:String>
-    <sys:String x:Key="Launch.Account.Microsoft.Website">»   前往官網</sys:String>
 
     <!-- Launch.Account.Offline -->
 
@@ -1574,7 +1622,6 @@
     <sys:String x:Key="Launch.Account.Profile.Create">建立檔案</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Create.SelectAuthType.Title">建立檔案 - 選擇驗證型別</sys:String>
     <sys:String x:Key="Launch.Account.Profile.CreateAndSelectHint">建立並選擇一個檔案以啟動遊戲</sys:String>
-    <sys:String x:Key="Launch.Account.Profile.RequireMicrosoftHint">需要先進行一次微軟驗證才能使用其他驗證方式</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Created">檔案建立成功！</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Delete">刪除檔案</sys:String>
     <sys:String x:Key="Launch.Account.Profile.DeleteConfirm.Message">你正在選擇刪除此檔案，該操作無法復原。&#xA;確定繼續？</sys:String>
@@ -1588,6 +1635,7 @@
     <sys:String x:Key="Launch.Account.Profile.Error.Read">讀取檔案清單失敗</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Error.Write">寫入檔案清單失敗</sys:String>
     <sys:String x:Key="Launch.Account.Profile.ImportExport">匯入 / 匯出</sys:String>
+    <sys:String x:Key="Launch.Account.Profile.RequireMicrosoftHint">需要先進行一次微軟驗證才能使用其他驗證方式</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Saved">檔案資訊已儲存！</sys:String>
     <sys:String x:Key="Launch.Account.Profile.SelectHint">選擇一個檔案以啟動遊戲</sys:String>
     <sys:String x:Key="Launch.Account.Profile.Uuid.ChangeTitle">更改檔案 {0} 的 UUID</sys:String>
@@ -1647,18 +1695,18 @@
 
     <sys:String x:Key="Launch.Homepage.Error.Download">下載首頁失敗（{0}）</sys:String>
     <sys:String x:Key="Launch.Homepage.Error.ExternalFile">讀取外部檔案失敗：{0}</sys:String>
+    <sys:String x:Key="Launch.Homepage.InvalidXaml">首頁內容不是有效的 XAML 或 AXAML。</sys:String>
     <sys:String x:Key="Launch.Homepage.LoadFailed.Message">首頁內容編寫有誤，請根據下列錯誤資訊進行檢查：&#xA;{0}</sys:String>
     <sys:String x:Key="Launch.Homepage.LoadFailed.Retry">重試</sys:String>
     <sys:String x:Key="Launch.Homepage.LoadFailed.Title">載入首頁介面失敗</sys:String>
     <sys:String x:Key="Launch.Homepage.Loading">正在載入首頁……</sys:String>
-    <sys:String x:Key="Launch.Homepage.InvalidXaml">首頁內容不是有效的 XAML 或 AXAML。</sys:String>
-    <sys:String x:Key="Launch.Homepage.WpfMigrationToast">目前正在使用 WPF 自訂首頁，顯示可能會有問題。</sys:String>
     <sys:String x:Key="Launch.Homepage.News.Loading">載入中……</sys:String>
     <sys:String x:Key="Launch.Homepage.News.ViewDetail">檢視詳情</sys:String>
     <sys:String x:Key="Launch.Homepage.Preset.OpenSettings">開啟個人化設定</sys:String>
     <sys:String x:Key="Launch.Homepage.Preset.Unavailable">目前的首頁預設無法使用，請在個人化設定中選擇其他首頁。</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">首頁載入過於緩慢（花費了 {0} 秒），請向首頁作者回饋此問題，或暫時停止使用該首頁</sys:String>
     <sys:String x:Key="Launch.Homepage.Task.Download">下載首頁</sys:String>
+    <sys:String x:Key="Launch.Homepage.WpfMigrationToast">目前正在使用 WPF 自訂首頁，顯示可能會有問題。</sys:String>
 
     <!-- Launch.Skin -->
 
@@ -1705,6 +1753,7 @@
 
     <!-- Launch.Skin.Cape.Name -->
 
+    <sys:String x:Key="Launch.Skin.Cape.Name.Aurora">極光披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Builder">建造者披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.CherryBlossom">櫻花披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Cobalt">Cobalt 披風</sys:String>
@@ -1714,6 +1763,7 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.FifteenthAnniversary">15 週年紀念披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Followers">追隨者披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Founders">創始人披風</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Hero">英雄披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Home">家園披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.MapMaker">Realms 地圖製作者披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Mcc">MCC 15 週年披風</sys:String>
@@ -1733,6 +1783,7 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.SnowGolem">雪傀儡披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Translator">Crowdin 翻譯者披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.TranslatorChinese">Crowdin 中文翻譯者披風</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">扭曲披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Vanilla">原版披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Yearn">渴望披風</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.ZombieHorse">殭屍馬披風</sys:String>
@@ -1863,6 +1914,10 @@
 
     <!-- Main -->
 
+    <sys:String x:Key="Main.April.Hint1">放弃吧！只需要点一下右下角的小白旗……</sys:String>
+    <sys:String x:Key="Main.April.Hint2">看到右下角的那面小白旗了吗？</sys:String>
+    <sys:String x:Key="Main.April.Hint3">这里建议点一下右下角的小白旗投降呢.jpg</sys:String>
+    <sys:String x:Key="Main.April.Hint4">右下角的小白旗永远等着你……</sys:String>
     <sys:String x:Key="Main.April.Nope">木大！</sys:String>
     <sys:String x:Key="Main.DebugMode.Hint">[除錯模式] PCL CE 正以除錯模式執行，這可能會導致效能下降，若無必要請不要開啟！</sys:String>
     <sys:String x:Key="Main.Error.OperationFailed">啟動器介面操作失敗。請檢視錯誤詳情。</sys:String>
@@ -1880,6 +1935,8 @@
     <sys:String x:Key="Main.Extra.UpdateRestart.ToolTipWithVersion">重啟 PCL CE 以應用軟體更新 ({0} → {1})</sys:String>
     <sys:String x:Key="Main.HiddenFeature.Disabled">功能隱藏設定已暫時關閉！</sys:String>
     <sys:String x:Key="Main.HiddenFeature.Enabled">功能隱藏設定已重新開啟！</sys:String>
+    <sys:String x:Key="Main.HomepageReset.Content">由於啟動器更新，已重設首頁預設。請重新前往 設定 - 個性化 選擇預設</sys:String>
+    <sys:String x:Key="Main.HomepageReset.Title">首頁預設已重設</sys:String>
     <sys:String x:Key="Main.ShutdownMinecraft.Success">已關閉執行中的 Minecraft！</sys:String>
     <sys:String x:Key="Main.SpecialVersion.CiHint">目前執行的 PCL CE 為 CI 自動建置版本。&#xA;此版本包含最新的錯誤修正、最佳化與新功能，但效能和穩定性較差，不適合日常使用或製作模組包。&#xA;&#xA;除非社群開發者要求，或您確實需要使用，否則請下載最新穩定版。</sys:String>
     <sys:String x:Key="Main.SpecialVersion.DebugHint">目前執行的 PCL CE 為 Debug 版本。&#xA;該版本僅適合開發者除錯執行，可能會有嚴重的效能下降以及各種奇怪的網路問題。&#xA;&#xA;非開發者使用者使用該版本造成的一切問題均不被社群支援，相關 issue 可能會被直接關閉。&#xA;除非您是開發者，否則請立即刪除該版本，並下載最新穩定版使用。</sys:String>
@@ -1902,8 +1959,6 @@
     <sys:String x:Key="Main.UpdateLog.Empty">歡迎使用呀~</sys:String>
     <sys:String x:Key="Main.UpdateLog.FullChangelog">完整更新紀錄</sys:String>
     <sys:String x:Key="Main.UpdateLog.Title">PCL CE 已更新至 {0} {1}</sys:String>
-    <sys:String x:Key="Main.HomepageReset.Title">首頁預設已重設</sys:String>
-    <sys:String x:Key="Main.HomepageReset.Content">由於啟動器更新，已重設首頁預設。請重新前往 設定 - 個性化 選擇預設</sys:String>
 
     <!-- Main.FileDrag -->
 
@@ -1911,12 +1966,12 @@
     <sys:String x:Key="Main.FileDrag.CreateAuthlibProfile">是否要建立新的第三方驗證檔案？&#xA;驗證伺服器位址：{0}</sys:String>
     <sys:String x:Key="Main.FileDrag.CreateAuthlibProfileTitle">建立新的第三方驗證檔案</sys:String>
     <sys:String x:Key="Main.FileDrag.ExtractFirst">請將檔案解壓縮後再拖入！</sys:String>
-    <sys:String x:Key="Main.FileDrag.NoInstance">請先選擇一個可用的 Minecraft 執行個體！</sys:String>
     <sys:String x:Key="Main.FileDrag.FileNotFound">拖入的檔案不存在：{0}</sys:String>
     <sys:String x:Key="Main.FileDrag.FileOnly">請拖入一個檔案，而非資料夾！</sys:String>
     <sys:String x:Key="Main.FileDrag.HomepageExists">已存在一個首頁檔案，是否要將它覆蓋？</sys:String>
     <sys:String x:Key="Main.FileDrag.HomepageLoaded">已載入首頁自訂檔案！</sys:String>
     <sys:String x:Key="Main.FileDrag.Imported">已匯入 {0}</sys:String>
+    <sys:String x:Key="Main.FileDrag.NoInstance">請先選擇一個可用的 Minecraft 執行個體！</sys:String>
     <sys:String x:Key="Main.FileDrag.OverwriteTitle">覆蓋確認</sys:String>
     <sys:String x:Key="Main.FileDrag.SameFileExists">已存在同名檔案：{0}</sys:String>
     <sys:String x:Key="Main.FileDrag.SameFolderExists">發現同名資料夾，無法貼上：{0}</sys:String>
@@ -1925,6 +1980,19 @@
     <sys:String x:Key="Main.FileDrag.SaveInvalid">匯入後的存檔缺少 level.dat！</sys:String>
     <sys:String x:Key="Main.FileDrag.SaveNotFound">壓縮檔內沒有可匯入的 Minecraft 存檔！</sys:String>
     <sys:String x:Key="Main.FileDrag.UnknownOperation">PCL CE 無法確定應當執行的檔案拖曳操作……</sys:String>
+
+    <!-- Main.Menu -->
+
+    <sys:String x:Key="Main.Menu.About">關於 PCL CE</sys:String>
+    <sys:String x:Key="Main.Menu.CloseWindow">關閉視窗</sys:String>
+    <sys:String x:Key="Main.Menu.Help">說明</sys:String>
+    <sys:String x:Key="Main.Menu.Hide">隱藏 PCL CE</sys:String>
+    <sys:String x:Key="Main.Menu.HideOthers">隱藏其他</sys:String>
+    <sys:String x:Key="Main.Menu.Minimize">最小化</sys:String>
+    <sys:String x:Key="Main.Menu.Quit">結束 PCL CE</sys:String>
+    <sys:String x:Key="Main.Menu.Settings">設定⋯</sys:String>
+    <sys:String x:Key="Main.Menu.ShowAll">顯示全部</sys:String>
+    <sys:String x:Key="Main.Menu.Window">視窗</sys:String>
 
     <!-- Minecraft -->
 
@@ -2173,13 +2241,13 @@
     <sys:String x:Key="Minecraft.Launch.Donate.Title">{0} 次啟動！</sys:String>
     <sys:String x:Key="Minecraft.Launch.ExportScript.Cancelled">已取消匯出啟動指令碼！</sys:String>
     <sys:String x:Key="Minecraft.Launch.ExportScript.Success">匯出啟動指令碼成功！</sys:String>
-    <sys:String x:Key="Minecraft.Launch.Script.Title">啟動 - {0}</sys:String>
-    <sys:String x:Key="Minecraft.Launch.Script.Starting">遊戲正在啟動，請稍候。</sys:String>
-    <sys:String x:Key="Minecraft.Launch.Script.Exited">遊戲已退出。</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Later">下次一定</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Message">看起來你似乎沒買游戲...&#xA;如果覺得 Minecraft 還不錯，可以購買支援一下，畢竟開發遊戲也真的很不容易...不要一直接嫖啦。&#xA;&#xA;在驗證一個微軟帳戶後，就不會出現這個提示了！</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Purchase">支援！</sys:String>
     <sys:String x:Key="Minecraft.Launch.PurchaseHint.Title">考慮購買一下游戲？</sys:String>
+    <sys:String x:Key="Minecraft.Launch.Script.Exited">遊戲已退出。</sys:String>
+    <sys:String x:Key="Minecraft.Launch.Script.Starting">遊戲正在啟動，請稍候。</sys:String>
+    <sys:String x:Key="Minecraft.Launch.Script.Title">啟動 - {0}</sys:String>
     <sys:String x:Key="Minecraft.Launch.Success">{0} 啟動成功！</sys:String>
 
     <!-- Minecraft.Launch.Error -->
@@ -2336,6 +2404,15 @@
     <sys:String x:Key="Music.Error.PropertyChangeUnsupported">無法播放 {0}：PCL CE 不支援播放過程中變更音訊屬性的檔案。</sys:String>
     <sys:String x:Key="Music.Error.UnsupportedFormat">無法播放 {0}：PCL CE 可能不支援此格式，請轉換為 .wav、.mp3 或 .flac。</sys:String>
 
+    <!-- PageLaunch -->
+
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Error.Missing">自訂首頁檔案不存在</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Source">來源</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Title">自訂首頁</sys:String>
+    <sys:String x:Key="PageLaunch.Homepage.Custom.Unsupported">目前不支援此首頁</sys:String>
+    <sys:String x:Key="PageLaunch.Login.ProfileEdit.Unavailable">此帳號不支援變更玩家名稱</sys:String>
+    <sys:String x:Key="PageLaunch.Login.SkinUpload.Unavailable">此帳號不支援變更外觀</sys:String>
+
     <!-- Select -->
 
     <sys:String x:Key="Select.Error.OperationFailed">實例選擇操作失敗。請檢視錯誤詳情。</sys:String>
@@ -2405,12 +2482,15 @@
 
     <!-- Select.Instance -->
 
+    <sys:String x:Key="Select.Instance.AllHidden.Message">目前資料夾中的實例都被隱藏了。再次按下 F11 即可檢視隱藏實例。</sys:String>
+    <sys:String x:Key="Select.Instance.AllHidden.Title">所有實例已隱藏</sys:String>
     <sys:String x:Key="Select.Instance.Delete.ConfirmMessage">你確認要刪除實例 {0} 嗎？</sys:String>
     <sys:String x:Key="Select.Instance.Delete.ConfirmPermanentMessage">你確認要永久刪除實例 {0} 嗎？</sys:String>
     <sys:String x:Key="Select.Instance.Delete.ConfirmTitle">實例刪除確認</sys:String>
     <sys:String x:Key="Select.Instance.Delete.IsolatedWarning">由於該實例開啟了實例隔離，刪除時該實例對應的存檔、資源包、模組等檔案也將被一併刪除！</sys:String>
     <sys:String x:Key="Select.Instance.Delete.PermanentSuccess">實例 {0} 已永久刪除！</sys:String>
     <sys:String x:Key="Select.Instance.Delete.RecycleBinSuccess">實例 {0} 已刪除到資源回收筒！</sys:String>
+    <sys:String x:Key="Select.Instance.Delete.RecycleBinUnavailable">無法使用資源回收筒，檔案將永久刪除</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Download">下載遊戲</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Message">未找到任何遊戲實例，請先下載一個遊戲實例。&#xA;若有已存在的實例，請在左邊的清單中選擇新增資料夾，選擇 .minecraft 資料夾將其匯入。</sys:String>
     <sys:String x:Key="Select.Instance.Empty.Title">無可用實例</sys:String>
@@ -2421,8 +2501,6 @@
     <sys:String x:Key="Select.Instance.Error.Load">載入實例失敗（{0}）</sys:String>
     <sys:String x:Key="Select.Instance.Error.UiUpdate">將實例清單轉換顯示時失敗</sys:String>
     <sys:String x:Key="Select.Instance.Favorite">新增至我的最愛</sys:String>
-    <sys:String x:Key="Select.Instance.AllHidden.Message">目前資料夾中的實例都被隱藏了。再次按下 F11 即可檢視隱藏實例。</sys:String>
-    <sys:String x:Key="Select.Instance.AllHidden.Title">所有實例已隱藏</sys:String>
     <sys:String x:Key="Select.Instance.Hidden.EmptyMessage">沒有實例被隱藏，你可以在實例設定的實例分類選項中隱藏實例。&#xA;再次按下 F11 即可退出隱藏實例檢視模式。</sys:String>
     <sys:String x:Key="Select.Instance.Hidden.EmptySearchTitle">無匹配的隱藏實例</sys:String>
     <sys:String x:Key="Select.Instance.Hidden.EmptyTitle">無隱藏實例</sys:String>
@@ -2434,6 +2512,11 @@
     <sys:String x:Key="Select.Instance.Search.NoResult">沒有找到與 '{0}' 匹配的實例</sys:String>
     <sys:String x:Key="Select.Instance.Search.ToolTip">輸入實例名稱或 [遊戲版本號] [模組載入器] 進行搜尋</sys:String>
     <sys:String x:Key="Select.Instance.Settings">設定</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.AscendingOrDescending">升冪或降冪</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.CategoryName">分類名稱</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.Default">預設順序</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.InstanceCount">實例數量</sys:String>
+    <sys:String x:Key="Select.Instance.Sort.ToolTip">排序方式</sys:String>
     <sys:String x:Key="Select.Instance.Unfavorite">從我的最愛中移除</sys:String>
 
     <!-- Select.Instance.Card -->
@@ -2466,14 +2549,6 @@
     <sys:String x:Key="Select.Instance.Category.NameTaken">已存在同名的分類</sys:String>
     <sys:String x:Key="Select.Instance.Category.New">新增分類</sys:String>
     <sys:String x:Key="Select.Instance.Category.Rename">重新命名</sys:String>
-
-    <!-- Select.Instance.Sort -->
-
-    <sys:String x:Key="Select.Instance.Sort.AscendingOrDescending">升冪或降冪</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.CategoryName">分類名稱</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.Default">預設順序</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.InstanceCount">實例數量</sys:String>
-    <sys:String x:Key="Select.Instance.Sort.ToolTip">排序方式</sys:String>
 
     <!-- Select.Instance.Description -->
 
@@ -2711,8 +2786,17 @@
     <!-- Setup.GameManage.Download -->
 
     <sys:String x:Key="Setup.GameManage.Download.AutoSelectInstance">安裝新實例後自動選定該實例</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.FileConnections">单文件最大连接数</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.FileConnections.ToolTip">大文件最多同时使用的连接数。提高该值可能加快被单连接限速的下载，但也有可能更容易被下载源限速。</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FixAuthlib">升級部分版本的 Authlib</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FixAuthlib.ToolTip">部分 Minecraft 版本（如 1.16.5）存在 Bug，可能導致使用離線驗證時多人遊戲被停用。&#xA;PCL CE 可嘗試升級這些版本的 Authlib 支援庫以解決問題。&#xA;此設定僅對新安裝的實例有效。</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol">文件下载协议</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto">自动选择（推荐）</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto.ToolTip">小文件和批量下载优先使用 HTTP/2；大文件分段下载使用 HTTP/1.1，以兼顾并发和兼容性。</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11">HTTP/1.1</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11.ToolTip">所有文件下载强制使用 HTTP/1.1。适合需要多条独立连接提升大文件速度的网络环境。</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2">优先使用 HTTP/2</sys:String>
+    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2.ToolTip">所有文件下载优先使用 HTTP/2；如果下载源或代理不支持，会自动回退到 HTTP/1.1。</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.InstallBehavior">安裝行為</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.SpeedLimit">速度限制</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.SpeedLimit.ToolTip">設定下載的速度上限，以避免在下載時導致其他需要連線的程式卡死</sys:String>
@@ -2747,18 +2831,18 @@
 
     <!-- Setup.Language -->
 
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">在社群的共同助力下，PCL CE 正邁向國際化的新篇章。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">歡迎前往翻譯平台參與在地化貢獻，或向 GitHub 倉庫提交 Pull Request，與我們一同完善多語言支援，為 PCL CE 更好地服務全球使用者的目標添磚加瓦。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">感謝每一位參與翻譯、校對與改進的貢獻者，讓 PCL CE 因你們而更加完善。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">提交 Pull Request</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">讓</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">走向國際化。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">前往翻譯平台</sys:String>
     <sys:String x:Key="Setup.Language.CardTitle">語言</sys:String>
     <sys:String x:Key="Setup.Language.Changed">語言設定已更新</sys:String>
     <sys:String x:Key="Setup.Language.FormatCulture">區域格式</sys:String>
     <sys:String x:Key="Setup.Language.FormatCulture.Auto">跟隨系統區域格式</sys:String>
     <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">同步介面語言</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">讓</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">走向國際化。</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">在社群的共同助力下，PCL CE 正邁向國際化的新篇章。</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">歡迎前往翻譯平台參與在地化貢獻，或向 GitHub 倉庫提交 Pull Request，與我們一同完善多語言支援，為 PCL CE 更好地服務全球使用者的目標添磚加瓦。</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">感謝每一位參與翻譯、校對與改進的貢獻者，讓 PCL CE 因你們而更加完善。</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">前往翻譯平台</sys:String>
-    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">提交 Pull Request</sys:String>
     <sys:String x:Key="Setup.Language.Reset.Success">已初始化語言頁設定！</sys:String>
     <sys:String x:Key="Setup.Language.Title">語言</sys:String>
     <sys:String x:Key="Setup.Language.UiLanguage">介面語言</sys:String>
@@ -2777,12 +2861,10 @@
     <sys:String x:Key="Setup.Launch.Advanced.DisableCrashAnalysis">停用自動崩潰分析</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableCrashAnalysis.ToolTip">啟用後，遊戲崩潰時將不再自動彈出崩潰分析頁面。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableJlw">停用 Java Launch Wrapper</sys:String>
-    <sys:String x:Key="Setup.Launch.Advanced.DisableJlw.UnsupportedNoticeToolTip">在啟動遊戲時不使用 Java Launch Wrapper 進行包裝。&#xA;JLW 僅支援 Windows x86/x64 平台，因此已被強制停用。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableJlw.ToolTip">PCL CE 會使用 Java Launch Wrapper 來修復舊版本 Java 在中文路徑下無法啟動的問題。&#xA;如果這被反作弊攔截，或遇到其他問題，也可以將其關閉。</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.DisableJlw.UnsupportedNoticeToolTip">在啟動遊戲時不使用 Java Launch Wrapper 進行包裝。&#xA;JLW 僅支援 Windows x86/x64 平台，因此已被強制停用。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLF">停用 LegacyFix</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLF.ToolTip">PCL CE 會在啟動 1.5.x 及以下版本時使用 LegacyFix 來改善舊版本遊戲體驗和修復相容性問題。</sys:String>
-    <sys:String x:Key="Setup.Launch.Advanced.LockMemory">鎖定記憶體分配（-Xms = -Xmx）</sys:String>
-    <sys:String x:Key="Setup.Launch.Advanced.LockMemory.ToolTip">啟用後，啟動器會額外追加 -Xms 參數並令其等於最大堆 -Xmx，從而固定堆大小。這會隱式停用堆記憶體歸還（Uncommit），減少作業系統取消對映/重新分配記憶體頁帶來的延遲抖動，也有利於 ZGC 的回收預測。代價是遊戲全程會佔用接近最大分配的記憶體。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLwjglUnsafeAgent">停用 LWJGL Unsafe Agent</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.DisableLwjglUnsafeAgent.ToolTip">Minecraft 26.1 使用了 LWJGL 3.4.1，LWJGL 3.4.1 使用了 FFM API 以在 JDK 25+ 上存取原生記憶體。由於 JDK 最佳化能力限制，某些情況下這會產生嚴重的效能問題。&#xA;PCL CE 會使用 LWJGL Unsafe Agent 修復這個問題，以解決可能存在的效能問題。&#xA;一般情況下沒有停用該選項的必要，但如果你遇到了額外問題，也可以嘗試暫時停用該選項以排查錯誤。&#xA;&#xA;該功能僅會在 LWJGL 版本為 3.4.1 時生效。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GameTail">遊戲參數尾部</sys:String>
@@ -2793,6 +2875,8 @@
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead">JVM 參數頭部</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.Restore">還原</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.ToolTip">啟動 Minecraft 時使用的額外 JVM 參數，除非有確定把握，否則請不要修改。&#xA;支援 Minecraft 實例 JSON 中的字串取代標記，例如 ${library_directory}。</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.LockMemory">鎖定記憶體分配（-Xms = -Xmx）</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.LockMemory.ToolTip">啟用後，啟動器會額外追加 -Xms 參數並令其等於最大堆 -Xmx，從而固定堆大小。這會隱式停用堆記憶體歸還（Uncommit），減少作業系統取消對映/重新分配記憶體頁帶來的延遲抖動，也有利於 ZGC 的回收預測。代價是遊戲全程會佔用接近最大分配的記憶體。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.MoreInInstanceSetup">你還可以在實例獨立設定中找到更多高階啟動選項。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.PreLaunchCommand">啟動前執行指令</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.PreLaunchCommand.ToolTip">在 Minecraft 啟動前執行特定指令或程式，語法與 Windows 的指令提示字元一致。&#xA;&#xA;可以使用以下取代標記實現相對路徑（{verpath}、{verindie}、{minecraft} 以 \ 結尾；{path}、{java} 不以 \ 結尾，拼接時需自行補上）：&#xA; · {path}：PCL CE 的執行目錄&#xA; · {minecraft}：.minecraft 資料夾&#xA; · {verpath}：實例資料夾（.minecraft\versions\實例名\）&#xA; · {verindie}：開啟實例隔離時等同實例資料夾，未開啟時等同 .minecraft 資料夾&#xA; · {java}：遊戲執行時的 Java 資料夾&#xA;&#xA;除此之外，也支援以下取代標記：&#xA; · {user}：玩家名字&#xA; · {login}：玩家的登入方式&#xA; · {uuid}：玩家的 UUID&#xA; · {name}：遊戲實例名&#xA; · {date}、{time}：目前的系統時間&#xA; · {version}：遊戲對應的原版版本號&#xA;&#xA;例如：&#xA; · "{verpath}test.exe" ：執行實例資料夾下的 test.exe 程式&#xA; · "{java}\java.exe" -jar "{verpath}test.jar" ：用遊戲所用的 Java 執行實例資料夾下的 test.jar&#xA; · notepad "{verindie}options.txt" ：使用記事本開啟該實例的設定檔&#xA;&#xA;涉及路徑的操作最好都打上雙引號，以避免路徑中的空格導致執行失敗。&#xA;執行指令時，指令列所在的目錄是目前的 .minecraft 資料夾。</sys:String>
@@ -2816,13 +2900,13 @@
     <sys:String x:Key="Setup.Launch.Memory.Auto.ToolTip">根據安裝的模組量與電腦剩餘記憶體，動態調整為遊戲分配的記憶體</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.AvailableSuffix">可用 {0} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.GameAllocation">遊戲分配</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Max">最大記憶體（-Xmx）</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Max.ToolTip">遊戲可使用的最大堆積記憶體大小</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Initial">初始記憶體（-Xms）</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Initial.ToolTip">遊戲啟動時預先分配的堆積記憶體大小，可以低於最大堆（-Xmx）。設為 0 表示不主動設定，由 JVM 自行決定。僅在手動配置記憶體分配時生效，啟用「鎖定記憶體分配」時不生效。</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Max">最大記憶體（-Xmx）</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Max.ToolTip">遊戲可使用的最大堆積記憶體大小</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.SuffixAvailable">可用 {0} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.SuffixBoth">初始 {0} GiB，可用 {1} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.SuffixInitial">初始 {0} GiB</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.SuffixAvailable">可用 {0} GiB</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Title">遊戲記憶體</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">已使用記憶體 / 已安裝記憶體</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">32 位元 Java 只能分配最多 1 GiB 的記憶體。強烈建議換用 64 位元的 Java！</sys:String>
@@ -2925,89 +3009,6 @@
     <sys:String x:Key="Setup.Log.Clear.Success">清理日誌檔案成功！</sys:String>
     <sys:String x:Key="Setup.Log.ClearHistory">清理歷史日誌</sys:String>
     <sys:String x:Key="Setup.Log.CurrentSuffix">{0} (目前)</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Collecting">正在收集裝置資訊…</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Copy">複製到剪貼簿</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export">匯出為 TXT</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.Failed">裝置資訊儲存失敗</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.Filter">PCL CE 裝置資訊|*.txt</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.SaveTitle">匯出裝置資訊</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Export.Success">裝置資訊儲存成功！</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Administrator">管理員權限</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Architecture">系統架構</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.AvailableMemory">可用記憶體</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ClrVersion">CLR 版本</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.CodePage">預設字碼頁</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.CommandLine">命令列參數</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.CpuName">CPU 型號</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Culture">區域格式</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.BiosVersion">BIOS</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DataDisk">資料目錄可用空間</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DeviceModel">裝置型號</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GameDirectory">遊戲目錄</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GameDisk">遊戲目錄可用空間</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuCodename">核心代號</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.IPv6">IPv6 支援</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Kernel">核心</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OsBuild">系統組建</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.PhysicalCores">實體核心</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.SystemUptime">系統執行時間</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Device">裝置</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Storage">儲存</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.DiskFree">{0} GiB 可用 / {1} GiB</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Public">公網</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Rfc4193">唯一本機位址</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Unavailable">不可用</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DataDirectory">資料目錄</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DesktopEnvironment">桌面環境</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayCount">顯示器數量</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayName">顯示器 {0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayProtocol">顯示協定</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayResolution">解析度</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayScaling">縮放比例</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DisplayWorkArea">工作區</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.DotNetRuntime">.NET 執行階段</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Dpi">介面 DPI</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ExecutablePath">執行檔</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuDriver">驅動程式版本</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuMemory">顯示記憶體</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuName">顯示卡 {0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.GpuNone">未偵測到圖形裝置</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Graphics">圖形裝置</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Is64Bit">64 位元系統</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LauncherId">識別碼</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LauncherVersion">啟動器版本</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LogDirectory">日誌目錄</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.LogicalProcessors">邏輯處理器</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.MachineName">裝置名稱</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.MemoryUsage">記憶體使用率</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OperatingSystem">作業系統</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OsDescription">系統描述</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.OsVersion">系統版本</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.PackageKind">安裝形式</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.PackageKindPortable">可攜版</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ProcessArchitecture">處理程序架構</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.ProcessMemory">處理程序記憶體</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.TimeZone">時區</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.TotalMemory">實體記憶體</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.UiLanguage">介面語言</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Field.Uptime">執行時間</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Display">顯示</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Graphics">圖形裝置</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Launcher">啟動器</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Memory">記憶體</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.OperatingSystem">作業系統</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Overview">概覽</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Processor">處理器</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Section.Runtime">執行階段</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Summary.Caption">目前裝置</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Summary.DeviceLine">PCL CE {0} · {1}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Summary.HardwareLine">{0} · {1}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Text.CapturedAt">產生時間：{0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Text.Header">PCL CE 裝置資訊</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Text.LauncherVersion">啟動器版本：{0}</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Title">裝置資訊</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.None">無</sys:String>
-    <sys:String x:Key="Setup.Log.Device.Value.PrimarySuffix">（主顯示器）</sys:String>
     <sys:String x:Key="Setup.Log.Export">匯出日誌</sys:String>
     <sys:String x:Key="Setup.Log.ExportAll">匯出全部日誌</sys:String>
     <sys:String x:Key="Setup.Log.ExportFailed">日誌儲存失敗</sys:String>
@@ -3019,6 +3020,98 @@
     <sys:String x:Key="Setup.Log.TempStored">臨時儲存的日誌 ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">臨時儲存的未輸出日誌</sys:String>
 
+    <!-- Setup.Log.Device -->
+
+    <sys:String x:Key="Setup.Log.Device.Collecting">正在收集裝置資訊…</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Copy">複製到剪貼簿</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export">匯出為 TXT</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.Failed">裝置資訊儲存失敗</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.Filter">PCL CE 裝置資訊|*.txt</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.SaveTitle">匯出裝置資訊</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Export.Success">裝置資訊儲存成功！</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Summary.Caption">目前裝置</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Summary.DeviceLine">PCL CE {0} · {1}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Summary.HardwareLine">{0} · {1}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Text.CapturedAt">產生時間：{0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Text.Header">PCL CE 裝置資訊</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Text.LauncherVersion">啟動器版本：{0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Title">裝置資訊</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.DiskFree">{0} GiB 可用 / {1} GiB</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Public">公網</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Rfc4193">唯一本機位址</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.IPv6.Unavailable">不可用</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.None">無</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Value.PrimarySuffix">（主顯示器）</sys:String>
+
+    <!-- Setup.Log.Device.Field -->
+
+    <sys:String x:Key="Setup.Log.Device.Field.Administrator">管理員權限</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Architecture">系統架構</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.AvailableMemory">可用記憶體</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.BiosVersion">BIOS</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ClrVersion">CLR 版本</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.CodePage">預設字碼頁</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.CommandLine">命令列參數</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.CpuName">CPU 型號</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Culture">區域格式</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DataDirectory">資料目錄</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DataDisk">資料目錄可用空間</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DesktopEnvironment">桌面環境</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DeviceModel">裝置型號</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayCount">顯示器數量</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayName">顯示器 {0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayProtocol">顯示協定</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayResolution">解析度</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayScaling">縮放比例</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DisplayWorkArea">工作區</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.DotNetRuntime">.NET 執行階段</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Dpi">介面 DPI</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ExecutablePath">執行檔</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GameDirectory">遊戲目錄</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GameDisk">遊戲目錄可用空間</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuCodename">核心代號</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuDriver">驅動程式版本</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuMemory">顯示記憶體</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuName">顯示卡 {0}</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.GpuNone">未偵測到圖形裝置</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Graphics">圖形裝置</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.IPv6">IPv6 支援</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Is64Bit">64 位元系統</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Kernel">核心</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LauncherId">識別碼</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LauncherVersion">啟動器版本</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LogDirectory">日誌目錄</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.LogicalProcessors">邏輯處理器</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.MachineName">裝置名稱</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.MemoryUsage">記憶體使用率</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OperatingSystem">作業系統</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OsBuild">系統組建</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OsDescription">系統描述</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.OsVersion">系統版本</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.PackageKind">安裝形式</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.PackageKindPortable">可攜版</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.PhysicalCores">實體核心</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ProcessArchitecture">處理程序架構</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.ProcessMemory">處理程序記憶體</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.SystemUptime">系統執行時間</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.TimeZone">時區</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.TotalMemory">實體記憶體</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.UiLanguage">介面語言</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Field.Uptime">執行時間</sys:String>
+
+    <!-- Setup.Log.Device.Section -->
+
+    <sys:String x:Key="Setup.Log.Device.Section.Device">裝置</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Display">顯示</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Graphics">圖形裝置</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Launcher">啟動器</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Memory">記憶體</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.OperatingSystem">作業系統</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Overview">概覽</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Processor">處理器</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Runtime">執行階段</sys:String>
+    <sys:String x:Key="Setup.Log.Device.Section.Storage">儲存</sys:String>
+
     <!-- Setup.Misc -->
 
     <sys:String x:Key="Setup.Misc.Error.InitFailed">初始化啟動器-雜項頁設定失敗</sys:String>
@@ -3028,14 +3121,6 @@
     <!-- Setup.Misc.Debug -->
 
     <sys:String x:Key="Setup.Misc.Debug.AnimationSpeed">動畫速度</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol">Linux 顯示協定</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto">自動（{0}）</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.ToolTip">選擇 Linux 下使用的顯示協定，修改後需要重啟啟動器。&#xA;使用環境變數 PCL_FORCE_X11 或 PCL_USE_WAYLAND 將會覆蓋此設定。</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto.ToolTip">跟隨啟動器預設值（{0}）。</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.X11.ToolTip">使用 X11/XWayland 顯示。目前相容性和幀率最穩定，推薦保持。</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Wayland.ToolTip">使用原生 Wayland 顯示。實驗性，可能出現動畫卡頓或視窗行為差異。</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Restart">顯示協定已儲存，需要重啟啟動器後生效。</sys:String>
-    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.OnlyLinux">此選項僅在 Linux 上生效。</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Delay">新增延遲</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Delay.ToolTip">在各個環節新增隨機的延遲，拖慢載入速度，以測試部分功能是否正常執行。&#xA;這會嚴重影響啟動器執行，若無特殊需要不建議開啟。</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Mode">除錯模式</sys:String>
@@ -3045,24 +3130,35 @@
     <sys:String x:Key="Setup.Misc.Debug.SkipCopy.ToolTip">在下載時不直接複製其他 Minecraft 資料夾中已經存在的相同檔案，而是重新下載檔案。&#xA;只建議在測試下載速度時開啟。</sys:String>
     <sys:String x:Key="Setup.Misc.Debug.Title">除錯選項</sys:String>
 
+    <!-- Setup.Misc.Debug.LinuxProtocol -->
+
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol">Linux 顯示協定</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto">自動（{0}）</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Auto.ToolTip">跟隨啟動器預設值（{0}）。</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.OnlyLinux">此選項僅在 Linux 上生效。</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Restart">顯示協定已儲存，需要重啟啟動器後生效。</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.ToolTip">選擇 Linux 下使用的顯示協定，修改後需要重啟啟動器。&#xA;使用環境變數 PCL_FORCE_X11 或 PCL_USE_WAYLAND 將會覆蓋此設定。</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.Wayland.ToolTip">使用原生 Wayland 顯示。實驗性，可能出現動畫卡頓或視窗行為差異。</sys:String>
+    <sys:String x:Key="Setup.Misc.Debug.LinuxProtocol.X11.ToolTip">使用 X11/XWayland 顯示。目前相容性和幀率最穩定，推薦保持。</sys:String>
+
     <!-- Setup.Misc.Network -->
 
     <sys:String x:Key="Setup.Misc.Network.DoH">使用 DoH 解析位址</sys:String>
     <sys:String x:Key="Setup.Misc.Network.DoH.ToolTip">使用 DoH 解析位址可取得品質較佳的 IP 結果，改善啟動器的網路連線。如果您已部署 DoH 解析服務，可以關閉此功能。</sys:String>
-    <sys:String x:Key="Setup.Misc.Network.HttpProxy">HTTP Proxy</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.HttpProxy">HTTP 代理伺服器</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Title">網路</sys:String>
 
     <!-- Setup.Misc.Network.Proxy -->
 
     <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">應用</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Custom">自訂 Proxy</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.Proxy.CustomHint">例如 http://127.0.0.1:1080/</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.InvalidWarning">不正確的 Proxy 伺服器位址會導致無法連線網路，因使用 Proxy 導致的網路問題不予處理。&#xA;請勿填寫不信任的 Proxy 伺服器位址，這可能會導致你的帳戶資訊洩露，甚至帳戶被盜。</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.None">不使用 Proxy</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Optional">如有</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Password">密碼</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.System">使用系統 Proxy</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.UntrustedWarning">請勿填寫不信任的 Proxy 位址</sys:String>
-    <sys:String x:Key="Setup.Misc.Network.Proxy.CustomHint">例如 http://127.0.0.1:1080/</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Username">帳戶</sys:String>
 
     <!-- Setup.Misc.System -->
@@ -3083,23 +3179,26 @@
     <sys:String x:Key="Setup.Misc.System.ImportSettings.SelectTitle">選擇設定檔</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Message">設定匯入成功！請重啟 PCL CE 以應用設定……</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Restart">重啟</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints">重置提示狀態</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints.Title">重置確認</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints.Message">是否要重置提示狀態？該操作會重新啟動 PCL 且無法復原。</sys:String>
-    <sys:String x:Key="Setup.Misc.System.ResetHints.Confirm">確定並重新啟動</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines">即時日誌行數</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.ToolTip">即時日誌功能中最大顯示行數，超過該值會自動刪除舊的日誌。</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.Unlimited">無限制</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints">重置提示狀態</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Confirm">確定並重新啟動</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Message">是否要重置提示狀態？該操作會重新啟動 PCL 且無法復原。</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Title">重置確認</sys:String>
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe">停止使用 PCL CE</sys:String>
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.ContinueAndRemove">繼續並清理實例資料夾</sys:String>
-    <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.Message.Final">你確認要繼續操作嗎？這是最後警告！&#xA;與 PCL CE 有關的一切資料將被永久消除！（真的很久！）</sys:String>
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.Message">即將刪除此電腦上與 PCL CE 有關的全部設定、快取、已儲存的帳戶資訊及其他相關資料，並復原已接受的許可協議。完成後，軟體將自動關閉。&#xA;&#xA;但請注意，以下內容無法自動刪除或登出：&#xA;- 此電腦上其他 PCL CE 實例的本機資料&#xA;- Natayark 帳戶&#xA;&#xA;如需同時刪除 Minecraft 實例中的 PCL CE 設定檔，請選擇「繼續並清理實例資料夾」，這不會影響你的遊戲設定、模組、存檔，以及其他資料。&#xA;&#xA;此操作無法復原。您確認要繼續嗎？</sys:String>
+    <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.Message.Final">你確認要繼續操作嗎？這是最後警告！&#xA;與 PCL CE 有關的一切資料將被永久消除！（真的很久！）</sys:String>
     <sys:String x:Key="Setup.Misc.System.StopUsingPclCe.Title">停止使用 PCL CE？</sys:String>
     <sys:String x:Key="Setup.Misc.System.Telemetry">啟用遙測資料收集</sys:String>
     <sys:String x:Key="Setup.Misc.System.Telemetry.ToolTip">啟用此功能後，啟動器將會收集並上報錯誤與裝置環境資訊，這可以幫助開發者修復潛在的問題、更好的進行規劃和開發。&#xA;若啟用此功能，我們將會收集以下資訊：啟動器內出現的錯誤，啟動器版本資訊與識別碼，使用的 Windows 系統版本與架構，已安裝的實體記憶體大小，NAT 與 IPv6 支援情況，是否使用過原版 PCL、HMCL 或 BakaXL。&#xA;&#xA;這些資料均不與你關聯，我們也絕不會向第三方出售資料。不啟用此功能不會影響你使用其他功能，但可能會影響開發者修復潛在 Bug。&#xA;&#xA;此項更改將在重新啟動啟動器後生效。</sys:String>
+    <sys:String x:Key="Setup.Misc.System.Telemetry.Unavailable">此版本受到修改或非官方构建，Sentry 回报不可用</sys:String>
     <sys:String x:Key="Setup.Misc.System.Title">系統</sys:String>
 
     <!-- Setup.Ui -->
+
+    <sys:String x:Key="Setup.Ui.Error.BackgroundVideoUnsupported">重新整理背景內容失敗。無法解碼該影片，請確認檔案完整，或使用轉檔工具轉換為常見格式後再試。</sys:String>
     <sys:String x:Key="Setup.Ui.Error.ConfigReset">個人化設定項存在異常，已被自動重設</sys:String>
     <sys:String x:Key="Setup.Ui.Error.InitFailed">初始化個人化設定失敗</sys:String>
     <sys:String x:Key="Setup.Ui.Error.LoadFailed">過載個人化設定時出錯</sys:String>
@@ -3126,27 +3225,35 @@
     <sys:String x:Key="Setup.Ui.Background.Cleared">背景內容已清除！</sys:String>
     <sys:String x:Key="Setup.Ui.Background.ColorOverlay">疊加彩色背景</sys:String>
     <sys:String x:Key="Setup.Ui.Background.ContentAdapt">內容自適應方式</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">影片背景使用硬體加速解碼</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration.ToolTip">優先使用 FFmpeg 硬體解碼以降低 CPU 使用率；硬體不可用時自動回退到軟體解碼。硬體解碼可能增加顯示記憶體使用量。</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.ImageLoadFailed">圖片載入失敗，嘗試將檔案作為影片播放：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.NoAvailableContent">未偵測到可用背景內容！</sys:String>
     <sys:String x:Key="Setup.Ui.Background.OpenFolder.ToolTip">將背景圖片或影片放到該資料夾，PCL CE 將會在每次開啟時隨機載入其中的一個</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.PauseVideo">遊戲啟動後暫停影片背景，遊戲退出後重新播放</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">若啟用此項設定，遊戲時將無法重新整理背景</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Refresh">重新整理背景內容</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Refresh.Failed">重新整理背景內容失敗，請查看記錄以了解詳情</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Refresh.Success">背景內容已重新整理：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Refresh.ToolTip">隨機載入資料夾內的一個背景圖片或影片</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Title">背景內容</sys:String>
     <sys:String x:Key="Setup.Ui.Background.TitleDefault">背景內容</sys:String>
     <sys:String x:Key="Setup.Ui.Background.TitleWithCount">背景內容（{0} 個）</sys:String>
+
+    <!-- Setup.Ui.Background.Ffmpeg -->
+
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg">FFmpeg 路徑</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">自動偵測</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">留空時自動偵測 PATH、PCL/ffmpeg 和常見安裝位置</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">已偵測到 FFmpeg：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">瀏覽</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Detect">偵測</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">已偵測到 FFmpeg：{0}</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg 執行檔|ffmpeg*|所有檔案|*</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">自動偵測</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">無法執行指定的 FFmpeg：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未偵測到 FFmpeg，無法播放影片背景</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound.Tooltip">請安裝 FFmpeg，或將 ffmpeg 加入 PATH，或指定其路徑</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">無法執行指定的 FFmpeg：{0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">外部命令服務未初始化，無法偵測 FFmpeg</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg 執行檔|ffmpeg*|所有檔案|*</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.SelectTitle">選擇 FFmpeg 執行檔</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Refresh.Failed">重新整理背景內容失敗，請查看記錄以了解詳情</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">外部命令服務未初始化，無法偵測 FFmpeg</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">留空時自動偵測 PATH、PCL/ffmpeg 和常見安裝位置</sys:String>
 
     <!-- Setup.Ui.Background.Suit -->
 
@@ -3182,10 +3289,10 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.Description">你可以隱藏不需要的畫面或關閉特定功能。在任意畫面按 F12 可以暫時顯示被隱藏的功能。</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.MainPage">主畫面</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SpecificFeature">特定功能</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.SubDownload">子畫面 下載</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubInstance">子畫面 實例設定</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubSetup">子畫面 設定</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubTools">子畫面 工具</sys:String>
-    <sys:String x:Key="Setup.Ui.FeatureHide.SubDownload">子畫面 下載</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TemporaryHint">按 F12 即可暫時關閉功能隱藏設定。千萬別忘了，要不然設定就改不回來了……</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Title">功能隱藏</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TitleTemporarilyDisabled">功能隱藏（已暫時關閉，按 F12 以重新啟用）</sys:String>
@@ -3201,9 +3308,9 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Feedback">回饋</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.GameLink">連線</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.GameManage">管理</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.Item.Installation">安裝包</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect">實例管理</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect.ToolTip">隱藏啟動按鈕下方的實例選擇與實例設定入口。</sys:String>
-    <sys:String x:Key="Setup.Ui.FeatureHide.Item.Installation">安裝包</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Java">Java</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Language">語言</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Launch">啟動</sys:String>
@@ -3234,10 +3341,10 @@
     <sys:String x:Key="Setup.Ui.Homepage.HintReferToModSetup">內容見 ModSetup</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.LocalFile">存取本機檔案</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.LocalFile.Hint">從 PCL 資料夾下的 Custom.axaml 或 Custom.xaml 存取首頁內容。&#xA;你可以手動編輯該檔案，向首頁新增文字、圖片、常用網站、快速啟動等功能。</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.MigrationWarning">PCL CE 已全面遷移至 Avalonia UI，請優先使用 AXAML 格式的首頁文件。舊版 WPF XAML 自訂首頁的支援有限，不建議繼續使用，同時也建議首頁作者盡快改用新的 AXAML 格式。</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.NetUpdate">連線更新</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.NetUpdate.Hint">從指定網址連網取得首頁內容。伺服器管理員也可以用於動態更新伺服器公告。&#xA;如果你製作了穩定執行的連網首頁，可以點擊這條提示投稿，若合格即可加入預設！</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.NetWarning">請謹慎使用陌生人提供的首頁，惡意程式碼可能會造成損害！</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.MigrationWarning">PCL CE 已全面遷移至 Avalonia UI，請優先使用 AXAML 格式的首頁文件。舊版 WPF XAML 自訂首頁的支援有限，不建議繼續使用，同時也建議首頁作者盡快改用新的 AXAML 格式。</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.PresetLabel">首頁預設</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Refresh">重新整理首頁</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Refresh.Success">已重新整理首頁！</sys:String>
@@ -3247,6 +3354,7 @@
     <!-- Setup.Ui.Homepage.Preset -->
 
     <sys:String x:Key="Setup.Ui.Homepage.Preset">預設</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.Bangumi">[WPF] Bangumi 番劇首頁（作者：wzyaeu）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.DailyModpack">[WPF] 每日模組包推薦（作者：wkea）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.GitHub">[WPF] PCL GitHub 儀錶板（作者：Deep-Dark-Forest）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Magazine">雜誌首頁（作者：正源 Neclyon）</sys:String>
@@ -3254,10 +3362,9 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McOfficialFeed">Minecraft 官方資訊流</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McSkin">[WPF] Minecraft 外觀推薦（作者：wkea）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McUpdateSummary">[WPF] Minecraft 更新摘要（作者：pynickle，部分由 AI 生成）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] 今日新聞熱點（作者：EYicheng）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.MinecraftKnowledge">[WPF] Minecraft 芝士站（作者：awaEric233）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.ModpackRecommendation">[WPF] 模組包推薦引擎（作者：CHMYGZ）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.Bangumi">[WPF] Bangumi 番劇首頁（作者：wzyaeu）</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] 今日新聞熱點（作者：EYicheng）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI 儀錶板 Lite（作者：Silverteal、Mxmilu666）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM 儀錶板（作者：SALTWOOD）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE 公告</sys:String>
@@ -3304,16 +3411,11 @@
 
     <!-- Setup.Ui.Theme -->
 
+    <sys:String x:Key="Setup.Ui.Theme.Appearance.Title">外觀模式</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CatBlue">龍貓藍</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CrashBlue">當機藍</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Color.Hmcl">HMCL</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.Custom">自訂</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Hue">色相</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Sv">飽和度與明度</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Saturation">飽和度</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Lightness">明度</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.HueDelta">色相漸變</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.TitleBarGradient">標題欄漸變</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Hmcl">HMCL</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.SkyBlue">天空藍</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Dark">深色</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.DarkColor">深色配色</sys:String>
@@ -3321,15 +3423,23 @@
     <sys:String x:Key="Setup.Ui.Theme.FollowSystem">跟隨系統</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Light">淺色</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.LightColor">淺色配色</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Title">主題與配色</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Appearance.Title">外觀模式</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Mode.Dark">深色模式</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Mode.Light">淺色模式</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Palette">主題色階</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Theme">主題</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Theme.ToolTip">啟動器的主題顏色，支援為每個外觀模式單獨設定主題。</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Mode.Light">淺色模式</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Mode.Dark">深色模式</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Palette">主題色階</sys:String>
-    <sys:String x:Key="Setup.Ui.Theme.Custom.Title">自訂配色</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Title">主題與配色</sys:String>
+
+    <!-- Setup.Ui.Theme.Custom -->
+
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Hue">色相</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.HueDelta">色相漸變</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Custom.InvalidColor">顏色格式無效</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Lightness">明度</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Saturation">飽和度</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Sv">飽和度與明度</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.Title">自訂配色</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Custom.TitleBarGradient">標題欄漸變</sys:String>
 
     <!-- Setup.Update -->
 
@@ -3346,13 +3456,13 @@
     <sys:String x:Key="Setup.Update.DotNetMissing.Message">發現了啟動器更新（版本 {1}），但是新版本要求你的電腦安裝 .NET {0} 才可以執行。&#xA;你需要先安裝 .NET {0} 才可以繼續更新。&#xA;&#xA;點擊下方按鈕開啟網頁，然後選擇「.NET 桌面執行時」中的 {2} 選項下載。</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">啟動器更新 - 缺少執行環境</sys:String>
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">無法取得最新版本資訊，請檢查網路連線</sys:String>
-    <sys:String x:Key="Setup.Update.Install">下載並安裝</sys:String>
     <sys:String x:Key="Setup.Update.Flatpak">請透過 Flatpak 或軟體中心更新</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">開啟下載頁</sys:String>
+    <sys:String x:Key="Setup.Update.Install">下載並安裝</sys:String>
     <sys:String x:Key="Setup.Update.Latest">已是最新版本</sys:String>
     <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">取得 CDK</sys:String>
     <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">Mirror 醬 CDK</sys:String>
     <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">Mirror 醬 (mirrorchyan.com) 是一個付費的第三方應用分發平台，用於提供有償高速下載源。&#xA;這是一項可選服務，不填入 CDK 不影響正常使用與更新。&#xA;如果你有 Mirror 醬的 CDK，可以提供給 PCL CE，啟動器會優先使用他們的高速下載源下載軟體更新，也能紓解社群公益更新伺服器的一些壓力……</sys:String>
+    <sys:String x:Key="Setup.Update.OpenDownload">開啟下載頁</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 是 PCL CE 的第一個主要更新，帶來了讓人眼睛一亮的新設計，使用了最新開發技術，完全重構了基礎體驗，並更支援 macOS、Linux 等其他平台。</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Title">其他更新選項 - 升級到 AquaCL</sys:String>
     <sys:String x:Key="Setup.Update.RestartInstall">重啟安裝</sys:String>
@@ -3400,6 +3510,10 @@
     <sys:String x:Key="Speed.Progress.RemainingThreads">剩餘執行緒</sys:String>
     <sys:String x:Key="Speed.Progress.Speed">下載速度</sys:String>
     <sys:String x:Key="Speed.Progress.Total">總進度</sys:String>
+
+    <!-- Startup -->
+
+    <sys:String x:Key="Startup.SingleInstance.Unavailable">無法建立單例鎖定，啟動器將以多執行個體模式繼續執行。&#xA;&#xA;{0}</sys:String>
 
     <!-- SystemDialog -->
 
@@ -3493,6 +3607,7 @@
     <sys:String x:Key="Tools.GameLink.Player.Host">[主機]</sys:String>
     <sys:String x:Key="Tools.GameLink.Player.InfoMessage">使用者名稱：{0}&#xA;連線協議用戶端識別碼：{1}&#xA;&#xA;此處資料僅供參考，請以實際遊玩體驗為準。&#xA;&#xA;若想了解 NAT 類型及其對連線體驗的影響，請前往介面左側的常見問題。</sys:String>
     <sys:String x:Key="Tools.GameLink.Player.InfoTitle">玩家 {0} 的詳細資訊</sys:String>
+    <sys:String x:Key="Tools.GameLink.Unavailable.NatTest">NAT 檢測不可用</sys:String>
 
     <!-- Tools.GameLink.Agreement -->
 
@@ -3577,6 +3692,9 @@
     <sys:String x:Key="Tools.Test.Dependency.Checking">開始環境檢查……</sys:String>
     <sys:String x:Key="Tools.Test.Dependency.Later">稍後</sys:String>
     <sys:String x:Key="Tools.Test.Dependency.MissingMessage">目前系統環境缺失軟體執行所需依賴"{0}"&#xA;&#xA;點擊確定開啟微軟應用商店安裝</sys:String>
+    <sys:String x:Key="Tools.Test.Dependency.MissingTitle">缺少依賴</sys:String>
+    <sys:String x:Key="Tools.Test.Dependency.Package.D3DMappingLayers">OpenGL 兼容包</sys:String>
+    <sys:String x:Key="Tools.Test.Dependency.Package.WebpImageExtension">WebP 组件包</sys:String>
     <sys:String x:Key="Tools.Test.Dependency.Title">依賴檢查</sys:String>
     <sys:String x:Key="Tools.Test.Error.OperationFailed">測試工具操作失敗。請檢視錯誤詳情。</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE 已經為你啟動了 {0} 次遊戲了。</sys:String>
@@ -3692,9 +3810,9 @@
     <sys:String x:Key="Update.Error.UnableToGetUpdate">無法取得更新</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">更新失敗</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">由於被 Windows 安全中心攔截，或存在權限問題，導致 PCL CE 無法更新。&#xA;請將 PCL CE 所在資料夾加入白名單，或手動用 {0}PCL\Plain Craft Launcher Community Edition.exe 取代目前檔案！</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">目前平台暫不支援應用程式內安裝更新，請前往發佈頁手動下載。</sys:String>
     <sys:String x:Key="Update.Service.PclCe">PCL CE 服務</sys:String>
     <sys:String x:Key="Update.Title">啟動器更新</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">目前平台暫不支援應用程式內安裝更新，請前往發佈頁手動下載。</sys:String>
 
     <!-- Update.Task -->
 
@@ -3743,90 +3861,4 @@
     <sys:String x:Key="Watcher.WindowLoaded">Minecraft 視窗已載入：{0}（{1}）</sys:String>
     <sys:String x:Key="Watcher.WindowMaximized">已最大化 Minecraft 視窗：{0}</sys:String>
 
-    <sys:String x:Key="Tools.Test.Dependency.MissingTitle">缺少依賴</sys:String>
-    <sys:String x:Key="Instance.Export.Task.Prefix">匯出實例</sys:String>
-    <sys:String x:Key="Download.Feature.Migrating">Migrating</sys:String>
-    <sys:String x:Key="Download.Feature.Migrating.Description">Migrating download data, please wait.</sys:String>
-    <sys:String x:Key="Download.Install.Finished">Installation finished</sys:String>
-    <sys:String x:Key="Download.Install.InstanceLocation">Instance location</sys:String>
-    <sys:String x:Key="Download.Install.InstanceName">Instance name</sys:String>
-    <sys:String x:Key="Download.Install.Loader.Unsupported">Unsupported loader</sys:String>
-    <sys:String x:Key="Download.Install.NameInvalid">Invalid instance name</sys:String>
-    <sys:String x:Key="Download.Install.NoFolder">No folder selected</sys:String>
-    <sys:String x:Key="Download.Install.Section.Instance">Instance</sys:String>
-    <sys:String x:Key="Download.Install.Section.Loader">Loader</sys:String>
-    <sys:String x:Key="Download.Install.Section.Version">Version</sys:String>
-    <sys:String x:Key="Download.Install.Title">Install</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmTitle">Delete datapack</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmMessage">你確定要刪除資料包 {0} 嗎？&#xA;該資料包將被移至回收站。</sys:String>
-    <sys:String x:Key="Instance.Saves.Datapack.Delete.ConfirmPermanent">你確定要永久刪除資料包 {0} 嗎？&#xA;目前系統或磁碟不支援回收站，刪除後無法復原！</sys:String>
-    <sys:String x:Key="Instance.Saves.Delete.ConfirmTitle">Delete save</sys:String>
-    <sys:String x:Key="Instance.Saves.Delete.ConfirmMessage">你確定要刪除存檔 {0} 嗎？&#xA;該存檔將被移至回收站。</sys:String>
-    <sys:String x:Key="Instance.Saves.Delete.ConfirmPermanent">你確定要永久刪除存檔 {0} 嗎？&#xA;目前系統或磁碟不支援回收站，刪除後無法復原！</sys:String>
-    <sys:String x:Key="Instance.Saves.DeletedPermanent">Permanently deleted</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Error.Missing">Custom homepage file does not exist</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Source">Source</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Title">Custom homepage</sys:String>
-    <sys:String x:Key="PageLaunch.Homepage.Custom.Unsupported">This homepage is not supported yet</sys:String>
-    <sys:String x:Key="PageLaunch.Login.ProfileEdit.Unavailable">This account does not support profile name editing</sys:String>
-    <sys:String x:Key="PageLaunch.Login.SkinUpload.Unavailable">This account does not support skin changes</sys:String>
-    <sys:String x:Key="Select.Instance.Delete.RecycleBinUnavailable">Recycle bin is unavailable; files will be permanently deleted</sys:String>
-    <sys:String x:Key="Tools.GameLink.Unavailable.NatTest">NAT 檢測不可用</sys:String>
-    <sys:String x:Key="Common.Validate.Blacklisted">输入内容不能包含 {0}！</sys:String>
-    <sys:String x:Key="Common.Validate.Empty">输入内容不能为空！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.Duplicate">不可与现有文件夹重名！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.EndsWithDot">文件夹名不能以小数点结尾！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.EndsWithSpace">文件夹名不能以空格结尾！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.InvalidChar">文件夹名不可包含 {0} 字符！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.ReservedWord">文件夹名不可为 {0}！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.SpecialFormat">文件夹名不能包含这一特殊格式！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderName.StartsWithSpace">文件夹名不能以空格开头！</sys:String>
-    <sys:String x:Key="Common.Validate.FolderPath.Malformed">文件夹路径存在错误！</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Invalid">请输入一个整数！</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Max">不可超过 {0}！</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Min">不可低于 {0}！</sys:String>
-    <sys:String x:Key="Common.Validate.Int.Unreasonable">请输入一个大小合理的数字！</sys:String>
-    <sys:String x:Key="Common.Validate.InvalidUrl">输入的网址无效！</sys:String>
-    <sys:String x:Key="Common.Validate.Length.Exact">长度必须为 {0} 个字符！</sys:String>
-    <sys:String x:Key="Common.Validate.Length.Max">长度最长为 {0} 个字符！</sys:String>
-    <sys:String x:Key="Common.Validate.Length.Min">长度至少为 {0} 个字符！</sys:String>
-    <sys:String x:Key="Common.Validate.RegexFailed">正则检查失败！</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.Duplicate">不可与现有文件重名！</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.EndsWithDot">文件名不能以小数点结尾！</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.EndsWithSpace">文件名不能以空格结尾！</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.InvalidChar">文件名不可包含 {0} 字符！</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.ParentFolderMissing">父文件夹不存在：{0}</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.ReservedWord">文件名不可为 {0}！</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.SpecialFormat">文件名不能包含这一特殊格式！</sys:String>
-    <sys:String x:Key="Common.Validate.FileName.StartsWithSpace">文件名不能以空格开头！</sys:String>
-    <sys:String x:Key="Instance.Setup.Advanced.DisableModUpdate">禁止更新模组</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">处理回调出错</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">回调参数解析出错</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">读取回调内容出错</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.ProfileFetchFailed">获取用户信息失败，请尝试重新登录</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Aurora">極光披風</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Hero">英雄披風</sys:String>
-    <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">扭曲披風</sys:String>
-    <sys:String x:Key="Main.April.Hint1">放弃吧！只需要点一下右下角的小白旗……</sys:String>
-    <sys:String x:Key="Main.April.Hint2">看到右下角的那面小白旗了吗？</sys:String>
-    <sys:String x:Key="Main.April.Hint3">这里建议点一下右下角的小白旗投降呢.jpg</sys:String>
-    <sys:String x:Key="Main.April.Hint4">右下角的小白旗永远等着你……</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.FileConnections">单文件最大连接数</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.FileConnections.ToolTip">大文件最多同时使用的连接数。提高该值可能加快被单连接限速的下载，但也有可能更容易被下载源限速。</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol">文件下载协议</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto">自动选择（推荐）</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Auto.ToolTip">小文件和批量下载优先使用 HTTP/2；大文件分段下载使用 HTTP/1.1，以兼顾并发和兼容性。</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11">HTTP/1.1</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http11.ToolTip">所有文件下载强制使用 HTTP/1.1。适合需要多条独立连接提升大文件速度的网络环境。</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2">优先使用 HTTP/2</sys:String>
-    <sys:String x:Key="Setup.GameManage.Download.HttpProtocol.Http2.ToolTip">所有文件下载优先使用 HTTP/2；如果下载源或代理不支持，会自动回退到 HTTP/1.1。</sys:String>
-    <sys:String x:Key="Setup.Misc.System.Telemetry.Unavailable">此版本受到修改或非官方构建，Sentry 回报不可用</sys:String>
-    <sys:String x:Key="Tools.Test.Dependency.Package.D3DMappingLayers">OpenGL 兼容包</sys:String>
-    <sys:String x:Key="Tools.Test.Dependency.Package.WebpImageExtension">WebP 组件包</sys:String>
-    <sys:String x:Key="Setup.Ui.Error.BackgroundVideoUnsupported">重新整理背景內容失敗。無法解碼該影片，請確認檔案完整，或使用轉檔工具轉換為常見格式後再試。</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.ImageLoadFailed">圖片載入失敗，嘗試將檔案作為影片播放：{0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.PauseVideo">遊戲啟動後暫停影片背景，遊戲退出後重新播放</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">若啟用此項設定，遊戲時將無法重新整理背景</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">影片背景使用硬體加速解碼</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration.ToolTip">優先使用 FFmpeg 硬體解碼以降低 CPU 使用率；硬體不可用時自動回退到軟體解碼。硬體解碼可能增加顯示記憶體使用量。</sys:String>
 </ResourceDictionary>

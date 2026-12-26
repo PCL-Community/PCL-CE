@@ -346,8 +346,9 @@ public partial class PageSetupLauncherMisc : MyPageRight, ISetupResetPage
     private static object FormatAnimationSpeedHint(object value)
     {
         var tick = Convert.ToInt32(value);
-        if (tick > 29) return Lang.Text("Common.Action.Close");
-        return Lang.Number(Math.Round(tick / 10d + 0.1d, 1), "N1") + "x";
+        return tick > 29
+            ? Lang.Text("Common.Option.Off")
+            : $"{Lang.Number(Math.Round(tick / 10d + 0.1d, 1), "N1")}x";
     }
 
     #region 停止使用 PCL CE
