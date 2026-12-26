@@ -44,11 +44,6 @@ public static class LauncherServiceRegistration
         UiServiceRegistration.Validate(services);
         services.AddInstanceCategories();
 
-        services.AddSingleton<IUpdatePolicy>(_ => kind switch
-        {
-            PlatformKind.Windows => new WindowsUpdatePolicy(),
-            _ => new ManualUpdatePolicy()
-        });
         services.AddSingleton<ITaskbarProgressBackend>(_ => kind switch
         {
             PlatformKind.Windows => WindowsTaskbarProgress.Instance,

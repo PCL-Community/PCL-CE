@@ -29,6 +29,12 @@ TEMP="$OUT/.publish-$RID"
 
 fail() { echo "[macos-package] $*" >&2; exit 1; }
 
+MACOS_PACKAGE_KIND="${PCL_MACOS_PACKAGE_KIND:-macos-app}"
+case "$MACOS_PACKAGE_KIND" in
+  macos-app|macos-dmg) ;;
+  *) fail "unsupported PCL_MACOS_PACKAGE_KIND (expected macos-app or macos-dmg)" ;;
+esac
+
 SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
 if [ "${PCL_REQUIRE_APPLE_SIGNING:-0}" = 1 ]; then
   [ "${PCL_SKIP_CODESIGN:-0}" != 1 ] && [ "${PCL_SKIP_NOTARIZATION:-0}" != 1 ] \
@@ -61,21 +67,7 @@ cp "$ROOT/PCL.Launcher/Assets/Images/icon.icns" "$APP/Contents/Resources/icon.ic
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/PCL.Launcher/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher"
 cp "$ROOT/PCL.Launcher.Core/LICENCE" "$APP/Contents/Resources/LICENCE.PCL.Launcher.Core"
-printf 'macos-app\n' > "$APP/Contents/Resources/package-kind"
-
-cat > "$APP/Contents/MacOS/launcher" <<'LAUNCHER'
-#!/bin/sh
-set -eu
-
-HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-
-export PCL_PACKAGE_KIND=macos-app
-export PCL_DATA_DIR="${PCL_DATA_DIR:-$HOME/PCLCE}"
-export PCL_MINECRAFT_DIR="${PCL_MINECRAFT_DIR:-$HOME/PCLCE/.minecraft}"
-
-exec "$HERE/PCL.Launcher" "$@"
-LAUNCHER
-chmod 0755 "$APP/Contents/MacOS/launcher"
+printf '%s\n' "$MACOS_PACKAGE_KIND" > "$APP/Contents/Resources/package-kind"
 
 BUILD_VERSION="${PCL_BUILD_VERSION:-}"
 if [ -z "$BUILD_VERSION" ]; then
@@ -95,7 +87,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>cc.pclc.pcl-ce</string>
     <key>CFBundleExecutable</key>
-    <string>launcher</string>
+    <string>PCL.Launcher</string>
     <key>CFBundleIconFile</key>
     <string>icon.icns</string>
     <key>CFBundlePackageType</key>

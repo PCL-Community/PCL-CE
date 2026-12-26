@@ -151,7 +151,7 @@ jobs:
           set -euo pipefail
           cat {linux,osx,win}-{arm64,x64}.sha256 > SHA256SUMS.launcher
           rm -- {linux,osx,win}-{arm64,x64}.sha256
-          sha256sum *.zip *.dmg *.AppImage *.deb *.rpm > SHA256SUMS
+          sha256sum *.zip *.dmg *.tar.gz *.deb *.rpm > SHA256SUMS
 
       - name: Sign release archives and checksums
         uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
@@ -161,7 +161,7 @@ jobs:
             release/SHA256SUMS.launcher
             release/*.zip
             release/*.dmg
-            release/*.AppImage
+            release/*.tar.gz
             release/*.deb
             release/*.rpm
           verify: true

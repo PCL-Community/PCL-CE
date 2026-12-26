@@ -79,12 +79,6 @@
       "url": "https://bangumi.p.kaphia.qzz.io"
     },
     {
-      "id": "pcl-announcement",
-      "nameKey": "Setup.Ui.Homepage.Preset.PclAnnouncement",
-      "kind": "remote",
-      "url": "https://s3.pysio.online/pcl2-ce/apiv2/pages/announce.xaml"
-    },
-    {
       "id": "minecraft-official-feed",
       "nameKey": "Setup.Ui.Homepage.Preset.McOfficialFeed",
       "kind": "newsFeed"

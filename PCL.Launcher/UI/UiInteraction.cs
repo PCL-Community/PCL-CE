@@ -3,14 +3,17 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Watcher;
 using PCL.Core.Platform;
+using PCL.Core.UI;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Core.Updates;
 using PCL.Navigation;
 using PCL.Views.Pages.Launch;
 using PCL.Views.Pages.Log;
@@ -346,7 +349,7 @@ public sealed class UserInteractionBridge : IUserInteraction
     }
 }
 
-/// <summary>更新流程的通知桥接：更新页导航、重启按钮、下载按钮与设置页按钮都接到真实界面。</summary>
+/// <summary>更新流程的通知桥接：更新页导航、重启按钮、下载按钮、公告弹窗与设置页按钮都接到真实界面。</summary>
 public sealed class UpdateUiBridge : IUpdateUi
 {
     public int ShowMessageBox(
@@ -372,14 +375,28 @@ public sealed class UpdateUiBridge : IUpdateUi
             button3Action);
     }
 
-    public void ShowHint(string text, NotificationType type = NotificationType.Info)
+    public Task<bool> ShowAnnouncementDialogAsync(ApiV3AnnouncementItem announcement)
     {
+        return ShowAnnouncementDialogAsync(
+            announcement,
+            DialogService.Instance,
+            UiInteraction.OpenWebsite);
+    }
+
+    public void ShowHint(string text, UpdateHintSeverity severity = UpdateHintSeverity.Info)
+    {
+        var type = severity switch
+        {
+            UpdateHintSeverity.Success => NotificationType.Success,
+            UpdateHintSeverity.Error => NotificationType.Error,
+            _ => NotificationType.Info
+        };
         UiInteraction.Hint(text, type);
     }
 
     public void NavigateSetupUpdate()
     {
-        PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate);
+        UiInteraction.RunOnUi(() => PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate));
     }
 
     public void ShowUpdateRestartButton(string tooltipKey, params object?[] args)
@@ -404,34 +421,76 @@ public sealed class UpdateUiBridge : IUpdateUi
 
     public void ExitApplication(bool restart)
     {
-        if (restart)
+        UiInteraction.RunOnUi(() =>
         {
-            UiInteraction.Restart();
-            return;
-        }
+            if (restart)
+            {
+                UiInteraction.Restart();
+                return;
+            }
 
-        UiInteraction.Shutdown();
+            UiInteraction.Shutdown();
+        });
     }
-}
 
-/// <summary>公告按钮动作桥接：把公告里的命令交给自定义事件分发。</summary>
-public sealed class AnnouncementActionsBridge : IAnnouncementActionHandler
-{
-    public void Execute(string command, string? parameter)
+    internal static async Task<bool> ShowAnnouncementDialogAsync(
+        ApiV3AnnouncementItem announcement,
+        IDialogService dialogs,
+        Action<string> openWebsite)
     {
-        if (!EventTypeMapper.TryParse(command, out var eventType))
-        {
-            LogWrapper.Warn("UI", $"公告动作命令无法识别：{command}");
-            return;
-        }
+        ArgumentNullException.ThrowIfNull(announcement);
 
-        if (EventTypeMapper.IsUnsupportedType(command))
-        {
-            LogWrapper.Warn("UI", $"公告动作命令在当前版本不支持：{command}");
-            return;
-        }
+        var links = (
+            from action in announcement.Actions
+            where !string.IsNullOrWhiteSpace(action.Label)
+                && AnnouncementManager.IsSafeActionUrl(action.Url)
+            let url = new Uri(action.Url.Trim(), UriKind.Absolute)
+            select new DialogOption
+            {
+                Text = action.Label.Trim(),
+                Description = url.IdnHost,
+                Tag = url.AbsoluteUri
+            }).ToList();
 
-        CustomEvent.Raise(eventType, parameter ?? "");
+        var title = string.IsNullOrWhiteSpace(announcement.Title)
+            ? Lang.Text("Setup.Update.Announcement.Title")
+            : announcement.Title;
+        var markdown = string.IsNullOrWhiteSpace(announcement.BodyMarkdown)
+            ? title
+            : announcement.BodyMarkdown;
+
+        var result = await dialogs
+            .ShowAsync(
+                new MarkdownDialogRequest
+                {
+                    Title = title,
+                    Content = markdown,
+                    Buttons = links.Count == 0
+                        ? DialogButtons.Ok
+                        : DialogButtons.Create(
+                            "Setup.Update.Announcement.Links",
+                            "Common.Action.Close"),
+                    IsWarn = announcement.Pinned
+                })
+            .ConfigureAwait(false);
+        if (!result.IsConfirmed || links.Count == 0)
+            return result.Button != 0;
+
+        var choice = await dialogs
+            .ShowAsync(
+                new SelectDialogRequest
+                {
+                    Title = title,
+                    Options = links,
+                    Buttons = DialogButtons.Create("Common.Action.Open", "Common.Action.Cancel")
+                })
+            .ConfigureAwait(false);
+        if (choice is { IsConfirmed: true, SelectedIndex: { } index }
+            && (uint)index < links.Count
+            && links[index].Tag is string urlToOpen)
+            openWebsite(urlToOpen);
+
+        return true;
     }
 }
 
@@ -488,15 +547,6 @@ public sealed class LaunchUiBridge : ILaunchUi
     public void PrepareLaunchNavigation()
     {
         PageRouter.Navigate(PageIds.Launch);
-    }
-
-    private static void WithLaunchPage(Action<PageLaunchHost> action)
-    {
-        UiInteraction.RunOnUi(() =>
-        {
-            if (PageRegistry.GetHost(PageIds.Launch) is PageLaunchHost host)
-                action(host);
-        });
     }
 
     public void RefreshLaunchButtons()
@@ -564,6 +614,15 @@ public sealed class LaunchUiBridge : ILaunchUi
     {
         var window = UiInteraction.MainWindow;
         return window is null ? (0, 0) : (window.Bounds.Width, window.Bounds.Height);
+    }
+
+    private static void WithLaunchPage(Action<PageLaunchHost> action)
+    {
+        UiInteraction.RunOnUi(() =>
+        {
+            if (PageRegistry.GetHost(PageIds.Launch) is PageLaunchHost host)
+                action(host);
+        });
     }
 }
 

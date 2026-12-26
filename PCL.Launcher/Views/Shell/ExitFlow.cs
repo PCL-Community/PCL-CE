@@ -9,6 +9,7 @@ using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.UI.Dialogs;
+using PCL.Core.Updates;
 using PCL.Network;
 
 namespace PCL.Views.Shell;
@@ -220,11 +221,11 @@ internal sealed class ExitFlow
         if (_shutdownStarted) return;
         _shutdownStarted = true;
         _allowClose = true;
-        if (UpdateManager.isUpdateWaitingRestart)
+        if (UpdateManager.IsUpdateWaitingRestart)
         {
             try
             {
-                UpdateManager.UpdateRestart(false, false);
+                UpdateManager.ApplyPendingUpdateAndExit(false, false);
             }
             catch (Exception ex)
             {

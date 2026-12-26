@@ -13,6 +13,7 @@ using PCL.Core.Platform;
 using PCL.Core.UI.Background;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Game;
+using PCL.Core.Updates;
 using PCL.Core.Utils.OS;
 using PCL.Navigation;
 using PCL.UI;
@@ -29,8 +30,8 @@ public sealed class StartupEffects(
 {
     private const string WindowAnimationKey = "Startup Window Show";
     private const int WindowWarmUpTimeoutMilliseconds = 1000;
-    private bool _hasRun;
     private Action? _finishWindowAnimation;
+    private bool _hasRun;
 
     private static double WindowTargetOpacity =>
         Math.Clamp(Config.Preference.Theme.WindowOpacity / 1000d + 0.4d, 0.4d, 1d);
@@ -75,12 +76,17 @@ public sealed class StartupEffects(
 
     private void ApplyWindowOpacity()
     {
-        if (OperatingSystem.IsMacOS() && window.TryGetPlatformHandle()?.Handle is { } handle && handle != 0)
+        if (OperatingSystem.IsMacOS()
+            && window.TryGetPlatformHandle()?.Handle is { } handle
+            && handle != 0)
         {
             window.Opacity = 1d;
-            new ObjCObject(handle).SendMessage(ObjCSel.FromString("setAlphaValue:"), WindowTargetOpacity);
+            new ObjCObject(handle).SendMessage(
+                ObjCSel.FromString("setAlphaValue:"),
+                WindowTargetOpacity);
             return;
         }
+
         window.Opacity = WindowTargetOpacity;
     }
 
@@ -101,7 +107,9 @@ public sealed class StartupEffects(
             root?.Opacity = 1d;
             if (OperatingSystem.IsWindows() && root is not null)
                 root.CacheMode ??= new BitmapCache();
-            if (root is null || AnimationService.IsInstant || PlatformStartup.Shell.UsesNativeWindowAnimation)
+            if (root is null
+                || AnimationService.IsInstant
+                || PlatformStartup.Shell.UsesNativeWindowAnimation)
             {
                 Finish();
                 return;
@@ -118,11 +126,14 @@ public sealed class StartupEffects(
             {
                 // 保留实时位图缓存供进场和退场复用；零 alpha 会被剔除，预绘制使用最低非零 alpha。
                 window.Opacity = 1d / 255d;
-                await Dispatcher.UIThread.AwaitWithPriority(WarmUpWindowAsync(root), DispatcherPriority.Loaded);
+                await Dispatcher.UIThread.AwaitWithPriority(
+                    WarmUpWindowAsync(root),
+                    DispatcherPriority.Loaded);
             }
 
             if (_finishWindowAnimation is null) return;
-            if (!window.IsVisible || window.WindowState == WindowState.Minimized
+            if (!window.IsVisible
+                || window.WindowState == WindowState.Minimized
                 || !ReferenceEquals(root.RenderTransform, transform))
             {
                 Finish();
@@ -165,13 +176,11 @@ public sealed class StartupEffects(
         {
             _finishWindowAnimation = null;
             if (root is not null)
-            {
                 if (transform is not null)
                 {
                     if (!ReferenceEquals(root.RenderTransform, transform)) return;
                     root.RenderTransform = null;
                 }
-            }
 
             ApplyWindowOpacity();
             window.IsHitTestVisible = true;
@@ -189,13 +198,16 @@ public sealed class StartupEffects(
                     () =>
                     {
                         root.InvalidateVisual();
-                        return ElementComposition.GetElementVisual(root)?.Compositor.RequestCompositionBatchCommitAsync();
+                        return ElementComposition
+                            .GetElementVisual(root)
+                            ?.Compositor.RequestCompositionBatchCommitAsync();
                     },
                     DispatcherPriority.Loaded,
                     timeout.Token);
                 if (batch is null) return;
                 await Dispatcher.UIThread.AwaitWithPriority(
-                    batch.Rendered.WaitAsync(timeout.Token), DispatcherPriority.Loaded);
+                    batch.Rendered.WaitAsync(timeout.Token),
+                    DispatcherPriority.Loaded);
             }
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
@@ -250,7 +262,6 @@ public sealed class StartupEffects(
         try
         {
             GameDownload.dlClientListMojangLoader.Start(1);
-            UpdateManager.serverLoader.Start(1);
             States.System.StartupCount += 1;
         }
         catch (Exception ex)
@@ -280,7 +291,9 @@ public sealed class StartupEffects(
             ShowSpecialVersionHint();
             await ShowEnvironmentWarningAsync();
             await ShowEulaDialogAsync();
+            if (!States.System.LauncherEula) return;
             await ShowTelemetryDialogAsync();
+            UpdateManager.StartBackgroundChecks();
             HardwareInfo.GetHardwareInfo();
         }
         catch (Exception ex)
@@ -307,7 +320,7 @@ public sealed class StartupEffects(
                         Lang.Text("Main.SpecialVersion.OpenDownloadPageAndExit"),
                         () =>
                         {
-                            OpenWebsite("https://github.com/PCL-Community/PCL2-CE/releases/latest");
+                            OpenWebsite("https://github.com/PCL-Community/PCL-CE/releases/latest");
                             UiInteraction.Shutdown();
                         })),
                 IsWarn = true

@@ -4,6 +4,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Core.Updates;
 using PCL.Navigation;
 
 namespace PCL.UI;
@@ -90,10 +91,10 @@ public static class FeedbackUiService
             if (exception is not null && userSummary is null)
                 message += Environment.NewLine + Environment.NewLine + exception.Message;
 
-            var status = await Task.Run(UpdateManager.GetVersionStatus).ConfigureAwait(false);
-            if (status != UpdateEnums.VersionStatus.Latest)
+            var status = await UpdateManager.GetVersionStatusAsync().ConfigureAwait(false);
+            if (status is not (UpdateVersionStatus.Latest or UpdateVersionStatus.Paused))
             {
-                var (messageKey, actionKey) = status == UpdateEnums.VersionStatus.NotLatest
+                var (messageKey, actionKey) = status == UpdateVersionStatus.NotLatest
                     ? (
                         "Setup.Feedback.Unavailable.NotLatest.Message",
                         "Setup.Feedback.Unavailable.NotLatest.Action")
