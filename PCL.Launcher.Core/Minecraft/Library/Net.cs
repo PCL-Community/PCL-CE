@@ -1,6 +1,5 @@
 ﻿using PCL.Core.App;
 using PCL.Core.IO;
-using PCL.Core.Utils.OS;
 using PCL.Network;
 
 namespace PCL;
@@ -22,7 +21,7 @@ public static partial class Libraries
         if (authlibInjectorFile is not null)
             result.Add(authlibInjectorFile);
 
-        var mesaLoaderFile = _GetMesaLoaderFile();
+        var mesaLoaderFile = GameRendererLaunch.CreateDownload(mcInstance);
         if (mesaLoaderFile is not null)
             result.Add(mesaLoaderFile);
 
@@ -108,38 +107,8 @@ public static partial class Libraries
             new FileChecker(hash: sha256));
     }
 
-    private static DownloadFile? _GetMesaLoaderFile()
-    {
-        var mesaLoaderWindowsTargetFile = Path.Combine(
-            LauncherPaths.PureAsciiDirectory,
-            "mesa-loader-windows",
-            LauncherPaths.MesaLoaderWindowsVersion,
-            "Loader.jar");
-        var renderer = -1;
-        var selectedInstance = LauncherState.SelectedInstance;
-        if (selectedInstance is not null)
-            renderer = Config.Instance.Renderer[selectedInstance.PathInstance] - 1;
-        if (renderer == -1)
-            renderer = Config.Launch.Renderer;
-
-        if (renderer == 0 || File.Exists(mesaLoaderWindowsTargetFile))
-            return null;
-
-        var arch =
-            SystemInfo.Is32BitSystem ? "x86"
-            : SystemInfo.IsArm64System ? "arm64"
-            : "x64";
-        var downloadAddress =
-            "https://mirrors.cloud.tencent.com/nexus/repository/maven-public/"
-            + $"org/glavo/mesa-loader-windows/{LauncherPaths.MesaLoaderWindowsVersion}/"
-            + $"mesa-loader-windows-{LauncherPaths.MesaLoaderWindowsVersion}-{arch}.jar";
-        return new DownloadFile([downloadAddress], mesaLoaderWindowsTargetFile);
-    }
-
     private static void _AddLabyModFiles(List<DownloadFile> result, McInstance mcInstance)
     {
-        _EnsureLabyModSymlink(mcInstance);
-
         try
         {
             var channelType =
@@ -168,19 +137,6 @@ public static partial class Libraries
         {
             LauncherCommon.Log(ex, "获取 LabyMod 信息失败，跳过检查");
         }
-    }
-
-    private static void _EnsureLabyModSymlink(McInstance mcInstance)
-    {
-        if ((mcInstance.PathIndie ?? "") != (mcInstance.PathInstance ?? ""))
-            return;
-
-        var labymodFolder = Path.Combine(mcInstance.PathInstance ?? "", "labymod-neo");
-        if (Directory.Exists(labymodFolder))
-            Directory.Delete(labymodFolder, true);
-        Files.CreateSymbolicLink(
-            labymodFolder,
-            Path.Combine(GameFolders.mcFolderSelected ?? "", "labymod-neo"));
     }
 
     private static DownloadFile? _CreateLabyModAssetFile(

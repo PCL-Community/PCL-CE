@@ -9,22 +9,13 @@ using System.Threading;
 using PCL.Core.App.IoC;
 using PCL.Core.IO;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 using PCL.Core.Utils;
 using PCL.Core.Utils.OS;
 
 namespace PCL.Core.App.Essentials;
 
 public delegate string? PromoteOperationFunction(string? arg);
-
-/// <summary>
-/// 标记一个方法，使其能够被提权进程调用，方法签名需符合 <see cref="PromoteOperationFunction"/>。
-/// </summary>
-/// <param name="name">提权操作名</param>
-[DependencyCollector<PromoteOperationFunction>("promote", AttributeTargets.Method)]
-[AttributeUsage(AttributeTargets.Method)]
-#pragma warning disable CS9113 // Parameter is unread.
-public sealed class PromoteOperationAttribute(string name) : Attribute;
-#pragma warning restore CS9113
 
 [LifecycleService(LifecycleState.BeforeLoading, Priority = -10)]
 [LifecycleScope("promote", "提权服务", false)]
@@ -129,6 +120,7 @@ public sealed partial class PromoteService
     }
 
     // 提权进程: 连接管道开始通信
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsWindows), "选择与主进程一致的管道名称。")]
     private static void _PerformAsPromoteProcess(string identifier)
     {
         Context.Info("正在连接提权通信管道");
@@ -214,6 +206,10 @@ public sealed partial class PromoteService
     }
 
     // 主进程: 初始化提权后台服务
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "按操作系统选择提权和进程启动方式。")]
     private static bool _StartPromoteProcess()
     {
         // 启动提权进程
@@ -354,6 +350,7 @@ public sealed partial class PromoteService
         AddOperationFunction(name, operation);
     }
 
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsWindows), "识别由系统启动的提权子进程。")]
     [LifecycleStart]
     private static void _Start()
     {

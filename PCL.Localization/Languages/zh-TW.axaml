@@ -443,9 +443,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">正在查詢適合的遊戲實例……</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">輸入實例名稱</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">安裝世界</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">實例篩選：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">版本：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">我知道了</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">模組載入器篩選：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">載入器：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MC 百科</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">模組包下載</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">目前 Minecraft 資料夾中沒有找到適合此資源檔案的實例！</sys:String>
@@ -647,6 +647,8 @@
     <!-- Download.Install.Compat -->
 
     <sys:String x:Key="Download.Install.Compat.CompatForgeSpecificOnly">僅與特定版本的 Forge 相容</sys:String>
+    <sys:String x:Key="Download.Install.Compat.CompatNeoForgeSpecificOnly">僅與特定版本的 NeoForge 相容</sys:String>
+    <sys:String x:Key="Download.Install.Compat.IncompatibleWithForgeAndNeoForge">與 Forge 和 NeoForge 均不相容</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLiteLoader">與 LiteLoader 不相容</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLoader">與 {0} 不相容</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithOptiFine">與 OptiFine 不相容</sys:String>
@@ -749,8 +751,9 @@
     <sys:String x:Key="Download.Version.NeoForge.Intro.Title">NeoForge 簡介</sys:String>
     <sys:String x:Key="Download.Version.NeoForge.LoadingList">正在取得 NeoForge 清單</sys:String>
     <sys:String x:Key="Download.Version.OpenWebsite">開啟官網</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">與 Forge {0} 相容</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">與 Forge 不相容</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">僅與 Forge {0} 相容</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleNeoForge">僅與 NeoForge {0} 相容</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">與 Forge 和 NeoForge 均不相容</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Description">OptiFine 允許你安裝光影、使用高畫質材質、提高遊戲效能，但與模組的相容性不佳。</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Title">OptiFine 簡介</sys:String>
     <sys:String x:Key="Download.Version.Optifine.LoadingList">正在取得 OptiFine 清單</sys:String>
@@ -774,6 +777,7 @@
     <sys:String x:Key="Download.Version.Type.Release">正式版</sys:String>
     <sys:String x:Key="Download.Version.Type.Snapshot">快照</sys:String>
     <sys:String x:Key="Download.Version.Type.Stable">穩定版</sys:String>
+    <sys:String x:Key="Download.Version.Type.Production">穩定版</sys:String>
 
     <!-- Event -->
 
@@ -1513,7 +1517,6 @@
     <sys:String x:Key="Launch.Account.Auth.OAuthLogin">開始 OAuth 登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UsePassword">»   使用密碼登入</sys:String>
     <sys:String x:Key="Launch.Account.Auth.UseOAuth">»   使用 OAuth 登入</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.CloseBlocked">瀏覽器不允許此頁面自行關閉，請手動關閉此分頁。</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">發生錯誤</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">授權失敗，請返回啟動器重試。</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">無法取得授權結果（HTTP {0}）。</sys:String>
@@ -1652,7 +1655,8 @@
     <sys:String x:Key="Launch.Homepage.WpfMigrationToast">目前正在使用 WPF 自訂首頁，顯示可能會有問題。</sys:String>
     <sys:String x:Key="Launch.Homepage.News.Loading">載入中……</sys:String>
     <sys:String x:Key="Launch.Homepage.News.ViewDetail">檢視詳情</sys:String>
-    <sys:String x:Key="Launch.Homepage.Preset.EchoCave.Removed">回聲洞 因為只有空殼因此已被移除，請前往設定選擇其他預設首頁</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.OpenSettings">開啟個人化設定</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.Unavailable">目前的首頁預設無法使用，請在個人化設定中選擇其他首頁。</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">首頁載入過於緩慢（花費了 {0} 秒），請向首頁作者回饋此問題，或暫時停止使用該首頁</sys:String>
     <sys:String x:Key="Launch.Homepage.Task.Download">下載首頁</sys:String>
 
@@ -2785,6 +2789,7 @@
     <sys:String x:Key="Setup.Launch.Advanced.GameTail.ToolTip">文字方塊中的內容將會被直接拼合在啟動參數的末尾。&#xA;例如，輸入 --demo 則會以試玩模式啟動遊戲。&#xA;支援 Minecraft 實例 JSON 中的字串取代標記，例如 ${library_directory}。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference">要求 Java 使用高效能顯示卡</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip">自動在 Windows 設定 → 系統 → 螢幕 → 顯示卡 中將 Java 改為使用高效能顯示卡。&#xA;如果電腦同時有集顯和獨顯，這能確保 Minecraft 使用獨顯進行繪製，以大幅提高效能。</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip.Posix">透過 Mesa PRIME 環境變數要求 Java 使用高效能顯示卡。&#xA;如果電腦同時有集顯和獨顯，這能確保 Minecraft 嘗試使用獨顯進行繪製。如果系統不支援 PRIME，此選項不會生效。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead">JVM 參數頭部</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.Restore">還原</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.ToolTip">啟動 Minecraft 時使用的額外 JVM 參數，除非有確定把握，否則請不要修改。&#xA;支援 Minecraft 實例 JSON 中的字串取代標記，例如 ${library_directory}。</sys:String>
@@ -3049,7 +3054,7 @@
 
     <!-- Setup.Misc.Network.Proxy -->
 
-    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">應用 Proxy 資訊</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">應用</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Custom">自訂 Proxy</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.InvalidWarning">不正確的 Proxy 伺服器位址會導致無法連線網路，因使用 Proxy 導致的網路問題不予處理。&#xA;請勿填寫不信任的 Proxy 伺服器位址，這可能會導致你的帳戶資訊洩露，甚至帳戶被盜。</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.None">不使用 Proxy</sys:String>
@@ -3132,10 +3137,11 @@
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg">FFmpeg 路徑</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">自動偵測</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">留空時自動偵測 PATH、PCL/ffmpeg 和常見安裝位置</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">瀏覽...</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">瀏覽</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Detect">偵測</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">已偵測到 FFmpeg：{0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未偵測到 FFmpeg，無法播放影片背景。請安裝 FFmpeg，或將 ffmpeg 加入 PATH，或指定其路徑。</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未偵測到 FFmpeg，無法播放影片背景</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound.Tooltip">請安裝 FFmpeg，或將 ffmpeg 加入 PATH，或指定其路徑</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">無法執行指定的 FFmpeg：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">外部命令服務未初始化，無法偵測 FFmpeg</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg 執行檔|ffmpeg*|所有檔案|*</sys:String>
@@ -3242,7 +3248,6 @@
 
     <sys:String x:Key="Setup.Ui.Homepage.Preset">預設</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.DailyModpack">[WPF] 每日模組包推薦（作者：wkea）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.EchoCave">回聲洞 (已移除)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.GitHub">[WPF] PCL GitHub 儀錶板（作者：Deep-Dark-Forest）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Magazine">雜誌首頁（作者：正源 Neclyon）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McNews">[WPF] Minecraft 新聞（作者：Nattiden）</sys:String>
@@ -3815,8 +3820,6 @@
     <sys:String x:Key="Main.April.Hint2">看到右下角的那面小白旗了吗？</sys:String>
     <sys:String x:Key="Main.April.Hint3">这里建议点一下右下角的小白旗投降呢.jpg</sys:String>
     <sys:String x:Key="Main.April.Hint4">右下角的小白旗永远等着你……</sys:String>
-    <sys:String x:Key="Region.Feature.Restricted">Minecraft 下载、补全与整合包安装功能在你所在的国家或地区不可用。</sys:String>
-    <sys:String x:Key="Region.Feature.Unknown">无法获取区域信息，暂时无法使用 Minecraft 下载、补全与整合包安装功能。</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FileConnections">单文件最大连接数</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.FileConnections.ToolTip">大文件最多同时使用的连接数。提高该值可能加快被单连接限速的下载，但也有可能更容易被下载源限速。</sys:String>
     <sys:String x:Key="Setup.GameManage.Download.HttpProtocol">文件下载协议</sys:String>

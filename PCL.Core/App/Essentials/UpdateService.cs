@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using PCL.Core.App.IoC;
+using PCL.Core.Platform;
 using PCL.Core.Updates;
 using PCL.Core.Utils.Exts;
 
@@ -174,6 +175,10 @@ public sealed class UpdateService : GeneralService
         }
     }
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsMacOS),
+        "独立更新进程仅在 macOS 上通过 open 重启应用包。")]
     private static void _LaunchAfterUpdate(
         string targetPath,
         string installMode,

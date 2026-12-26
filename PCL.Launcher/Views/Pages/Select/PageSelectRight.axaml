@@ -67,18 +67,15 @@
                        IsVisible="{Binding IsEmptyVisible}">
                 <StackPanel Margin="20,17">
                     <TextBlock x:Name="LabEmptyTitle"
-                               Margin="0,0,0,9"
-                               HorizontalAlignment="Center"
-                               FontSize="19"
-                               Text="{Binding EmptyTitle}"
-                               Foreground="{DynamicResource ColorBrush3}" />
+                               Classes="EmptyStateTitle"
+                               Text="{Binding EmptyTitle}" />
                     <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock x:Name="LabEmptyContent"
                                Margin="10,15,10,5"
                                Text="{Binding EmptyContent}"
-                               TextWrapping="Wrap" />
+                               Classes="EmptyStateDescription" />
                     <ui:MyButton x:Name="BtnEmptyDownload"
                                  Height="35"
                                  MinWidth="140"
@@ -101,18 +98,15 @@
                        IsVisible="{Binding IsEmptySearchVisible}">
                 <StackPanel Margin="20,17">
                     <TextBlock x:Name="LabEmptySearchTitle"
-                               Margin="0,0,0,9"
-                               HorizontalAlignment="Center"
-                               FontSize="19"
-                               Text="{Binding EmptySearchTitle}"
-                               Foreground="{DynamicResource ColorBrush3}" />
+                               Classes="EmptyStateTitle"
+                               Text="{Binding EmptySearchTitle}" />
                     <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock x:Name="LabEmptySearchContent"
                                Margin="10,15,10,5"
                                Text="{Binding EmptySearchContent}"
-                               TextWrapping="Wrap" />
+                               Classes="EmptyStateDescription" />
                 </StackPanel>
             </ui:MyCard>
         </Grid>

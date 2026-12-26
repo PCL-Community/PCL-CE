@@ -7,7 +7,7 @@ RID="${1:?usage: publish.sh <rid> [configuration] [output-root]}"
 CONFIG="${2:-Beta}"
 OUT_ROOT="${3:-dist}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DOTNET="${DOTNET:-$HOME/.dotnet/dotnet}"
+DOTNET="${DOTNET:-dotnet}"
 
 case "$RID" in
   win-x64|win-arm64) PLATFORM=$([ "$RID" = win-arm64 ] && echo ARM64 || echo x64) ;;

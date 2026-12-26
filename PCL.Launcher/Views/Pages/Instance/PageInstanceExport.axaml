@@ -44,6 +44,20 @@
                     </Grid>
                 </ui:MyCard>
 
+                <StackPanel x:Name="PanOptionsError"
+                            Margin="0,0,0,15"
+                            Orientation="Horizontal"
+                            Spacing="12"
+                            IsVisible="False">
+                    <TextBlock VerticalAlignment="Center"
+                               Foreground="{DynamicResource ColorBrushRedLight}"
+                               Text="{loc:Loc Application.Control.Loading.Failed}" />
+                    <ui:MyButton x:Name="BtnRetryOptions"
+                                 MinWidth="100"
+                                 Height="32"
+                                 Text="{loc:Loc Launch.Homepage.LoadFailed.Retry}" />
+                </StackPanel>
+
                 <ui:MyCard x:Name="CardOptions"
                            Margin="0,0,0,15"
                            MinHeight="39">

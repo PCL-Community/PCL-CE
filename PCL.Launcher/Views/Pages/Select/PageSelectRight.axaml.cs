@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App.Localization;
@@ -247,10 +248,19 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         card.SwapControl = stack;
         card.InstallMethod = panel =>
         {
-            if (group.Instances.Count == 0)
-                panel.Children.Add(CreateEmptyCategoryHint());
-            foreach (var instance in group.Instances)
-                panel.Children.Add(CreateInstanceItem(instance));
+            switch (group.Instances.Count)
+            {
+                case 0:
+                    panel.Children.Add(CreateEmptyCategoryHint());
+                    break;
+                case > 32:
+                    panel.Children.Add(VirtualizedRows.Create(group.Instances, CreateInstanceItem));
+                    break;
+                default:
+                    foreach (var instance in group.Instances)
+                        panel.Children.Add(CreateInstanceItem(instance));
+                    break;
+            }
         };
 
         if (_collapsedGroups.GetValueOrDefault(group.Key, group.IsCollapsedByDefault))
@@ -269,7 +279,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         var hint = new TextBlock
         {
             Margin = new Thickness(2d, 2d, 2d, 0d),
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+            TextWrapping = TextWrapping.Wrap
         };
         hint.SetLocalizedValue(TextBlock.TextProperty, "Select.Instance.Category.Empty");
         ContainerTheme.BindDynamic(hint, TextBlock.ForegroundProperty, "ColorBrushGray3");

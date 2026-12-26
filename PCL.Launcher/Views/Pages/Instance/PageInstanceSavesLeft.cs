@@ -81,7 +81,11 @@ public partial class PageInstanceSavesLeft : MyPageLeft, IRefreshable
             LogoScale = 0.85d
         };
         _datapackRefresh.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Refresh");
-        _datapackRefresh.Click += (_, _) => PageInstanceSavesLeftViewModel.Refresh();
+        ToolTip.SetPlacement(_datapackRefresh, PlacementMode.Right);
+        ToolTip.SetShowDelay(_datapackRefresh, 200);
+        ToolTip.SetVerticalOffset(_datapackRefresh, -1d);
+        _datapackRefresh.Click += (_, _) =>
+            PageInstanceSavesLeftViewModel.RefreshPage(SubPageIds.VersionSavesDatapack);
         ItemDatapack.Buttons = [_datapackRefresh];
     }
 

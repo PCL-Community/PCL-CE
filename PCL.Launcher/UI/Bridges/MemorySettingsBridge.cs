@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using PCL.Core.App;
 using PCL.Core.Logging;
 
@@ -7,6 +9,16 @@ namespace PCL.UI.Bridges;
 public sealed class MemorySettingsBridge : IMemorySettings
 {
     private const double BytesPerGigabyte = 1024d * 1024d * 1024d;
+
+    public (double Maximum, double? Initial) GetGlobalPreview(McInstance? version, bool is32BitJava)
+    {
+        var maximum = _GetGlobalRam(version, true);
+        if (is32BitJava) maximum = Math.Min(maximum, 1d);
+        var initial = Config.Launch.LockMemory || _HasCustomXms(null)
+            ? null
+            : _GetGlobalInitialRam(version, is32BitJava, maximum);
+        return (maximum, initial);
+    }
 
     public double GetRam(McInstance? version, bool? is32BitJava = null)
     {
@@ -55,12 +67,15 @@ public sealed class MemorySettingsBridge : IMemorySettings
     }
 
     /// <summary>全局内存方案（MemorySolution == 2）的初始堆：使用全局设置，仅在手动分配模式下生效。</summary>
-    private double? _GetGlobalInitialRam(McInstance? version, bool? is32BitJava)
+    private double? _GetGlobalInitialRam(
+        McInstance? version,
+        bool? is32BitJava,
+        double? maximum = null)
     {
         if (Config.Launch.MemoryAllocationMode != 1) return null;
         var initialTick = Config.Launch.CustomInitialMemorySize;
         if (initialTick <= 0) return null;
-        return Math.Min(_GetRamFromTick(initialTick), GetRam(version, is32BitJava));
+        return Math.Min(_GetRamFromTick(initialTick), maximum ?? GetRam(version, is32BitJava));
     }
 
     private double? _GetInstanceInitialRam(McInstance? version, bool? is32BitJava)
@@ -85,14 +100,48 @@ public sealed class MemorySettingsBridge : IMemorySettings
             && effectiveArgs.Contains("-Xms", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static double _GetGlobalRam(McInstance? version)
+    private static double _GetGlobalRam(McInstance? version, bool preview = false)
     {
         return Config.Launch.MemoryAllocationMode == 0
-            ? _GetAutoRam(version)
+            ? _GetAutoRam(version, preview)
             : _GetRamFromTick(Config.Launch.CustomMemorySize);
     }
 
-    private static double _GetAutoRam(McInstance? version)
+    private sealed class ModCount
+    {
+        private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(5);
+        private long _countedAt;
+        private string? _path;
+        private DateTime _lastWrite;
+        private int _count;
+
+        public int Read(DirectoryInfo directory)
+        {
+            lock (this)
+            {
+                if (!directory.Exists)
+                {
+                    _path = null;
+                    return 0;
+                }
+
+                var lastWrite = directory.LastWriteTimeUtc;
+                if (_path == directory.FullName && _lastWrite == lastWrite
+                    && Stopwatch.GetElapsedTime(_countedAt) < CacheLifetime)
+                    return _count;
+
+                _count = Directory.EnumerateFiles(directory.FullName).Count();
+                _path = directory.FullName;
+                _lastWrite = lastWrite;
+                _countedAt = Stopwatch.GetTimestamp();
+                return _count;
+            }
+        }
+    }
+
+    private static readonly ConditionalWeakTable<McInstance, ModCount> Counts = new();
+
+    private static double _GetAutoRam(McInstance? version, bool preview = false)
     {
         var ramAvailable = Math.Round(
                 GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / BytesPerGigabyte * 10)
@@ -105,7 +154,11 @@ public sealed class MemorySettingsBridge : IMemorySettings
         if (version is not null && version.Modable)
         {
             var modDirectory = new DirectoryInfo(Path.Combine(version.PathIndie, "mods"));
-            var modCount = modDirectory.Exists ? modDirectory.GetFiles().Length : 0;
+            var modCount = preview
+                ? Counts.GetValue(version, static _ => new ModCount()).Read(modDirectory)
+                : modDirectory.Exists
+                    ? Directory.EnumerateFiles(modDirectory.FullName).Count()
+                    : 0;
             ramMinimum = 0.5d + modCount / 150d;
             ramTarget1 = 1.5d + modCount / 90d;
             ramTarget2 = 2.7d + modCount / 50d;

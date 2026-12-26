@@ -21,18 +21,6 @@ public class RpcException(string reason) : Exception
     public string Reason => reason;
 }
 
-/// <summary>
-/// 标记一个方法或属性，使其成为 RPC 函数/属性。<br /> 方法签名需兼容 <see cref="RpcFunction" /> 委托，属性仅支持
-/// <see langword="string" /> 类型。
-/// </summary>
-/// <param name="name">该 RPC 函数/属性的名称</param>
-[AttributeUsage(AttributeTargets.Property | AttributeTargets.Method)]
-[DependencyCollector<RpcFunction>("rpc-function", AttributeTargets.Method)]
-[DependencyCollector<string>("rpc-property", AttributeTargets.Property)]
-#pragma warning disable CS9113 // Parameter is unread.
-public sealed class RegisterRpc(string name) : Attribute;
-#pragma warning restore CS9113
-
 /// <summary>RPC 服务项</summary>
 [LifecycleService(LifecycleState.Loaded)]
 [LifecycleScope("rpc", "远程执行服务")]
@@ -64,18 +52,17 @@ public sealed partial class RpcService
         foreach (var (func, name) in items) AddFunction(name, func);
     }
 
-    [LifecycleDependencyInjection("rpc-property", AttributeTargets.Property)]
+    [DependencyInjectionPoint("rpc-property")]
     private static void _CollectRpcPropertyRegistry(
-        ImmutableList<(PropertyAccessor<string> prop, string name)> items)
+        PropertyAccessor<string> prop, string name)
     {
-        foreach (var (prop, name) in items)
-            AddProperty(
-                new RpcProperty(
-                    name,
-                    () => prop.Value,
-                    value => prop.Value = value ?? "",
-                    prop.CanSet
-                ));
+        AddProperty(
+            new RpcProperty(
+                name,
+                () => prop.Value,
+                value => prop.Value = value ?? "",
+                prop.CanSet
+            ));
     }
 
     private static bool _EchoPipeCallback(StreamReader reader, StreamWriter writer, Process? client)

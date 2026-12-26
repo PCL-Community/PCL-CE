@@ -293,12 +293,6 @@
             outline-offset: 2px;
         }
 
-        .hint {
-            margin: 14px 0 0;
-            color: var(--tertiary);
-            font-size: 13px;
-        }
-
         footer {
             position: relative;
             margin-top: 32px;
@@ -356,7 +350,6 @@
     </div>
     <div class="actions">
         <button class="button" id="close" type="button"></button>
-        <p aria-live="polite" class="hint" hidden id="hint"></p>
     </div>
 </main>
 <footer>PCL Community Edition</footer>
@@ -365,8 +358,8 @@
     const icon = "__PCL_OAUTH_ICON__";
     const texts = page.Texts;
     const $ = id => document.getElementById(id);
-    const [main, text, title, message, trace, stacktrace, copy, closeButton, hint] =
-        ["main", "text", "title", "message", "trace", "stacktrace", "copy", "close", "hint"].map($);
+    const [main, text, title, message, trace, stacktrace, copy, closeButton] =
+        ["main", "text", "title", "message", "trace", "stacktrace", "copy", "close"].map($);
 
     const format = (template, value) => template.replaceAll("{0}", () => value);
 
@@ -403,12 +396,10 @@
 
     closeButton.addEventListener("click", () => {
         window.close();
-        // 浏览器通常只允许脚本关闭由脚本打开的页面，关闭失败时提示手动关闭
+        // 浏览器拒绝关闭时，用空白页替换当前完成页。
         setTimeout(() => {
-            if (window.closed) return;
-            hint.textContent = texts.CloseBlocked;
-            hint.hidden = false;
-        }, 300);
+            if (!window.closed) window.location.replace("about:blank");
+        }, 200);
     });
 
     copy.addEventListener("click", async () => {

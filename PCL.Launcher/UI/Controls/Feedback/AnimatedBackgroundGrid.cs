@@ -73,14 +73,10 @@ public class AnimatedBackgroundGrid : Grid
 
     private void OnBackgroundBrushChanged(SolidColorBrush? brush)
     {
-        if (brush is null)
+        if (brush is null || !IsVisible || !FeedbackAnimation.CanAnimate(this))
         {
-            AnimatableBrush = null;
-            return;
-        }
-
-        if (!IsLoaded || !IsVisible || !FeedbackAnimation.CanAnimate(this))
-        {
+            AnimationService.CancelAnimationByName(AnimationKey);
+            IsAnimating = false;
             AnimatableBrush = brush;
             return;
         }

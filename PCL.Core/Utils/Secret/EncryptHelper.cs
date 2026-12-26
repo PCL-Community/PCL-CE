@@ -20,6 +20,10 @@ public static class EncryptHelper
     private static readonly byte[] _Key = [.. "PCL CE Encryption Key"u8];
 
     /// <summary>密钥文件的本地保护方案，由平台决定（Windows DPAPI / 其他平台机器绑定 AES-GCM）。</summary>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "在平台服务尚未初始化时选择密钥保护方式。")]
     private static readonly Lazy<IKeyProtector> _KeyProtectorFactory = new(() =>
         ApplicationRuntime.IsInitialized
             ? ApplicationRuntime.Current.Platform.CreateKeyProtector(_Key)
@@ -63,8 +67,17 @@ public static class EncryptHelper
     public static string SecretDecrypt(string? data)
     {
         if (data.IsNullOrEmpty()) return string.Empty;
-        var rawData = Convert.FromBase64String(data);
-        Exception? decryptError;
+
+        byte[] rawData;
+        try
+        {
+            rawData = Convert.FromBase64String(data);
+        }
+        catch (FormatException ex)
+        {
+            throw new SecretDecryptException(false, "Encryption data is not valid Base64", ex);
+        }
+
         if (EncryptionData.IsValid(rawData))
             try
             {
@@ -79,28 +92,37 @@ public static class EncryptHelper
                 var decryptedData = provider.Decrypt(encryptionData.Data, EncryptionKey);
                 return Encoding.UTF8.GetString(decryptedData);
             }
-            catch (Exception ex)
+            catch (CryptographicException ex)
             {
-                decryptError = ex;
+                throw new SecretDecryptException(true, "Failed to decrypt data with user key", ex);
             }
-        else
-            try
+            catch (ArgumentException ex)
             {
-#pragma warning disable CS0612,CS0618
-                // Type or member is obsolete
-                var decryptedData = AesCbcProvider.Instance.Decrypt(
-                    rawData,
-                    Encoding.UTF8.GetBytes(IdentifyOld.EncryptKey));
-#pragma warning restore CS0612,CS0618
-                // Type or member is obsolete
-                return Encoding.UTF8.GetString(decryptedData);
+                throw new SecretDecryptException(false, "Encryption envelope is malformed", ex);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (
+                ex is not IOException and not UnauthorizedAccessException
+                and not SecretDecryptException)
             {
-                decryptError = ex;
+                throw new SecretDecryptException(false, "Unknown Encryption data, the data may broken", ex);
             }
 
-        throw new Exception("Unknown Encryption data, the data may broken", decryptError);
+        try
+        {
+#pragma warning disable CS0612,CS0618
+            // Type or member is obsolete
+            var decryptedData = AesCbcProvider.Instance.Decrypt(
+                rawData,
+                Encoding.UTF8.GetBytes(IdentifyOld.EncryptKey));
+#pragma warning restore CS0612,CS0618
+            // Type or member is obsolete
+            return Encoding.UTF8.GetString(decryptedData);
+        }
+        catch (Exception ex) when (
+            ex is not IOException and not UnauthorizedAccessException)
+        {
+            throw new SecretDecryptException(false, "Unknown Encryption data, the data may broken", ex);
+        }
     }
 
     #region "加密存储信息数据"
@@ -240,7 +262,9 @@ public static class EncryptHelper
     {
         var data = EncryptionData.FromBytes(File.ReadAllBytes(keyFile));
         var rawKey = KeyProtector.Unprotect(data.Version, data.Data);
-        if (data.Version == KeyProtector.Version) return rawKey;
+        if (data.Version == KeyProtector.Version
+            && KeyProtector is not IKeyProtectorMigration { RequiresMigration: true })
+            return rawKey;
         if (KeyProtector.TryProtect(rawKey, out var migrated) && _WriteKeyFile(keyFile, migrated))
             LogWrapper.Info(
                 "Encryption",
@@ -249,6 +273,10 @@ public static class EncryptHelper
     }
 
     /// <summary>生成并落盘一把新密钥。本机密钥保护不可用时抛出（不伪造密钥，避免每次启动换钥匙）。</summary>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "创建密钥时选择平台支持的存储方式。")]
     private static byte[] _CreateKey(string keyFile)
     {
         var key = new byte[32];
@@ -269,6 +297,10 @@ public static class EncryptHelper
     }
 
     /// <summary>原子写入密钥文件（同目录临时文件 + 覆盖式移动）。</summary>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "仅在 Unix 上设置密钥文件的访问权限。")]
     private static bool _WriteKeyFile(string keyFile, byte[] storeData)
     {
         var tmpFile = $"{keyFile}.tmp{RandomUtils.NextInt(10000, 99999)}";
@@ -338,4 +370,11 @@ public static class EncryptHelper
     }
 
     #endregion
+}
+
+/// <summary>加密数据无法解密时抛出；<see cref="IsKeyRelated"/> 指示是否与用户密钥有关。</summary>
+public sealed class SecretDecryptException(bool isKeyRelated, string message, Exception? innerException = null)
+    : Exception(message, innerException)
+{
+    public bool IsKeyRelated { get; } = isKeyRelated;
 }

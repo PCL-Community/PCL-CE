@@ -16,9 +16,23 @@ namespace PCL;
 /// <summary>下载页收藏夹列表页的视图模型。</summary>
 public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
 {
+    private sealed record LoadSnapshot(int Generation, string? FolderId, List<string> FavIds);
+
+    private sealed record LoadResult(
+        int Generation,
+        string? FolderId,
+        HashSet<string> FavIds,
+        List<Comp.CompProject> Projects);
+
     private readonly List<FavoriteItemViewModel> _compItems = [];
     private readonly HashSet<FavoriteItemViewModel> _selectedItems = [];
+    private bool _autoCompleteOnFinish = true;
     private bool _autoRetried;
+    private int _loadGeneration;
+    private LoadSnapshot _currentSnapshot = new(0, null, []);
+    private LoadResult? _completedResult;
+    private string? _loadedFolderId;
+    private HashSet<string> _loadedFavIds = [];
 
     [ObservableProperty]
     public partial ObservableCollection<FavoriteFolderOption> Folders { get; set; } = [];
@@ -88,8 +102,30 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
         SelectionChanged?.Invoke();
     }
 
-    public Loading.LoaderTask<int, List<Comp.CompProject>> EnsureLoader()
+    public int PrepareLoadInput()
     {
+        var group = SelectedFolder;
+        var generation = Interlocked.Increment(ref _loadGeneration);
+        Volatile.Write(
+            ref _currentSnapshot,
+            new LoadSnapshot(
+                generation,
+                group?.Id,
+                group is null ? [] : [.. group.Favs]));
+        return generation;
+    }
+
+    private void StartLoader()
+    {
+        if (Loader is null)
+            return;
+        Loader.Start(PrepareLoadInput(), true);
+    }
+
+    public Loading.LoaderTask<int, List<Comp.CompProject>> EnsureLoader(
+        bool autoCompleteOnFinish = true)
+    {
+        _autoCompleteOnFinish = autoCompleteOnFinish;
         if (Loader is not null)
             return Loader;
 
@@ -97,21 +133,47 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
             Lang.Text("Download.Comp.Favorites.Loading"),
             task =>
             {
-                var group = SelectedFolder;
-                if (group is null || group.Favs.Count == 0)
-                {
-                    task.output = [];
+                var snapshot = Volatile.Read(ref _currentSnapshot);
+                if (snapshot.Generation != task.input
+                    || Volatile.Read(ref _loadGeneration) != snapshot.Generation
+                    || task.State == LoadState.Aborted)
                     return;
-                }
 
-                task.output = Comp.CompRequest.GetCompProjectsByIds([.. group.Favs.Distinct()]);
+                var projects = snapshot.FavIds.Count == 0
+                    ? []
+                    : Comp.CompRequest.GetCompProjectsByIds([.. snapshot.FavIds]);
+
+                if (Volatile.Read(ref _loadGeneration) != snapshot.Generation
+                    || task.State == LoadState.Aborted)
+                    return;
+
+                Volatile.Write(
+                    ref _completedResult,
+                    new LoadResult(
+                        snapshot.Generation,
+                        snapshot.FolderId,
+                        [.. snapshot.FavIds],
+                        projects));
+                task.output = projects;
             },
-            inputDelegate: () => 0)
+            inputDelegate: PrepareLoadInput)
         {
             reloadTimeout = 60 * 1000
         };
         Loader.OnStateChangedUi += OnLoaderStateChanged;
         return Loader;
+    }
+
+    public bool NeedsReload()
+    {
+        if (IsLoadFailed)
+            return true;
+        var group = SelectedFolder;
+        if (group is null)
+            return _loadedFolderId is not null || _loadedFavIds.Count > 0;
+        if (!string.Equals(_loadedFolderId, group.Id, StringComparison.Ordinal))
+            return true;
+        return !_loadedFavIds.SetEquals(group.Favs);
     }
 
     protected override void OnLanguageChanged()
@@ -150,26 +212,27 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
             return;
         SearchText = string.Empty;
         ClearSelection();
-        _compItems.Clear();
-        Groups = [];
-        ShowHintGetFail = false;
-        ShowNoContent = true;
-        ShowNoResults = false;
-        ShowSearchBox = true;
         _autoRetried = false;
         IsLoading = true;
         IsLoadFailed = false;
         SearchReset?.Invoke();
-        ContentChanged?.Invoke();
         StateChanged?.Invoke();
-        Loader.Start(0, true);
+        StartLoader();
     }
 
     public void CompleteLoad()
     {
-        var group = SelectedFolder;
-        var output = Loader?.output ?? [];
-        ShowHintGetFail = group is not null && output.Count < group.Favs.Distinct().Count();
+        var result = Volatile.Read(ref _completedResult);
+        if (result is null || result.Generation != Volatile.Read(ref _loadGeneration))
+            return;
+
+        var group = Comp.CompFavorites.FavoritesList?.FirstOrDefault(
+            candidate => string.Equals(candidate.Id, result.FolderId, StringComparison.Ordinal))
+            ?? SelectedFolder;
+        var output = result.Projects;
+        _loadedFolderId = result.FolderId;
+        _loadedFavIds = [.. result.FavIds];
+        ShowHintGetFail = output.Count < result.FavIds.Count;
         _compItems.Clear();
         _selectedItems.Clear();
         foreach (var project in output)
@@ -294,7 +357,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
         if (group is null || group.Favs.Count == 0)
             Reload();
         else
-            Loader?.Start(0, true);
+            StartLoader();
     }
 
     [RelayCommand]
@@ -609,7 +672,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
                 new InputDialogRequest
                 {
                     Title = Lang.Text("Download.Comp.Favorites.Menu.New"),
-                    Content = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
+                    HintText = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
                     HighLight = false
                 });
             var name = result.IsConfirmed ? result.InputText?.Trim() : null;
@@ -748,7 +811,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
                         new InputDialogRequest
                         {
                             Title = Lang.Text("Download.Comp.Favorites.Dialog.Import.New"),
-                            Content = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
+                            HintText = Lang.Text("Download.Comp.Favorites.Dialog.NewPrompt"),
                             HighLight = false
                         });
                     var name = nameResult.IsConfirmed ? nameResult.InputText?.Trim() : null;
@@ -797,7 +860,8 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
             case LoadState.Finished:
                 IsLoading = false;
                 IsLoadFailed = false;
-                CompleteLoad();
+                if (_autoCompleteOnFinish)
+                    CompleteLoad();
                 break;
 
             case LoadState.Failed:
@@ -810,7 +874,7 @@ public partial class PageDownloadCompFavoritesViewModel : ViewModelBase
                     == true)
                 {
                     _autoRetried = true;
-                    Loader?.Start(0, true);
+                    StartLoader();
                 }
 
                 break;
@@ -1022,8 +1086,8 @@ public partial class PageDownloadCompFavoritesViewModel
     {
         return type switch
         {
-            -1 => Lang.Text("Download.Comp.Favorites.SearchResults.Title"),
-            (int)Comp.CompType.Mod => Lang.Text("Download.Comp.Favorites.Category.Mod"),
+            -1 => Lang.Template("Download.Comp.Favorites.SearchResults.Title"),
+            (int)Comp.CompType.Mod => Lang.Template("Download.Comp.Favorites.Category.Mod"),
             (int)Comp.CompType.ModPack => $"{Lang.Text("Download.Comp.Type.Modpack")} ({{0}})",
             (int)Comp.CompType.ResourcePack =>
                 $"{Lang.Text("Download.Comp.Type.ResourcePack")} ({{0}})",

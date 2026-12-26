@@ -9,6 +9,7 @@ namespace PCL.Core.Updates;
 /// <summary>检测当前运行环境对应的 APIv3 更新目标与安装模式。</summary>
 public static class UpdateTargetDetector
 {
+    [AllowPlatformKind("识别当前宿主系统以选择更新包。")]
     public static UpdateTarget DetectCurrent()
     {
         var platform = PlatformDetector.Detect();
@@ -16,6 +17,7 @@ public static class UpdateTargetDetector
         return Detect(platform, arch, Paths.PackageKind, Basics.ExecutablePath);
     }
 
+    [AllowPlatformKind("根据目标平台、架构和安装包类型选择更新方式。")]
     public static UpdateTarget Detect(
         PlatformKind platform,
         Architecture architecture,
@@ -120,6 +122,7 @@ public static class UpdateTargetDetector
         }
     }
 
+    [AllowPlatformKind("将目标平台转换为 APIv3 清单中的平台标识。")]
     private static string _ToPlatformSlug(PlatformKind kind)
     {
         return kind switch

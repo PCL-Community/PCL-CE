@@ -380,13 +380,24 @@ internal static class LoaderSpecialInstall
             "OptiFine",
             Path.Combine(baseHome, "optifine-install.log"),
             20);
-        if (lines.Any(line =>
-                line.Contains("Exception", StringComparison.OrdinalIgnoreCase)
-                || line.TrimStart().StartsWith("at ", StringComparison.Ordinal)))
+        if (lines.Any(IsInstallerExceptionLine))
             throw new Exception(
                 Lang.Text(
                     "Minecraft.Download.Error.InstallerFailedLastLine",
                     GetLastLines(lines)));
+    }
+
+    private static bool IsInstallerExceptionLine(string line)
+    {
+        if (line.Contains("Exception", StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmed = line.TrimStart();
+            return !trimmed.StartsWith("Same:", StringComparison.Ordinal)
+                && !trimmed.StartsWith("Source:", StringComparison.Ordinal)
+                && !trimmed.StartsWith("Dest:", StringComparison.Ordinal);
+        }
+
+        return line.TrimStart().StartsWith("at ", StringComparison.Ordinal);
     }
 
     private static List<string> GetOptiFineDownloadSources(

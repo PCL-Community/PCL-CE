@@ -255,7 +255,7 @@ public sealed class ProfileItem
     public ProfileItem(McProfile profile)
     {
         Profile = profile;
-        var logoPath = GetHeadCachePath(profile);
+        var logoPath = LaunchLoginHelper.GetCachedSkinHeadPath(profile);
         if (logoPath is not null)
         {
             Logo = logoPath;
@@ -277,18 +277,4 @@ public sealed class ProfileItem
     public string Logo { get; }
 
     public string SvgIcon { get; }
-
-    private static string? GetHeadCachePath(McProfile profile)
-    {
-        if (string.IsNullOrEmpty(profile.SkinHeadId))
-            return null;
-        var path = Path.Combine(
-            LauncherPaths.Temp,
-            "Cache",
-            "Skin",
-            "Head",
-            profile.SkinHeadId + ".png");
-        var file = new FileInfo(path);
-        return file is { Exists: true, Length: > 0L } ? path : null;
-    }
 }

@@ -57,7 +57,7 @@ public sealed class CardShadow : Border
                 Blur = blur,
                 Color = Color,
                 OffsetX = 0d,
-                OffsetY = 0d
+                OffsetY = 1.5d
             });
     }
 }

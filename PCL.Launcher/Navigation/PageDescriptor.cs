@@ -41,25 +41,26 @@ public sealed record PageDescriptor(
     }
 
     /// <summary>将空子页、未知子页或隐藏子页归一化到当前页面的第一个可见子页。</summary>
-    public SubPageId NormalizeSubPage(SubPageId? sub)
+    public SubPageId NormalizeSubPage(SubPageId? sub, bool forceShow = false)
     {
         return sub switch
         {
             { } requested
-                when FindSubPage(requested) is { } descriptor && IsVisible(descriptor) =>
+                when FindSubPage(requested) is { } descriptor
+                     && (forceShow || IsVisible(descriptor)) =>
                 requested,
             null when DefaultSubPage is { } defaultSub
                 && FindSubPage(defaultSub) is { } defaultDescriptor
-                && IsVisible(defaultDescriptor) =>
+                && (forceShow || IsVisible(defaultDescriptor)) =>
                 defaultSub,
-            _ => FirstVisibleSubPage()
+            _ => FirstVisibleSubPage(forceShow)
         };
     }
 
-    public SubPageId FirstVisibleSubPage()
+    public SubPageId FirstVisibleSubPage(bool forceShow = false)
     {
         var visible = SubPages
-            .Where(IsVisible)
+            .Where(page => forceShow || IsVisible(page))
             .OrderBy(page => page.Order)
             .Select(page => (SubPageId?)page.Id)
             .FirstOrDefault();

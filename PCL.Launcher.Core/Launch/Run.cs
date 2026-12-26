@@ -44,14 +44,15 @@ public static partial class GameLaunch
     {
         if (!ApplicationRuntime.Current.Platform.GpuPreference.IsSupported) return;
 
+        var enabled = GpuPreferenceSettings.IsEnabled;
         try
         {
-            LaunchUi.SetGpuPreference(javaExePath, Config.Launch.SetGpuPreference);
+            LaunchUi.SetGpuPreference(javaExePath, enabled);
         }
         catch (Exception ex)
         {
             var elevation = ApplicationRuntime.GetService<IElevationService>();
-            if (elevation is null || elevation.IsElevated || !Config.Launch.SetGpuPreference)
+            if (elevation is null || elevation.IsElevated || !enabled)
             {
                 LauncherCommon.Log(ex, "直接调整显卡设置失败");
                 return;
@@ -61,7 +62,7 @@ public static partial class GameLaunch
             try
             {
                 using var process = elevation.StartElevated(
-                    $"--gpu \"{javaExePath}\" {(Config.Launch.SetGpuPreference ? "1" : "0")}");
+                    $"--gpu \"{javaExePath}\" {(enabled ? "1" : "0")}");
                 if (process is null)
                     throw new InvalidOperationException("无法启动提权进程");
 
@@ -479,7 +480,7 @@ public static partial class GameLaunch
             ?? installation.JavaExePath);
 
         _PrependJavaFolderToPathVariable(startInfo, installation.JavaFolder);
-        _ApplyGpuPreferenceEnvironment(startInfo, Config.Launch.SetGpuPreference);
+        _ApplyGpuPreferenceEnvironment(startInfo, GpuPreferenceSettings.IsEnabled);
         _ApplyRendererEnvironment(startInfo);
         startInfo.EnvironmentVariables["appdata"] = LauncherCommon.ShortenPath(
             GameFolders.mcFolderSelected!);
@@ -510,21 +511,21 @@ public static partial class GameLaunch
     /// <summary>通过平台服务准备独立显卡相关的启动环境。</summary>
     private static void _ApplyGpuPreferenceEnvironment(ProcessStartInfo startInfo, bool enabled)
     {
+        if (!ApplicationRuntime.Current.Platform.Capabilities.SupportsGpuPreference)
+            return;
         var environment = ApplicationRuntime.Current.Platform.LaunchEnvironment;
-        if (!environment.IsSupported) return;
+        if (!environment.IsSupported)
+            return;
         environment.ApplyGpuPreference(startInfo, enabled, McLaunchLog);
     }
 
     /// <summary>通过平台服务应用渲染器选择。</summary>
     private static void _ApplyRendererEnvironment(ProcessStartInfo startInfo)
     {
-        var environment = ApplicationRuntime.Current.Platform.LaunchEnvironment;
-        if (!environment.IsSupported) return;
-
-        var instanceRenderer = Config.Instance.Renderer[
-            InstanceList.McMcInstanceSelected!.PathInstance];
-        var renderer = instanceRenderer != 0 ? instanceRenderer - 1 : Config.Launch.Renderer;
-        environment.ApplyRenderer(startInfo, renderer, McLaunchLog);
+        GameRendererLaunch.ApplyEnvironment(
+            startInfo,
+            InstanceList.McMcInstanceSelected,
+            McLaunchLog);
     }
 
     private static void _ApplyProcessPriority(Process gameProcess)

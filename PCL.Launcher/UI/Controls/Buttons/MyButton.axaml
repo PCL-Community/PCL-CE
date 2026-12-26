@@ -13,6 +13,8 @@
             <TextBlock x:Name="LabText"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
                        FontSize="13"
                        IsHitTestVisible="False"
                        TextTrimming="None" />

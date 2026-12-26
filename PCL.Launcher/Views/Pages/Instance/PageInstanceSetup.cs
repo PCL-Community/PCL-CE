@@ -123,6 +123,7 @@ public partial class PageInstanceSetup : MyPageRight
         _comboJava = ComboArgumentJava;
         _comboLoginRequire = ComboServerLoginRequire;
         _comboRenderer = ComboAdvanceRenderer;
+        RendererComboBoxHelper.Populate(_comboRenderer, true);
         _comboTitle = ComboArgumentTitle;
         _hintHttp = LabServerAuthServerSecurity;
         _hintLoginLock = HintServerLoginLock;
@@ -326,7 +327,7 @@ public partial class PageInstanceSetup : MyPageRight
         _textAuthRegister.Text = ViewModel.AuthRegisterAddress;
         ApplyServerLoginState();
 
-        _comboRenderer.SelectedIndex = ViewModel.RendererIndex;
+        RendererComboBoxHelper.SelectValue(_comboRenderer, ViewModel.RendererIndex, true);
         _textClasspath.Text = ViewModel.ClasspathHead;
         _textJvm.Text = ViewModel.JvmArgs;
         _textGame.Text = ViewModel.GameArgs;
@@ -366,20 +367,18 @@ public partial class PageInstanceSetup : MyPageRight
         }
     }
 
-    private void ApplyRamState()
+    private void ApplyRamState(bool animate = false)
     {
-        var columns = PanRamDisplay.ColumnDefinitions;
-        columns[0].Width = new GridLength(
-            Math.Max(0.01d, ViewModel.RamUsedWeight),
-            GridUnitType.Star);
-        columns[1].Width = new GridLength(
-            Math.Max(0.01d, ViewModel.RamGameWeight),
-            GridUnitType.Star);
-        columns[2].Width = new GridLength(
-            Math.Max(0.01d, ViewModel.RamEmptyWeight),
-            GridUnitType.Star);
-        _sliderRamMax.MaxValue = (int)Math.Max(1d, ViewModel.RamMaxValue);
-        _sliderRamInitial.MaxValue = (int)Math.Max(1d, ViewModel.RamMaxValue);
+        var maxTick = (int)Math.Max(1d, ViewModel.RamMaxValue);
+        _sliderRamMax.MaxValue = maxTick;
+        _sliderRamInitial.MaxValue = maxTick;
+        PanRamDisplay.Update(
+            new RamVisualState(
+                ViewModel.RamUsedWeight,
+                ViewModel.RamGameWeight,
+                ViewModel.RamEmptyWeight,
+                maxTick),
+            animate);
         _hintRam32.IsVisible = ViewModel.Ram32WarningVisible;
         _hintRamHigh.IsVisible = ViewModel.RamHighWarningVisible;
     }
@@ -553,13 +552,23 @@ public partial class PageInstanceSetup : MyPageRight
             return;
         ViewModel.SetMemorySolution(solution);
         SetMemorySolution(solution);
-        RefreshRam();
+        ApplyRamState(true);
     }
 
     private void SaveMemoryValues()
     {
         ViewModel.SetMemoryValues(_sliderRamMax.Value, _sliderRamInitial.Value);
-        RefreshRam();
+        _syncing = true;
+        try
+        {
+            _sliderRamInitial.Value = (int)ViewModel.CustomInitialMemorySize;
+        }
+        finally
+        {
+            _syncing = false;
+        }
+
+        ApplyRamState(true);
     }
 
     private void RefreshRam()
@@ -567,7 +576,7 @@ public partial class PageInstanceSetup : MyPageRight
         if (ViewModel.Instance is null)
             return;
         ViewModel.RefreshRam();
-        ApplyRamState();
+        ApplyRamState(true);
     }
 
     #endregion
@@ -657,16 +666,25 @@ public partial class PageInstanceSetup : MyPageRight
     {
         if (_syncing)
             return;
-        var index = _comboRenderer.SelectedIndex;
-        if (index < 0)
+        if (_comboRenderer.SelectedIndex < 0)
             return;
+        var renderer = RendererComboBoxHelper.GetValue(_comboRenderer);
         _comboRenderer.IsEnabled = false;
         try
         {
-            await ViewModel.ApplyRendererAsync(index);
+            await ViewModel.ApplyRendererAsync(renderer);
             _syncing = true;
-            _comboRenderer.SelectedIndex = ViewModel.RendererIndex;
-            _syncing = false;
+            try
+            {
+                RendererComboBoxHelper.SelectValue(
+                    _comboRenderer,
+                    ViewModel.RendererIndex,
+                    true);
+            }
+            finally
+            {
+                _syncing = false;
+            }
         }
         finally
         {

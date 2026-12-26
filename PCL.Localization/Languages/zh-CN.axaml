@@ -476,9 +476,9 @@
     <sys:String x:Key="Download.Comp.Detail.FindingApplicableInstance">正在查找适合的游戏实例……</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InputInstanceName">输入实例名称</sys:String>
     <sys:String x:Key="Download.Comp.Detail.InstallWorld">安装世界</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">实例筛选：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.InstanceFilter">版本：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.KnownButton">我知道了</sys:String>
-    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">模组加载器筛选：</sys:String>
+    <sys:String x:Key="Download.Comp.Detail.LoaderFilter">加载器：</sys:String>
     <sys:String x:Key="Download.Comp.Detail.McMod">MC 百科</sys:String>
     <sys:String x:Key="Download.Comp.Detail.ModpackDownload">整合包下载</sys:String>
     <sys:String x:Key="Download.Comp.Detail.NoApplicableInstance">当前 MC 文件夹中没有找到适合此资源文件的实例！</sys:String>
@@ -686,6 +686,8 @@
     <!-- Download.Install.Compat -->
 
     <sys:String x:Key="Download.Install.Compat.CompatForgeSpecificOnly">仅兼容特定版本的 Forge</sys:String>
+    <sys:String x:Key="Download.Install.Compat.CompatNeoForgeSpecificOnly">仅兼容特定版本的 NeoForge</sys:String>
+    <sys:String x:Key="Download.Install.Compat.IncompatibleWithForgeAndNeoForge">不兼容 Forge 和 NeoForge</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLiteLoader">与 LiteLoader 不兼容</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithLoader">与 {0} 不兼容</sys:String>
     <sys:String x:Key="Download.Install.Compat.IncompatibleWithOptiFine">与 OptiFine 不兼容</sys:String>
@@ -779,8 +781,9 @@
     <sys:String x:Key="Download.Version.NeoForge.Intro.Title">NeoForge 简介</sys:String>
     <sys:String x:Key="Download.Version.NeoForge.LoadingList">正在获取 NeoForge 列表</sys:String>
     <sys:String x:Key="Download.Version.OpenWebsite">打开官网</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">兼容 Forge {0}</sys:String>
-    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">不兼容 Forge</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleForge">仅兼容 Forge {0}</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.CompatibleNeoForge">仅兼容 NeoForge {0}</sys:String>
+    <sys:String x:Key="Download.Version.Optifine.IncompatibleForge">不兼容 Forge 和 NeoForge</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Description">OptiFine 又称为高清修复，以允许安装光影、使用高清材质、提高游戏性能，但与模组的兼容性不佳。</sys:String>
     <sys:String x:Key="Download.Version.Optifine.Intro.Title">OptiFine 简介</sys:String>
     <sys:String x:Key="Download.Version.Optifine.LoadingList">正在获取 OptiFine 列表</sys:String>
@@ -804,6 +807,7 @@
     <sys:String x:Key="Download.Version.Type.Release">正式版</sys:String>
     <sys:String x:Key="Download.Version.Type.Snapshot">快照版</sys:String>
     <sys:String x:Key="Download.Version.Type.Stable">稳定版</sys:String>
+    <sys:String x:Key="Download.Version.Type.Production">稳定版</sys:String>
 
     <!-- Event -->
 
@@ -1543,7 +1547,6 @@
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">处理回调出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">回调参数解析出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">读取回调内容出错</sys:String>
-    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.CloseBlocked">浏览器不允许此页面自行关闭，请手动关闭此标签页。</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">出现错误</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">授权失败，请返回启动器重试。</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">获取授权结果失败（HTTP {0}）。</sys:String>
@@ -1691,7 +1694,8 @@
     <sys:String x:Key="Launch.Homepage.WpfMigrationToast">当前正在使用 WPF 自定义主页，显示可能存在问题。</sys:String>
     <sys:String x:Key="Launch.Homepage.News.Loading">加载中……</sys:String>
     <sys:String x:Key="Launch.Homepage.News.ViewDetail">查看详情</sys:String>
-    <sys:String x:Key="Launch.Homepage.Preset.EchoCave.Removed">回声洞 因为只有空壳因此已被移除，请前往设置选择其他预设主页</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.OpenSettings">打开个性化设置</sys:String>
+    <sys:String x:Key="Launch.Homepage.Preset.Unavailable">当前主页预设不可用，请在个性化设置中选择其他主页。</sys:String>
     <sys:String x:Key="Launch.Homepage.SlowWarning">主页加载过于缓慢（花费了 {0} 秒），请向主页作者反馈此问题，或暂时停止使用该主页</sys:String>
     <sys:String x:Key="Launch.Homepage.Task.Download">下载主页</sys:String>
 
@@ -2378,10 +2382,6 @@
     <sys:String x:Key="Music.Error.PropertyChangeUnsupported">无法播放 {0}：PCL CE 不支持播放过程中变更音频属性的文件。</sys:String>
     <sys:String x:Key="Music.Error.UnsupportedFormat">无法播放 {0}：PCL CE 可能不支持此格式，请转换为 .wav、.mp3 或 .flac。</sys:String>
 
-    <!-- Region -->
-
-    <sys:String x:Key="Region.Feature.Restricted">Minecraft 下载、补全与整合包安装功能在你所在的国家或地区不可用。</sys:String>
-    <sys:String x:Key="Region.Feature.Unknown">无法获取区域信息，暂时无法使用 Minecraft 下载、补全与整合包安装功能。</sys:String>
     <!-- Select -->
 
     <sys:String x:Key="Select.Error.OperationFailed">实例选择操作失败。请查看错误详情。</sys:String>
@@ -2842,6 +2842,7 @@
     <sys:String x:Key="Setup.Launch.Advanced.GameTail.ToolTip">文本框中的内容将会被直接拼合在启动参数的末尾。&#xA;例如，输入 --demo 则会以试玩模式启动游戏。&#xA;支持 Minecraft 实例 JSON 中的字符串替换标记，例如 ${library_directory}。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference">要求 Java 使用高性能显卡</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip">自动在 Windows 设置 → 系统 → 屏幕 → 显示卡 中将 Java 改为使用高性能显卡。&#xA;如果电脑同时有集显和独显，这能确保 MC 使用独显进行渲染，以大幅提高性能。</sys:String>
+    <sys:String x:Key="Setup.Launch.Advanced.GpuPreference.ToolTip.Posix">通过 Mesa PRIME 环境变量请求 Java 使用高性能显卡。&#xA;如果电脑同时有集显和独显，这能确保 MC 尝试使用独显进行渲染。如果系统不支持 PRIME，此选项不会生效。</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead">JVM 参数头部</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.Restore">还原</sys:String>
     <sys:String x:Key="Setup.Launch.Advanced.JvmHead.ToolTip">启动 Minecraft 时使用的额外 JVM 参数，除非有确定把握，否则请不要修改。&#xA;支持 Minecraft 实例 JSON 中的字符串替换标记，例如 ${library_directory}。</sys:String>
@@ -3108,7 +3109,7 @@
 
     <!-- Setup.Misc.Network.Proxy -->
 
-    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">应用代理信息</sys:String>
+    <sys:String x:Key="Setup.Misc.Network.Proxy.Apply">应用</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.Custom">自定义代理</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.InvalidWarning">不正确的代理服务器地址会导致无法连接网络，因使用代理导致的网络问题不予处理。&#xA;请勿填写不信任的代理服务器地址，这可能会导致你的账号信息泄露，甚至账号被盗。</sys:String>
     <sys:String x:Key="Setup.Misc.Network.Proxy.None">不使用代理</sys:String>
@@ -3192,10 +3193,11 @@
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg">FFmpeg 路径</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Hint">自动检测</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ToolTip">留空时自动检测 PATH、PCL/ffmpeg 和常见安装位置</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">浏览...</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Browse">浏览</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Detect">检测</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Available">已检测到 FFmpeg：{0}</sys:String>
-    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未检测到 FFmpeg，无法播放视频背景。请安装 FFmpeg，或将 ffmpeg 加入 PATH，或指定其路径。</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound">未检测到 FFmpeg，无法播放视频背景</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.Ffmpeg.NotFound.Tooltip">请安装 FFmpeg，或将 ffmpeg 加入 PATH，或指定其路径</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.Invalid">无法运行指定的 FFmpeg：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.ServiceUnavailable">外部命令服务未初始化，无法检测 FFmpeg</sys:String>
     <sys:String x:Key="Setup.Ui.Background.Ffmpeg.FileFilter">FFmpeg 可执行文件|ffmpeg*|所有文件|*</sys:String>
@@ -3303,7 +3305,6 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset">预设</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Bangumi">[WPF] Bangumi 番剧主页（作者：wzyaeu）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.DailyModpack">[WPF] 每日整合包推荐（作者：wkea）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.EchoCave">回声洞 (已移除)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.GitHub">[WPF] PCL GitHub 仪表盘（作者：Deep-Dark-Forest）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.Magazine">杂志主页（作者：正源 Neclyon）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.McNews">[WPF] Minecraft 新闻（作者：最亮的信标）</sys:String>

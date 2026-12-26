@@ -70,15 +70,26 @@ public static class McInstallPipeline
                 "LiteLoader");
 
         var hasOptiFine = request.optiFineEntry is not null || request.optiFineVersion is not null;
-        if (hasOptiFine
-            && (request.neoForgeEntry is not null
-                || request.neoForgeVersion is not null
+        if (hasOptiFine)
+        {
+            var hasNeoForge = request.neoForgeEntry is not null || request.neoForgeVersion is not null;
+            var hasForge = request.forgeEntry is not null || request.forgeVersion is not null;
+            var requiredNeoForge = request.optiFineEntry?.RequiredNeoForgeVersion;
+            var requiredForge = request.optiFineEntry?.RequiredForgeVersion;
+            if (hasForge && requiredNeoForge is not null
+                || hasNeoForge && requiredForge is not null
                 || request.labyModCommitRef is not null
                 || request.cleanroomEntry is not null
-                || request.cleanroomVersion is not null))
-            return Lang.Text(
-                "Download.Install.Compat.IncompatibleWithLoader",
-                "OptiFine");
+                || request.cleanroomVersion is not null)
+                return Lang.Text(
+                    "Download.Install.Compat.IncompatibleWithLoader",
+                    "OptiFine");
+            if (hasNeoForge && requiredNeoForge is not null
+                && !IsOptiFineNeoRequirementMatched(
+                    requiredNeoForge,
+                    request.neoForgeEntry?.version.ToString() ?? request.neoForgeVersion ?? ""))
+                return Lang.Text("Download.Install.Compat.CompatNeoForgeSpecificOnly");
+        }
 
         if (hasOptiFine
             && request.fabricVersion is not null
@@ -93,6 +104,15 @@ public static class McInstallPipeline
         return GetCombinationError(request) is null;
     }
 
+    private static bool IsOptiFineNeoRequirementMatched(string required, string selected)
+    {
+        if (required.Contains('.'))
+            return McVersionComparer.CompareVersion(selected, required) == 0;
+        return int.TryParse(required, out var revision)
+            && int.TryParse(selected.BeforeFirst("-").Split('.').Last(), out var last)
+            && last == revision;
+    }
+
     /// <summary>
     /// 构建合并安装的加载器列表。调用方负责创建外层 <see cref="Loading.LoaderCombo" />、绑定状态事件并启动。
     /// 安装开始前会登记本次安装会话，失败或取消后由 <see cref="McInstallRecovery" /> 回滚。
@@ -103,8 +123,6 @@ public static class McInstallPipeline
         McInstallRequest request,
         bool ignoreDump = false)
     {
-        RestrictedFeatures.ThrowIfRestricted("minecraft-install");
-
         NormalizeRequest(request);
         var combinationError = GetCombinationError(request);
         if (combinationError is not null)
@@ -281,6 +299,7 @@ public static class McInstallPipeline
                     NameVersion = existingOptiFine.NameVersion,
                     ReleaseTime = existingOptiFine.ReleaseTime,
                     RequiredForgeVersion = existingOptiFine.RequiredForgeVersion,
+                    RequiredNeoForgeVersion = existingOptiFine.RequiredNeoForgeVersion,
                     Inherit = inherit
                 };
         }

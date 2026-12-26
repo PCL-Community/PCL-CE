@@ -13,6 +13,7 @@ using PCL.Core.App;
 using PCL.Core.IO;
 using PCL.Core.IO.Net;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 using PCL.Core.Utils.Diff;
 
 namespace PCL.Core.Updates;
@@ -420,6 +421,10 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         }
     }
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "解压更新包时，仅在非 Windows 系统上还原 tar 条目的 Unix 权限。")]
     private static void _ExtractTarGzSafely(string tarGzPath, string destinationDir)
     {
         Directory.CreateDirectory(destinationDir);
@@ -523,6 +528,10 @@ public sealed class UpdateArtifactDownloader(Func<HttpClient>? httpClientFactory
         return bundle ?? throw new InvalidDataException("macOS 更新包中未找到有效的 .app 应用包");
     }
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "仅在支持 Unix 文件权限的系统上设置更新文件的执行权限。")]
     private static void _EnsureExecutableBit(string path, string platform)
     {
         if (OperatingSystem.IsWindows() || platform == "windows" || !File.Exists(path))

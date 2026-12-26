@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using PCL.Core.IO;
+using PCL.Core.Platform;
 using PCL.Core.Updates;
 
 namespace PCL.Core.App.Essentials;
@@ -183,11 +184,7 @@ public static class UpdateHelper
                 createdRelativePaths.Add(InstallManifest.FileName);
             }
 
-            var launcherExe = Path.Combine(
-                targetRoot,
-                OperatingSystem.IsWindows() ? "PCL.Launcher.exe" : "PCL.Launcher");
-            if (File.Exists(launcherExe))
-                _EnsureExecutableIfPosix(launcherExe);
+            _EnsureExecutableIfPosix(Path.Combine(targetRoot, "PCL.Launcher"));
         }
         catch (Exception ex)
         {
@@ -347,6 +344,10 @@ public static class UpdateHelper
         throw lastError ?? new IOException("文件系统操作重试后仍失败");
     }
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "仅在支持 Unix 文件权限的系统上恢复启动器的执行权限。")]
     private static void _EnsureExecutableIfPosix(string path)
     {
         if (OperatingSystem.IsWindows() || !File.Exists(path))
@@ -370,6 +371,10 @@ public static class UpdateHelper
         }
     }
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "复制更新文件时，仅在非 Windows 系统上读写 Unix 权限。")]
     private static void _CopyPosixModeIfApplicable(string sourceFile, string destinationFile)
     {
         if (OperatingSystem.IsWindows())
