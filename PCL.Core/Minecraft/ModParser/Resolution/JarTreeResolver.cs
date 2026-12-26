@@ -19,9 +19,11 @@ internal sealed class JarTreeResolver(IReadOnlyList<IJarMetadataReader> readers,
 
     private JarNode Inspect(IJarArchive archive, NestedJarDeclaration jar, int depth, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var metadata = new JarMetadataCollector();
         foreach (var reader in readers)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ReadMetadata(archive, reader, metadata);
         }
 
@@ -35,6 +37,7 @@ internal sealed class JarTreeResolver(IReadOnlyList<IJarMetadataReader> readers,
         {
             foreach (var path in archive.FindEntries(".jar"))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 metadata.AddNestedJar(path, JarInJarSource.None);
             }
         }

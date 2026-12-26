@@ -36,6 +36,7 @@ public sealed class JarParser : IJarParser
     public JarNode Parse(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        cancellationToken.ThrowIfCancellationRequested();
         using var archive = ZipJarArchive.Open(FileByteSource.Open(path));
         return _resolver.Resolve(archive, path, cancellationToken);
     }
@@ -44,6 +45,7 @@ public sealed class JarParser : IJarParser
     public JarNode Parse(Stream stream, string? name = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
         IByteSource source = stream.CanSeek ? new StreamByteSource(stream) : MemoryByteSource.CopyFrom(stream);
         using var archive = ZipJarArchive.Open(source);
         return _resolver.Resolve(archive, name ?? (stream as FileStream)?.Name ?? "<stream>", cancellationToken);

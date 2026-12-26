@@ -8,7 +8,12 @@ namespace PCL.Core.Minecraft.ModParser;
 /// for Forge and NeoForge, or a plain version such as <c>1.12.2</c> for <c>mcversion</c>.
 /// </param>
 /// <param name="Kind">How strongly the mod relates to the dependency.</param>
-public sealed record ModDependency(string ModId, string? VersionRange, DependencyKind Kind)
+/// <param name="Side">The physical side on which the dependency applies.</param>
+public sealed record ModDependency(
+    string ModId,
+    string? VersionRange,
+    DependencyKind Kind,
+    DependencySide Side = DependencySide.Both)
 {
     /// <inheritdoc />
     public override string ToString() => $"{Kind} {ModId} {VersionRange}".TrimEnd();

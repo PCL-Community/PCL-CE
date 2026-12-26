@@ -126,6 +126,7 @@ internal sealed class ModsTomlReader(string entryPath, ModLoader loader) : IJarM
         private string? _type;
         private bool? _mandatory;
         private string? _versionRange;
+        private string? _side;
 
         public string? ModId { get; private set; }
 
@@ -148,16 +149,29 @@ internal sealed class ModsTomlReader(string entryPath, ModLoader loader) : IJarM
             {
                 _versionRange = scanner.GetString();
             }
+            else if (key.SequenceEqual("side"u8))
+            {
+                _side = scanner.GetString();
+            }
         }
 
         /// <summary>NeoForge's <c>type</c> takes precedence over Forge's <c>mandatory</c>; both default to required.</summary>
-        public ModDependency? Build() => ModId is null ? null : new ModDependency(ModId, _versionRange, _type?.ToUpperInvariant() switch
-        {
-            "OPTIONAL" => DependencyKind.Optional,
-            "INCOMPATIBLE" => DependencyKind.Incompatible,
-            "DISCOURAGED" => DependencyKind.Discouraged,
-            "REQUIRED" => DependencyKind.Required,
-            _ => _mandatory == false ? DependencyKind.Optional : DependencyKind.Required,
-        });
+        public ModDependency? Build() => ModId is null ? null : new ModDependency(
+            ModId,
+            _versionRange,
+            _type?.ToUpperInvariant() switch
+            {
+                "OPTIONAL" => DependencyKind.Optional,
+                "INCOMPATIBLE" => DependencyKind.Incompatible,
+                "DISCOURAGED" => DependencyKind.Discouraged,
+                "REQUIRED" => DependencyKind.Required,
+                _ => _mandatory == false ? DependencyKind.Optional : DependencyKind.Required,
+            },
+            _side?.ToUpperInvariant() switch
+            {
+                "CLIENT" => DependencySide.Client,
+                "SERVER" => DependencySide.Server,
+                _ => DependencySide.Both,
+            });
     }
 }

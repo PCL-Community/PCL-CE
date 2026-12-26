@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Minecraft.ModParser;
@@ -300,6 +301,83 @@ public sealed class ModParserTest
         Assert.AreEqual("okmod", validResult.Jar.Mods[0].Id);
         Assert.IsFalse(results[1].Succeeded);
         Assert.IsNotNull(results[1].Error);
+    }
+
+    [TestMethod]
+    public void ParsesModsTomlDependencySide()
+    {
+        var jarPath = Path.Combine(_root, "sided-deps.jar");
+        WriteZip(
+            jarPath,
+            ("META-INF/neoforge.mods.toml", """
+                [[mods]]
+                modId="sidedmod"
+                version="1.0.0"
+                [[dependencies.sidedmod]]
+                modId="server_only_lib"
+                type="required"
+                side="SERVER"
+                [[dependencies.sidedmod]]
+                modId="client_only_lib"
+                type="required"
+                side="CLIENT"
+                [[dependencies.sidedmod]]
+                modId="both_lib"
+                type="required"
+                """));
+
+        var tree = JarParser.Default.Parse(jarPath);
+        var deps = tree.Mods.Single().Dependencies;
+
+        Assert.AreEqual(DependencySide.Server, deps.Single(d => d.ModId == "server_only_lib").Side);
+        Assert.AreEqual(DependencySide.Client, deps.Single(d => d.ModId == "client_only_lib").Side);
+        Assert.AreEqual(DependencySide.Both, deps.Single(d => d.ModId == "both_lib").Side);
+    }
+
+    [TestMethod]
+    public void ParseObservesCancellationForRootOnlyAndShallowArchives()
+    {
+        var jarPath = Path.Combine(_root, "root-only.jar");
+        WriteZip(
+            jarPath,
+            ("fabric.mod.json", """{"schemaVersion":1,"id":"rootonly","version":"1.0.0"}"""),
+            ("quilt.mod.json", """{"schema_version":1,"quilt_loader":{"id":"rootonly","version":"1.0.0"}}"""));
+
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        var shallow = new JarParser(JarParserOptions.Default with { ScanNestedJars = false });
+        Assert.ThrowsExactly<OperationCanceledException>(() => shallow.Parse(jarPath, cancelled.Token));
+        Assert.ThrowsExactly<OperationCanceledException>(() => JarParser.Default.Parse(jarPath, cancelled.Token));
+
+        using var midWalk = new CancellationTokenSource();
+        var secondReaderCalled = false;
+        var parser = new JarParser(JarParserOptions.Default with
+        {
+            ScanNestedJars = false,
+            MetadataReaders =
+            [
+                new CancelingReader("fabric.mod.json", midWalk),
+                new TrackingReader("quilt.mod.json", () => secondReaderCalled = true),
+            ],
+        });
+
+        Assert.ThrowsExactly<OperationCanceledException>(() => parser.Parse(jarPath, midWalk.Token));
+        Assert.IsFalse(secondReaderCalled);
+    }
+
+    private sealed class CancelingReader(string entryPath, CancellationTokenSource cts) : IJarMetadataReader
+    {
+        public string EntryPath => entryPath;
+
+        public void Read(ReadOnlySpan<byte> content, IJarMetadataSink sink) => cts.Cancel();
+    }
+
+    private sealed class TrackingReader(string entryPath, Action onRead) : IJarMetadataReader
+    {
+        public string EntryPath => entryPath;
+
+        public void Read(ReadOnlySpan<byte> content, IJarMetadataSink sink) => onRead();
     }
 
     private static void WriteZip(string path, params (string Name, object Content)[] entries)

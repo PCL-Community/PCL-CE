@@ -232,6 +232,8 @@ public static partial class LocalComp
         JsonObject cache,
         List<LocalCompFile> modUpdateList)
     {
+        var preferredLoaders = GetPreferredParseLoaders(data);
+
         if (data.compType != CompType.Schematic)
         {
             var archiveEntries = modList
@@ -251,7 +253,7 @@ public static partial class LocalComp
                     .GetResult();
 
                 for (var i = 0; i < archiveEntries.Count; i++)
-                    archiveEntries[i].ApplyParseResult(parseResults[i], data.loaders);
+                    archiveEntries[i].ApplyParseResult(parseResults[i], preferredLoaders);
             }
         }
 
@@ -267,7 +269,7 @@ public static partial class LocalComp
             if (data.compType == CompType.Schematic)
                 modEntry.LoadBasicInfo();
             else
-                modEntry.Load(data.loaders);
+                modEntry.Load(preferredLoaders);
 
             if (modEntry.State == LocalCompFile.LocalFileStatus.Unavailable)
                 continue;
@@ -297,6 +299,26 @@ public static partial class LocalComp
         }
 
         return true;
+    }
+
+    private static IReadOnlyList<CompLoaderType> GetPreferredParseLoaders(CompLocalLoaderData data)
+    {
+        // Quilt 实例的 data.loaders 为兼顾在线检索把 Fabric 排在前面，本地元数据解析仍应优先精确匹配 Quilt。
+        if (data.gameVersion?.Info.HasQuilt == true
+            && !data.gameVersion.Info.HasFabric
+            && data.loaders.Contains(CompLoaderType.Quilt))
+        {
+            var ordered = new List<CompLoaderType>(data.loaders.Count) { CompLoaderType.Quilt };
+            foreach (var loader in data.loaders)
+            {
+                if (loader != CompLoaderType.Quilt)
+                    ordered.Add(loader);
+            }
+
+            return ordered;
+        }
+
+        return data.loaders;
     }
 
     private static int CompareLocalCompFiles(LocalCompFile left, LocalCompFile right)

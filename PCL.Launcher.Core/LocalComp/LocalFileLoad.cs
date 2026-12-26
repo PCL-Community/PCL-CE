@@ -11,7 +11,8 @@ public static partial class LocalComp
 
         private Exception? _fileUnavailableReason;
         private volatile bool _isLoaded;
-        private bool _logoExtractionAttempted;
+        private volatile bool _logoExtractionAttempted;
+        private int _logoExtractionQueued;
 
         public bool IsFileAvailable
         {
@@ -37,6 +38,7 @@ public static partial class LocalComp
             _ResetDependencyState();
             _isLoaded = false;
             _logoExtractionAttempted = false;
+            Volatile.Write(ref _logoExtractionQueued, 0);
             _fileUnavailableReason = null;
         }
 
@@ -162,6 +164,39 @@ public static partial class LocalComp
                 var isModArchive = JarTree is { Mods.Count: > 0 } || IsModFile(path);
                 Logo = LocalArchiveIconExtractor.TryExtractIcon(path, isModArchive);
             }
+        }
+
+        /// <summary>将本地图标提取放到后台线程执行，避免阻塞 UI 渲染；提取成功后通知视图刷新。</summary>
+        internal void QueueLocalLogoExtraction()
+        {
+            if (_logoExtractionAttempted
+                || Logo is not null
+                || IsFolder
+                || IsNbtLikeFile()
+                || _fileUnavailableReason is not null)
+                return;
+
+            if (Interlocked.Exchange(ref _logoExtractionQueued, 1) != 0)
+                return;
+
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var hadLogo = Logo is not null;
+                    EnsureLocalLogoExtracted();
+                    if (!hadLogo && Logo is not null)
+                        OnCompUpdate?.Invoke(this);
+                }
+                catch (Exception ex)
+                {
+                    LauncherCommon.Log(ex, $"后台提取资源图标失败（{path}）", LauncherLogLevel.Developer);
+                }
+                finally
+                {
+                    Volatile.Write(ref _logoExtractionQueued, 0);
+                }
+            });
         }
 
         private void LoadCore(IReadOnlyList<CompLoaderType>? preferredLoaders)

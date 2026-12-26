@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.Minecraft.ModParser;
 
@@ -278,6 +279,133 @@ public sealed class LocalModParserTest
         {
             if (extracted is not null && File.Exists(extracted))
                 File.Delete(extracted);
+        }
+    }
+
+    [TestMethod]
+    public void QuiltPreferenceSelectsExactQuiltMetadataBeforeCompatibleFabric()
+    {
+        var dualPath = Path.Combine(_root, "dual-fabric-quilt.jar");
+        WriteZip(
+            dualPath,
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "dualmod",
+                  "version": "1.0.0-fabric",
+                  "name": "DualMod Fabric",
+                  "depends": { "fabric-api": "*" }
+                }
+                """),
+            ("quilt.mod.json", """
+                {
+                  "schema_version": 1,
+                  "quilt_loader": {
+                    "group": "com.example",
+                    "id": "dualmod",
+                    "version": "1.0.0-quilt",
+                    "metadata": { "name": "DualMod Quilt" },
+                    "depends": [
+                      { "id": "quilted_fabric_api", "versions": "*" }
+                    ]
+                  }
+                }
+                """));
+
+        var quiltView = new LocalComp.LocalCompFile(dualPath);
+        quiltView.Load([Comp.CompLoaderType.Quilt]);
+        Assert.AreEqual("1.0.0-quilt", quiltView.Version);
+        Assert.AreEqual("DualMod Quilt", quiltView.Name);
+        Assert.IsTrue(quiltView.Dependencies.ContainsKey("quilted_fabric_api"));
+        Assert.IsFalse(quiltView.Dependencies.ContainsKey("fabric-api"));
+
+        var fabricOnlyPath = Path.Combine(_root, "fabric-only.jar");
+        WriteZip(
+            fabricOnlyPath,
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "fabriconly",
+                  "version": "2.0.0-fabric",
+                  "name": "Fabric Only"
+                }
+                """));
+
+        var fallbackView = new LocalComp.LocalCompFile(fabricOnlyPath);
+        fallbackView.Load([Comp.CompLoaderType.Quilt]);
+        Assert.AreEqual("2.0.0-fabric", fallbackView.Version);
+        Assert.AreEqual("Fabric Only", fallbackView.Name);
+    }
+
+    [TestMethod]
+    public void ModsTomlExcludesServerOnlyDependenciesFromClientRequirements()
+    {
+        var modPath = Path.Combine(_root, "server-dep-mod.jar");
+        WriteZip(
+            modPath,
+            ("META-INF/mods.toml", """
+                [[mods]]
+                modId="clienttest"
+                version="1.0.0"
+                displayName="Client Test"
+                [[dependencies.clienttest]]
+                modId="forge"
+                mandatory=true
+                versionRange="[47,)"
+                [[dependencies.clienttest]]
+                modId="server_only_dep"
+                mandatory=true
+                versionRange="[1.0,)"
+                side="SERVER"
+                [[dependencies.clienttest]]
+                modId="client_dep"
+                mandatory=true
+                versionRange="[2.0,)"
+                side="CLIENT"
+                [[dependencies.clienttest]]
+                modId="both_dep"
+                mandatory=true
+                versionRange="[3.0,)"
+                side="BOTH"
+                """));
+
+        var file = new LocalComp.LocalCompFile(modPath);
+        file.Load([Comp.CompLoaderType.Forge]);
+
+        Assert.IsFalse(file.Dependencies.ContainsKey("server_only_dep"));
+        Assert.AreEqual("[2.0,)", file.Dependencies["client_dep"]);
+        Assert.AreEqual("[3.0,)", file.Dependencies["both_dep"]);
+    }
+
+    [TestMethod]
+    public async Task GetLogoExtractsLocalIconAsynchronouslyAndNotifiesUpdate()
+    {
+        var packPath = Path.Combine(_root, "async-icon.zip");
+        byte[] iconBytes = [0x89, 0x50, 0x4E, 0x47];
+        WriteZip(packPath, ("pack.png", iconBytes));
+
+        var file = new LocalComp.LocalCompFile(packPath);
+        file.Load();
+
+        var updated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        file.OnCompUpdate += _ => updated.TrySetResult(true);
+
+        var initialLogo = file.GetLogo();
+        Assert.IsTrue(initialLogo.EndsWith("Icons/NoIcon.png", StringComparison.Ordinal));
+
+        var completed = await Task.WhenAny(updated.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        Assert.AreSame(updated.Task, completed);
+
+        var extractedLogo = file.GetLogo();
+        try
+        {
+            Assert.IsTrue(File.Exists(extractedLogo));
+            CollectionAssert.AreEqual(iconBytes, await File.ReadAllBytesAsync(extractedLogo));
+        }
+        finally
+        {
+            if (File.Exists(extractedLogo))
+                File.Delete(extractedLogo);
         }
     }
 

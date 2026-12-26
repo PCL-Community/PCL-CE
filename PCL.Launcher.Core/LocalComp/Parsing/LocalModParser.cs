@@ -43,9 +43,16 @@ public static class LocalModParser
         {
             foreach (var preferred in preferredLoaders)
             {
-                var matched = mods.FirstOrDefault(mod => MatchesLoader(mod.Loader, preferred));
-                if (matched is not null)
-                    return matched;
+                var exact = mods.FirstOrDefault(mod => MatchesLoaderExact(mod.Loader, preferred));
+                if (exact is not null)
+                    return exact;
+            }
+
+            foreach (var preferred in preferredLoaders)
+            {
+                var compatible = mods.FirstOrDefault(mod => MatchesLoaderCompatible(mod.Loader, preferred));
+                if (compatible is not null)
+                    return compatible;
             }
         }
 
@@ -147,13 +154,19 @@ public static class LocalModParser
         return string.Join("/", parts);
     }
 
-    private static bool MatchesLoader(ModLoader modLoader, CompLoaderType compLoader) => compLoader switch
+    private static bool MatchesLoaderExact(ModLoader modLoader, CompLoaderType compLoader) => compLoader switch
     {
         CompLoaderType.Fabric => modLoader is ModLoader.Fabric or ModLoader.LegacyFabric,
-        CompLoaderType.Quilt => modLoader is ModLoader.Quilt or ModLoader.Fabric or ModLoader.LegacyFabric,
+        CompLoaderType.Quilt => modLoader == ModLoader.Quilt,
         CompLoaderType.Forge => modLoader == ModLoader.Forge,
         CompLoaderType.NeoForge => modLoader == ModLoader.NeoForge,
         CompLoaderType.LiteLoader => modLoader == ModLoader.LiteLoader,
+        _ => false
+    };
+
+    private static bool MatchesLoaderCompatible(ModLoader modLoader, CompLoaderType compLoader) => compLoader switch
+    {
+        CompLoaderType.Quilt => modLoader is ModLoader.Fabric or ModLoader.LegacyFabric,
         _ => false
     };
 
@@ -178,7 +191,9 @@ public static class LocalModParser
 
         foreach (var link in links)
         {
-            if (link.IsResolved || link.Dependency.Kind != DependencyKind.Required)
+            if (link.IsResolved
+                || link.Dependency.Kind != DependencyKind.Required
+                || link.Dependency.Side == DependencySide.Server)
                 continue;
 
             // 多加载器单文件时，仅汇总与主模组同一加载器家族的依赖，避免把 NeoForge 依赖混入 Fabric 等。
