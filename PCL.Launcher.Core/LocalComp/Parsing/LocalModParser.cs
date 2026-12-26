@@ -170,17 +170,12 @@ public static class LocalModParser
         _ => false
     };
 
-    private static bool IsSameLoaderFamily(ModLoader left, ModLoader right)
+    private static bool CanLoadUnder(ModLoader modLoader, ModLoader primaryLoader) => primaryLoader switch
     {
-        return FamilyOf(left) == FamilyOf(right);
-
-        static int FamilyOf(ModLoader loader) => loader switch
-        {
-            ModLoader.Fabric or ModLoader.LegacyFabric or ModLoader.Quilt => 0,
-            ModLoader.Forge or ModLoader.NeoForge => 1,
-            _ => 2
-        };
-    }
+        ModLoader.Quilt => modLoader is ModLoader.Quilt or ModLoader.Fabric or ModLoader.LegacyFabric,
+        ModLoader.NeoForge => modLoader is ModLoader.NeoForge or ModLoader.Forge,
+        _ => modLoader == primaryLoader,
+    };
 
     private static Dictionary<string, string?> CollectExternalDependencies(
         JarNode root,
@@ -202,7 +197,7 @@ public static class LocalModParser
                 if (!ReferenceEquals(link.Mod, primary) && link.Mod.Loader != primary.Loader)
                     continue;
             }
-            else if (!IsSameLoaderFamily(link.Mod.Loader, primary.Loader))
+            else if (!CanLoadUnder(link.Mod.Loader, primary.Loader))
             {
                 continue;
             }

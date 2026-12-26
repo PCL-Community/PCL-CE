@@ -131,9 +131,9 @@ internal sealed class JarMetadataCollector : IJarMetadataSink
         (_problems ??= []).Add(new JarProblem(kind, entryPath, message));
 
     /// <summary>
-    /// The reported mods, one per loader and id (the first reported wins), with <c>${file.jarVersion}</c> resolved
-    /// from the jar version. Jars often describe the same mod in several files, such as <c>mods.toml</c> and
-    /// <c>neoforge.mods.toml</c>.
+    /// The reported mods, one per loader and id (the first reported wins), with version placeholders (such as
+    /// <c>${file.jarVersion}</c>, <c>${version}</c> or <c>@VERSION@</c>) resolved from the jar version. Jars often
+    /// describe the same mod in several files, such as <c>mods.toml</c> and <c>neoforge.mods.toml</c>.
     /// </summary>
     public IReadOnlyList<ModInfo> GetMods()
     {
@@ -147,10 +147,23 @@ internal sealed class JarMetadataCollector : IJarMetadataSink
         {
             if (!mods.Exists(m => m.Loader == mod.Loader && m.Id == mod.Id))
             {
-                mods.Add(_jarVersion is not null && mod.Version == JarVersionPlaceholder ? mod with { Version = _jarVersion } : mod);
+                mods.Add(_jarVersion is not null && IsVersionPlaceholder(mod.Version) ? mod with { Version = _jarVersion } : mod);
             }
         }
 
         return mods;
+    }
+
+    private static bool IsVersionPlaceholder(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return false;
+        }
+
+        var trimmed = version.Trim();
+        return trimmed == JarVersionPlaceholder
+            || trimmed.Contains("${", StringComparison.Ordinal)
+            || (trimmed.Length > 2 && trimmed.StartsWith('@') && trimmed.EndsWith('@'));
     }
 }

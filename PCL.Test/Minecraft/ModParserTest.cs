@@ -370,6 +370,75 @@ public sealed class ModParserTest
         Assert.IsFalse(secondReaderCalled);
     }
 
+    [TestMethod]
+    public void DependencyLinkerRespectsDirectionalLoaderCompatibility()
+    {
+        var quiltOnlyNested = BuildZipBytes(
+            ("quilt.mod.json", """
+                {
+                  "schema_version": 1,
+                  "quilt_loader": {
+                    "group": "com.example",
+                    "id": "quilt-only-lib",
+                    "version": "1.0.0"
+                  }
+                }
+                """));
+
+        var jarPath = Path.Combine(_root, "fabric-with-quilt-only-nested.jar");
+        WriteZip(
+            jarPath,
+            ("fabric.mod.json", """
+                {
+                  "schemaVersion": 1,
+                  "id": "fabricmod",
+                  "version": "1.0.0",
+                  "depends": { "quilt-only-lib": "*" },
+                  "jars": [{ "file": "META-INF/jars/quilt-only-lib.jar" }]
+                }
+                """),
+            ("META-INF/jars/quilt-only-lib.jar", quiltOnlyNested));
+
+        var tree = JarParser.Default.Parse(jarPath);
+        var link = tree.GetDependencyLinks().Single(l => l.Dependency.ModId == "quilt-only-lib");
+        Assert.IsFalse(link.IsResolved);
+    }
+
+    [TestMethod]
+    public void ManifestVersionResolvesLegacyVersionPlaceholders()
+    {
+        var atPlaceholderPath = Path.Combine(_root, "legacy-at-version.jar");
+        WriteZip(
+            atPlaceholderPath,
+            ("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nImplementation-Version: 1.12.2-4.2.0\r\n"),
+            ("mcmod.info", """
+                [
+                  {
+                    "modid": "atvermod",
+                    "name": "At Version Mod",
+                    "version": "@VERSION@"
+                  }
+                ]
+                """));
+
+        var dollarPlaceholderPath = Path.Combine(_root, "legacy-dollar-version.jar");
+        WriteZip(
+            dollarPlaceholderPath,
+            ("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nImplementation-Version: 2.5.1\r\n"),
+            ("mcmod.info", """
+                [
+                  {
+                    "modid": "dollarvermod",
+                    "name": "Dollar Version Mod",
+                    "version": "${version}"
+                  }
+                ]
+                """));
+
+        Assert.AreEqual("1.12.2-4.2.0", JarParser.Default.Parse(atPlaceholderPath).Mods.Single().Version);
+        Assert.AreEqual("2.5.1", JarParser.Default.Parse(dollarPlaceholderPath).Mods.Single().Version);
+    }
+
     private sealed class CancelingReader(string entryPath, CancellationTokenSource cts) : IJarMetadataReader
     {
         public string EntryPath => entryPath;

@@ -5,9 +5,10 @@ using System.Linq;
 namespace PCL.Core.Minecraft.ModParser.Resolution;
 
 /// <summary>
-/// Links every dependency declared in a jar tree to the mod in the same tree that provides it. A provider must belong
-/// to the same loader family (Fabric, Legacy Fabric and Quilt; Forge and NeoForge; LiteLoader) and is chosen by:
-/// the same loader first, then the closest jar inside the dependent's own jar, then the first in tree order.
+/// Links every dependency declared in a jar tree to the mod in the same tree that provides it. A provider must be
+/// loadable by the dependent's loader (for example, Quilt can load Fabric mods, but Fabric cannot load Quilt-only mods)
+/// and is chosen by: the same loader first, then the closest jar inside the dependent's own jar, then the first in tree
+/// order.
 /// </summary>
 internal static class DependencyLinker
 {
@@ -47,7 +48,7 @@ internal static class DependencyLinker
         var bestRank = int.MaxValue;
         foreach (var candidate in candidates)
         {
-            if (ReferenceEquals(candidate.Mod, mod) || Family(candidate.Mod.Loader) != Family(mod.Loader))
+            if (ReferenceEquals(candidate.Mod, mod) || !CanProvideFor(candidate.Mod.Loader, mod.Loader))
             {
                 continue;
             }
@@ -79,10 +80,10 @@ internal static class DependencyLinker
         return -1;
     }
 
-    private static int Family(ModLoader loader) => loader switch
+    private static bool CanProvideFor(ModLoader provider, ModLoader consumer) => consumer switch
     {
-        ModLoader.Fabric or ModLoader.LegacyFabric or ModLoader.Quilt => 0,
-        ModLoader.Forge or ModLoader.NeoForge => 1,
-        _ => 2,
+        ModLoader.Quilt => provider is ModLoader.Quilt or ModLoader.Fabric or ModLoader.LegacyFabric,
+        ModLoader.NeoForge => provider is ModLoader.NeoForge or ModLoader.Forge,
+        _ => provider == consumer,
     };
 }
