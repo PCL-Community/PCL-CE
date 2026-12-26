@@ -249,6 +249,7 @@ public sealed class StartupEffects(
     {
         try
         {
+            GameDownload.StartVersionTimelineRefresh();
             GameDownload.dlClientListMojangLoader.Start(1);
             UpdateManager.serverLoader.Start(1);
             States.System.StartupCount += 1;

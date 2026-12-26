@@ -1,4 +1,5 @@
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 
 namespace PCL;
 
@@ -7,7 +8,7 @@ namespace PCL;
 /// </summary>
 public class McInstanceInfo
 {
-    public const string UnknownVanillaName = "Unknown";
+    public const string UnknownVanillaName = McVersionNormalizer.UnknownVersion;
 
     /// <summary>
     ///     Cleanroom 版本号，如 0.2.4-alpha。未安装或无法确定时为 <see langword="null" />。
@@ -24,64 +25,45 @@ public class McInstanceInfo
     /// </summary>
     public string? Forge;
 
-    // Cleanroom
-
     /// <summary>
     ///     该实例是否安装了 Cleanroom。
     /// </summary>
     public bool HasCleanroom;
-
-    // Fabric
 
     /// <summary>
     ///     该实例是否安装了 Fabric。
     /// </summary>
     public bool HasFabric;
 
-    // Forge
-
     /// <summary>
     ///     该实例是否安装了 Forge。
     /// </summary>
     public bool HasForge;
-
-    // LabyMod
 
     /// <summary>
     ///     该实例是否安装了 LabyMod。
     /// </summary>
     public bool HasLabyMod;
 
-    // LegacyFabric
-
     /// <summary>
-    ///     该实例是否安装了 Fabric。
+    ///     该实例是否安装了 Legacy Fabric。
     /// </summary>
     public bool HasLegacyFabric;
-
-    // LiteLoader
 
     /// <summary>
     ///     该实例是否安装了 LiteLoader。
     /// </summary>
     public bool HasLiteLoader;
 
-    // NeoForge
-
     /// <summary>
     ///     该实例是否安装了 NeoForge。
     /// </summary>
     public bool HasNeoForge;
 
-    // OptiFine
-
     /// <summary>
     ///     该实例是否通过 JSON 安装了 OptiFine。
     /// </summary>
     public bool HasOptiFine;
-
-
-    // Quilt
 
     /// <summary>
     ///     该实例是否安装了 Quilt。
@@ -118,32 +100,24 @@ public class McInstanceInfo
     /// </summary>
     public bool Reliable = true;
 
-    // 原版
-
     /// <summary>
-    ///     原版版本名。
-    ///     如 26.1，26.1-snapshot-1，1.12.2，16w01a。
+    ///     原版版本名，如 <c>26.4.1</c>、<c>26.1-snapshot-1</c>、<c>1.12.2</c>、<c>16w01a</c>、<c>b1.7.3</c>。
     /// </summary>
     public string VanillaName = UnknownVanillaName;
 
     /// <summary>
-    ///     可比较的三段式原版版本号。
-    ///     对老版本格式，例如 1.20.3，会被转换为 20.0.3。
-    ///     若没有版本号，例如旧快照，则为 9999.0.0。
+    ///     是否已识别出有效的原版版本名（非空且非 <see cref="UnknownVanillaName" />）。
     /// </summary>
-    public Version vanilla = new(9999, 0, 0);
+    public bool HasValidVanillaName => !McVersionNormalizer.IsUnknown(VanillaName);
 
     /// <summary>
-    ///     原版版本号是否有效。
+    ///     该实例对应的主版本/系列键（如 <c>1.21.4</c> → <c>1.21</c>，<c>26.9.1</c> → <c>26.9</c>）；
+    ///     周快照、远古版或未知版本返回 <see langword="null" />。
     /// </summary>
-    public bool Valid => vanilla.Major < 1000;
-
-    /// <summary>
-    ///     可供比较的原版 Drop 序数。
-    ///     例如 26.3.2 为 263，1.21.5 为 210。
-    ///     若没有版本号，例如旧快照，则直接指定为 209。
-    /// </summary>
-    public int Drop => Valid ? vanilla.Major * 10 + vanilla.Minor : 209;
+    public string? VersionFamily =>
+        McVersionNormalizer.TryGetReleaseFamily(VanillaName, out var family, allowPrerelease: true)
+            ? family
+            : null;
 
     /// <summary>
     ///     可供比较的 OptiFine 版本序数。
@@ -192,8 +166,6 @@ public class McInstanceInfo
         }
     }
 
-    // Forgelike
-
     /// <summary>
     ///     该版本是否安装了 Forgelike 加载器。
     /// </summary>
@@ -212,48 +184,30 @@ public class McInstanceInfo
             if (string.IsNullOrEmpty(forgelikeVersion))
                 return 0;
             var segments = forgelikeVersion.RegexSearch(@"\d+");
-            // 旧版本缓存可能保存了本地化的「未知版本」文本，不含数字，不能进入下面的索引逻辑
             if (segments.Count == 0)
                 return 0;
-            switch (segments.Count)
+            return segments.Count switch
             {
-                case var @case when @case > 4:
-                    {
-                        return (int)Math.Round(
-                            LauncherText.Val(segments[0]) * 1000000d
-                            + LauncherText.Val(segments[1]) * 10000d
-                            + LauncherText.Val(segments[3]));
-                    }
-                case 3:
-                    {
-                        return (int)Math.Round(
-                            LauncherText.Val(segments[0]) * 1000000d
-                            + LauncherText.Val(segments[1]) * 10000d
-                            + LauncherText.Val(segments[2]));
-                    }
-                case 2:
-                    {
-                        return (int)Math.Round(
-                            LauncherText.Val(segments[0]) * 1000000d
-                            + LauncherText.Val(segments[1]) * 10000d);
-                    }
-
-                default:
-                    {
-                        return (int)Math.Round(LauncherText.Val(segments[0]) * 1000000d);
-                    }
-            }
+                > 4 => (int)Math.Round(
+                    LauncherText.Val(segments[0]) * 1000000d
+                    + LauncherText.Val(segments[1]) * 10000d
+                    + LauncherText.Val(segments[3])),
+                3 => (int)Math.Round(
+                    LauncherText.Val(segments[0]) * 1000000d
+                    + LauncherText.Val(segments[1]) * 10000d
+                    + LauncherText.Val(segments[2])),
+                2 => (int)Math.Round(
+                    LauncherText.Val(segments[0]) * 1000000d
+                    + LauncherText.Val(segments[1]) * 10000d),
+                _ => (int)Math.Round(LauncherText.Val(segments[0]) * 1000000d)
+            };
         }
     }
-
-    // Fabriclike
 
     /// <summary>
     ///     该版本是否安装了 Fabriclike 加载器。
     /// </summary>
     public bool HasFabriclike => HasFabric || HasQuilt || HasLegacyFabric;
-
-    // API
 
     /// <summary>
     ///     生成对此实例信息的用户友好的描述性字符串。
@@ -285,14 +239,10 @@ public class McInstanceInfo
         return VanillaName + toStringRet;
     }
 
-    // Helpers
-
     /// <summary>
     ///     将加载器版本号格式化为描述文本中的一段，例如 <c>" 47.2.0"</c>。
     ///     版本号未知时返回空字符串，便于调用方直接拼接。
     /// </summary>
-    /// <param name="version">加载器版本号，可能为 <see langword="null" /> 或空。</param>
-    /// <param name="normalize">是否把版本号中的 <c>-</c> 与 <c>_</c> 替换为空格，用于 OptiFine 这类版本号。</param>
     public static string FormatVersion(string? version, bool normalize = false)
     {
         if (string.IsNullOrEmpty(version)) return "";
@@ -300,83 +250,18 @@ public class McInstanceInfo
     }
 
     /// <summary>
-    ///     版本字符串是否符合 Minecraft 原版格式，例如 1.x、26.x。
+    ///     版本字符串是否符合标准 Minecraft 原版格式，例如 <c>1.x</c>、<c>26.x</c>。
     /// </summary>
-    public static bool IsFormatFit(string? version)
-    {
-        if (version is null)
-            return false;
-        if (version.RegexCheck(@"^1\.\d"))
-            return true;
-        if (LauncherText.Val(version.RegexSeek(@"^[2-9]\d\.\d+") ?? "") > 25d)
-            return true;
-        return false;
-    }
-
-    /// <summary>
-    ///     尝试将版本字符串转换为 Drop 序数。
-    ///     若无法转换则返回 -1。
-    /// </summary>
-    public static int VersionToDrop(string? version, bool allowSnapshot = false)
-    {
-        if (string.IsNullOrEmpty(version))
-            return -1;
-
-        var lower = version.ToLowerInvariant();
-
-        if (lower.StartsWith("1.rv")) return 90; // 1.rv-pre1,约1.9
-        if (lower.StartsWith("3d shareware")) return 140; // 3d shareware v1.34,约1.14
-
-        if (!allowSnapshot && lower.Contains('-'))
-            return -1;
-
-        var baseVer = lower.BeforeFirst("-");
-        var segments = baseVer.Split('.');
-
-        //XXwYY的快照
-        // 按年份估算
-        if (allowSnapshot
-            && segments.Length == 1
-            && segments[0].Length >= 3
-            && segments[0][2] == 'w'
-            && char.IsDigit(segments[0][0])
-            && char.IsDigit(segments[0][1]))
-        {
-            var year = int.Parse(segments[0][..2]);
-            if (year <= 16) return Math.Max(year * 10 - 70, 20);
-            if (year == 17) return 120;
-            return Math.Min(130 + (year - 18) * 10, 210);
-        }
-
-        if (segments.Length < 2)
-            return -1;
-        var major = (int)Math.Round(LauncherText.Val(segments[0]));
-        var minor = (int)Math.Round(LauncherText.Val(segments[1]));
-        if (major == 1) return minor * 10;
-        if (major >= 25) return major * 10 + minor;
-        if (major == 2) return 50; //2.0愚人节
-
-        return -1;
-    }
+    public static bool IsFormatFit(string? version) =>
+        McVersionNormalizer.IsStandardVersionFormat(version);
 
     /// <summary>
     ///     获取原版版本名用于展示；无法识别时返回当前语言的「未知版本」。
     /// </summary>
-    /// <param name="vanillaName">原版版本名。</param>
     public static string GetVanillaNameDisplay(string? vanillaName)
     {
-        return string.IsNullOrEmpty(vanillaName) || vanillaName == UnknownVanillaName
+        return McVersionNormalizer.IsUnknown(vanillaName)
             ? Lang.Text("Minecraft.Version.Unknown")
-            : vanillaName;
-    }
-
-    /// <summary>
-    ///     将 Drop 序数转换为版本字符串。
-    /// </summary>
-    public static string DropToVersion(int drop)
-    {
-        if (drop >= 250) return $"{drop / 10}.{drop % 10}";
-
-        return $"1.{drop / 10}";
+            : vanillaName!;
     }
 }

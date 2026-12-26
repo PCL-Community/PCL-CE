@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
 
@@ -28,8 +29,7 @@ internal sealed class ForgeCardModule(
     public Loading.LoaderBase? GetListLoader(InstallLoaderCardContext context) => context.ForgeLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.IsFormatFit(minecraftName)
-        && McVersionComparer.CompareVersionGe(minecraftName, "1.1");
+        McLoaderVersionPolicy.IsForgeApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.Forge?.VersionName;

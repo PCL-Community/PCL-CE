@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.ViewModel;
 
 namespace PCL;
@@ -272,16 +273,19 @@ public partial class PageCompViewModel : ViewModelBase
         ApplyErrorState();
     }
 
-    /// <summary>返回下载页筛选器应插入的最高版本；没有时返回 null。</summary>
-    public string? GetHighestDropVersion()
+    /// <summary>返回下载页筛选器应插入的最高正式版版本号；没有更高版本时返回 null。</summary>
+    public string? GetHighestReleaseVersion()
     {
         try
         {
-            var drops = GameDownload.AllDrops;
-            if (drops is null || drops.Count == 0 || drops.First() <= 250)
+            var latestRelease = McVersionTimelineStore.Default.Current.LatestReleaseVersion;
+            if (string.IsNullOrEmpty(latestRelease))
                 return null;
-            var highestVersion = McInstanceInfo.DropToVersion(drops.First());
-            return string.IsNullOrEmpty(highestVersion) ? null : highestVersion;
+            if (CommonGameVersions.Contains(latestRelease, StringComparer.OrdinalIgnoreCase))
+                return null;
+            return McVersionComparer.CompareVersionGt(latestRelease, CommonGameVersions[0])
+                ? latestRelease
+                : null;
         }
         catch (Exception ex)
         {

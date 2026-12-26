@@ -10,69 +10,36 @@ public static partial class GameLaunch
 
     private static void McLaunchJava(Loading.LoaderTask<int, int> task)
     {
-        var (minVer, maxVer) = _GetMinecraftJavaVersionRange();
-        var recommendedComponent = _ApplyRecommendedJavaVersion(ref minVer);
-        _ApplyModLoaderJavaRange(ref minVer, ref maxVer);
-        var compatibleJavaMajorsSet = _ApplyJsonJavaRequirements(ref minVer, ref maxVer);
+        var range = _GetMinecraftJavaVersionRange();
+        var recommendedComponent = _ApplyRecommendedJavaVersion(ref range);
+        _ApplyModLoaderJavaRange(ref range);
+        var compatibleJavaMajorsSet = _ApplyJsonJavaRequirements(ref range);
 
         lock (JavaRuntime.JavaLock)
         {
             _SelectOrDownloadJava(
                 task,
-                minVer,
-                maxVer,
+                range.Min,
+                range.Max,
                 compatibleJavaMajorsSet,
                 recommendedComponent);
         }
     }
 
-    private static (Version Min, Version Max) _GetMinecraftJavaVersionRange()
+    private static JavaVersionRange _GetMinecraftJavaVersionRange()
     {
-        var instance = InstanceList.McMcInstanceSelected!;
-        var info = instance.Info;
-        var releaseTime = instance.releaseTime;
-        var minVer = new Version(0, 0, 0, 0);
-        var maxVer = new Version(999, 999, 999, 999);
+        var info = InstanceList.McMcInstanceSelected!.Info;
+        if (!info.HasValidVanillaName)
+            return JavaVersionRange.Unrestricted;
 
-        if ((!info.Valid && releaseTime >= new DateTime(2024, 4, 2))
-            || (info.Valid && info.vanilla >= new Version(20, 0, 5)))
-        {
-            if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log("[Launch] [Debug] MC 1.20.5+ (24w14a+) 要求至少 Java 21");
-            minVer = new Version(21, 0, 0, 0);
-        }
-        else if ((!info.Valid && releaseTime >= new DateTime(2021, 11, 16))
-                 || info is { Valid: true, vanilla.Major: >= 18 })
-        {
-            if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log("[Launch] [Debug] MC 1.18 pre2+ 要求至少 Java 17");
-            minVer = new Version(17, 0, 0, 0);
-        }
-        else if ((!info.Valid && releaseTime >= new DateTime(2021, 5, 11))
-                 || info is { Valid: true, vanilla.Major: >= 17 })
-        {
-            if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log("[Launch] [Debug] MC 1.17+ (21w19a+) 要求至少 Java 16");
-            minVer = new Version(16, 0, 0, 0);
-        }
-        else if (releaseTime.Year >= 2017)
-        {
-            if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log("[Launch] [Debug] MC 1.12+ 要求至少 Java 8");
-            minVer = new Version(1, 8, 0, 0);
-        }
-        else if (releaseTime <= new DateTime(2013, 5, 1)
-                 && releaseTime.Year >= 2001)
-        {
-            if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log("[Launch] [Debug] MC 1.5.2- 要求最高 Java 12");
-            maxVer = new Version(1, 8, 999, 999);
-        }
-
-        return (minVer, maxVer);
+        var range = McJavaVersionPolicy.GetVanillaRange(info.VanillaName);
+        if (LauncherCommon.ModeDebug)
+            LauncherCommon.Log(
+                $"[Launch] [Debug] MC {info.VanillaName} 原版 Java 需求：最低 {range.Min}，最高 {range.Max}");
+        return range;
     }
 
-    private static string? _ApplyRecommendedJavaVersion(ref Version minVer)
+    private static string? _ApplyRecommendedJavaVersion(ref JavaVersionRange range)
     {
         var instance = InstanceList.McMcInstanceSelected!;
         var recommendedCode =
@@ -84,163 +51,57 @@ public static partial class GameLaunch
             return null;
 
         McLaunchLog($"Mojang 要求至少使用 Java {recommendedCode}");
-        minVer = new Version(recommendedCode, 0, 0, 0);
+        range = range.WithMin(McJavaVersionPolicy.MinMajor(recommendedCode));
         var recommendedComponent =
             instance.JsonObject?["javaVersion"]?["component"]?.ToString()
             ?? instance.JsonVersion?["java_component"]?.ToString();
         return string.IsNullOrEmpty(recommendedComponent) ? null : recommendedComponent;
     }
 
-    private static void _ApplyModLoaderJavaRange(ref Version minVer, ref Version maxVer)
-    {
-        _ApplyOptiFineJavaRange(ref minVer, ref maxVer);
-        _ApplyForgeJavaRange(ref minVer, ref maxVer);
-        _ApplyCleanroomJavaRange(ref minVer);
-        _ApplyFabricJavaRange(ref minVer);
-        _ApplyLiteLoaderJavaRange(ref maxVer);
-        _ApplyLabyModJavaRange(ref minVer, ref maxVer);
-    }
-
-    private static void _ApplyOptiFineJavaRange(ref Version minVer, ref Version maxVer)
+    private static void _ApplyModLoaderJavaRange(ref JavaVersionRange range)
     {
         var info = InstanceList.McMcInstanceSelected!.Info;
-        if (!info.HasOptiFine || !info.Valid)
-            return;
+        var vanillaName = info.HasValidVanillaName ? info.VanillaName : null;
 
-        switch (info.vanilla.Major)
+        if (info.HasOptiFine)
+            range = McJavaVersionPolicy.ApplyOptiFineRange(range, vanillaName);
+
+        if (info.HasForge)
+            range = McJavaVersionPolicy.ApplyForgeRange(
+                range,
+                vanillaName,
+                info.Forge,
+                info.HasOptiFine);
+
+        if (info.HasCleanroom)
         {
-            case < 7:
-                maxVer = new Version(1, 8, 999, 999);
-                break;
-            case >= 8 and < 12:
-                minVer = new Version(1, 8, 0, 0);
-                maxVer = new Version(1, 8, 999, 999);
-                break;
-            case 12:
-                maxVer = new Version(1, 8, 999, 999);
-                break;
+            range = McJavaVersionPolicy.ApplyCleanroomRange(range, info.Cleanroom, out var parsed);
+            if (!parsed)
+                LauncherCommon.Log(
+                    $"[Launch] 无法解析 Cleanroom 版本号，跳过 Java 版本限制：{info.Cleanroom ?? "null"}",
+                    LauncherLogLevel.Debug);
         }
+
+        if (info.HasFabric)
+            range = McJavaVersionPolicy.ApplyFabricRange(range, vanillaName);
+
+        if (info.HasLiteLoader)
+            range = McJavaVersionPolicy.ApplyLiteLoaderRange(range, vanillaName);
+
+        if (info.HasLabyMod)
+            range = McJavaVersionPolicy.ApplyLabyModRange(range);
     }
 
-    private static void _ApplyForgeJavaRange(ref Version minVer, ref Version maxVer)
-    {
-        var info = InstanceList.McMcInstanceSelected!.Info;
-        if (!info.HasForge)
-            return;
-
-        if (info.vanilla >= new Version(6, 0, 1)
-            && info.vanilla <= new Version(7, 0, 2))
-        {
-            minVer = _MaxVersion(minVer, new Version(1, 7, 0, 0));
-            maxVer = _MinVersion(maxVer, new Version(1, 7, 999, 999));
-        }
-        else if (info.vanilla.Major <= 12 || !info.Valid)
-        {
-            maxVer = new Version(1, 8, 999, 999);
-        }
-        else
-        {
-            switch (info.vanilla.Major)
-            {
-                case <= 14:
-                    minVer = _MaxVersion(minVer, new Version(1, 8, 0, 0));
-                    maxVer = _MinVersion(maxVer, new Version(1, 10, 999, 999));
-                    break;
-                case 15:
-                    minVer = _MaxVersion(minVer, new Version(1, 8, 0, 0));
-                    maxVer = _MinVersion(maxVer, new Version(1, 15, 999, 999));
-                    break;
-                default:
-                {
-                    if (McVersionComparer.CompareVersionGe(info.Forge ?? "", "34.0.0")
-                        && McVersionComparer.CompareVersionGe("36.2.25", info.Forge ?? ""))
-                        maxVer = _MinVersion(maxVer, new Version(1, 8, 0, 321));
-                    else if (info.vanilla.Major is >= 18 and < 19 && info.HasOptiFine)
-                        maxVer = _MinVersion(maxVer, new Version(1, 18, 999, 999));
-
-                    break;
-                }
-            }
-        }
-    }
-
-    private static void _ApplyCleanroomJavaRange(ref Version minVer)
-    {
-        var info = InstanceList.McMcInstanceSelected!.Info;
-        if (!info.HasCleanroom)
-            return;
-
-        var cleanroomVersionText = info.Cleanroom;
-        if (string.IsNullOrEmpty(cleanroomVersionText)
-            || !Version.TryParse(cleanroomVersionText.Split('-')[0], out var cleanroomVersion))
-        {
-            LauncherCommon.Log(
-                $"[Launch] 无法解析 Cleanroom 版本号，跳过 Java 版本限制：{cleanroomVersionText ?? "null"}",
-                LauncherLogLevel.Debug);
-        }
-        else if (cleanroomVersion < new Version(0, 5, 0, 0))
-        {
-            if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log("[Launch] [Debug] Cleanroom 版本低于 0.5，要求至少 Java 21");
-            minVer = _MaxVersion(minVer, new Version(21, 0, 0, 0));
-        }
-        else
-        {
-            if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log("[Launch] [Debug] Cleanroom 版本高于 0.5，要求至少 Java 25");
-            minVer = _MaxVersion(minVer, new Version(25, 0, 0, 0));
-        }
-    }
-
-    private static void _ApplyFabricJavaRange(ref Version minVer)
-    {
-        var info = InstanceList.McMcInstanceSelected!.Info;
-        if (!info.HasFabric || !info.Valid)
-            return;
-
-        minVer = info.vanilla.Major switch
-        {
-            >= 15 and <= 16 => _MaxVersion(minVer, new Version(1, 8, 0, 0)),
-            >= 18 => _MaxVersion(minVer, new Version(1, 17, 0, 0)),
-            _ => minVer
-        };
-    }
-
-    private static void _ApplyLiteLoaderJavaRange(ref Version maxVer)
-    {
-        var info = InstanceList.McMcInstanceSelected!.Info;
-        if (!info.HasLiteLoader || !info.Valid)
-            return;
-
-        if (LauncherCommon.ModeDebug)
-            LauncherCommon.Log("[Launch] [Debug] LiteLoader 要求最高 Java 8");
-        maxVer = _MinVersion(maxVer, new Version(8, 999, 999, 999));
-    }
-
-    private static void _ApplyLabyModJavaRange(ref Version minVer, ref Version maxVer)
-    {
-        if (!InstanceList.McMcInstanceSelected!.Info.HasLabyMod)
-            return;
-
-        if (LauncherCommon.ModeDebug)
-            LauncherCommon.Log("[Launch] [Debug] LabyMod 要求至少 Java 21");
-        minVer = _MaxVersion(minVer, new Version(21, 0, 0, 0));
-        maxVer = new Version(999, 999, 999, 999);
-    }
-
-    private static IReadOnlySet<int>? _ApplyJsonJavaRequirements(
-        ref Version minVer,
-        ref Version maxVer)
+    private static IReadOnlySet<int>? _ApplyJsonJavaRequirements(ref JavaVersionRange range)
     {
         var instance = InstanceList.McMcInstanceSelected!;
-        _ApplyJsonJavaVersionRequirement(instance, ref minVer, ref maxVer);
-        return _ApplyCompatibleJavaMajors(instance, ref minVer, ref maxVer);
+        _ApplyJsonJavaVersionRequirement(instance, ref range);
+        return _ApplyCompatibleJavaMajors(instance, ref range);
     }
 
     private static void _ApplyJsonJavaVersionRequirement(
         McInstance instance,
-        ref Version minVer,
-        ref Version maxVer)
+        ref JavaVersionRange range)
     {
         var javaVersionNode = instance.JsonObject["javaVersion"];
         if (javaVersionNode is null)
@@ -251,20 +112,15 @@ public static partial class GameLaunch
             LauncherCommon.Log($"[Launch] [Debug] JSON 中参数要求至少 Java {majorVersion}");
 
         var roundedMajor = (int)Math.Round(majorVersion);
-        var requiredJavaVersion =
-            majorVersion <= 8d
-                ? new Version(1, roundedMajor, 0, 0)
-                : new Version(roundedMajor, 0, 0, 0);
-        minVer = _MaxVersion(minVer, requiredJavaVersion);
+        if (roundedMajor <= 0)
+            return;
 
-        if (maxVer < minVer)
-            maxVer = new Version(999, 999, 999, 999);
+        range = range.WithMin(McJavaVersionPolicy.MinMajor(roundedMajor)).EnsureValidUpperBound();
     }
 
     private static IReadOnlySet<int>? _ApplyCompatibleJavaMajors(
         McInstance instance,
-        ref Version minVer,
-        ref Version maxVer)
+        ref JavaVersionRange range)
     {
         if (instance.JsonObject["compatibleJavaMajors"] is not JsonArray compatibleMajors
             || compatibleMajors.Count == 0)
@@ -279,30 +135,18 @@ public static partial class GameLaunch
         if (majors.Count == 0)
             return null;
 
-        var compatibleMinVer = ToCompatibleVersion(majors.Min(), false);
-        var compatibleMaxVer = ToCompatibleVersion(majors.Max(), true);
+        var compatibleRange = new JavaVersionRange(
+            McJavaVersionPolicy.MinMajor(majors.Min()),
+            McJavaVersionPolicy.MaxMajor(majors.Max()));
         if (LauncherCommon.ModeDebug)
             LauncherCommon.Log(
                 $"[Launch] [Debug] JSON 中要求的兼容 Java 主版本：{string.Join(", ", majors)}");
 
-        var intersectMin = _MaxVersion(compatibleMinVer, minVer);
-        var intersectMax = _MinVersion(compatibleMaxVer, maxVer);
-        if (intersectMax < intersectMin)
-        {
-            intersectMin = compatibleMinVer;
-            intersectMax = compatibleMaxVer;
-        }
-
-        minVer = intersectMin;
-        maxVer = intersectMax;
+        var intersect = range.WithMin(compatibleRange.Min).WithMax(compatibleRange.Max);
+        range = JavaManager.NormalizeVersion(intersect.Max) < JavaManager.NormalizeVersion(intersect.Min)
+            ? compatibleRange
+            : intersect;
         return majors.ToHashSet();
-
-        static Version ToCompatibleVersion(int major, bool isMax)
-        {
-            return major <= 8
-                ? new Version(1, major, isMax ? 999 : 0, isMax ? 999 : 0)
-                : new Version(major, isMax ? 999 : 0, isMax ? 999 : 0, isMax ? 999 : 0);
-        }
     }
 
     private static void _SelectOrDownloadJava(
@@ -385,18 +229,14 @@ public static partial class GameLaunch
         Version maxVer,
         IReadOnlySet<int>? compatibleJavaMajorsSet)
     {
+        var normalizedMin = JavaManager.NormalizeVersion(minVer);
+        var normalizedMax = JavaManager.NormalizeVersion(maxVer);
         var compatibleDownloadMajor = compatibleJavaMajorsSet
             ?.Where(major =>
             {
-                var majorMinVer =
-                    major <= 8
-                        ? new Version(1, major, 0, 0)
-                        : new Version(major, 0, 0, 0);
-                var majorMaxVer =
-                    major <= 8
-                        ? new Version(1, major, 999, 999)
-                        : new Version(major, 999, 999, 999);
-                return majorMaxVer >= minVer && majorMinVer <= maxVer;
+                var majorMinVer = JavaManager.NormalizeVersion(McJavaVersionPolicy.MinMajor(major));
+                var majorMaxVer = JavaManager.NormalizeVersion(McJavaVersionPolicy.MaxMajor(major));
+                return majorMaxVer >= normalizedMin && majorMinVer <= normalizedMax;
             })
             .OrderBy(major => major)
             .FirstOrDefault();
@@ -404,10 +244,10 @@ public static partial class GameLaunch
         if (compatibleDownloadMajor > 0)
             return compatibleDownloadMajor.Value.ToString();
 
-        if (minVer >= new Version(1, 9))
-            return minVer.Major.ToString();
+        if (normalizedMin.Major >= 9)
+            return normalizedMin.Major.ToString();
 
-        if (maxVer < new Version(1, 8))
+        if (normalizedMax < JavaManager.NormalizeVersion(McJavaVersionPolicy.Java8Min))
         {
             LaunchUi.ShowMessageBox(
                 InstanceList.McMcInstanceSelected!.Info.HasForge
@@ -417,8 +257,9 @@ public static partial class GameLaunch
             throw new UserAlreadyNotifiedException();
         }
 
-        if (minVer > new Version(1, 8, 0, 140)
-            && maxVer < new Version(1, 8, 0, 321))
+        var java8U140 = JavaManager.NormalizeVersion(new Version(1, 8, 0, 140));
+        var java8U321 = JavaManager.NormalizeVersion(McJavaVersionPolicy.Java8U321);
+        if (normalizedMin > java8U140 && normalizedMax < java8U321)
         {
             LaunchUi.ShowMessageBox(
                 Lang.Text("Minecraft.Launch.Java.NeedJava8U141ToU320"),
@@ -426,7 +267,7 @@ public static partial class GameLaunch
             throw new UserAlreadyNotifiedException();
         }
 
-        if (minVer > new Version(1, 8, 0, 140))
+        if (normalizedMin > java8U140)
         {
             LaunchUi.ShowMessageBox(
                 Lang.Text("Minecraft.Launch.Java.NeedJava8U141OrLater"),
@@ -453,15 +294,5 @@ public static partial class GameLaunch
         {
             javaLoader.Abort();
         }
-    }
-
-    private static Version _MaxVersion(Version left, Version right)
-    {
-        return left > right ? left : right;
-    }
-
-    private static Version _MinVersion(Version left, Version right)
-    {
-        return left < right ? left : right;
     }
 }

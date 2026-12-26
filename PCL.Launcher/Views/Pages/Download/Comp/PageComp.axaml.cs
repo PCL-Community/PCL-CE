@@ -184,7 +184,7 @@ public partial class PageComp : UserControl
 
         ApplyPageIdsUi();
         ApplyCategoryTags();
-        InsertHighestDropVersion();
+        InsertHighestReleaseVersion();
 
         if (!string.IsNullOrEmpty(ViewModel.TargetGameVersion))
             TextSearchVersion.Text = ViewModel.TargetGameVersion;
@@ -195,9 +195,9 @@ public partial class PageComp : UserControl
         StartNewSearch();
     }
 
-    private void InsertHighestDropVersion()
+    private void InsertHighestReleaseVersion()
     {
-        var highestVersion = ViewModel.GetHighestDropVersion();
+        var highestVersion = ViewModel.GetHighestReleaseVersion();
         if (string.IsNullOrEmpty(highestVersion))
             return;
         if (TextSearchVersion.ItemCount > 1

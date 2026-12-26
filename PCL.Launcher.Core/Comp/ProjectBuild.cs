@@ -1,4 +1,5 @@
-﻿using PCL.Core.Utils;
+﻿using PCL.Core.Minecraft.Versioning;
+using PCL.Core.Utils;
 
 namespace PCL;
 
@@ -201,11 +202,12 @@ public static partial class Comp
             if (data.TryGetPropertyValue("LogoUrl", out var url))
                 result.LogoUrl = (string?)url;
 
-            if (data.TryGetPropertyValue("Drops", out var drops))
-                result.Drops =
+            if (data.TryGetPropertyValue("VersionFamilies", out var families))
+                result.VersionFamilies =
                 [
-                    .. (drops as JsonArray ?? [])
-                    .Select(t => t?.ToObject<int>() ?? 0)
+                    .. (families as JsonArray ?? [])
+                    .Select(t => t?.ToString() ?? "")
+                    .Where(v => !string.IsNullOrWhiteSpace(v))
                 ];
 
             return result;
@@ -273,15 +275,7 @@ public static partial class Comp
                     .Distinct()
             ];
 
-            result.Drops =
-            [
-                .. files
-                    .SelectMany(f => f.Value)
-                    .Select(v => McInstanceInfo.VersionToDrop(v))
-                    .Where(v => v > 0)
-                    .Distinct()
-                    .OrderByDescending(v => v)
-            ];
+            result.VersionFamilies = _ExtractVersionFamilies(files.SelectMany(f => f.Value));
 
             result.ModLoaders =
             [
@@ -335,14 +329,9 @@ public static partial class Comp
             if (string.IsNullOrEmpty(result.LogoUrl))
                 result.LogoUrl = null;
 
-            result.Drops =
-            [
-                .. ((data["game_versions"] ?? data["versions"]) as JsonArray ?? [])
-                .Select(v => McInstanceInfo.VersionToDrop((string?)v ?? ""))
-                .Where(v => v > 0)
-                .Distinct()
-                .OrderByDescending(v => v)
-            ];
+            result.VersionFamilies = _ExtractVersionFamilies(
+                ((data["game_versions"] ?? data["versions"]) as JsonArray ?? [])
+                .Select(v => (string?)v ?? ""));
 
             foreach (var category in (data["loaders"] as JsonArray)
                      ?.Select(t => t?.ToString())
@@ -414,12 +403,27 @@ public static partial class Comp
                 tags.Add(langKey);
         }
 
+        private static List<string> _ExtractVersionFamilies(IEnumerable<string> rawVersions)
+        {
+            var families = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in rawVersions)
+            {
+                if (McVersionNormalizer.TryGetReleaseFamily(raw, out var family, allowPrerelease: false)
+                    && seen.Add(family))
+                    families.Add(family);
+            }
+
+            families.Sort(static (x, y) => -McVersionComparer.CompareVersion(x, y));
+            return families;
+        }
+
         private sealed class CompProjectBuildResult
         {
             public List<int> CurseForgeFileIds = [];
             public string Description = "";
             public int DownloadCount;
-            public List<int> Drops = [];
+            public List<string> VersionFamilies = [];
             public bool FromCurseForge;
             public string Id = "";
             public DateTime? LastUpdate;

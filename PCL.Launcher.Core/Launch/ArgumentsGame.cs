@@ -18,7 +18,8 @@ public static partial class GameLaunch
 
         var basicString = version.JsonObject["minecraftArguments"]!.ToString();
         if (!basicString.Contains("--height")
-            && version.releaseTime >= new DateTime(2013, 6, 17))
+            && version.Info.HasValidVanillaName
+            && McVersionComparer.CompareVersionGe(version.Info.VanillaName, "13w25a"))
             basicString += " --height ${resolution_height} --width ${resolution_width}";
         dataList.Add(basicString);
 
@@ -240,7 +241,8 @@ public static partial class GameLaunch
 
     private static void _ApplyLegacyWindowSizeFix(ref GameWindowSize gameSize, McInstance instance, double scale)
     {
-        if (instance.Info.Drop > 120
+        if (!instance.Info.HasValidVanillaName
+            || McVersionComparer.CompareVersionGe(instance.Info.VanillaName, "1.13")
             || mcLaunchJavaSelected!.Installation
                 is not { MajorVersion: <= 8, Version.Revision: >= 200 and <= 321 }
             || instance.Info.HasOptiFine

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
 
@@ -27,9 +28,7 @@ internal sealed class LiteLoaderCardModule(
         GameDownload.DlLiteLoaderListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.IsFormatFit(minecraftName)
-        && McVersionComparer.CompareVersionGe(minecraftName, "1.5.2")
-        && McVersionComparer.CompareVersionGe("1.12.2", minecraftName);
+        McLoaderVersionPolicy.IsLiteLoaderApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.LiteLoader?.Inherit;

@@ -20,10 +20,10 @@ public static partial class Comp
         public readonly int DownloadCount;
 
         /// <summary>
-        ///     支持的 Drop 编号，从高到低排序，不为 Nothing。
-        ///     例如：261（26.1.x）、180（1.18.x）。
+        ///     支持的 Minecraft 主版本系列，按版本从高到低排序，不为 Nothing。
+        ///     例如：<c>"26.4"</c>、<c>"26.1"</c>、<c>"1.21"</c>、<c>"1.18"</c>。
         /// </summary>
-        public readonly List<int> Drops;
+        public readonly List<string> VersionFamilies;
 
         /// <summary>
         ///     该工程信息来自 CurseForge 还是 Modrinth。
@@ -121,7 +121,7 @@ public static partial class Comp
             ModLoaders = result.ModLoaders;
             Tags = result.Tags;
             LogoUrl = result.LogoUrl;
-            Drops = result.Drops;
+            VersionFamilies = result.VersionFamilies;
         }
     }
 }

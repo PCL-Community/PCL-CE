@@ -49,7 +49,10 @@ internal static class DownloadVersionList
             dictionary[category] =
             [
                 .. dictionary[category]
-                    .OrderByDescending(McVersionClassifier.GetReleaseTime)
+                    .OrderByDescending(
+                        version => version["id"]?.ToString() ?? string.Empty,
+                        McVersionComparer.Instance)
+                    .ThenByDescending(McVersionClassifier.GetReleaseTime)
             ];
 
         var installed = GetInstalledVersionNames();
@@ -182,8 +185,9 @@ internal static class DownloadVersionList
             return result;
 
         if (latestRelease is null
-            || McVersionClassifier.GetReleaseTime(latestRelease)
-            < McVersionClassifier.GetReleaseTime(latestSnapshot))
+            || McVersionComparer.CompareVersion(
+                latestRelease["id"]?.ToString(),
+                latestSnapshot["id"]?.ToString()) < 0)
             result.Add(CloneWithLore(latestSnapshot, "Download.Version.Latest.Development"));
 
         return result;
@@ -317,11 +321,12 @@ internal static class DownloadVersionList
 
     public static string GetVersionIcon(JsonObject version)
     {
-        var file = (version["type"]?.ToString() ?? "") switch
+        var file = McVersionClassifier.ClassifyVersion(version) switch
         {
-            "release" => "Grass.png",
-            "snapshot" or "pending" => "CommandBlock.png",
-            "special" => "GoldBlock.png",
+            McVersionCategory.Release => "Grass.png",
+            McVersionCategory.Snapshot => "CommandBlock.png",
+            McVersionCategory.AprilFools => "GoldBlock.png",
+            McVersionCategory.BeforeRelease => "CobbleStone.png",
             _ => "CobbleStone.png"
         };
         return $"{LauncherPaths.ImageRoot}Blocks/{file}";

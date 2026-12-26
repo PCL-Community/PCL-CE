@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
 
@@ -27,14 +28,14 @@ internal sealed class CleanroomCardModule(
         GameDownload.DlCleanroomListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        minecraftName == "1.12.2";
+        McLoaderVersionPolicy.IsCleanroomApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.Cleanroom?.VersionName;
 
     public string? GetError(InstallLoaderCardContext context)
     {
-        if (context.MinecraftName != "1.12.2")
+        if (!McLoaderVersionPolicy.IsCleanroomApplicable(context.MinecraftName))
             return Lang.Text("Download.Install.State.NoVersion");
         if (context.Selection.OptiFine is not null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
@@ -100,7 +101,7 @@ internal sealed class CleanroomCardModule(
 
     private static List<GameDownload.DlCleanroomListEntry> GetVersions(string? minecraftName)
     {
-        if (minecraftName != "1.12.2")
+        if (!McLoaderVersionPolicy.IsCleanroomApplicable(minecraftName))
             return [];
         return
         [

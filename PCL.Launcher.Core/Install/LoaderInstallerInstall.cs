@@ -3,6 +3,8 @@ using System.IO.Compression;
 using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Java;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.IO;
 using PCL.Core.Utils;
 using PCL.Network;
@@ -184,7 +186,7 @@ internal static class LoaderInstallerInstall
                 ?? new GameDownload.DlCleanroomListEntry(
                     request.cleanroomVersion
                     ?? throw new InvalidOperationException("Cleanroom 版本为空"));
-            if (!string.Equals(entry.Inherit, "1.12.2", StringComparison.Ordinal))
+            if (!McLoaderVersionPolicy.IsCleanroomApplicable(entry.Inherit))
                 throw new Exception(Lang.Text("Download.Install.State.NoVersion"));
             return new ForgelikeInstallPlan
             {
@@ -244,7 +246,7 @@ internal static class LoaderInstallerInstall
                 .FirstOrDefault(entry =>
                     string.Equals(entry.VersionName, forgeVersion, StringComparison.Ordinal)
                     || entry.version.ToString() == forgeVersion
-                    || McVersionComparer.CompareVersion(entry.VersionName, forgeVersion) == 0);
+                    || VersionStringComparer.CompareVersion(entry.VersionName, forgeVersion) == 0);
             if (forgeEntry is null)
                 throw new Exception(
                     Lang.Text(
@@ -468,11 +470,10 @@ internal static class LoaderInstallerInstall
             .Select(name => name!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var wrapperPath = ExtractWrapper(plan.RunFolder);
-        var minJava = McVersionComparer.CompareVersionGe(plan.InheritVersion, "1.20.5")
-            ? new Version(21, 0, 0, 0)
-            : McVersionComparer.CompareVersionGe(plan.InheritVersion, "1.18")
-                ? new Version(17, 0, 0, 0)
-                : new Version(1, 8, 0, 60);
+        var minJava = McJavaVersionPolicy.GetForgelikeInstallerMinJava(
+            plan.InheritVersion,
+            plan.LoaderName,
+            plan.LoaderVersion);
         var java = LoaderSpecialInstall.SelectJava(
             task,
             minJava,

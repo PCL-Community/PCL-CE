@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
 
@@ -29,7 +30,7 @@ internal sealed class NeoForgeCardModule(
         GameDownload.DlNeoForgeListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McVersionComparer.CompareVersionGe(minecraftName, "1.20.1");
+        McLoaderVersionPolicy.IsNeoForgeApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.NeoForge?.VersionName;

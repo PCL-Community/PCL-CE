@@ -150,11 +150,6 @@ public static partial class States
         /// Java 列表版本。
         /// </summary>
         [ConfigItem<int>("CacheJavaListVersion", 0)] public partial int JavaListVersion { get; set; }
-
-        /// <summary>
-        /// MC 版本 Drops。
-        /// </summary>
-        [ConfigItem<string>("CacheDrops", "")] public partial string Drops { get; set; }
         
         /// <summary>
         /// 当前实例。
@@ -385,7 +380,6 @@ public static partial class States
         [ConfigItem<string>("VersionNeoForge", "")] public partial ArgConfig<string> NeoForgeVersion { get; }
         [ConfigItem<string>("VersionCleanroom", "")] public partial ArgConfig<string> CleanroomVersion { get; }
         [ConfigItem<string>("VersionVanillaName", "Unknown")] public partial ArgConfig<string> VanillaVersionName { get; }
-        [ConfigItem<string>("VersionVanilla", "0.0.0")] public partial ArgConfig<string> VanillaVersion { get; }
         [ConfigItem<string>("VersionModpackVersion", "")] public partial ArgConfig<string> ModpackVersion { get; }
         [ConfigItem<string>("VersionModpackSource", "")] public partial ArgConfig<string> ModpackSource { get; }
         [ConfigItem<string>("VersionModpackId", "")] public partial ArgConfig<string> ModpackId { get; }

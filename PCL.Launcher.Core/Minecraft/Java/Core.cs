@@ -270,8 +270,10 @@ public static partial class JavaRuntime
         Version? minVersion,
         Version? maxVersion)
     {
-        return (minVersion is null || version >= minVersion)
-            && (maxVersion is null || version <= maxVersion);
+        return JavaManager.IsVersionSuitable(
+            version,
+            minVersion ?? JavaVersionRange.Unrestricted.Min,
+            maxVersion ?? JavaVersionRange.Unrestricted.Max);
     }
 
     private static string _GetJavaRangeWarning(

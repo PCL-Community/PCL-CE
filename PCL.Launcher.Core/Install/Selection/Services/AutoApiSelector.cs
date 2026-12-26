@@ -1,3 +1,5 @@
+using PCL.Core.Minecraft.Versioning;
+
 namespace PCL.Install.Selection;
 
 /// <summary>根据当前主加载器与 OptiFine 选择自动补全缺失的附属 API。</summary>
@@ -49,7 +51,7 @@ public sealed class AutoApiSelector(ICompFileCompatibilityFilter compFilter) : I
             && selection.OptiFine is not null
             && selection.OptiFabric is null
             && !flags.OptiFabricHandled
-            && McInstanceInfo.VersionToDrop(minecraftName, true) is not (>= 140 and <= 150))
+            && !McLoaderVersionPolicy.RequiresOptiFabricOrigins(minecraftName))
         {
             var file = compFilter.FilterCompatible(optiFabricFiles, minecraftName).FirstOrDefault();
             if (file is not null)

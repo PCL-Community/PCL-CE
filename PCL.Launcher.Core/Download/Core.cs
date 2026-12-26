@@ -1,6 +1,7 @@
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Utils;
 using PCL.Network;
 using PCL.Network.Loaders;
@@ -21,8 +22,6 @@ public static partial class GameDownload
         AlwaysDownload
     }
 
-    private static readonly Lock AllDropsLock = new();
-
     /// <summary>Minecraft 客户端 版本列表，主加载器。 若要求镜像源必须包含某个版本，则将该版本 ID 作为输入。</summary>
     public static Loading.LoaderTask<string, DlClientListResult> dlClientListLoader =
         new("DlClientList Main", DlClientListMain);
@@ -37,39 +36,43 @@ public static partial class GameDownload
     public static Loading.LoaderTask<string, DlClientListResult> dlClientListBmclapiLoader =
         new("DlClientList Bmclapi", DlClientListBmclapiMain);
 
-    /// <summary>所有正式版的 Minecraft Drop 序数。 若从未完成过获取，返回 Nothing；否则必定存在元素，且从高到低排列。</summary>
-    public static List<int>? AllDrops
+    /// <summary>根据当前版本列表源设置返回对应的权威版本清单拉取偏好。</summary>
+    public static McVersionSourcePreference GetVersionSourcePreference() =>
+        Config.Download.VersionListSource == 0
+            ? McVersionSourcePreference.MirrorFirst
+            : McVersionSourcePreference.OfficialFirst;
+
+    /// <summary>
+    /// 异步从主源（官方/镜像站）与 UVMC 拉取并尝试更新权威 MC 版本时间线。
+    /// 任一源获取失败均视为整次失败并继续沿用缓存/内嵌兜底列表。
+    /// </summary>
+    public static Task<bool> RefreshVersionTimelineAsync(
+        bool force = false,
+        CancellationToken cancellationToken = default)
     {
-        get
-        {
-            lock (AllDropsLock)
-            {
-                field ??= _LoadAllDrops();
-                return field.Count != 0 ? field : null;
-            }
-        }
-        set
-        {
-            lock (AllDropsLock)
-            {
-                field = value;
-                States.Game.Drops = (value ?? []).Join(",");
-            }
-        }
+        var preference = GetVersionSourcePreference();
+        return McVersionTimelineStore.Default.RefreshAsync(
+            static (url, _) => Requester.FetchStringAsync(url),
+            preference,
+            preference,
+            force,
+            cancellationToken);
     }
 
-    private static List<int> _LoadAllDrops()
+    /// <summary>启动后台任务刷新权威 MC 版本时间线（不阻塞当前线程）。</summary>
+    public static void StartVersionTimelineRefresh(bool force = false)
     {
-        var rawData = States.Game.Drops;
-        if (string.IsNullOrEmpty(rawData))
-            return [];
-
-        return
-        [
-            .. rawData
-                .Split([","], StringSplitOptions.RemoveEmptyEntries)
-                .Select(d => (int)Math.Round(LauncherText.Val(d)))
-        ];
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await RefreshVersionTimelineAsync(force).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(ex, "[Download] 后台刷新权威 MC 版本列表失败");
+            }
+        });
     }
 
     /// <summary>返回某 Minecraft 版本对应的原版主 Jar 文件的下载信息，要求对应依赖实例已存在。 失败则抛出异常，不需要下载则返回 Nothing。</summary>
@@ -403,12 +406,6 @@ public static partial class GameDownload
             loader,
             _GetClientListSources(),
             loader.isForceRestarting);
-
-        var drops = (loader.output.Value["versions"]?.AsArray() ?? [])
-            .OfType<JsonObject>()
-            .Select(version => McInstanceInfo.VersionToDrop(version["id"]?.ToString() ?? ""))
-            .ToList();
-        AllDrops = [.. drops.Distinct().OrderByDescending(d => d)];
     }
 
     private static List<KeyValuePair<Loading.LoaderTask<string, DlClientListResult>, int>>
@@ -456,7 +453,7 @@ public static partial class GameDownload
         {
             var versions = json["versions"] as JsonArray ?? [];
             _ValidateVersionList(versions, "Mojang", json);
-            _MergeUnlistedVersions(versions, "官方源");
+            _ApplyTimelineAndMergeUnlistedVersions(json, versions, "官方源");
 
             _UpdateMojangSourcePreference(startTime);
 
@@ -486,31 +483,85 @@ public static partial class GameDownload
                     json));
     }
 
-    private static void _MergeUnlistedVersions(JsonArray versions, string sourceDescription)
+    private static void _ApplyTimelineAndMergeUnlistedVersions(
+        JsonObject primaryManifest,
+        JsonArray versions,
+        string sourceDescription)
     {
         var cacheFilePath =
             Path.Combine(LauncherPaths.Temp, "Cache", "uvmc-download.json");
-        if (!File.Exists(cacheFilePath))
+        var uvmcManifest = _TryFetchLiveUvmcManifest(sourceDescription);
+
+        if (uvmcManifest is not null)
+        {
+            // 主源与 UVMC 同时拉取成功时，用统一生成器更新权威版本时间线与本地缓存
+            McVersionTimelineStore.Default.TryApplyManifests(primaryManifest, uvmcManifest);
             try
             {
-                var unlistedJson = (JsonObject)Requester.FetchJson(
-                    "https://alist.8mi.tech/d/mirror/unlisted-versions-of-minecraft/Auto/version_manifest.json");
-                File.WriteAllText(cacheFilePath, unlistedJson.ToString());
+                var cacheDir = Path.GetDirectoryName(cacheFilePath);
+                if (!string.IsNullOrEmpty(cacheDir))
+                    Directory.CreateDirectory(cacheDir);
+                File.WriteAllText(cacheFilePath, uvmcManifest.ToJsonString());
             }
             catch (Exception ex)
             {
-                LauncherCommon.Log($"[Download] 未列出的版本{sourceDescription}下载失败: {ex.Message}");
+                LauncherCommon.Log($"[Download] 写入 UVMC 临时缓存失败：{ex.Message}");
             }
+
+            _MergeUniqueVersionEntries(versions, uvmcManifest["versions"] as JsonArray);
+            return;
+        }
+
+        // UVMC 实时拉取失败时，权威版本时间线刷新视为失败（保留缓存/内嵌列表），
+        // 下载列表展示仍可回退读取之前的临时 UVMC 缓存文件
+        if (!File.Exists(cacheFilePath))
+            return;
 
         try
         {
             var cachedJson =
                 (JsonObject)LauncherCommon.GetJson(Files.ReadAllTextOrEmpty(cacheFilePath));
-            versions.Merge(cachedJson["versions"]);
+            _MergeUniqueVersionEntries(versions, cachedJson["versions"] as JsonArray);
         }
         catch (Exception ex)
         {
-            LauncherCommon.Log(ex, "[Download] UVMC 列表加载失败，忽略列表内容");
+            LauncherCommon.Log(ex, "[Download] UVMC 缓存列表加载失败，忽略列表内容");
+        }
+    }
+
+    private static JsonObject? _TryFetchLiveUvmcManifest(string sourceDescription)
+    {
+        foreach (var url in McVersionManifestFetcher.GetUvmcUrls(GetVersionSourcePreference()))
+            try
+            {
+                return (JsonObject)Requester.FetchJson(url);
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log($"[Download] 未列出的版本（{sourceDescription}）从 {url} 下载失败：{ex.Message}");
+            }
+
+        return null;
+    }
+
+    private static void _MergeUniqueVersionEntries(JsonArray target, JsonArray? extra)
+    {
+        if (extra is null)
+            return;
+
+        var existingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in target)
+            if (node is JsonObject obj && obj["id"]?.ToString() is { Length: > 0 } id)
+                existingIds.Add(id);
+
+        foreach (var node in extra)
+        {
+            if (node is not JsonObject obj)
+                continue;
+            var id = obj["id"]?.ToString();
+            if (string.IsNullOrEmpty(id) || !existingIds.Add(id))
+                continue;
+            target.Add(obj.DeepClone());
         }
     }
 
@@ -572,7 +623,7 @@ public static partial class GameDownload
         {
             var versions = json["versions"] as JsonArray ?? [];
             _ValidateVersionList(versions, "BMCLAPI", json);
-            _MergeUnlistedVersions(versions, "镜像源");
+            _ApplyTimelineAndMergeUnlistedVersions(json, versions, "镜像源");
             _EnsureBmclapiHasInputVersion(loader);
 
             loader.output = new DlClientListResult

@@ -58,5 +58,11 @@
         <EmbeddedResource Include="..\PCL.Launcher\Resources\metadata.json" Link="metadata.json">
             <LogicalName>PCL.metadata.json</LogicalName>
         </EmbeddedResource>
+        <EmbeddedResource Include="..\PCL.Launcher\Resources\mc-versions.txt" Link="Resources\mc-versions.txt">
+            <LogicalName>PCL.Resources.mc-versions.txt</LogicalName>
+        </EmbeddedResource>
+    </ItemGroup>
+    <ItemGroup>
+      <None Remove="AGENTS.md" />
     </ItemGroup>
 </Project>

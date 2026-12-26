@@ -1,4 +1,5 @@
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 
 namespace PCL.Install.Selection;
 
@@ -34,7 +35,7 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
         if (string.IsNullOrWhiteSpace(optiFine.RequiredForgeVersion))
             return true;
         if (optiFine.RequiredForgeVersion.Contains('.'))
-            return McVersionComparer.CompareVersion(
+            return VersionStringComparer.CompareVersion(
                     forge.version.ToString(),
                     optiFine.RequiredForgeVersion)
                 == 0;
@@ -52,7 +53,7 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
         if (neoVersion is null)
             return false;
         if (neoVersion.Contains('.'))
-            return McVersionComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
+            return VersionStringComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
         return int.TryParse(neoVersion, out var revision)
             && int.TryParse(neoForge.version.ToString().Split('.').Last(), out var last)
             && last == revision;
@@ -62,7 +63,6 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
         string? minecraftName,
         InstallLoaderSelection selection)
     {
-        var drop = McInstanceInfo.VersionToDrop(minecraftName, true);
         var optiFabricOld = false;
         var legacyOptiFabric = false;
         var optiFabric = false;
@@ -71,7 +71,7 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
             && selection.OptiFine is not null
             && selection.OptiFabric is null)
         {
-            if (drop is >= 140 and <= 150)
+            if (McLoaderVersionPolicy.RequiresOptiFabricOrigins(minecraftName))
                 optiFabricOld = true;
             else if (selection.LegacyFabricVersion is not null)
                 legacyOptiFabric = true;
@@ -79,7 +79,7 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
                 optiFabric = true;
         }
 
-        var modOptiFine = drop >= 160
+        var modOptiFine = McLoaderVersionPolicy.ShouldWarnModOptiFine(minecraftName)
             && selection.OptiFine is not null
             && (selection.Forge is not null || selection.FabricVersion is not null);
 

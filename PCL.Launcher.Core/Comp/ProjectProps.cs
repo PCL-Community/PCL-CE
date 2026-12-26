@@ -1,6 +1,7 @@
 ﻿using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Network;
 
 namespace PCL;
@@ -136,8 +137,8 @@ public static partial class Comp
             if (LogoUrl is not null)
                 json["LogoUrl"] = LogoUrl;
 
-            if (Drops.Count != 0)
-                json["Drops"] = new JsonArray(Drops.Select(i => (JsonNode)i).ToArray());
+            if (VersionFamilies.Count != 0)
+                json["VersionFamilies"] = new JsonArray(VersionFamilies.Select(v => (JsonNode)v).ToArray());
 
             json["CacheTime"] = DateTime.Now;
 
@@ -150,7 +151,12 @@ public static partial class Comp
         /// <returns>应当显示的版本描述；两者都为 <see langword="false" /> 时返回空字符串。</returns>
         public string BuildVersionDescription(bool showMcVersionDesc, bool showLoaderDesc)
         {
-            var gameVersionDescription = _BuildGameVersionDescription();
+            if (!showMcVersionDesc && !showLoaderDesc)
+                return "";
+
+            var gameVersionDescription = showMcVersionDesc ? _BuildGameVersionDescription() : "";
+            if (!showLoaderDesc)
+                return gameVersionDescription;
 
             var modLoadersForDesc = ModLoaders.ToList();
             if (Config.Download.Comp.IgnoreQuilt) modLoadersForDesc.Remove(CompLoaderType.Quilt);
@@ -170,14 +176,9 @@ public static partial class Comp
                 _ => _GetMultiLoaderDesc(modLoadersForDesc)
             };
 
-            return (showMcVersionDesc, showLoaderDesc) switch
-            {
-                (true, true) =>
-                    $"{(string.IsNullOrEmpty(partDesc) ? "" : $"{partDesc} ")}{gameVersionDescription}",
-                (true, false) => gameVersionDescription,
-                (false, true) => fullDesc,
-                _ => ""
-            };
+            return showMcVersionDesc
+                ? $"{(string.IsNullOrEmpty(partDesc) ? "" : $"{partDesc} ")}{gameVersionDescription}"
+                : fullDesc;
         }
 
         /// <summary>将当前工程信息实例化为控件。</summary>
@@ -185,66 +186,70 @@ public static partial class Comp
         /// <exception cref="ArgumentNullException"></exception>
         private string _BuildGameVersionDescription()
         {
-            if (Drops is null || Drops.Count == 0)
+            if (VersionFamilies is null || VersionFamilies.Count == 0)
                 return Lang.Text("Download.Comp.Detail.CompItem.SnapshotOnly");
 
+            var timeline = McVersionTimelineStore.Default.Current;
+            var latestKnownFamily = timeline.LatestReleaseFamily;
             var segments = new List<string>();
             var isOld = false;
 
-            for (var i = 0; i < Drops.Count; i++)
+            for (var i = 0; i < VersionFamilies.Count; i++)
             {
-                var startDrop = Drops[i];
-                var endDrop = Drops[i];
+                var startVersion = VersionFamilies[i];
+                var endVersion = VersionFamilies[i];
 
-                if (startDrop < 100)
+                if (timeline.Compare(startVersion, "1.10") < 0)
                 {
                     if (segments.Count != 0 && !isOld) break;
                     isOld = true;
                 }
 
-                for (var ii = i + 1; ii < Drops.Count; ii++)
+                var startKnownIdx = timeline.GetReleaseFamilyIndexDescending(startVersion);
+                var endKnownIdx = startKnownIdx;
+
+                if (endKnownIdx >= 0)
                 {
-                    if (GameDownload.AllDrops is null
-                        || GameDownload.AllDrops.IndexOf(Drops[ii])
-                        != GameDownload.AllDrops.IndexOf(endDrop) + 1) break;
-                    endDrop = Drops[ii];
-                    i = ii;
+                    for (var ii = i + 1; ii < VersionFamilies.Count; ii++)
+                    {
+                        var nextKnownIdx = timeline.GetReleaseFamilyIndexDescending(VersionFamilies[ii]);
+                        if (nextKnownIdx != endKnownIdx + 1)
+                            break;
+                        endVersion = VersionFamilies[ii];
+                        endKnownIdx = nextKnownIdx;
+                        i = ii;
+                    }
                 }
 
-                var startName = McInstanceInfo.DropToVersion(startDrop);
-                var endName = McInstanceInfo.DropToVersion(endDrop);
-
-                if (startDrop == endDrop)
+                if (string.Equals(startVersion, endVersion, StringComparison.OrdinalIgnoreCase))
                 {
-                    segments.Add(startName);
+                    segments.Add(startVersion);
                 }
-                else if (GameDownload.AllDrops?.Any() == true
-                         && startDrop >= GameDownload.AllDrops.First())
+                else if (segments.Count == 0
+                         && latestKnownFamily is not null
+                         && timeline.Compare(startVersion, latestKnownFamily) >= 0)
                 {
-                    if (endDrop < 100)
+                    if (timeline.Compare(endVersion, "1.10") < 0)
                     {
                         segments.Clear();
                         segments.Add(Lang.Text("Download.Comp.Detail.CompItem.AllVersions"));
                         break;
                     }
 
-                    segments.Add($"{endName}+");
+                    segments.Add($"{endVersion}+");
                 }
-                else if (endDrop < 100)
+                else if (timeline.Compare(endVersion, "1.10") < 0)
                 {
-                    segments.Add($"{startName}-");
+                    segments.Add($"{startVersion}-");
                     break;
                 }
-                else if (GameDownload.AllDrops is null
-                         || GameDownload.AllDrops.IndexOf(endDrop)
-                         - GameDownload.AllDrops.IndexOf(startDrop)
-                         == 1)
+                else if (startKnownIdx < 0 || endKnownIdx - startKnownIdx == 1)
                 {
-                    segments.Add($"{startName}, {endName}");
+                    segments.Add($"{startVersion}, {endVersion}");
                 }
                 else
                 {
-                    segments.Add($"{startName}~{endName}");
+                    segments.Add($"{startVersion}~{endVersion}");
                 }
             }
 
@@ -253,11 +258,13 @@ public static partial class Comp
 
         private (string, string) _GetMultiLoaderDesc(List<CompLoaderType> modLoadersForDesc)
         {
-            var newestDrop = Drops?.FirstOrDefault() ?? 9999;
+            var newestVersion = VersionFamilies?.FirstOrDefault();
+            var isBelow114 = newestVersion is not null && McVersionComparer.CompareVersionLt(newestVersion, "1.14");
+            var isBelow120 = newestVersion is not null && McVersionComparer.CompareVersionLt(newestVersion, "1.20");
             var isAny = ModLoaders.Contains(CompLoaderType.Forge)
-                && (newestDrop < 140 || ModLoaders.Contains(CompLoaderType.Fabric))
-                && (newestDrop < 200 || ModLoaders.Contains(CompLoaderType.NeoForge))
-                && (newestDrop < 140
+                && (isBelow114 || ModLoaders.Contains(CompLoaderType.Fabric))
+                && (isBelow120 || ModLoaders.Contains(CompLoaderType.NeoForge))
+                && (isBelow114
                     || ModLoaders.Contains(CompLoaderType.Quilt)
                     || Config.Download.Comp.IgnoreQuilt);
 
@@ -426,7 +433,7 @@ public static partial class Comp
             if (!HasSameItems(ModLoaders, project.ModLoaders))
                 return false;
 
-            if (Type != CompType.Shader && !HasSameItems(Drops, project.Drops))
+            if (Type != CompType.Shader && !HasSameItems(VersionFamilies, project.VersionFamilies))
                 return false;
 
             if (LastUpdate is { } lastUpdate

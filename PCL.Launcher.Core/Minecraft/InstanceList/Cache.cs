@@ -49,10 +49,13 @@ public static partial class InstanceList
 
         if (instance.state != McInstanceState.Error
             && !instanceCfg.VanillaVersionNameConfig
-                .IsDefault(instance.PathInstance)
-            && !instanceCfg.VanillaVersionConfig
                 .IsDefault(instance.PathInstance))
         {
+            var cachedVanillaName = instanceCfg.VanillaVersionName[instance.PathInstance];
+            // 旧版缓存曾把 2013 年之前的实例统一写为占位符 "Old"，需要重新扫描以还原真实版本号
+            if (string.Equals(cachedVanillaName, "Old", StringComparison.Ordinal))
+                return null;
+
             var instanceInfo = new McInstanceInfo
             {
                 Fabric = instanceCfg.FabricVersion[instance.PathInstance],
@@ -65,9 +68,7 @@ public static partial class InstanceList
                 Cleanroom = instanceCfg.CleanroomVersion[instance.PathInstance],
                 OptiFine = instanceCfg.OptiFineVersion[instance.PathInstance],
                 HasLiteLoader = instanceCfg.HasLiteLoader[instance.PathInstance],
-                VanillaName = instanceCfg.VanillaVersionName[instance.PathInstance],
-                vanilla = new Version(
-                    instanceCfg.VanillaVersion[instance.PathInstance])
+                VanillaName = cachedVanillaName
             };
             instanceInfo.HasFabric = !string.IsNullOrEmpty(instanceInfo.Fabric);
             instanceInfo.HasLegacyFabric =

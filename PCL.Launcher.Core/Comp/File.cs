@@ -323,12 +323,15 @@ public static partial class Comp
             ];
         }
 
-        private static List<string> BuildCurseForgeGameVersions(
+        /// <summary>从 CurseForge 文件的原始版本标签提取支持的游戏版本列表（保留愚人节版本）。</summary>
+        public static List<string> BuildCurseForgeGameVersions(
             List<string> rawGameVersions,
             CompType type)
         {
             var gameVersions = rawGameVersions
-                .Where(McInstanceInfo.IsFormatFit)
+                .Where(version =>
+                    McInstanceInfo.IsFormatFit(version)
+                    || McVersionClassifier.IsAprilFools(version))
                 .Select(NormalizeGameVersion)
                 .Distinct()
                 .ToList();
@@ -496,12 +499,15 @@ public static partial class Comp
             ];
         }
 
-        private static List<string> BuildModrinthGameVersions(
+        /// <summary>从 Modrinth 文件的原始版本标签提取支持的游戏版本列表（保留愚人节版本）。</summary>
+        public static List<string> BuildModrinthGameVersions(
             List<string> rawGameVersions,
             CompType type)
         {
             var gameVersions = rawGameVersions
-                .Where(version => version.Contains('.'))
+                .Where(version =>
+                    version.Contains('.')
+                    || McVersionClassifier.IsAprilFools(version))
                 .Select(NormalizeGameVersion)
                 .Distinct()
                 .ToList();
@@ -523,8 +529,17 @@ public static partial class Comp
                 case 0:
                 {
                     var snapshots = rawGameVersions
-                        .Where(version => version.RegexCheck("[0-9]{2}w[0-9]{2}[a-z]"))
+                        .Where(version =>
+                            McVersionClassifier.Classify(version) == McVersionCategory.Snapshot)
+                        .Distinct()
                         .ToList();
+                    if (snapshots.Count > 1)
+                        snapshots =
+                        [
+                            .. LauncherText.SortByPredicate(
+                                snapshots,
+                                McVersionComparer.CompareVersionGe)
+                        ];
                     gameVersions = snapshots.Count > 0
                         ? snapshots
                         : [UnknownGameVersion];

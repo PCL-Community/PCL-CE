@@ -1,5 +1,6 @@
 ﻿using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Utils;
 using PCL.Network;
 
@@ -87,37 +88,11 @@ public static partial class GameDownload
             (JsonObject)Requester.FetchJson("https://dl.liteloader.com/versions/versions.json");
         try
         {
-            var json = result["versions"] as JsonObject ?? [];
-            var versions = new List<DlLiteLoaderListEntry>();
-            foreach (var (key, value) in json)
-            {
-                if (key.StartsWithF("1.6") || key.StartsWithF("1.5")) continue;
-                var realEntry =
-                    (value?["artefacts"] ?? value?["snapshots"])?["com.mumfrey:liteloader"]?[
-                        "latest"];
-                if (realEntry is null) continue;
-                versions.Add(
-                    new DlLiteLoaderListEntry
-                    {
-                        Inherit = key,
-                        IsLegacy = double.Parse(key.Split(".")[1]) < 8d,
-                        IsPreview = realEntry["stream"]?.ToString()?.ToLower() == "snapshot",
-                        FileName =
-                            $"liteloader-installer-{key}{(key is "1.8" or "1.9" ? ".0" : "")}-00-SNAPSHOT.jar",
-                        Md5 = (string?)realEntry["md5"],
-                        ReleaseTime = TimeUtils
-                            .FromUnixTimestamp(
-                                long.Parse(realEntry["timestamp"]?.ToString() ?? "0"))
-                            .LocalDateTime,
-                        jsonToken = realEntry
-                    });
-            }
-
             loader.output = new DlLiteLoaderListResult
             {
                 isOfficial = true,
                 sourceName = Lang.Text("Download.Source.LiteLoaderOfficial"),
-                Value = versions
+                Value = ParseLiteLoaderVersions(result)
             };
         }
         catch (Exception ex)
@@ -139,38 +114,11 @@ public static partial class GameDownload
                 "https://bmclapi2.bangbang93.com/maven/com/mumfrey/liteloader/versions.json");
         try
         {
-            var json = result["versions"] as JsonObject ?? [];
-            var versions = new List<DlLiteLoaderListEntry>();
-            foreach (var (key, value) in json)
-            {
-                if (key.StartsWithF("1.6") || key.StartsWithF("1.5")) continue;
-                var realEntry =
-                    (value?["artefacts"] ?? value?["snapshots"])?["com.mumfrey:liteloader"]?[
-                        "latest"];
-                if (realEntry is null) continue;
-                versions.Add(
-                    new DlLiteLoaderListEntry
-                    {
-                        Inherit = key,
-                        IsLegacy = double.Parse(key.Split(".")[1]) < 8d,
-                        IsPreview = realEntry["stream"]?.ToString()?.ToLower() == "snapshot",
-                        FileName =
-                            $"liteloader-installer-{key}{(key is "1.8" or "1.9" ? ".0" : "")}-00-SNAPSHOT.jar",
-                        Md5 = (string?)realEntry["md5"],
-                        ReleaseTime = TimeUtils
-                            .FromUnixTimestamp(
-                                long.Parse(realEntry["timestamp"]?.ToString() ?? "0"))
-                            .LocalDateTime,
-                        jsonToken = realEntry
-                    });
-            }
-
-
             loader.output = new DlLiteLoaderListResult
             {
                 isOfficial = false,
                 sourceName = "BMCLAPI",
-                Value = versions
+                Value = ParseLiteLoaderVersions(result)
             };
         }
         catch (Exception ex)
@@ -182,6 +130,36 @@ public static partial class GameDownload
                     result),
                 ex);
         }
+    }
+
+    private static List<DlLiteLoaderListEntry> ParseLiteLoaderVersions(JsonObject result)
+    {
+        var json = result["versions"] as JsonObject ?? [];
+        var versions = new List<DlLiteLoaderListEntry>();
+        foreach (var (key, value) in json)
+        {
+            if (key.StartsWithF("1.6") || key.StartsWithF("1.5")) continue;
+            var realEntry =
+                (value?["artefacts"] ?? value?["snapshots"])?["com.mumfrey:liteloader"]?["latest"];
+            if (realEntry is null) continue;
+            versions.Add(
+                new DlLiteLoaderListEntry
+                {
+                    Inherit = key,
+                    IsLegacy = McLoaderVersionPolicy.IsLegacyLiteLoader(key),
+                    IsPreview = realEntry["stream"]?.ToString()?.ToLower() == "snapshot",
+                    FileName =
+                        $"liteloader-installer-{key}{(key is "1.8" or "1.9" ? ".0" : "")}-00-SNAPSHOT.jar",
+                    Md5 = (string?)realEntry["md5"],
+                    ReleaseTime = TimeUtils
+                        .FromUnixTimestamp(
+                            long.Parse(realEntry["timestamp"]?.ToString() ?? "0"))
+                        .LocalDateTime,
+                    jsonToken = realEntry
+                });
+        }
+
+        return versions;
     }
 
     public struct DlLiteLoaderListResult

@@ -44,15 +44,18 @@ public static class InstanceAutoClassifier
         if (latest?.state == McInstanceState.Snapshot)
             regular.Add(latest);
 
-        foreach (var drop in candidates
+        foreach (var familyGroup in candidates
                      .Where(instance => instance.state is McInstanceState.Original or McInstanceState.OptiFine
-                         && instance.Info.Valid)
-                     .GroupBy(instance => instance.Info.Drop))
+                         && instance.Info.VersionFamily is not null)
+                     .GroupBy(instance => instance.Info.VersionFamily!, StringComparer.OrdinalIgnoreCase))
         {
-            var optiFine = drop
+            var optiFine = familyGroup
                 .Where(instance => instance.state == McInstanceState.OptiFine)
                 .MaxBy(instance => instance.Info.OptiFineCode);
-            regular.Add(optiFine ?? drop.MaxBy(instance => instance.releaseTime)!);
+            regular.Add(optiFine ?? familyGroup
+                .OrderByDescending(instance => instance.Info.VanillaName, McVersionComparer.Instance)
+                .ThenByDescending(instance => instance.releaseTime)
+                .First());
         }
 
         return regular;

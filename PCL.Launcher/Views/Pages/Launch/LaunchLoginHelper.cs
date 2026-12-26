@@ -87,8 +87,8 @@ public static class LaunchLoginHelper
             return Lang.Text("Launch.Account.Profile.Validation.EmptyUsername");
         if (profile.UserName.Contains('"'))
             return Lang.Text("Launch.Account.Profile.Validation.QuoteInUsername");
-        if (InstanceList.McMcInstanceSelected is not null
-            && InstanceList.McMcInstanceSelected.Info.Drop >= 203
+        if (InstanceList.McMcInstanceSelected is { Info: { HasValidVanillaName: true } info }
+            && McVersionComparer.CompareVersionGe(info.VanillaName, "1.20.3")
             && profile.UserName.Trim().Length > 16)
             return Lang.Text("Launch.Account.Profile.Validation.UsernameTooLong");
         return string.Empty;
