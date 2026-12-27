@@ -222,7 +222,7 @@ public static partial class Modpack
             new LoaderTask<JsonArray, List<DownloadFile>>(
                 Lang.Text("Minecraft.Download.Modpack.Stage.BuildModsDownloadInfo"),
                 task =>
-                    _BuildCurseForgeDownloadFiles(
+                    task.output = _BuildCurseForgeDownloadFiles(
                         task,
                         modList,
                         modOptionalList,
