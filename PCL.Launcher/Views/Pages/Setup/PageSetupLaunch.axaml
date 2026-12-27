@@ -34,7 +34,7 @@
                                        SelectedIndex="{Binding IndieSolutionIndex, Mode=OneWay}"
                                        SelectionChanged="ComboArgumentIndie_OnSelectionChanged"
                                        ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Common.Action.Close}"
+                            <ui:MyComboBoxItem Content="{loc:Loc Common.Option.Off}"
                                                ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.None.ToolTip}" />
                             <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.InstanceIsolation.ModdedOnly}"
                                                ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.ModdedOnly.ToolTip}" />
