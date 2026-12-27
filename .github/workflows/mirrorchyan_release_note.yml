@@ -1,22 +1,47 @@
 name: Mirror Chyan (Release Note)
+run-name: apiv3-followup-${{ inputs.apiv3_request }}
 
 permissions:
   contents: read
 
 on:
   workflow_dispatch:
-  release:
-    types: [edited]
+    inputs:
+      apiv3_request:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
 
 jobs:
   mirrorchyan:
     runs-on: macos-latest
 
     steps:
+      - name: Read the requested release notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF_PROTECTED" == true ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta(\.[a-zA-Z0-9-]+)+)?$ ]]
+          delimiter=$(uuidgen)
+          echo "body<<$delimiter" >> "$GITHUB_OUTPUT"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,body |
+            jq -er --arg tag "$TAG" 'select(.tagName == $tag and .isDraft == false)
+              | (.body // "") | sub("\n\n<!-- apiv3-[a-f0-9-]{36} -->$"; "")' >> "$GITHUB_OUTPUT"
+          echo "$delimiter" >> "$GITHUB_OUTPUT"
       - id: uploading
+        if: steps.notes.outputs.body != ''
         uses: MirrorChyan/release-note-action@f392b50c411981ee6d33c8ed5e91d66d84d56202 # v1
         with:
           mirrorchyan_rid: PCL2-CE
+          version_name: ${{ inputs.tag }}
+          release_note: ${{ steps.notes.outputs.body }}
+          channel: ${{ contains(inputs.tag, '-beta.') && 'beta' || 'stable' }}
 
           upload_token: ${{ secrets.MirrorChyanUploadToken }}
           github_token: ${{ secrets.GITHUB_TOKEN }}

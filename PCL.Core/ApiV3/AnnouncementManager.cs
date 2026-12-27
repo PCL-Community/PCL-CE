@@ -16,7 +16,6 @@ namespace PCL.Core.ApiV3;
 /// </summary>
 public sealed class AnnouncementManager(ApiV3Client? client = null)
 {
-    private const int MaxPages = 5;
     private const int MaxUnread = 20;
     private readonly ApiV3Client _client = client ?? new ApiV3Client();
 
@@ -32,12 +31,27 @@ public sealed class AnnouncementManager(ApiV3Client? client = null)
             return [];
 
         return await FetchUnreadPagesAsync(
-                channel ?? Config.Update.UpdateChannel,
+                channel ?? ApiV3Options.SelectedChannel,
                 target ?? UpdateTargetDetector.DetectCurrent(),
                 GetShowedAnnouncementIds(),
                 solution == 1,
                 cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    public Task<ApiV3AnnouncementListResponse> BrowseAsync(
+        UpdateChannel channel,
+        UpdateTarget target,
+        string? cursor = null,
+        CancellationToken cancellationToken = default)
+    {
+        return _client.GetAnnouncementsAsync(
+            LocalizationService.CurrentLanguage.Code,
+            ApiV3Options.ToChannelSlug(channel),
+            target.Platform,
+            target.PackageFormat,
+            cursor,
+            cancellationToken: cancellationToken);
     }
 
     internal async Task<IReadOnlyList<ApiV3AnnouncementItem>> FetchUnreadPagesAsync(
@@ -56,7 +70,7 @@ public sealed class AnnouncementManager(ApiV3Client? client = null)
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            for (var page = 0; page < MaxPages; page++)
+            while (true)
             {
                 timeout.Token.ThrowIfCancellationRequested();
                 var response = await _client

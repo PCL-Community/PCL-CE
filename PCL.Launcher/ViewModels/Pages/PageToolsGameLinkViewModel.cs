@@ -56,12 +56,15 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     private int _eulaBusy;
     private bool _eulaReadErrorShown;
     private bool _forceEulaPage;
+    private CancellationTokenSource? _healthTimer;
     private string? _initErrorKey;
     private string? _initErrorText;
     private bool _initFailed;
     private bool _initialized;
     private bool _initializing;
     private long _lastPing;
+    private bool _lobbyAllowedByServer;
+    private LobbyHealthSnapshot? _lobbyHealth;
     private int _loginAttemptVersion;
     private CliNetTest.NetStatus? _natStatus;
     private int _natTestBusy;
@@ -87,18 +90,54 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         NotifyNatText();
     }
 
+    private static void RunOnUi(Action action)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            action();
+        else
+            Dispatcher.UIThread.Post(action);
+    }
+
+    private enum AnnouncementLoadState
+    {
+        Loading,
+        Loaded,
+        Failed
+    }
+
+    private enum AnnouncementFailureKind
+    {
+        None,
+        Connect,
+        UpdateRequired
+    }
+
     #region 预检
 
-    public async Task<bool> PrecheckAsync()
+    private async Task<bool> CheckAvailabilityAsync()
     {
-        if (!LobbyInfoProvider.IsLobbyAvailable)
+        if (CurrentAnnouncementState == AnnouncementLoadState.Loaded)
+            await RefreshHealthAsync(_announcementRequestId).ConfigureAwait(true);
+        if (CurrentAnnouncementState != AnnouncementLoadState.Loaded
+            || !LobbyInfoProvider.IsLobbyAvailable)
         {
             HintService.Show(
                 CurrentAnnouncementState == AnnouncementLoadState.Loading
                     ? Hints.Info(Lang.Text("Tools.GameLink.Loading.ConnectingServer"))
-                    : Hints.Error(Lang.Text("Link.Mod.LobbyUnavailable")));
+                    : Hints.Error(
+                        _lobbyHealth?.BlocksLobbyUsage == true
+                            ? HealthMessage
+                            : Lang.Text("Link.Mod.LobbyUnavailable")));
             return false;
         }
+
+        return true;
+    }
+
+    public async Task<bool> PrecheckAsync()
+    {
+        if (!await CheckAvailabilityAsync().ConfigureAwait(true))
+            return false;
 
         var currentProfile = ProfileService.Current;
         if (currentProfile is not null && currentProfile.UserName.Contains('|'))
@@ -191,28 +230,6 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     }
 
     #endregion
-
-    private static void RunOnUi(Action action)
-    {
-        if (Dispatcher.UIThread.CheckAccess())
-            action();
-        else
-            Dispatcher.UIThread.Post(action);
-    }
-
-    private enum AnnouncementLoadState
-    {
-        Loading,
-        Loaded,
-        Failed
-    }
-
-    private enum AnnouncementFailureKind
-    {
-        None,
-        Connect,
-        UpdateRequired
-    }
 
     #region 绑定状态
 
@@ -562,6 +579,7 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     /// <summary>页面离开视觉树后停止公告轮播，返回时由 <see cref="Reload" /> 重新启动。</summary>
     public void Suspend()
     {
+        BeginAnnouncementRequest();
         _announcementCarouselCts?.Cancel();
         _announcementCarouselCts?.Dispose();
         _announcementCarouselCts = null;
@@ -939,8 +957,10 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
 
     private void BeginAnnouncementReload()
     {
-        var requestId = BeginAnnouncementRequest();
         Suspend();
+        var requestId = BeginAnnouncementRequest();
+        _lobbyHealth = null;
+        NotifyHealth();
 
         _announcementCarouselCts = new CancellationTokenSource();
         _announcementIndex = 0;
@@ -1055,8 +1075,7 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     {
         try
         {
-            using var lobbyStatusCts = new CancellationTokenSource(4_000);
-            var lobbyStatusTask = UpdateManager.LobbyStatus.TryGetStatusAsync(lobbyStatusCts.Token);
+            var lobbyStatusTask = UpdateManager.LobbyStatus.RefreshAsync(true);
 
             var root = await RequestAnnouncementAsync(requestId).ConfigureAwait(false);
             if (!IsCurrentAnnouncementRequest(requestId))
@@ -1091,35 +1110,21 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
             var announcements = ParseAnnouncements(root);
             var relays = ParseRelays(root);
 
-            LobbyHealthSnapshot? lobbyHealth = null;
-            try
-            {
-                lobbyHealth = await lobbyStatusTask.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // APIv3 状态检测超时不阻塞联机大厅正常加载。
-            }
-
-            if (lobbyHealth is not null)
-                ApplyApiV3LobbyHealth(lobbyHealth, ref available, announcements);
-
-            if (!IsCurrentAnnouncementRequest(requestId))
-                return;
-
-            LobbyInfoProvider.IsLobbyAvailable = available;
-            LobbyInfoProvider.AllowCustomName = allowCustomName;
-            LobbyInfoProvider.RequiresLogin = requiresLogin;
-            LobbyInfoProvider.RequiresRealName = requiresRealName;
-            ETRelay.RelayList = relays;
-
-            Volatile.Write(ref _announcementItems, announcements.ToArray());
-            SetAnnouncementState(AnnouncementLoadState.Loaded, AnnouncementFailureKind.None);
-
+            var lobbyHealth = await lobbyStatusTask.ConfigureAwait(false);
+            if (lobbyHealth?.ValidUntil <= DateTimeOffset.UtcNow)
+                lobbyHealth = await UpdateManager.LobbyStatus.RefreshAsync().ConfigureAwait(false);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!IsCurrentAnnouncementRequest(requestId))
                     return;
+                _lobbyAllowedByServer = available;
+                LobbyInfoProvider.AllowCustomName = allowCustomName;
+                LobbyInfoProvider.RequiresLogin = requiresLogin;
+                LobbyInfoProvider.RequiresRealName = requiresRealName;
+                ETRelay.RelayList = relays;
+                Volatile.Write(ref _announcementItems, announcements.ToArray());
+                SetAnnouncementState(AnnouncementLoadState.Loaded, AnnouncementFailureKind.None);
+                ApplyHealth(lobbyHealth);
                 _announcementIndex = 0;
                 if (announcements.Count > 0)
                     ShowAnnouncement(0);
@@ -1149,30 +1154,103 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         }
     }
 
-    private static void ApplyApiV3LobbyHealth(
-        LobbyHealthSnapshot health,
-        ref bool available,
-        List<LinkAnnounceInfo> announcements)
-    {
-        if (health.BlocksLobbyUsage)
-        {
-            available = false;
-            var fallbackKey = health.State == LobbyHealthState.Maintenance
-                ? "Tools.GameLink.LobbyStatus.Maintenance"
-                : "Tools.GameLink.LobbyStatus.Unavailable";
-            var text = !string.IsNullOrWhiteSpace(health.DegradedReason)
-                ? health.DegradedReason!
-                : Lang.Text(fallbackKey);
-            announcements.Insert(0, new LinkAnnounceInfo(LinkAnnounceType.Important, text));
-            return;
-        }
+    public bool HasHealthNotice =>
+        _lobbyHealth?.RefreshFailed == true
+        || _lobbyHealth?.State is LobbyHealthState.Maintenance
+            or LobbyHealthState.Unavailable
+            or LobbyHealthState.Degraded;
 
-        if (health.State == LobbyHealthState.Degraded)
+    public bool HasHealthWarning => _lobbyHealth?.BlocksLobbyUsage != true;
+
+    public string HealthMessage
+    {
+        get
         {
-            var text = !string.IsNullOrWhiteSpace(health.DegradedReason)
-                ? health.DegradedReason!
-                : Lang.Text("Tools.GameLink.LobbyStatus.Degraded");
-            announcements.Insert(0, new LinkAnnounceInfo(LinkAnnounceType.Warning, text));
+            if (_lobbyHealth is not { } health || !HasHealthNotice)
+                return string.Empty;
+            var text = health.State switch
+            {
+                LobbyHealthState.Maintenance => Lang.Text("Tools.GameLink.LobbyStatus.Maintenance"),
+                LobbyHealthState.Unavailable => Lang.Text("Tools.GameLink.LobbyStatus.Unavailable"),
+                LobbyHealthState.Degraded => Lang.Text("Tools.GameLink.LobbyStatus.Degraded"),
+                _ => null
+            };
+            var affected = health
+                .AffectedServices
+                .Where(s => health.State switch
+                {
+                    LobbyHealthState.Maintenance => s.Critical && s.Status == "maintenance",
+                    LobbyHealthState.Unavailable => s.Critical && s.Status == "unavailable",
+                    _ => s.Status != "unknown"
+                })
+                .Select(s => s.Name);
+            var reason = health.DegradedReason == "heartbeat_timeout"
+                ? Lang.Text("Tools.GameLink.LobbyStatus.Timeout")
+                : health.DegradedReason;
+            var warning = health.RefreshFailed
+                ? Lang.Text("Tools.GameLink.LobbyStatus.RefreshFailed")
+                : null;
+            return string.Join(
+                " · ",
+                new[]
+                    {
+                        text,
+                        string.Join(", ", affected),
+                        reason,
+                        warning
+                    }
+                    .Where(s => !string.IsNullOrWhiteSpace(s)));
+        }
+    }
+
+    private async Task RefreshHealthAsync(int requestId)
+    {
+        var health = await UpdateManager.LobbyStatus.RefreshAsync().ConfigureAwait(true);
+        if (IsCurrentAnnouncementRequest(requestId)
+            && CurrentAnnouncementState == AnnouncementLoadState.Loaded)
+            ApplyHealth(health);
+    }
+
+    private void ApplyHealth(LobbyHealthSnapshot? health)
+    {
+        _lobbyHealth = health;
+        LobbyInfoProvider.IsLobbyAvailable =
+            _lobbyAllowedByServer && health?.BlocksLobbyUsage != true;
+        NotifyHealth();
+        _healthTimer?.Cancel();
+        if (_announcementCarouselCts is { } cts)
+        {
+            _healthTimer = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            _ = WatchHealthAsync(_announcementRequestId, _healthTimer);
+        }
+    }
+
+    private void NotifyHealth()
+    {
+        OnPropertyChanged(nameof(HasHealthNotice));
+        OnPropertyChanged(nameof(HasHealthWarning));
+        OnPropertyChanged(nameof(HealthMessage));
+    }
+
+    private async Task WatchHealthAsync(int requestId, CancellationTokenSource timer)
+    {
+        try
+        {
+            await Task
+                .Delay(UpdateManager.LobbyStatus.NextRefreshDelay, timer.Token)
+                .ConfigureAwait(true);
+            timer.Token.ThrowIfCancellationRequested();
+            if (IsCurrentAnnouncementRequest(requestId))
+                await RefreshHealthAsync(requestId).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (timer.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (_healthTimer == timer)
+                _healthTimer = null;
+            timer.Dispose();
         }
     }
 
@@ -1503,6 +1581,8 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
                 return;
             }
 
+            if (!await CheckAvailabilityAsync().ConfigureAwait(true))
+                return;
             PrepareFinish();
             var result = await LobbyService.JoinLobbyAsync(code, username).ConfigureAwait(true);
             if (!result)
@@ -1610,6 +1690,8 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
             return;
         }
 
+        if (!await CheckAvailabilityAsync().ConfigureAwait(true))
+            return;
         PrepareFinish();
         var result = await LobbyService.CreateLobbyAsync(port, username).ConfigureAwait(true);
         if (!result)

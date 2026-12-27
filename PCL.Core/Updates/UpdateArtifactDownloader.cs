@@ -25,9 +25,10 @@ public sealed record StagedUpdateArtifact(
     string StagedExecutablePath);
 
 /// <summary>APIv3 更新产物下载、增量补丁（仅单文件匹配时）、SHA-256 流式校验与跨平台安全解包器。</summary>
-public sealed class UpdateArtifactDownloader(
+public sealed partial class UpdateArtifactDownloader(
     Func<HttpClient>? httpClientFactory = null,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Func<string>? mirrorChyanKey = null)
 {
     private static readonly TimeSpan _ReadTimeout = TimeSpan.FromSeconds(30);
 
@@ -69,7 +70,14 @@ public sealed class UpdateArtifactDownloader(
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            if (!patched)
+            if (!patched
+                && !await _TryMirrorChyanAsync(
+                        release,
+                        target,
+                        downloadedPath,
+                        progress,
+                        cancellationToken)
+                    .ConfigureAwait(false))
                 await _DownloadFullAssetAsync(
                         release,
                         downloadedPath,
@@ -183,6 +191,24 @@ public sealed class UpdateArtifactDownloader(
         }
     }
 
+    internal async Task DownloadInstallerAsync(
+        ApiV3ReleaseFile installer,
+        string destinationPath,
+        IProgress<double> progress,
+        CancellationToken token)
+    {
+        if (installer.Url is null) throw new InvalidDataException("缺少安装包下载地址");
+        await _DownloadFromMirrorsAsync(
+                [installer.Url],
+                destinationPath,
+                installer.Bytes,
+                installer.Sha256,
+                progress,
+                1,
+                token)
+            .ConfigureAwait(false);
+    }
+
     private async Task _DownloadFullAssetAsync(
         UpdateReleaseInfo release,
         string outputPath,
@@ -210,7 +236,8 @@ public sealed class UpdateArtifactDownloader(
         string expectedSha256,
         IProgress<double>? progress,
         double progressScale,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool privateDownload = false)
     {
         Exception? lastException = null;
         var client = _httpClientFactory();
@@ -300,7 +327,8 @@ public sealed class UpdateArtifactDownloader(
                                            or UriFormatException)
             {
                 lastException = ex;
-                LogWrapper.Debug(ex, "Update", "从镜像下载更新失败，尝试下一镜像");
+                if (!privateDownload)
+                    LogWrapper.Debug(ex, "Update", "从镜像下载更新失败，尝试下一镜像");
                 _TryDeleteFile(destinationPath);
             }
         }

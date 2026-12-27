@@ -66,24 +66,13 @@ public static class UpdateTargetDetector
                     "tar-gz",
                     UpdateInstallMode.Directory);
 
-            case PlatformKind.MacOs when normalizedKind is "" or "macos-app" or "macos-dmg":
-            {
-                var isTranslocated = IsMacAppTranslocated(executablePath);
-                return normalizedKind == "macos-dmg"
-                    ? new UpdateTarget(
-                        "macos",
-                        archSlug,
-                        "macos-dmg",
-                        UpdateInstallMode.ExternalSparkle,
-                        "macos-app",
-                        isTranslocated)
-                    : new UpdateTarget(
-                        "macos",
-                        archSlug,
-                        "macos-app",
-                        UpdateInstallMode.MacAppBundle,
-                        IsAppTranslocated: isTranslocated);
-            }
+            case PlatformKind.MacOs when normalizedKind is "" or "macos-app":
+                return new UpdateTarget(
+                    "macos",
+                    archSlug,
+                    "macos-app",
+                    UpdateInstallMode.MacAppBundle,
+                    IsAppTranslocated: IsMacAppTranslocated(executablePath));
 
             default:
                 return new UpdateTarget(

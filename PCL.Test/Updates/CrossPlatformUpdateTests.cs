@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
@@ -17,6 +18,7 @@ using PCL.Core.App;
 using PCL.Core.App.Essentials;
 using PCL.Core.Platform;
 using PCL.Core.Updates;
+using PCL.Platform;
 using PCL.Test.ApiV3;
 using FakeTimeProvider = Microsoft.Extensions.Time.Testing.FakeTimeProvider;
 
@@ -93,14 +95,90 @@ public sealed class CrossPlatformUpdateTests
             "/private/var/folders/xx/AppTranslocation/ABCD/d/PCL CE.app/Contents/MacOS/PCL.Launcher");
         Assert.IsTrue(macTranslocated.IsAppTranslocated);
         Assert.IsFalse(macTranslocated.SupportsInAppSelfUpdate);
+    }
 
-        var macDmg = UpdateTargetDetector.Detect(
-            PlatformKind.MacOs,
+    [TestMethod]
+    [DataRow("apt", "stable", "amd64", "2.15.1-1")]
+    [DataRow("apt", "nightly", "arm64", "2.15.1+nightly.242.012345abcdef-1")]
+    [DataRow("rpm", "stable", "x86_64", "2.15.1-1")]
+    [DataRow("rpm", "beta", "aarch64", "2.15.2~beta.1-1")]
+    public void PackageCommandsUseTheSignedNativeVersion(
+        string format,
+        string channel,
+        string nativeArch,
+        string version)
+    {
+        var apt = format == "apt";
+        var options = ApiV3Options.Default;
+        var repo = $"better-apiv3-{options.Organization}-{options.Project}-{channel}";
+        var package = new RepositoryPackage(
+            format,
+            nativeArch is "amd64" or "x86_64" ? "x64" : "arm64",
+            "launcher." + (apt ? "deb" : "rpm"),
+            new string('a', 64),
+            "pcl-ce",
+            version,
+            nativeArch,
+            options.BuildProjectUri(apt ? "deb" : "rpm").AbsoluteUri,
+            channel,
+            apt ? "main" : null,
+            apt ? null : repo,
+            new string('b', 64),
+            [new string('C', 40)],
+            apt ? [] : [new string('D', 40)],
+            !apt);
+        var file = new ApiV3ReleaseFile(
+            package.File,
+            package.Sha256,
+            123,
+            false,
+            package.Arch,
+            Repository: format);
+        var files = new Dictionary<string, ApiV3ReleaseFile>
+        {
+            [file.Name] = file
+        };
+        Assert.IsTrue(package.MatchesTarget(channel, package.Arch, files));
+        Assert.IsFalse(
+            (package with
+            {
+                Sha256 = new string('f', 64)
+            }).MatchesTarget(channel, package.Arch, files));
+        Assert.IsFalse(package.MatchesTarget("other", package.Arch, files));
+        Assert.AreEqual(
+            apt
+                ? $"sudo apt install pcl-ce:{nativeArch}={version}"
+                : $"sudo dnf distro-sync --refresh --repo={repo} pcl-ce-{version}.{nativeArch}",
+            LinuxSystemRepository.InstallCommand(package));
+        Assert.Throws<InvalidDataException>(() =>
+            LinuxSystemRepository.InstallCommand(
+                package with
+                {
+                    PackageVersion = "1; command"
+                }));
+    }
+
+    [TestMethod]
+    public void PackageManagedInstallationsOnlyNotifyUnlessChecksAreDisabled()
+    {
+        var managed = UpdateTargetDetector.Detect(
+            PlatformKind.Linux,
             Architecture.X64,
-            "macos-dmg",
-            "/Applications/PCL CE.app/Contents/MacOS/PCL.Launcher");
-        Assert.AreEqual(UpdateInstallMode.ExternalSparkle, macDmg.InstallMode);
-        Assert.AreEqual("macos-app", macDmg.FallbackCheckPackageFormat);
+            "rpm",
+            null);
+        var portable = UpdateTargetDetector.Detect(
+            PlatformKind.Linux,
+            Architecture.X64,
+            "tar-gz",
+            null);
+        foreach (var mode in Enum.GetValues<LauncherAutoUpdateBehavior>())
+        {
+            var expected = mode == LauncherAutoUpdateBehavior.Disable
+                ? LauncherAutoUpdateBehavior.Disable
+                : LauncherAutoUpdateBehavior.AnnounceOnly;
+            Assert.AreEqual(expected, managed.ResolveUpdateMode(mode));
+            Assert.AreEqual(mode, portable.ResolveUpdateMode(mode));
+        }
     }
 
     [TestMethod]
@@ -147,6 +225,7 @@ public sealed class CrossPlatformUpdateTests
                 });
             var pending = new ApiV3PendingInstallState
             {
+                InstallationPath = Basics.ExecutablePath,
                 Channel = "stable",
                 TargetKey = key,
                 DeploymentId = "dep-1",
@@ -159,13 +238,19 @@ public sealed class CrossPlatformUpdateTests
                 StagingRoot = staging.FullName,
                 AssetSha256 = new string('a', 64)
             };
-            if (scenario is "missing" or "malformed")
+            switch (scenario)
             {
-                if (scenario == "missing") File.Delete(statePath);
-                else File.WriteAllText(statePath, "{");
-                Assert.Throws<InvalidOperationException>(() => store.SetPendingInstall(pending));
-                Assert.IsNull(store.GetPendingInstall());
-                return;
+                case "malformed":
+                    File.WriteAllText(statePath, "{");
+                    Assert.Throws<IOException>(() => store.SetPendingInstall(pending));
+                    Assert.Throws<IOException>(store.Load);
+                    return;
+                case "missing":
+                    File.Delete(statePath);
+                    Assert.Throws<InvalidOperationException>(() =>
+                        store.SetPendingInstall(pending));
+                    Assert.IsNull(store.GetPendingInstall());
+                    return;
             }
 
             store.SetPendingInstall(pending);

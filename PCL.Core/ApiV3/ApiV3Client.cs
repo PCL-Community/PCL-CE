@@ -6,9 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.App;
@@ -19,31 +17,22 @@ using PCL.Core.Logging;
 namespace PCL.Core.ApiV3;
 
 /// <summary>better-apiv3 公开 API 客户端： 支持条件缓存（ETag / 304）、双签名拉取与校验、防回滚持久化、多语言协商与 RFC 9457 错误解析。</summary>
-public sealed partial class ApiV3Client
+public sealed partial class ApiV3Client(
+    ApiV3Options? options = null,
+    ApiV3TrustStore? trustStore = null,
+    ApiV3StateStore? stateStore = null,
+    Func<HttpClient>? httpClientFactory = null,
+    TimeProvider? timeProvider = null)
 {
-    private readonly Func<HttpClient> _httpClientFactory;
-    private readonly TimeProvider _timeProvider;
-    private readonly ManifestSignatureVerifier _verifier;
+    private readonly Func<HttpClient> _httpClientFactory =
+        httpClientFactory ?? (() => NetworkService.GetClient());
 
-    public ApiV3Client(
-        ApiV3Options? options = null,
-        ApiV3TrustStore? trustStore = null,
-        ApiV3StateStore? stateStore = null,
-        Func<HttpClient>? httpClientFactory = null,
-        TimeProvider? timeProvider = null)
-    {
-        Options = options ?? ApiV3Options.Default;
-        _timeProvider = timeProvider ?? TimeProvider.System;
-        _verifier = new ManifestSignatureVerifier(
-            trustStore ?? ApiV3TrustStore.Default,
-            _timeProvider);
-        StateStore = stateStore ?? new ApiV3StateStore();
-        _httpClientFactory = httpClientFactory ?? (() => NetworkService.GetClient());
-    }
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly ApiV3TrustStore _trust = trustStore ?? ApiV3TrustStore.Default;
 
-    public ApiV3Options Options { get; }
+    public ApiV3Options Options { get; } = options ?? ApiV3Options.Default;
 
-    public ApiV3StateStore StateStore { get; }
+    public ApiV3StateStore StateStore { get; } = stateStore ?? new ApiV3StateStore();
 
     /// <summary>获取并完整验签指定渠道与目标的更新清单。</summary>
     public async Task<VerifiedManifestResult> GetVerifiedManifestAsync(
@@ -51,65 +40,166 @@ public sealed partial class ApiV3Client
         string platform,
         string arch,
         string packageFormat,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool requireFresh = false)
     {
-        var targetKey =
-            AntiRollbackValidator.BuildTargetKey(channel, platform, arch, packageFormat);
-        var previous = StateStore.GetTargetState(targetKey);
-
-        var query = $"platform={Uri.EscapeDataString(platform)}"
-            + $"&arch={Uri.EscapeDataString(arch)}"
-            + $"&package_format={Uri.EscapeDataString(packageFormat)}";
-        var uri = Options.BuildProjectUri($"updates/{Uri.EscapeDataString(channel)}?{query}");
-
-        using var request = _CreateRequest(HttpMethod.Get, uri, null);
-        if (!string.IsNullOrWhiteSpace(previous?.LastETag)
-            && !string.IsNullOrWhiteSpace(previous.CachedManifestRawJson))
-            request.Headers.TryAddWithoutValidation("If-None-Match", previous.LastETag);
-
-        using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var isStale = _HasStaleWarning(response);
-        if (isStale)
-            LogWrapper.Warn("ApiV3", $"更新清单响应携带陈旧缓存警告（Warning: 110）：{uri}");
-
-        if (response.StatusCode == HttpStatusCode.NotModified
-            && previous is not null
-            && !string.IsNullOrWhiteSpace(previous.CachedManifestRawJson))
+        var key = AntiRollbackValidator.BuildTargetKey(channel, platform, arch, packageFormat);
+        var previous = StateStore.GetTargetState(key);
+        var uri = Options.BuildProjectUri($"channels/{Uri.EscapeDataString(channel)}/head");
+        for (var attempt = 0;; attempt++)
         {
-            var cached = VerifyCachedManifest(
-                previous,
-                channel,
-                platform,
-                arch,
-                packageFormat,
-                response.Headers.Date,
-                isStale);
-            return cached
-                ?? await _FetchAndVerifyManifestUnconditionalAsync(
-                        uri,
-                        targetKey,
-                        previous,
-                        channel,
-                        platform,
-                        arch,
-                        packageFormat,
-                        cancellationToken)
-                    .ConfigureAwait(false);
+            using var request = _CreateRequest(HttpMethod.Get, uri, null);
+            if (requireFresh)
+                request.Headers.CacheControl = new CacheControlHeaderValue
+                {
+                    NoCache = true
+                };
+            else if (attempt == 0
+                     && previous?.Envelope is not null
+                     && EntityTagHeaderValue.TryParse(previous.LastETag, out var tag))
+                request.Headers.IfNoneMatch.Add(tag);
+
+            using var response = await _SendAsync(request, cancellationToken, 128 * 1024)
+                .ConfigureAwait(false);
+            var stale = _HasStaleWarning(response);
+            if (requireFresh && stale)
+                throw new ApiV3Exception(response.StatusCode, "STALE", "频道状态已过期");
+            if (response.StatusCode == HttpStatusCode.NotModified
+                && !requireFresh
+                && attempt == 0
+                && previous is not null)
+            {
+                var cached = VerifyCachedManifest(
+                    previous,
+                    channel,
+                    platform,
+                    arch,
+                    packageFormat,
+                    stale);
+                if (cached is not null) return cached;
+                continue;
+            }
+
+            await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+            var envelope = await response
+                .Content.ReadAsByteArrayAsync(cancellationToken)
+                .ConfigureAwait(false);
+            var bundle = await _ReadDelegationAsync(
+                    response,
+                    previous?.Delegation,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            var trust = _trust.Resolve(bundle, Options.Project, channel);
+            var verifier = new ManifestSignatureVerifier(trust, _timeProvider);
+            var head = verifier.VerifyHead(envelope, Options.Project, channel, out var hash);
+            var state = _CreateState(head, hash, trust, bundle);
+            StateStore.CheckSequence(key, state);
+
+            byte[]? index = null;
+            if (!state.IsPaused)
+            {
+                if (previous?.Index is { } bytes
+                    && bytes.Length == head.Index.Bytes
+                    && Convert.ToHexStringLower(SHA256.HashData(bytes)) == head.Index.Sha256)
+                {
+                    index = bytes;
+                }
+                else
+                {
+                    using var fetch = _CreateRequest(
+                        HttpMethod.Get,
+                        Options.BuildProjectUri($"indexes/{head.Index.Sha256}.json"),
+                        null);
+                    using var result = await _SendAsync(fetch, cancellationToken, head.Index.Bytes)
+                        .ConfigureAwait(false);
+                    await _EnsureSuccessAsync(result, cancellationToken).ConfigureAwait(false);
+                    index = await result
+                        .Content.ReadAsByteArrayAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+
+            var release = index is null
+                ? null
+                : ManifestSignatureVerifier.VerifyIndex(
+                    head,
+                    index,
+                    platform,
+                    arch,
+                    packageFormat);
+            verifier.CheckValidity(head);
+            if (release is not null)
+                release = release with
+                {
+                    SparkleKeys = trust.GetPolicy(
+                            Options.Project,
+                            channel,
+                            _timeProvider.GetUtcNow())
+                        .SparkleKeys
+                };
+            cancellationToken.ThrowIfCancellationRequested();
+            StateStore.UpdateTargetState(
+                key,
+                state with
+                {
+                    Envelope = envelope,
+                    Index = index,
+                    LastETag = response.Headers.ETag?.ToString(),
+                    LastCheckedAtUtc = _timeProvider.GetUtcNow()
+                },
+                head.Operation == "renew");
+            return new VerifiedManifestResult(release, false, stale);
         }
+    }
 
-        await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+    private async Task<byte[]?> _ReadDelegationAsync(
+        HttpResponseMessage response,
+        byte[]? cached,
+        CancellationToken cancellationToken)
+    {
+        if (!response.Headers.TryGetValues("X-ApiV3-Delegation", out var values))
+            return cached;
+        var digest = values.Single();
+        if (digest.Length != 64 || !digest.All(char.IsAsciiHexDigitLower))
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.InvalidManifestFormat,
+                "授权摘要无效");
+        if (cached is not null && Convert.ToHexStringLower(SHA256.HashData(cached)) == digest)
+            return cached;
 
-        return await _VerifyAndPersistManifestResponseAsync(
-                response,
-                targetKey,
-                previous,
-                channel,
-                platform,
-                arch,
-                packageFormat,
-                isStale,
-                cancellationToken)
-            .ConfigureAwait(false);
+        using var request = _CreateRequest(
+            HttpMethod.Get,
+            Options.BuildProjectUri($"delegations/{digest}.json"),
+            null);
+        using var result =
+            await _SendAsync(request, cancellationToken, 512 * 1024).ConfigureAwait(false);
+        await _EnsureSuccessAsync(result, cancellationToken).ConfigureAwait(false);
+        var bytes =
+            await result.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToHexStringLower(SHA256.HashData(bytes)) != digest
+            ? throw new ApiV3SecurityException(ApiV3SecurityFailureKind.DigestMismatch, "授权摘要不匹配")
+            : bytes;
+    }
+
+    private static ApiV3TargetState _CreateState(
+        ChannelHead head,
+        string hash,
+        ApiV3TrustStore trust,
+        byte[]? bundle)
+    {
+        return new ApiV3TargetState
+        {
+            Delegation = bundle,
+            DelegationRevision = trust.Revision,
+            PolicyHash = trust.PolicyHash,
+            ChannelId = head.ChannelId,
+            LastDeploymentId = head.ReleaseId.ToString(),
+            LastSequence = head.Sequence,
+            Epoch = head.Epoch,
+            PolicyVersion = head.PolicyVersion,
+            PayloadHash = hash,
+            IsPaused = head.Operation == "pause"
+        };
     }
 
     internal VerifiedManifestResult? VerifyCachedManifest(
@@ -118,40 +208,40 @@ public sealed partial class ApiV3Client
         string platform,
         string arch,
         string packageFormat,
-        DateTimeOffset? serverDate = null,
         bool isStale = false)
     {
-        if (string.IsNullOrWhiteSpace(state.CachedManifestRawJson)
-            || string.IsNullOrWhiteSpace(state.CachedMlDsaSignature)
-            || string.IsNullOrWhiteSpace(state.CachedRsaSignature))
-            return null;
-
+        if (state.Envelope is null) return null;
         try
         {
-            var manifest = _verifier.Verify(
-                Encoding.UTF8.GetBytes(state.CachedManifestRawJson),
-                Convert.FromBase64String(state.CachedMlDsaSignature),
-                Convert.FromBase64String(state.CachedRsaSignature),
-                new ManifestVerificationExpectation(
-                    channel,
-                    platform,
-                    arch,
-                    packageFormat,
-                    state.CachedManifestSha256,
-                    serverDate),
-                out var sha256);
+            var trust = _trust.Resolve(state.Delegation, Options.Project, channel);
+            var verifier = new ManifestSignatureVerifier(trust, _timeProvider);
+            var head = verifier.VerifyHead(state.Envelope, Options.Project, channel, out var hash);
+            var verified = _CreateState(head, hash, trust, state.Delegation);
             var key = AntiRollbackValidator.BuildTargetKey(channel, platform, arch, packageFormat);
-            AntiRollbackValidator.Validate(StateStore.GetTargetState(key), manifest);
+            StateStore.CheckSequence(key, verified);
+            if (verified.IsPaused) return new VerifiedManifestResult(null, true, isStale);
+            if (state.Index is null) return null;
+            var release = ManifestSignatureVerifier.VerifyIndex(
+                head,
+                state.Index,
+                platform,
+                arch,
+                packageFormat);
             return new VerifiedManifestResult(
-                manifest,
-                sha256,
-                state.CachedManifestRawJson,
+                release with
+                {
+                    SparkleKeys = trust.GetPolicy(
+                            Options.Project,
+                            channel,
+                            _timeProvider.GetUtcNow())
+                        .SparkleKeys
+                },
                 true,
                 isStale);
         }
-        catch (Exception ex) when (ex is ApiV3SecurityException or FormatException)
+        catch (ApiV3SecurityException ex)
         {
-            LogWrapper.Debug(ex, "ApiV3", "缓存清单校验失败");
+            LogWrapper.Debug(ex, "ApiV3", "缓存的频道声明或索引未通过验证");
             return null;
         }
     }
@@ -249,145 +339,6 @@ public sealed partial class ApiV3Client
             ?? throw new ApiV3Exception(response.StatusCode, "INVALID_RESPONSE", "项目元数据响应为空");
     }
 
-    private async Task<VerifiedManifestResult> _FetchAndVerifyManifestUnconditionalAsync(
-        Uri uri,
-        string targetKey,
-        ApiV3TargetState? previous,
-        string channel,
-        string platform,
-        string arch,
-        string packageFormat,
-        CancellationToken cancellationToken)
-    {
-        using var request = _CreateRequest(HttpMethod.Get, uri, null);
-        using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
-        await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
-
-        var isStale = _HasStaleWarning(response);
-        return await _VerifyAndPersistManifestResponseAsync(
-                response,
-                targetKey,
-                previous,
-                channel,
-                platform,
-                arch,
-                packageFormat,
-                isStale,
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<VerifiedManifestResult> _VerifyAndPersistManifestResponseAsync(
-        HttpResponseMessage response,
-        string targetKey,
-        ApiV3TargetState? previous,
-        string channel,
-        string platform,
-        string arch,
-        string packageFormat,
-        bool isStale,
-        CancellationToken cancellationToken)
-    {
-        var rawBytes =
-            await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-        var computedSha256 = Convert.ToHexStringLower(SHA256.HashData(rawBytes));
-
-        var expectedDigestSha256 = _ExtractSha256FromContentDigest(response)
-            ?? _ExtractSha256FromETag(response.Headers.ETag?.Tag);
-
-        var (mlDsaUri, rsaUri) = _ResolveSignatureUris(response, computedSha256);
-
-        var mlDsaTask = _DownloadSignatureBytesAsync(mlDsaUri, cancellationToken);
-        var rsaTask = _DownloadSignatureBytesAsync(rsaUri, cancellationToken);
-        await Task.WhenAll(mlDsaTask, rsaTask).ConfigureAwait(false);
-
-        var expectation = new ManifestVerificationExpectation(
-            channel,
-            platform,
-            arch,
-            packageFormat,
-            expectedDigestSha256,
-            response.Headers.Date);
-
-        var manifest = _verifier.Verify(
-            rawBytes,
-            mlDsaTask.Result,
-            rsaTask.Result,
-            expectation,
-            out var verifiedSha256);
-
-        AntiRollbackValidator.Validate(previous, manifest);
-
-        var rawJson = Encoding.UTF8.GetString(rawBytes);
-        var etag = response.Headers.ETag?.Tag ?? $"\"{verifiedSha256}\"";
-        StateStore.UpdateTargetState(
-            targetKey,
-            new ApiV3TargetState
-            {
-                LastSequence = manifest.Deployment.Sequence,
-                LastPublicationSequence = manifest.Deployment.PublicationSequence,
-                LastDeploymentId = manifest.Deployment.Id,
-                LastETag = etag,
-                CachedManifestSha256 = verifiedSha256,
-                CachedManifestRawJson = rawJson,
-                CachedMlDsaSignature = Convert.ToBase64String(mlDsaTask.Result),
-                CachedRsaSignature = Convert.ToBase64String(rsaTask.Result),
-                IsPaused = manifest.Paused,
-                LastCheckedAtUtc = _timeProvider.GetUtcNow()
-            });
-
-        return new VerifiedManifestResult(
-            manifest,
-            verifiedSha256,
-            rawJson,
-            false,
-            isStale);
-    }
-
-    private (Uri MlDsaUri, Uri RsaUri) _ResolveSignatureUris(
-        HttpResponseMessage response,
-        string manifestSha256)
-    {
-        Uri? mlDsaUri = null;
-        Uri? rsaUri = null;
-
-        if (response.Headers.TryGetValues("Link", out var linkHeaders))
-            foreach (var header in linkHeaders)
-            foreach (Match match in _LinkHeaderRegex().Matches(header))
-            {
-                var href = match.Groups["href"].Value;
-                var paramsText = match.Groups["params"].Value;
-                if (!paramsText.Contains("rel=\"signature\"", StringComparison.OrdinalIgnoreCase)
-                    && !paramsText.Contains("rel=signature", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                var uri = Options.ResolveSignatureUri(href);
-                if (uri is null) continue;
-                if (uri.AbsolutePath.EndsWith(".mldsa", StringComparison.OrdinalIgnoreCase))
-                    mlDsaUri = uri;
-                else if (uri.AbsolutePath.EndsWith(".rsa", StringComparison.OrdinalIgnoreCase))
-                    rsaUri = uri;
-            }
-
-        mlDsaUri ??= Options.BuildProjectUri($"manifests/{manifestSha256}.json.mldsa");
-        rsaUri ??= Options.BuildProjectUri($"manifests/{manifestSha256}.json.rsa");
-        return (mlDsaUri, rsaUri);
-    }
-
-    private async Task<byte[]> _DownloadSignatureBytesAsync(
-        Uri uri,
-        CancellationToken cancellationToken)
-    {
-        using var request = _CreateRequest(HttpMethod.Get, uri, null);
-        request.Headers.Accept.Clear();
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
-
-        using var response =
-            await _SendAsync(request, cancellationToken, 64 * 1024).ConfigureAwait(false);
-        await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-    }
-
     private HttpRequestMessage _CreateRequest(HttpMethod method, Uri uri, string? locale)
     {
         var request = new HttpRequestMessage(method, uri);
@@ -448,9 +399,9 @@ public sealed partial class ApiV3Client
             problem = null;
         }
 
-        var message = problem?.Detail
-            ?? problem?.Title
-            ?? $"APIv3 请求失败（HTTP {(int)response.StatusCode}）";
+        var message = !string.IsNullOrWhiteSpace(problem?.Detail) ? problem.Detail : problem?.Title;
+        if (string.IsNullOrWhiteSpace(message))
+            message = Lang.Text("Update.Error.Http", (int)response.StatusCode);
 
         throw new ApiV3Exception(response.StatusCode, problem?.Code, message, problem?.RequestId);
     }
@@ -467,47 +418,4 @@ public sealed partial class ApiV3Client
         return response.Headers.TryGetValues("Warning", out var values)
             && values.Any(v => v.Contains("110", StringComparison.Ordinal));
     }
-
-    private static string? _ExtractSha256FromContentDigest(HttpResponseMessage response)
-    {
-        if (!response.Headers.TryGetValues("Content-Digest", out var values))
-            return null;
-
-        foreach (var value in values)
-        {
-            var match = _ContentDigestSha256Regex().Match(value);
-            if (!match.Success) continue;
-            try
-            {
-                var bytes = Convert.FromBase64String(match.Groups["b64"].Value);
-                if (bytes.Length == 32)
-                    return Convert.ToHexStringLower(bytes);
-            }
-            catch
-            {
-                // ignore malformed header
-            }
-        }
-
-        return null;
-    }
-
-    private static string? _ExtractSha256FromETag(string? etag)
-    {
-        if (string.IsNullOrWhiteSpace(etag))
-            return null;
-        var cleaned = etag.Trim();
-        if (cleaned.StartsWith("W/", StringComparison.OrdinalIgnoreCase))
-            cleaned = cleaned[2..];
-        cleaned = cleaned.Trim('"').ToLowerInvariant();
-        return cleaned.Length == 64 && cleaned.All(Uri.IsHexDigit) ? cleaned : null;
-    }
-
-    [GeneratedRegex(@"<(?<href>[^>]+)>(?<params>[^,]*)", RegexOptions.CultureInvariant)]
-    private static partial Regex _LinkHeaderRegex();
-
-    [GeneratedRegex(
-        @"sha-256=:(?<b64>[A-Za-z0-9+/=]+):",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex _ContentDigestSha256Regex();
 }

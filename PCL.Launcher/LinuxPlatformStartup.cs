@@ -11,8 +11,11 @@ internal sealed class LinuxPlatformStartup : IPlatformStartup
 {
     public IPlatformShellIntegration Shell { get; } = new LinuxShellIntegration();
 
+    private bool _updateHelper;
+
     public void Initialize(string[] args)
     {
+        _updateHelper = args is ["--apply-update", _] or ["update", _, _, _, _];
     }
 
     public AppBuilder Configure()
@@ -36,7 +39,8 @@ internal sealed class LinuxPlatformStartup : IPlatformStartup
         if (!ShouldUseWayland())
             return builder;
 
-        LinuxDesktopEntry.Ensure();
+        if (!_updateHelper)
+            LinuxDesktopEntry.Ensure();
         // 原生 Wayland 的合成器会让持续动画期间的 RAF 回调远高于刷新率，
         // 直接使用固定 60Hz 定时器，避免 UI 线程在启动动画阶段自旋。
         AnimationService.PreferTimerClock = true;

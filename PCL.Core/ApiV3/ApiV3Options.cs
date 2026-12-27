@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using PCL.Core.App;
 
 namespace PCL.Core.ApiV3;
@@ -14,7 +15,7 @@ public sealed record ApiV3Options(
     public const string DefaultProject = "pcl-ce";
 
     /// <summary>当前生效的 APIv3 配置（优先使用编译期注入值，Debug 下允许环境变量覆盖）。</summary>
-    public static ApiV3Options Default { get; } = LoadDefault();
+    public static ApiV3Options Default { get; } = _LoadDefault();
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(BaseUrl)
@@ -22,6 +23,17 @@ public sealed record ApiV3Options(
         && !string.IsNullOrWhiteSpace(Project);
 
     public string NormalizedBaseUrl => BaseUrl.Trim().TrimEnd('/');
+
+    public static UpdateChannel SelectedChannel
+    {
+        get
+        {
+            if (Config.Update.UpdateChannelConfig.IsDefault())
+                return InstalledChannel(Basics.VersionName);
+            var selected = Config.Update.UpdateChannel;
+            return Enum.IsDefined(selected) ? selected : UpdateChannel.Release;
+        }
+    }
 
     /// <summary>构造带 /v3/{org}/{project} 前缀的完整端点 URI。</summary>
     public Uri BuildProjectUri(string relativePath)
@@ -34,18 +46,6 @@ public sealed record ApiV3Options(
         return new Uri($"{prefix}/{path}", UriKind.Absolute);
     }
 
-    internal Uri? ResolveSignatureUri(string pathOrUrl)
-    {
-        var baseUri = new Uri(NormalizedBaseUrl + "/", UriKind.Absolute);
-        return Uri.TryCreate(baseUri, pathOrUrl, out var uri)
-            && uri.UserInfo.Length == 0
-            && uri.Scheme == baseUri.Scheme
-            && uri.IdnHost == baseUri.IdnHost
-            && uri.Port == baseUri.Port
-                ? uri
-                : null;
-    }
-
     /// <summary>将客户端更新通道枚举映射为 APIv3 渠道 slug。</summary>
     public static string ToChannelSlug(UpdateChannel channel)
     {
@@ -53,12 +53,41 @@ public sealed record ApiV3Options(
         {
             UpdateChannel.Release => "stable",
             UpdateChannel.Beta => "beta",
-            UpdateChannel.Dev => "dev",
-            _ => "stable"
+            UpdateChannel.Nightly => "nightly",
+            _ => throw new ArgumentOutOfRangeException(nameof(channel))
         };
     }
 
-    private static ApiV3Options LoadDefault()
+    public static UpdateChannel InstalledChannel(string version)
+    {
+        var separator = version.IndexOf('-');
+        if (separator < 0)
+            return UpdateChannel.Release;
+
+        var suffix = version[(separator + 1)..];
+        return suffix.StartsWith("nightly.", StringComparison.OrdinalIgnoreCase)
+            ? UpdateChannel.Nightly
+            : suffix.StartsWith("beta.", StringComparison.OrdinalIgnoreCase)
+                ? UpdateChannel.Beta
+                : UpdateChannel.Release;
+    }
+
+    internal static bool MatchesNightlyCommit(string version, string? commit)
+    {
+        if (commit is not { Length: 40 } || !commit.All(char.IsAsciiHexDigitLower)) return false;
+        const string marker = "-nightly.";
+        var separator = version.IndexOf(marker, StringComparison.Ordinal);
+        if (separator <= 0
+            || version.Length > 64
+            || !version.AsSpan(separator + marker.Length).SequenceEqual(commit.AsSpan(0, 12)))
+            return false;
+        var prefix = version.AsSpan(0, separator);
+        return Version.TryParse(prefix, out var parsed)
+            && parsed is { Build: >= 0, Revision: -1 }
+            && prefix.SequenceEqual(parsed.ToString());
+    }
+
+    private static ApiV3Options _LoadDefault()
     {
         var baseUrl = _FirstNonEmpty(
 #if DEBUG

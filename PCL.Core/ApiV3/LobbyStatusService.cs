@@ -25,6 +25,8 @@ public sealed record LobbyHealthSnapshot(
     DateTimeOffset? ValidUntil,
     IReadOnlyList<ApiV3LobbyServiceStatus> AffectedServices)
 {
+    public bool RefreshFailed { get; init; }
+
     public bool BlocksLobbyUsage =>
         State is LobbyHealthState.Unavailable or LobbyHealthState.Maintenance;
 }
@@ -33,6 +35,87 @@ public sealed record LobbyHealthSnapshot(
 public sealed class LobbyStatusService(ApiV3Client? client = null)
 {
     private readonly ApiV3Client _client = client ?? new ApiV3Client();
+
+    private readonly Lock _sync = new();
+    private LobbyHealthSnapshot? _lastKnown;
+    private Task<LobbyHealthSnapshot?>? _refresh;
+    private DateTimeOffset _refreshAfter;
+
+    public TimeSpan NextRefreshDelay
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return TimeSpan.FromMilliseconds(
+                    Math.Clamp(
+                        (_refreshAfter - DateTimeOffset.UtcNow).TotalMilliseconds,
+                        100,
+                        60_000));
+            }
+        }
+    }
+
+    public Task<LobbyHealthSnapshot?> RefreshAsync(
+        bool force = false,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_sync)
+        {
+            if (_refresh is null
+                || (_refresh.IsCompleted && (force || _refreshAfter <= DateTimeOffset.UtcNow)))
+                _refresh = _FetchAsync();
+            return _refresh.WaitAsync(cancellationToken);
+        }
+    }
+
+    private async Task<LobbyHealthSnapshot?> _FetchAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        LobbyHealthSnapshot? result;
+        try
+        {
+            result = await TryGetStatusAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            result = null;
+        }
+
+        lock (_sync)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (result is { State: not LobbyHealthState.Unknown, ValidUntil: { } until }
+                && until > now)
+            {
+                _lastKnown = result;
+                _refreshAfter = until;
+            }
+            else
+            {
+                _refreshAfter = now.AddSeconds(5);
+                if (_lastKnown?.ValidUntil is { } previous && previous > now)
+                {
+                    if (previous < _refreshAfter)
+                        _refreshAfter = previous;
+                    result = _lastKnown with
+                    {
+                        RefreshFailed = true
+                    };
+                }
+                else if (result is null)
+                {
+                    result = new LobbyHealthSnapshot(LobbyHealthState.Unknown, null, null, null, [])
+                    {
+                        RefreshFailed = true
+                    };
+                }
+            }
+        }
+
+        return result;
+    }
 
     public async Task<LobbyHealthSnapshot?> TryGetStatusAsync(
         CancellationToken cancellationToken = default)

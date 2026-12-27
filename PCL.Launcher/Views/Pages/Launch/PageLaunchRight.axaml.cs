@@ -370,6 +370,19 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
                         key => FindResource(key) as IBrush));
                 break;
 
+            case HomepageSourceKind.Announcements:
+                var announcements = new MyCard
+                {
+                    Margin = new Thickness(0, 0, 0, 15)
+                };
+                announcements.SetLocalizedValue(
+                    MyCard.TitleProperty,
+                    "Setup.Ui.Homepage.Preset.PclAnnouncement");
+                announcements.Children.Add(new AnnouncementFeed());
+                _panCustom.Children.Clear();
+                _panCustom.Children.Add(announcements);
+                break;
+
             case HomepageSourceKind.NewsFeed:
                 _newsView ??= new PageHomepageNewsView();
                 _panCustom.Children.Clear();

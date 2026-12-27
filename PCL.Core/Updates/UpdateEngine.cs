@@ -1,14 +1,17 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
-using System.Net;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
+using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 using PCL.Core.Utils;
 
 namespace PCL.Core.Updates;
@@ -17,15 +20,19 @@ namespace PCL.Core.Updates;
 public sealed class UpdateEngine : IDisposable
 {
     private readonly ApiV3Client _client;
+    private readonly Func<string> _currentCommitProvider;
     private readonly Func<string> _currentExecutablePathProvider;
     private readonly Func<int> _currentVersionCodeProvider;
     private readonly Func<string> _currentVersionNameProvider;
     private readonly UpdateArtifactDownloader _downloader;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly INativeUpdateSession? _native;
     private readonly string _stagingParentDirectory;
+    private CancellationTokenSource? _activeDownload;
 
     private bool _disposed;
+    private UpdateReleaseInfo? _nativeRelease;
 
     public UpdateEngine(
         ApiV3Client? client = null,
@@ -35,14 +42,21 @@ public sealed class UpdateEngine : IDisposable
         Func<int>? currentVersionCodeProvider = null,
         Func<string>? currentVersionNameProvider = null,
         Func<string>? currentExecutablePathProvider = null,
-        string? stagingParentDirectory = null)
+        string? stagingParentDirectory = null,
+        Func<string>? currentCommitProvider = null,
+        INativeUpdateSession? native = null)
     {
         _client = client ?? new ApiV3Client();
         _downloader = downloader ?? new UpdateArtifactDownloader();
         _stagingParentDirectory = stagingParentDirectory ?? Path.Combine(Paths.Temp, "Update");
         Target = target ?? UpdateTargetDetector.DetectCurrent();
+        _native = native
+            ?? (Target.InstallMode == UpdateInstallMode.MacAppBundle
+                ? ApplicationRuntime.GetService<INativeUpdateSession>()
+                : null);
         Channel = initialChannel ?? _ResolveDefaultChannel();
         _currentVersionCodeProvider = currentVersionCodeProvider ?? (() => Basics.VersionCode);
+        _currentCommitProvider = currentCommitProvider ?? (() => Basics.Metadata.Version.Commit);
         _currentVersionNameProvider = currentVersionNameProvider ?? (() => Basics.VersionName);
         _currentExecutablePathProvider =
             currentExecutablePathProvider ?? (() => Basics.ExecutablePath);
@@ -70,6 +84,7 @@ public sealed class UpdateEngine : IDisposable
         if (_disposed) return;
         _disposed = true;
         _lifetime.Cancel();
+        CancelNative();
         _lifetime.Dispose();
         if (_gate.Wait(0)) _gate.Dispose();
     }
@@ -129,11 +144,17 @@ public sealed class UpdateEngine : IDisposable
             _SetSnapshot(new UpdateSnapshot(UpdateStage.Checking, Target, Channel));
 
             var channelSlug = ApiV3Options.ToChannelSlug(Channel);
-            var verified = await _FetchManifestWithFallbackAsync(channelSlug, cancellationToken)
+            var verified = await _client
+                .GetVerifiedManifestAsync(
+                    channelSlug,
+                    Target.Platform,
+                    Target.Arch,
+                    Target.FallbackCheckPackageFormat ?? Target.PackageFormat,
+                    cancellationToken)
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (verified.Manifest.Paused)
+            if (verified.Release is not { } release)
             {
                 _CleanupStagedPendingInstall(previousPending);
                 return _SetSnapshot(
@@ -144,29 +165,70 @@ public sealed class UpdateEngine : IDisposable
                         IsStale: verified.IsStale));
             }
 
-            var asset = verified.Manifest.Asset
-                ?? throw new ApiV3SecurityException(
-                    ApiV3SecurityFailureKind.InvalidManifestFormat,
-                    "正常发布清单缺少必需的 asset 对象");
-            var release = new UpdateReleaseInfo(
-                verified.Manifest.Deployment.Id,
-                verified.Manifest.Deployment.Sequence,
-                verified.Manifest.Deployment.ReleaseId,
-                asset.Version.Channel,
-                asset.Version.Name,
-                asset.Version.Code,
-                asset.FileName,
-                asset.Format,
-                asset.Sha256,
-                asset.Size,
-                asset.Downloads,
-                asset.Patches,
-                asset.Changelog,
-                asset.ReleasedAt,
-                verified.Manifest.Target.Delivery);
+            var newer = _ShouldInstall(release);
+            if (newer && !_CanReplaceInstallation())
+            {
+                CancelNative();
+                return _SetSnapshot(
+                    new UpdateSnapshot(
+                        UpdateStage.ReadOnlyLocation,
+                        Target,
+                        Channel,
+                        release,
+                        IsStale: verified.IsStale));
+            }
 
-            var newer = _IsNewerThanCurrent(release.VersionCode, release.VersionName);
-            var pending = _client.StateStore.GetPendingInstall();
+            if (_nativeRelease is not null)
+            {
+                if (newer
+                    && _nativeRelease.ReleaseId == release.ReleaseId
+                    && _nativeRelease.AssetSha256 == release.AssetSha256)
+                    return _SetSnapshot(
+                        new UpdateSnapshot(
+                            UpdateStage.ReadyToInstall,
+                            Target,
+                            Channel,
+                            release,
+                            1d,
+                            IsStale: verified.IsStale,
+                            NativeReady: true));
+                CancelNative();
+            }
+
+            SystemRepositoryStatus? repositoryStatus = null;
+            if (Target.IsPackageManaged)
+            {
+                var repository = Target.PackageFormat == "deb" ? "apt" : "rpm";
+                var package = release.RepositoryPackages?.SingleOrDefault(pkg =>
+                    pkg.Repository == repository && pkg.IsOfficialSource(_client.Options));
+                if (ApplicationRuntime.GetService<ISystemRepository>() is { } system)
+                    try
+                    {
+                        repositoryStatus = await system
+                            .InspectAsync(
+                                Target.PackageFormat,
+                                verified.IsStale ? null : package,
+                                !newer,
+                                cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        LogWrapper.Debug(ex, "Update", "无法读取系统软件源");
+                        repositoryStatus = new SystemRepositoryStatus(RepositoryAction.Unknown);
+                    }
+
+                if (package is null)
+                    return _SetSnapshot(
+                        new UpdateSnapshot(
+                            UpdateStage.Unsupported,
+                            Target,
+                            Channel,
+                            IsStale: verified.IsStale,
+                            RepositoryStatus: repositoryStatus));
+            }
+
+            var pending = _client.StateStore.GetPendingInstall(_currentExecutablePathProvider());
             if (pending is not null && (!newer || !_IsValidPendingInstallFor(pending, release)))
             {
                 _CleanupStagedPendingInstall(pending);
@@ -180,21 +242,25 @@ public sealed class UpdateEngine : IDisposable
                         Target,
                         Channel,
                         release,
-                        IsStale: verified.IsStale));
+                        IsStale: verified.IsStale,
+                        RepositoryStatus: repositoryStatus));
 
             // 尝试拉取本地化发布说明（非关键路径，失败静默降级至 manifest.changelog）
             if (!string.IsNullOrWhiteSpace(release.ReleaseId))
                 try
                 {
+                    var locale = LocalizationService.CurrentLanguage.Code;
                     var notes = await _client
                         .GetReleaseNotesAsync(
                             release.ReleaseId,
-                            cancellationToken: cancellationToken)
+                            locale,
+                            cancellationToken)
                         .ConfigureAwait(false);
                     if (!string.IsNullOrWhiteSpace(notes.NotesMarkdown))
                         release = release with
                         {
-                            LocalizedNotesMarkdown = notes.NotesMarkdown
+                            LocalizedNotesMarkdown = notes.NotesMarkdown,
+                            NotesLocale = locale
                         };
                 }
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -214,6 +280,33 @@ public sealed class UpdateEngine : IDisposable
                         IsStale: verified.IsStale,
                         PendingInstall: pending));
 
+            if (Target.SupportsInAppSelfUpdate && _SparkleArchive(release) is { } archive)
+            {
+                var build = _native?.CurrentBuild ?? 0;
+                if (!long.TryParse(
+                        archive.SparkleVersion,
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out var candidate)
+                    || candidate <= 0)
+                    throw new InvalidDataException("无效的 macOS 构建号");
+                if (build <= 0 || candidate <= build)
+                {
+                    var installer = release.Files?.SingleOrDefault(f =>
+                        f.Publish
+                        && f.Url is not null
+                        && f.Name == Path.ChangeExtension(archive.Name, "dmg"));
+                    return _SetSnapshot(
+                        new UpdateSnapshot(
+                            UpdateStage.ManualInstall,
+                            Target,
+                            Channel,
+                            release,
+                            IsStale: verified.IsStale,
+                            ManualInstaller: installer));
+                }
+            }
+
             var stage = Target.SupportsInAppSelfUpdate
                 ? UpdateStage.UpdateAvailable
                 : UpdateStage.PackageManagerUpdateAvailable;
@@ -224,15 +317,22 @@ public sealed class UpdateEngine : IDisposable
                     Target,
                     Channel,
                     release,
-                    IsStale: verified.IsStale));
+                    IsStale: verified.IsStale,
+                    RepositoryStatus: repositoryStatus));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            CancelNative();
             _SetSnapshot(new UpdateSnapshot(UpdateStage.Idle, Target, Channel));
             throw;
         }
+        catch (ApiV3SecurityException ex) when (ex.Kind == ApiV3SecurityFailureKind.TargetMismatch)
+        {
+            return _DiscardUnsupportedTarget();
+        }
         catch (Exception ex)
         {
+            CancelNative();
             LogWrapper.Debug(ex, "Update", "检查 APIv3 更新失败");
             return _SetSnapshot(
                 new UpdateSnapshot(
@@ -256,13 +356,24 @@ public sealed class UpdateEngine : IDisposable
             _lifetime.Token);
         var token = operation.Token;
         await _gate.WaitAsync(token).ConfigureAwait(false);
+        _activeDownload = operation;
+        var initial = Snapshot;
         try
         {
+            if (!_CanReplaceInstallation())
+                return _SetSnapshot(
+                    new UpdateSnapshot(
+                        UpdateStage.ReadOnlyLocation,
+                        Target,
+                        Channel,
+                        Snapshot.Release));
             if (!Target.SupportsInAppSelfUpdate)
                 return _SetSnapshot(
                     Snapshot with
                     {
-                        Stage = UpdateStage.PackageManagerUpdateAvailable,
+                        Stage = Snapshot.Stage == UpdateStage.PackageManagerUpdateAvailable
+                            ? UpdateStage.PackageManagerUpdateAvailable
+                            : UpdateStage.Unsupported,
                         Error = "当前安装形态不支持应用内自更新"
                     });
 
@@ -274,11 +385,18 @@ public sealed class UpdateEngine : IDisposable
 
             var release = Snapshot.Release;
             if (release is null
-                || Snapshot.Stage is not (UpdateStage.UpdateAvailable or UpdateStage.Failed)
-                || !_IsNewerThanCurrent(release.VersionCode, release.VersionName)
+                || Snapshot.Stage is not (UpdateStage.UpdateAvailable
+                    or UpdateStage.Failed
+                    or UpdateStage.ManualInstall)
+                || !_ShouldInstall(release)
                 || release.Channel != ApiV3Options.ToChannelSlug(Channel))
                 return Snapshot;
 
+            if (ApiV3Options.InstalledChannel(_currentVersionNameProvider()) != Channel)
+                release = release with
+                {
+                    Patches = []
+                };
             _SetSnapshot(
                 new UpdateSnapshot(
                     UpdateStage.Downloading,
@@ -303,6 +421,39 @@ public sealed class UpdateEngine : IDisposable
                         clamped));
             });
 
+            if (initial.ManualInstaller is { } dmg)
+            {
+                var root = Directory.CreateTempSubdirectory("pcl-ce-dmg-");
+                var destination = Path.Combine(root.FullName, dmg.Name);
+                await _downloader
+                    .DownloadInstallerAsync(dmg, destination, progress, token)
+                    .ConfigureAwait(false);
+                var latest = await _ConfirmReleaseAsync(token).ConfigureAwait(false);
+                if (latest?.ReleaseId != release.ReleaseId || latest?.Files?.Contains(dmg) != true)
+                    return _SetSnapshot(new UpdateSnapshot(UpdateStage.Idle, Target, Channel));
+                ApplicationRuntime.GetRequiredService<IShellLauncher>().OpenPath(destination);
+                return _SetSnapshot(initial);
+            }
+
+            if (initial.Stage == UpdateStage.ManualInstall) return _SetSnapshot(initial);
+            if (_SparkleArchive(release) is not null)
+            {
+                if (_native is null) throw new InvalidOperationException("此安装不支持 Sparkle 更新");
+                var request = await _client
+                    .GetSparkleFeedAsync(release, Target.Arch, token)
+                    .ConfigureAwait(false);
+                await _native.PrepareAsync(request, progress, token).ConfigureAwait(false);
+                _nativeRelease = release;
+                return _SetSnapshot(
+                    new UpdateSnapshot(
+                        UpdateStage.ReadyToInstall,
+                        Target,
+                        Channel,
+                        release,
+                        1d,
+                        NativeReady: true));
+            }
+
             var staged = await _downloader
                 .DownloadAndStageAsync(
                     release,
@@ -321,12 +472,14 @@ public sealed class UpdateEngine : IDisposable
 
             var pending = new ApiV3PendingInstallState
             {
+                InstallationPath = Path.GetFullPath(_currentExecutablePathProvider()),
                 Channel = release.Channel,
                 TargetKey = targetKey,
                 DeploymentId = release.DeploymentId,
                 DeploymentSequence = release.DeploymentSequence,
                 VersionName = release.VersionName,
                 VersionCode = release.VersionCode,
+                Commit = release.Commit,
                 InstallMode = Target.InstallMode.ToString(),
                 StagedPath = staged.StagedPath,
                 StagingRoot = staged.StagingRoot,
@@ -366,19 +519,20 @@ public sealed class UpdateEngine : IDisposable
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            _SetSnapshot(
-                Snapshot with
-                {
-                    Stage = Snapshot.Release is not null
-                        ? UpdateStage.UpdateAvailable
-                        : UpdateStage.Idle,
-                    Progress = 0d
-                });
-            throw;
+            _SetSnapshot(initial);
+            if (cancellationToken.IsCancellationRequested
+                || _lifetime.IsCancellationRequested) throw;
+            return Snapshot;
         }
         catch (Exception ex)
         {
             LogWrapper.Debug(ex, "Update", "下载或校验更新失败");
+            if (initial.Stage == UpdateStage.ManualInstall)
+                return _SetSnapshot(
+                    initial with
+                    {
+                        Error = ex.Message
+                    });
             return _SetSnapshot(
                 Snapshot with
                 {
@@ -389,22 +543,154 @@ public sealed class UpdateEngine : IDisposable
         }
         finally
         {
+            _activeDownload = null;
             _gate.Release();
         }
     }
 
-    /// <summary>生成更新作业文件并启动位于暂存区的新版可执行文件执行替换。</summary>
-    public bool LaunchStagedUpdater(bool restartAfterUpdate)
+    public void CancelDownload()
     {
-        if (!_gate.Wait(0)) return false;
         try
         {
+            Volatile.Read(ref _activeDownload)?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    internal Task StopNativeAsync()
+    {
+        CancelDownload();
+        CancelNative();
+        return _native?.CancellationCompleted ?? Task.CompletedTask;
+    }
+
+    internal void CancelNative()
+    {
+        _nativeRelease = null;
+        _native?.Cancel();
+    }
+
+    private ApiV3ReleaseFile? _SparkleArchive(UpdateReleaseInfo release)
+    {
+        return Target.InstallMode == UpdateInstallMode.MacAppBundle
+            ? release.Files?.SingleOrDefault(f => f.Sparkle && f.Name == release.AssetFileName)
+            : null;
+    }
+
+    private async Task<UpdateReleaseInfo?> _ConfirmReleaseAsync(CancellationToken token)
+    {
+        var result = await _client
+            .GetVerifiedManifestAsync(
+                ApiV3Options.ToChannelSlug(Channel),
+                Target.Platform,
+                Target.Arch,
+                Target.PackageFormat,
+                token,
+                true)
+            .ConfigureAwait(false);
+        if (result.IsStale || result.FromCache)
+            throw new InvalidOperationException("无法确认当前发布状态");
+        return result.Release;
+    }
+
+    private bool _CanReplaceInstallation()
+    {
+        if (Target.InstallMode is not (UpdateInstallMode.Directory or UpdateInstallMode.MacAppBundle
+            ))
+            return true;
+        if (Target.IsAppTranslocated) return false;
+        var path = _ResolveInstallTargetPath(
+            Target.InstallMode.ToString(),
+            _currentExecutablePathProvider());
+        return path is not null
+            && Path.GetDirectoryName(path) is { } parent
+            && Directories.CanWrite(parent)
+            && (Target.InstallMode != UpdateInstallMode.Directory || Directories.CanWrite(path));
+    }
+
+    public async Task<bool> LaunchStagedUpdaterAsync(
+        bool restartAfterUpdate,
+        CancellationToken token = default)
+    {
+        if (!await _gate.WaitAsync(0, token).ConfigureAwait(false)) return false;
+        try
+        {
+            var snapshot = Snapshot;
+            if (!snapshot.IsReadyToInstall) return false;
+            var current = await _ConfirmReleaseAsync(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var pending = _client.StateStore.GetPendingInstall(_currentExecutablePathProvider());
+            if (current is null
+                || !_ShouldInstall(current)
+                || (snapshot.NativeReady
+                    ? _nativeRelease is not { } ready
+                    || ready.ReleaseId != current.ReleaseId
+                    || ready.AssetSha256 != current.AssetSha256
+                    || _SparkleArchive(ready) != _SparkleArchive(current)
+                    : pending is null
+                    || snapshot.PendingInstall?.StagingRoot != pending.StagingRoot
+                    || !_IsValidPendingInstallFor(pending, current)))
+            {
+                _CleanupStagedPendingInstall(snapshot.PendingInstall);
+                _SetSnapshot(
+                    new UpdateSnapshot(
+                        current is null ? UpdateStage.Paused : UpdateStage.Idle,
+                        Target,
+                        Channel));
+                return false;
+            }
+
+            if (!_CanReplaceInstallation())
+            {
+                CancelNative();
+                _SetSnapshot(
+                    new UpdateSnapshot(UpdateStage.ReadOnlyLocation, Target, Channel, current));
+                return false;
+            }
+
+            if (snapshot.NativeReady)
+            {
+                var applied = await _native!.InstallAsync(restartAfterUpdate).ConfigureAwait(false);
+                _nativeRelease = null;
+                _SetSnapshot(new UpdateSnapshot(UpdateStage.Idle, Target, Channel));
+                return applied;
+            }
+
+            _SetSnapshot(
+                snapshot with
+                {
+                    PendingInstall = pending,
+                    Release = current
+                });
             return _LaunchStagedUpdater(restartAfterUpdate);
+        }
+        catch (ApiV3SecurityException ex) when (ex.Kind == ApiV3SecurityFailureKind.TargetMismatch)
+        {
+            _DiscardUnsupportedTarget();
+            return false;
+        }
+        catch
+        {
+            if (Snapshot.NativeReady)
+            {
+                CancelNative();
+                _SetSnapshot(new UpdateSnapshot(UpdateStage.Idle, Target, Channel));
+            }
+
+            throw;
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private UpdateSnapshot _DiscardUnsupportedTarget()
+    {
+        _CleanupStagedPendingInstall();
+        return _SetSnapshot(new UpdateSnapshot(UpdateStage.Unsupported, Target, Channel));
     }
 
     private ApiV3PendingInstallState? _ValidateStagedInstall()
@@ -413,7 +699,8 @@ public sealed class UpdateEngine : IDisposable
         var pending = snapshot.PendingInstall;
         if (!snapshot.IsReadyToInstall || pending is null) return null;
         var state = _client.StateStore.Load();
-        if (state.PendingInstall == pending && _CanRestore(pending, state))
+        if (state.FindPendingInstall(_currentExecutablePathProvider()) == pending
+            && _CanRestore(pending, state))
             return pending;
 
         _SetSnapshot(
@@ -433,7 +720,8 @@ public sealed class UpdateEngine : IDisposable
 
         var currentExe = _currentExecutablePathProvider();
         var targetPath = _ResolveInstallTargetPath(pending.InstallMode, currentExe);
-        if (string.IsNullOrWhiteSpace(targetPath))
+        if (!Files.ArePathsEqual(pending.InstallationPath, currentExe)
+            || string.IsNullOrWhiteSpace(targetPath))
         {
             LogWrapper.Warn("Update", "无法解析当前启动器的替换目标路径");
             return false;
@@ -468,14 +756,6 @@ public sealed class UpdateEngine : IDisposable
             $"启动更新替换器：{pending.StagedExecutablePath} --apply-update {jobPath}");
         using var process = Process.Start(info);
         if (process is null) return false;
-        try
-        {
-            _client.StateStore.ClearPendingInstallIfMatches(pending);
-        }
-        catch (IOException ex)
-        {
-            LogWrapper.Debug(ex, "Update", "更新替换器已启动，清除待安装记录失败");
-        }
 
         _SetSnapshot(new UpdateSnapshot(UpdateStage.Idle, Target, Channel));
         return true;
@@ -490,6 +770,7 @@ public sealed class UpdateEngine : IDisposable
             or UpdateStage.PackageManagerUpdateAvailable
             or UpdateStage.ReadyToInstall
             or UpdateStage.Paused
+            or UpdateStage.ReadOnlyLocation
             ? Snapshot
             : await CheckForUpdateAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -497,6 +778,8 @@ public sealed class UpdateEngine : IDisposable
         {
             UpdateStage.UpToDate => UpdateVersionStatus.Latest,
             UpdateStage.UpdateAvailable
+                or UpdateStage.ManualInstall
+                or UpdateStage.ReadOnlyLocation
                 or UpdateStage.PackageManagerUpdateAvailable
                 or UpdateStage.ReadyToInstall =>
                 UpdateVersionStatus.NotLatest,
@@ -505,74 +788,40 @@ public sealed class UpdateEngine : IDisposable
         };
     }
 
-    private async Task<VerifiedManifestResult> _FetchManifestWithFallbackAsync(
-        string channelSlug,
-        CancellationToken cancellationToken)
+    private bool _ShouldInstall(UpdateReleaseInfo release)
     {
-        try
+        var currentVersion = _currentVersionNameProvider();
+        if (ApiV3Options.InstalledChannel(currentVersion) != Channel) return true;
+        if (Channel == UpdateChannel.Nightly)
         {
-            return await _client
-                .GetVerifiedManifestAsync(
-                    channelSlug,
-                    Target.Platform,
-                    Target.Arch,
-                    Target.PackageFormat,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var currentCommit = _currentCommitProvider();
+            if (!ApiV3Options.MatchesNightlyCommit(currentVersion, currentCommit))
+                throw new InvalidDataException("当前开发版的提交标识缺失或与版本不匹配");
+            return release.Commit != currentCommit;
         }
-        catch (ApiV3Exception ex)
-            when (!string.IsNullOrWhiteSpace(Target.FallbackCheckPackageFormat)
-                  && (ex.StatusCode == HttpStatusCode.NotFound
-                      || string.Equals(
-                          ex.ErrorCode,
-                          "TARGET_NOT_DIRECT",
-                          StringComparison.OrdinalIgnoreCase)
-                      || string.Equals(
-                          ex.ErrorCode,
-                          "TARGET_NOT_FOUND",
-                          StringComparison.OrdinalIgnoreCase)))
-        {
-            LogWrapper.Debug(
-                "Update",
-                $"目标 {Target.PackageFormat} 暂不支持直接清单（{ex.ErrorCode}），回退查询 {Target.FallbackCheckPackageFormat} 检查版本");
-            return await _client
-                .GetVerifiedManifestAsync(
-                    channelSlug,
-                    Target.Platform,
-                    Target.Arch,
-                    Target.FallbackCheckPackageFormat,
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-    }
 
-    private bool _IsNewerThanCurrent(int versionCode, string versionName)
-    {
         var currentCode = _currentVersionCodeProvider();
-        if (versionCode > 0 && currentCode > 0)
-            if (versionCode != currentCode)
-                return versionCode > currentCode;
-
+        if (release.VersionCode > 0 && currentCode > 0 && release.VersionCode != currentCode)
+            return release.VersionCode > currentCode;
         try
         {
-            var currentVer = SemVer.Parse(_currentVersionNameProvider());
-            var targetVer = SemVer.Parse(versionName);
-            return targetVer > currentVer;
+            return SemVer.Parse(release.VersionName) > SemVer.Parse(currentVersion);
         }
         catch
         {
-            return versionCode > currentCode;
+            return release.VersionCode > currentCode;
         }
     }
 
     private void _RestorePendingInstall()
     {
         var state = _client.StateStore.Load();
-        var pending = state.PendingInstall;
+        var pending = state.FindPendingInstall(_currentExecutablePathProvider());
         if (pending is null)
             return;
 
-        if (!_CanRestore(pending, state))
+        if (File.Exists(Path.Combine(pending.StagingRoot, "update-completed.json"))
+            || !_CanRestore(pending, state))
         {
             _CleanupStagedPendingInstall(pending);
             return;
@@ -595,10 +844,10 @@ public sealed class UpdateEngine : IDisposable
             Target.Arch,
             Target.PackageFormat);
         if (!Target.SupportsInAppSelfUpdate
+            || !Files.ArePathsEqual(pending.InstallationPath, _currentExecutablePathProvider())
             || pending.Channel != channel
             || pending.TargetKey != key
             || pending.InstallMode != Target.InstallMode.ToString()
-            || !_IsNewerThanCurrent(pending.VersionCode, pending.VersionName)
             || !_IsStagingDirectory(pending)
             || !File.Exists(pending.StagedExecutablePath)
             || !Files.IsPathWithinDirectory(pending.StagedExecutablePath, pending.StagingRoot)
@@ -619,19 +868,22 @@ public sealed class UpdateEngine : IDisposable
             || targetState.LastSequence != pending.DeploymentSequence)
             return false;
 
-        var manifest = _client.VerifyCachedManifest(
+        var verified = _client.VerifyCachedManifest(
                 targetState,
                 pending.Channel,
                 Target.Platform,
                 Target.Arch,
                 Target.PackageFormat)
-            ?.Manifest;
-        return manifest is { Paused: false, Asset: { } asset }
-            && manifest.Deployment.Id == pending.DeploymentId
-            && manifest.Deployment.Sequence == pending.DeploymentSequence
-            && asset.Version.Code == pending.VersionCode
-            && asset.Version.Name == pending.VersionName
-            && asset.Sha256.Equals(pending.AssetSha256, StringComparison.OrdinalIgnoreCase);
+            ?.Release;
+        if (verified is null || !_IsValidPendingInstallFor(pending, verified)) return false;
+        try
+        {
+            return _ShouldInstall(verified);
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
     }
 
     private bool _IsStagingDirectory(ApiV3PendingInstallState pending)
@@ -667,6 +919,7 @@ public sealed class UpdateEngine : IDisposable
             && pending.DeploymentSequence == release.DeploymentSequence
             && pending.VersionCode == release.VersionCode
             && pending.VersionName == release.VersionName
+            && pending.Commit == release.Commit
             && string.Equals(
                 pending.DeploymentId,
                 release.DeploymentId,
@@ -679,8 +932,12 @@ public sealed class UpdateEngine : IDisposable
 
     private void _CleanupStagedPendingInstall(ApiV3PendingInstallState? fallbackPending = null)
     {
-        var pending = fallbackPending ?? _client.StateStore.GetPendingInstall();
-        if (pending is null) return;
+        CancelNative();
+        var pending = fallbackPending
+            ?? _client.StateStore.GetPendingInstall(_currentExecutablePathProvider());
+        if (pending is null
+            || !Files.ArePathsEqual(pending.InstallationPath, _currentExecutablePathProvider()))
+            return;
         try
         {
             _client.StateStore.ClearPendingInstallIfMatches(pending);
@@ -746,15 +1003,11 @@ public sealed class UpdateEngine : IDisposable
     {
         try
         {
-            return Config.Update.UpdateChannel;
+            return ApiV3Options.SelectedChannel;
         }
         catch
         {
-#if BETA
-            return UpdateChannel.Beta;
-#else
-            return UpdateChannel.Release;
-#endif
+            return ApiV3Options.InstalledChannel(Basics.VersionName);
         }
     }
 

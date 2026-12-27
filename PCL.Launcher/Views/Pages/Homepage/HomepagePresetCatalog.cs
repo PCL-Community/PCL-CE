@@ -10,7 +10,8 @@ public enum HomepagePresetKind
 {
     Trivia,
     Remote,
-    NewsFeed
+    NewsFeed,
+    Announcements
 }
 
 public sealed record HomepagePreset(
@@ -21,8 +22,6 @@ public sealed record HomepagePreset(
 
 public sealed partial class HomepagePresetCatalog
 {
-    private sealed record Manifest(string DefaultId, HomepagePreset[] Presets);
-
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -107,4 +106,6 @@ public sealed partial class HomepagePresetCatalog
 
     [GeneratedRegex(@"\A[a-z][a-z0-9]*(-[a-z0-9]+)*\z")]
     private static partial Regex IdPattern();
+
+    private sealed record Manifest(string DefaultId, HomepagePreset[] Presets);
 }

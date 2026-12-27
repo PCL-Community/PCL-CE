@@ -59,7 +59,41 @@ public sealed class AnnouncementManagerTests
     }
 
     [TestMethod]
-    public async Task ImportantOnlyContinuesPastReadItemsAndStopsAtUnpinnedItems()
+    public async Task BrowsingShowsReadAndOrdinaryPostsInTheirOriginalScope()
+    {
+        string? query = null;
+        using var http = new HttpClient(
+            new StubHttpMessageHandler((request, _) =>
+            {
+                query = request.RequestUri!.Query;
+                return Page("more", Item("read"), Item("ordinary", false));
+            }));
+        var page = await CreateManager(http)
+            .BrowseAsync(
+                UpdateChannel.Beta,
+                Target,
+                "next+page",
+                TestContext.CancellationToken);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "read",
+                "ordinary"
+            },
+            page.Items.Select(x => x.Id).ToArray());
+        Assert.AreEqual("more", page.NextCursor);
+        Assert.Contains("cursor=next%2Bpage", query!);
+        Assert.Contains("channel=beta", query!);
+        Assert.Contains("platform=linux", query!);
+        Assert.Contains("package=tar-gz", query!);
+    }
+
+    [TestMethod]
+    [DataRow(UpdateChannel.Beta, "beta")]
+    [DataRow(UpdateChannel.Nightly, "nightly")]
+    public async Task ImportantOnlyContinuesPastReadItemsAndStopsAtUnpinnedItems(
+        UpdateChannel channel,
+        string slug)
     {
         var queries = new List<string>();
         using var http = new HttpClient(
@@ -73,7 +107,7 @@ public sealed class AnnouncementManagerTests
 
         var unread = await CreateManager(http)
             .FetchUnreadPagesAsync(
-                UpdateChannel.Beta,
+                channel,
                 Target,
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -85,7 +119,7 @@ public sealed class AnnouncementManagerTests
         Assert.AreEqual("new", unread.Single().Id);
         Assert.HasCount(2, queries);
         Assert.Contains("cursor=page-2", queries[1]);
-        Assert.Contains("channel=beta", queries[1]);
+        Assert.Contains($"channel={slug}", queries[1]);
         Assert.Contains("platform=linux", queries[1]);
         Assert.Contains("package=tar-gz", queries[1]);
     }
@@ -115,12 +149,14 @@ public sealed class AnnouncementManagerTests
     }
 
     [TestMethod]
-    public async Task LimitsStartupWorkEvenWhenEveryPageHasANewCursor()
+    public async Task SkipsReadPinnedPagesAndStopsAtUnreadDisplayLimit()
     {
         var requests = 0;
         using var http = new HttpClient(
             new StubHttpMessageHandler((_, _) =>
-                Page($"page-{++requests}", Item("already-read"))));
+                Page(
+                    $"page-{++requests}",
+                    requests <= 6 ? Item("already-read") : Item($"new-{requests}", false))));
 
         var unread = await CreateManager(http)
             .FetchUnreadPagesAsync(
@@ -133,8 +169,8 @@ public sealed class AnnouncementManagerTests
                 false,
                 TestContext.CancellationToken);
 
-        Assert.IsEmpty(unread);
-        Assert.AreEqual(5, requests);
+        Assert.HasCount(20, unread);
+        Assert.AreEqual(26, requests);
     }
 
     [TestMethod]

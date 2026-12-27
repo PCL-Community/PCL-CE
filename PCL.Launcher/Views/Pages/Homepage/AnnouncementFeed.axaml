@@ -1,0 +1,51 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PCL.Core.UI.Controls"
+             xmlns:ui="using:PCL.UI.Controls"
+             xmlns:loc="using:PCL.Core.UI"
+             x:DataType="vm:AnnouncementFeedViewModel"
+             x:CompileBindings="True"
+             x:Class="PCL.Views.Pages.Homepage.AnnouncementFeed">
+    <StackPanel Margin="14,37,14,12">
+        <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AnnouncementRow">
+                    <Grid>
+                        <ui:MyListItem Title="{Binding Title}"
+                                       ToolTip.Tip="{Binding Title}"
+                                       Info="{Binding Info}"
+                                       PlainTags="{Binding Tags}"
+                                       Type="Clickable"
+                                       Command="{Binding OpenCommand}" />
+                        <Ellipse Width="6"
+                                 Height="6"
+                                 IsVisible="{Binding !Read}"
+                                 HorizontalAlignment="Left"
+                                 VerticalAlignment="Center"
+                                 IsHitTestVisible="False"
+                                 Fill="{DynamicResource ColorBrush3}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="*,Auto,Auto"
+              Margin="6,6,6,2"
+              MinHeight="25">
+            <TextBlock VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Opacity="0.7"
+                       Text="{Binding Message}" />
+            <ui:MyTextButton x:Name="MoreButton"
+                             Grid.Column="1"
+                             Margin="10,0"
+                             IsVisible="{Binding HasNext}"
+                             IsEnabled="{Binding !IsLoading}"
+                             Text="{loc:Loc Setup.Update.Announcement.More}" />
+            <ui:MyTextButton x:Name="RefreshButton"
+                             Grid.Column="2"
+                             IsEnabled="{Binding !IsLoading}"
+                             Text="{loc:Loc Common.Action.Refresh}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

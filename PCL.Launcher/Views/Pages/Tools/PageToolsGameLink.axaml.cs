@@ -144,6 +144,11 @@ public partial class PageToolsGameLink : MyPageRight
     {
         switch (e.PropertyName)
         {
+            case nameof(PageToolsGameLinkViewModel.HasHealthWarning):
+                HintHealth.Theme = ViewModel.HasHealthWarning
+                    ? MyHint.Themes.Yellow
+                    : MyHint.Themes.Red;
+                break;
             case nameof(PageToolsGameLinkViewModel.AnnouncementThemeIndex):
                 _hintAnnounce.Theme = (MyHint.Themes)ViewModel.AnnouncementThemeIndex;
                 break;

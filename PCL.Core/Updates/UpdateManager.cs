@@ -83,21 +83,22 @@ public static class UpdateManager
 
     public static bool SupportsInAppUpdate => Target.SupportsInAppSelfUpdate;
 
+    public static LauncherAutoUpdateBehavior EffectiveUpdateMode =>
+        Target.ResolveUpdateMode(Config.Update.UpdateMode);
+
     public static bool IsUpdateWaitingRestart => Engine.Snapshot.IsReadyToInstall;
 
     public static bool IsDownloading =>
         Engine.Snapshot.Stage is UpdateStage.Downloading or UpdateStage.Verifying;
 
-    public static bool IsCurrentVersionBeta
+    public static bool IsCurrentVersionBeta =>
+        ApiV3Options.InstalledChannel(Basics.VersionName) == UpdateChannel.Beta;
+
+    public static Task CancelNativeUpdateAsync()
     {
-        get
-        {
-#if BETA
-            return true;
-#else
-            return Config.Update.UpdateChannel == UpdateChannel.Beta;
-#endif
-        }
+        return _LazyEngine.IsValueCreated
+            ? _LazyEngine.Value.StopNativeAsync()
+            : Task.CompletedTask;
     }
 
     public static event EventHandler<UpdateSnapshot>? SnapshotChanged
@@ -115,8 +116,9 @@ public static class UpdateManager
         _ = Task.Run(async () =>
         {
             UpdateService.CleanupCompletedUpdates(Path.Combine(Paths.Temp, "Update"));
-            await _RunStartupAnnouncementsAsync().ConfigureAwait(false);
-            await _RunAutoUpdateAsync().ConfigureAwait(false);
+            await Task
+                .WhenAll(_RunAutoUpdateAsync(), _RunStartupAnnouncementsAsync())
+                .ConfigureAwait(false);
         });
     }
 
@@ -133,7 +135,8 @@ public static class UpdateManager
         var snapshot = await Engine.DownloadAndStageAsync(cancellationToken).ConfigureAwait(false);
         if (snapshot.IsReadyToInstall && snapshot.Release is { } release)
             UpdateUi.Current?.ShowUpdateRestartButton(
-                "Main.Extra.UpdateRestart.ToolTip.Version",
+                "Main.Extra.UpdateRestart.ToolTipWithVersion",
+                Basics.VersionName,
                 release.VersionName);
 
         return snapshot;
@@ -159,7 +162,7 @@ public static class UpdateManager
     }
 
     /// <summary>启动暂存更新器并在需要时关闭当前启动器进程。</summary>
-    public static void ApplyPendingUpdateAndExit(
+    public static async Task ApplyPendingUpdateAndExitAsync(
         bool restartAfterUpdate,
         bool exitCurrentApp = true)
     {
@@ -168,11 +171,15 @@ public static class UpdateManager
 
         try
         {
-            if (!Engine.LaunchStagedUpdater(restartAfterUpdate))
+            using var confirmation =
+                new CancellationTokenSource(TimeSpan.FromSeconds(exitCurrentApp ? 15 : 4));
+            if (!await Engine.LaunchStagedUpdaterAsync(restartAfterUpdate, confirmation.Token))
             {
-                UpdateUi.Current?.ShowHint(
-                    Lang.Text("Update.Error.FileNotFound"),
-                    UpdateHintSeverity.Error);
+                if (exitCurrentApp)
+                    UpdateUi.Current?.ShowHint(
+                        Snapshot.Stage == UpdateStage.Unsupported
+                            ? Lang.Text("Setup.Update.Unsupported")
+                            : Lang.Text("Setup.Update.RecheckBeforeInstall"));
                 return;
             }
 
@@ -182,9 +189,10 @@ public static class UpdateManager
         catch (Exception ex)
         {
             LogWrapper.Debug(ex, "Update", "启动更新替换进程失败");
-            UpdateUi.Current?.ShowHint(
-                Lang.Text("Update.Error.OperationFailed"),
-                UpdateHintSeverity.Error);
+            if (exitCurrentApp)
+                UpdateUi.Current?.ShowHint(
+                    Lang.Text("Setup.Update.ConfirmOnline"),
+                    UpdateHintSeverity.Error);
         }
     }
 
@@ -215,23 +223,35 @@ public static class UpdateManager
     {
         try
         {
-            var behavior = Config.Update.UpdateMode;
+            var behavior = EffectiveUpdateMode;
             if (behavior == LauncherAutoUpdateBehavior.Disable)
                 return;
 
-            var snapshot = await CheckForUpdateAsync(Config.Update.UpdateChannel)
+            var snapshot = await CheckForUpdateAsync(ApiV3Options.SelectedChannel)
                 .ConfigureAwait(false);
-            if (snapshot.Stage == UpdateStage.ReadyToInstall
-                && snapshot.Release is { } alreadyReady)
+            if (snapshot is { Stage: UpdateStage.ReadyToInstall, Release: { } alreadyReady })
             {
                 UpdateUi.Current?.ShowUpdateRestartButton(
-                    "Main.Extra.UpdateRestart.ToolTip.Version",
+                    "Main.Extra.UpdateRestart.ToolTipWithVersion",
+                    Basics.VersionName,
                     alreadyReady.VersionName);
                 return;
             }
 
-            if (snapshot.Stage == UpdateStage.PackageManagerUpdateAvailable
-                && snapshot.Release is { } pkgRelease)
+            if (snapshot.Stage == UpdateStage.ReadOnlyLocation)
+            {
+                UpdateUi.Current?.ShowHint(
+                    Target.InstallMode == UpdateInstallMode.MacAppBundle
+                        ? Lang.Text("Setup.Update.Mac.Move")
+                        : Lang.Text("Setup.Update.ReadOnly"));
+                return;
+            }
+
+            if (snapshot is
+                {
+                    Stage: UpdateStage.PackageManagerUpdateAvailable or UpdateStage.ManualInstall,
+                    Release: { } pkgRelease
+                })
             {
                 UpdateUi.Current?.ShowHint(
                     Lang.Text("Update.Available", Basics.VersionName, pkgRelease.VersionName));

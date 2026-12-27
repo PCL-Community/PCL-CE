@@ -2,6 +2,7 @@
                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                 xmlns:vm="using:PCL"
                 xmlns:ui="using:PCL.UI.Controls"
+                xmlns:hp="using:PCL.Views.Pages.Homepage"
                 xmlns:loc="using:PCL.Core.UI"
                 x:DataType="vm:PageSetupUpdateViewModel"
                 x:CompileBindings="True"
@@ -28,13 +29,15 @@
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
                                        IsEnabled="{Binding ChannelEnabled}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Update.Channel.Release}"
+                            <ui:MyComboBoxItem x:Name="ReleaseChannel"
+                                               Content="{loc:Loc Setup.Update.Channel.Release}"
                                                ToolTip.Tip="{loc:Loc Setup.Update.Channel.Release.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Update.Channel.Beta}"
+                            <ui:MyComboBoxItem x:Name="BetaChannel"
+                                               Content="{loc:Loc Setup.Update.Channel.Beta}"
                                                ToolTip.Tip="{loc:Loc Setup.Update.Channel.Beta.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Update.Channel.Dev}"
-                                               ToolTip.Tip="{loc:Loc Setup.Update.Channel.Dev.ToolTip}"
-                                               IsVisible="False" />
+                            <ui:MyComboBoxItem x:Name="NightlyChannel"
+                                               Content="{loc:Loc Setup.Update.Channel.Dev}"
+                                               ToolTip.Tip="{loc:Loc Setup.Update.Channel.Dev.ToolTip}" />
                         </ui:MyComboBox>
 
                         <TextBlock Grid.Row="2"
@@ -66,23 +69,26 @@
                             IsVisible="{Binding ShowUpdateCard}">
                     <Grid ColumnDefinitions="50,10,*,Auto"
                           RowDefinitions="29,1,20,8,Auto,10,Auto">
-                        <ui:MyImage x:Name="ImgUpdateIcon"
-                                    Grid.Row="0"
-                                    Grid.RowSpan="3"
-                                    Grid.Column="0"
-                                    Width="50"
-                                    Height="50"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    Source="https://www.pclc.cc/img/pcl-ce/icon.webp" />
-                        <TextBlock x:Name="TextUpdateName"
-                                   Grid.Row="0"
-                                   Grid.Column="2"
-                                   FontWeight="Bold"
-                                   FontSize="20"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Bottom"
-                                   Text="{Binding UpdateNameText}" />
+                        <Image Grid.Row="0"
+                               Grid.RowSpan="3"
+                               Grid.Column="0"
+                               Width="50"
+                               Height="50"
+                               HorizontalAlignment="Left"
+                               VerticalAlignment="Center"
+                               Source="avares://PCL.Launcher/Assets/Images/icon.png" />
+                        <Viewbox Grid.Row="0"
+                                 Grid.Column="2"
+                                 Margin="0,0,8,0"
+                                 StretchDirection="DownOnly"
+                                 HorizontalAlignment="Left"
+                                 VerticalAlignment="Bottom"
+                                 ToolTip.Tip="{Binding UpdateNameText}">
+                            <TextBlock x:Name="TextUpdateName"
+                                       FontWeight="Bold"
+                                       FontSize="20"
+                                       Text="{Binding UpdateNameText}" />
+                        </Viewbox>
                         <TextBlock x:Name="TextUpdateDesc"
                                    Grid.Row="2"
                                    Grid.Column="2"
@@ -91,6 +97,7 @@
                                    HorizontalAlignment="Left"
                                    VerticalAlignment="Top" />
                         <ui:MyButton x:Name="BtnUpdate"
+                                     IsVisible="{Binding !ShowRepository}"
                                      Grid.Row="0"
                                      Grid.RowSpan="2"
                                      Grid.Column="3"
@@ -131,20 +138,26 @@
                                HorizontalAlignment="Left"
                                VerticalAlignment="Center"
                                Source="avares://PCL.Launcher/Assets/Images/icon.png" />
-                        <TextBlock x:Name="TextCurrentVersion"
-                                   Grid.Row="0"
-                                   Grid.Column="2"
-                                   FontWeight="Bold"
-                                   FontSize="20"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Bottom"
-                                   Text="{Binding CurrentVersionText}" />
+                        <Viewbox Grid.Row="0"
+                                 Grid.Column="2"
+                                 Margin="0,0,8,0"
+                                 StretchDirection="DownOnly"
+                                 HorizontalAlignment="Left"
+                                 VerticalAlignment="Bottom"
+                                 ToolTip.Tip="{Binding CurrentVersionText}">
+                            <TextBlock x:Name="TextCurrentVersion"
+                                       FontWeight="Bold"
+                                       FontSize="20"
+                                       Text="{Binding CurrentVersionText}" />
+                        </Viewbox>
                         <TextBlock x:Name="TextCurrentDesc"
                                    Grid.Row="2"
                                    Grid.Column="2"
                                    FontSize="14"
                                    HorizontalAlignment="Left"
                                    VerticalAlignment="Top"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding CurrentDescText}"
                                    Text="{Binding CurrentDescText}" />
                         <ui:MyButton x:Name="BtnCheckAgain"
                                      Grid.Row="0"
@@ -167,62 +180,86 @@
                 </StackPanel>
             </ui:MyCard>
 
-            <ui:MyCard x:Name="CardOtherOption"
-                       Margin="0,15"
-                       Title="{loc:Loc Setup.Update.OtherOptions.Title}"
-                       CanSwap="True"
-                       IsSwapped="True"
-                       IsVisible="False">
-                <StackPanel Margin="20,40,20,20">
-                    <Grid ColumnDefinitions="50,10,*,85"
-                          RowDefinitions="29,1,20,8,Auto,10,Auto">
-                        <Image Grid.Row="0"
-                               Grid.RowSpan="3"
-                               Grid.Column="0"
-                               Width="50"
-                               Height="50"
-                               HorizontalAlignment="Left"
-                               VerticalAlignment="Center"
-                               Source="avares://PCL.Launcher/Assets/Images/icon.png" />
-                        <TextBlock x:Name="TextOptionalUpdateName"
-                                   Grid.Row="0"
-                                   Grid.Column="2"
-                                   FontWeight="Bold"
-                                   FontSize="20"
-                                   Text="AquaCL 3.0.0"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Bottom" />
-                        <TextBlock x:Name="TextOptionalUpdateDesc"
-                                   Grid.Row="2"
-                                   Grid.Column="2"
-                                   FontSize="14"
-                                   Text="20.0 MiB"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Top" />
-                        <ui:MyButton x:Name="BtnOptionalUpdate"
-                                     Grid.Row="0"
-                                     Grid.RowSpan="2"
-                                     Grid.Column="3"
-                                     HorizontalAlignment="Stretch"
-                                     VerticalAlignment="Stretch"
+            <ui:MyCard IsVisible="{Binding ShowRepository}"
+                       Margin="0,0,0,15"
+                       Title="{loc:Loc Setup.Update.Repository.Title}">
+                <StackPanel Margin="20,40,20,18"
+                            Spacing="10">
+                    <TextBlock Text="{Binding RepositorySummary}"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding RepositoryDescription}"
+                               TextWrapping="Wrap" />
+                    <StackPanel IsVisible="{Binding ShowRepositorySteps}"
+                                Spacing="8">
+                        <SelectableTextBlock Text="{Binding RepositoryUrl}"
+                                             TextWrapping="Wrap" />
+                        <TextBlock Text="{loc:Loc Setup.Update.Repository.Key}"
+                                   Opacity="0.7" />
+                        <SelectableTextBlock Text="{Binding RepositoryKeys}"
+                                             TextWrapping="Wrap" />
+                        <TextBlock Text="{loc:Loc Setup.Update.Repository.Steps}"
+                                   TextWrapping="Wrap" />
+                        <SelectableTextBlock Text="{Binding RepositoryCommand}"
+                                             TextWrapping="Wrap" />
+                    </StackPanel>
+                    <WrapPanel Margin="0,2,0,-6">
+                        <ui:MyButton x:Name="BtnRepositoryCopy"
+                                     Height="30"
+                                     Padding="14,0"
+                                     Margin="0,0,10,6"
                                      ColorType="Highlight"
-                                     Text="{loc:Loc Setup.Update.Install}" />
-                        <TextBlock x:Name="TextOptionalChangelog"
-                                   Grid.Row="4"
-                                   Grid.Column="0"
-                                   Grid.ColumnSpan="4"
-                                   TextWrapping="Wrap"
-                                   Text="{loc:Loc Setup.Update.OtherOptions.Placeholder}" />
-                        <ui:MyTextButton x:Name="BtnOptionalChangelogDetail"
-                                         Grid.Row="6"
-                                         Grid.Column="0"
-                                         Grid.ColumnSpan="4"
-                                         FontWeight="Thin"
-                                         HorizontalAlignment="Left"
+                                     IsVisible="{Binding ShowRepositorySteps}"
+                                     Text="{loc:Loc Setup.Update.PackageManager.CopyCommand}" />
+                        <ui:MyButton x:Name="BtnRepositoryAction"
+                                     Height="30"
+                                     Padding="14,0"
+                                     Margin="0,0,10,6"
+                                     IsVisible="{Binding HasRepositoryAction}"
+                                     Text="{Binding RepositoryActionText}" />
+                        <ui:MyTextButton x:Name="BtnRepositoryCheck"
+                                         IsVisible="{Binding !ShowCheckCard}"
+                                         Margin="0,0,0,6"
                                          VerticalAlignment="Center"
-                                         Text="{loc:Loc Setup.Update.Changelog.MoreInfo}" />
+                                         IsEnabled="{Binding CheckAgainEnabled}"
+                                         Text="{loc:Loc Setup.Update.Repository.Recheck}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:MyCard>
+
+            <ui:MyCard x:Name="CardMirrorChyan"
+                       Margin="0,0,0,15"
+                       IsVisible="False"
+                       Title="{loc:Loc Setup.Update.MirrorChyan.Title}">
+                <StackPanel Margin="20,38,20,16"
+                            Spacing="8">
+                    <TextBlock x:Name="MirrorChyanStatus"
+                               TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,Auto,Auto"
+                          ColumnSpacing="10">
+                        <ui:MyPasswordBox x:Name="MirrorChyanKey"
+                                          Height="30"
+                                          MaxLength="256"
+                                          AutomationProperties.Name="MirrorChyan CDK" />
+                        <ui:MyButton x:Name="SaveMirrorChyanKey"
+                                     Grid.Column="1"
+                                     Padding="14,0"
+                                     Height="30"
+                                     Text="{loc:Loc Setup.Update.MirrorChyan.Save}" />
+                        <ui:MyTextButton x:Name="ClearMirrorChyanKey"
+                                         Grid.Column="2"
+                                         VerticalAlignment="Center"
+                                         Text="{loc:Loc Common.Action.Delete}" />
                     </Grid>
                 </StackPanel>
+            </ui:MyCard>
+
+            <ui:MyCard x:Name="CardAnnouncements"
+                       Margin="0,0,0,15"
+                       CanSwap="True"
+                       IsSwapped="True"
+                       Title="{loc:Loc Setup.Update.Announcement.Browse}">
+                <hp:AnnouncementFeed x:Name="Announcements" />
             </ui:MyCard>
         </StackPanel>
     </ui:MyScrollViewer>

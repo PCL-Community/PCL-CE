@@ -307,9 +307,9 @@ public sealed class ExtraButtonsPanel : StackPanel
         PageRouter.Navigate(PageIds.GameLog);
     }
 
-    private static void UpdateRestart()
+    private static async void UpdateRestart()
     {
-        UpdateManager.ApplyPendingUpdateAndExit(true);
+        await UpdateManager.ApplyPendingUpdateAndExitAsync(true);
     }
 
     private static void AprilGiveUp()

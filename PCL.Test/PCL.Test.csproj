@@ -58,8 +58,5 @@
         <EmbeddedResource Include="..\PCL.Launcher\Resources\metadata.json" Link="metadata.json">
             <LogicalName>PCL.metadata.json</LogicalName>
         </EmbeddedResource>
-        <EmbeddedResource Include="ApiV3\apiv3-test-vectors.json">
-            <LogicalName>PCL.Test.ApiV3.apiv3-test-vectors.json</LogicalName>
-        </EmbeddedResource>
     </ItemGroup>
 </Project>

@@ -3,535 +3,494 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.Platform;
 using PCL.Core.Updates;
+using static PCL.Test.ApiV3.ChannelFixture;
 
 namespace PCL.Test.ApiV3;
 
 [TestClass]
 public sealed class ApiV3ClientAndRollbackTests
 {
-    private static ApiV3Options TestOptions =>
-        new("https://api.test.local", "pcl-community", "pcl-ce");
-
     public TestContext TestContext { get; set; }
 
-    private static string CreateTempStateFile()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), $"pcl-apiv3-test-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
-        return Path.Combine(dir, "apiv3-state.json");
-    }
-
-    private static HttpResponseMessage CreateManifestResponse(
-        SignedManifestVector vector,
-        string etag,
-        bool stale = false)
-    {
-        var res = new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent(vector.RawBytes)
-        };
-        res.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json");
-        res.Headers.TryAddWithoutValidation("ETag", etag);
-        res.Headers.TryAddWithoutValidation(
-            "Link",
-            $"</v3/pcl-community/pcl-ce/manifests/{vector.Sha256}.json.mldsa>; rel=\"signature\"; type=\"application/octet-stream\"; title=\"ml-dsa-87\", "
-            + $"<https://api.test.local/sigs/{vector.Sha256}.json.rsa>; rel=\"signature\"; type=\"application/octet-stream\"; title=\"rsa-4096\"");
-        res.Headers.TryAddWithoutValidation(
-            "Link",
-            "<https://another.example/sig.rsa>; rel=signature, <//another.example/sig.mldsa>; rel=signature");
-        if (stale)
-            res.Headers.TryAddWithoutValidation("Warning", "110 - \"Response is Stale\"");
-        return res;
-    }
-
     [TestMethod]
-    public async Task FetchesViaLinkHeaderReusesEtag304AndRefetchesWhenExpired()
+    public async Task RenewExpiredDelegationWithPinnedRootsAndRejectRollback()
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var statePath = CreateTempStateFile();
-        try
-        {
-            var time =
-                new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero));
-            var activeVector = vectors.ReleaseSeq10Pub1;
-            var activeEtag = "\"v10-1\"";
-            var manifestHits = 0;
+        using var feed = new Feed(Trust(Delegate([StablePolicy], Now.AddMinutes(-1))));
 
-            using var http = new HttpClient(
-                new StubHttpMessageHandler((req, _) =>
+        feed.Delegation = Bundle(3, Roots);
+        var release = await Read(feed);
+        Assert.AreEqual(Release.Version, release.Release!.VersionName);
+        feed.Delegation = Bundle(4, Nightly);
+        await Assert.ThrowsAsync<ApiV3SecurityException>(() => Read(feed));
+        feed.Delegation = Bundle(2, Roots);
+        await Assert.ThrowsAsync<ApiV3SecurityException>(() => Read(feed));
+        Assert.AreEqual(
+            3,
+            feed.Client.StateStore.GetTargetState("stable:windows:x64:portable")!
+                .DelegationRevision);
+        return;
+
+        byte[] Bundle(int revision, SigningPair roots)
+        {
+            return Encode(
+                new
                 {
-                    Assert.AreEqual(
-                        "https://api.test.local",
-                        req.RequestUri!.GetLeftPart(UriPartial.Authority));
-                    var path = req.RequestUri.AbsolutePath;
-                    if (path.EndsWith("/updates/stable", StringComparison.Ordinal))
-                    {
-                        var query = req.RequestUri.Query;
-                        Assert.Contains("package_format=portable", query);
-                        Assert.DoesNotContain("&package=", query);
-                        Assert.DoesNotContain("?package=", query);
-                        manifestHits++;
-                        if (req.Headers.TryGetValues("If-None-Match", out var etags)
-                            && string.Join(",", etags) == activeEtag)
+                    roots = roots.Keys,
+                    delegation = roots.Sign(
+                        PolicyType,
+                        new
                         {
-                            var notModified = new HttpResponseMessage(HttpStatusCode.NotModified);
-                            notModified.Headers.TryAddWithoutValidation(
-                                "Warning",
-                                "110 - \"Response is Stale\"");
-                            return Task.FromResult(notModified);
-                        }
-
-                        return Task.FromResult(CreateManifestResponse(activeVector, activeEtag));
-                    }
-
-                    if (path.EndsWith(".mldsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
+                            version = 1,
+                            revision,
+                            expiresAt = Now.AddDays(10),
+                            policies = new[]
                             {
-                                Content = new ByteArrayContent(activeVector.MlDsaBytes)
-                            });
-
-                    if (path.EndsWith(".rsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new ByteArrayContent(activeVector.RsaBytes)
-                            });
-
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-                }));
-
-            var client = new ApiV3Client(
-                TestOptions,
-                vectors.CreateTrustStore(),
-                new ApiV3StateStore(statePath),
-                () => http,
-                time);
-
-            // 1. 首次拉取并验签
-            var first = await client.GetVerifiedManifestAsync(
-                "stable",
-                "windows",
-                "x64",
-                "portable",
-                TestContext.CancellationToken);
-            Assert.IsFalse(first.FromCache);
-            Assert.IsFalse(first.IsStale);
-            Assert.AreEqual(1, first.Manifest.Deployment.PublicationSequence);
-            Assert.IsNotNull(first.Manifest.Asset);
-            Assert.HasCount(1, first.Manifest.Asset.Patches);
-            Assert.StartsWith("https://", first.Manifest.Asset.Patches[0].Urls[0]);
-
-            // 2. 命中 ETag 304 复用缓存并保留 Warning 110 标记
-            var second = await client.GetVerifiedManifestAsync(
-                "stable",
-                "windows",
-                "x64",
-                "portable",
-                TestContext.CancellationToken);
-            Assert.IsTrue(second.FromCache);
-            Assert.IsTrue(second.IsStale);
-            Assert.AreEqual(first.Sha256, second.Sha256);
-
-            var restrictedClient = new ApiV3Client(
-                TestOptions,
-                ApiV3TrustStore.FromJson("""{"keys":[]}"""),
-                new ApiV3StateStore(statePath),
-                () => http,
-                time);
-            var rejection = await Assert.ThrowsAsync<ApiV3SecurityException>(() =>
-                restrictedClient.GetVerifiedManifestAsync(
-                    "stable",
-                    "windows",
-                    "x64",
-                    "portable",
-                    TestContext.CancellationToken));
-            Assert.AreEqual(ApiV3SecurityFailureKind.UntrustedOrRevokedKey, rejection.Kind);
-
-            const string key = "stable:windows:x64:portable";
-            var saved = client.StateStore.GetTargetState(key)!;
-            client.StateStore.UpdateTargetState(
-                key,
-                saved with
-                {
-                    CachedManifestRawJson = "{"
+                                StablePolicy
+                            }
+                        })
                 });
-            var recovered = await client.GetVerifiedManifestAsync(
-                "stable",
-                "windows",
-                "x64",
-                "portable",
-                TestContext.CancellationToken);
-            Assert.IsFalse(recovered.FromCache);
-            Assert.AreEqual(first.Sha256, recovered.Sha256);
-
-            client.StateStore.UpdateTargetState(
-                key,
-                saved with
-                {
-                    CachedRsaSignature = "!"
-                });
-            Assert.AreEqual(10, client.StateStore.GetTargetState(key)!.LastSequence);
-            var refreshed = await client.GetVerifiedManifestAsync(
-                "stable",
-                "windows",
-                "x64",
-                "portable",
-                TestContext.CancellationToken);
-            Assert.IsFalse(refreshed.FromCache);
-            Assert.AreEqual(first.Sha256, refreshed.Sha256);
-
-            // 3. 推进时间超过缓存 expiresAt，服务器即使返回 304 也必须触发无条件刷新获取续签清单
-            time.CurrentUtc = new DateTimeOffset(2027, 2, 1, 0, 0, 0, TimeSpan.Zero);
-            activeVector = vectors.ReleaseSeq10Pub2Renewal;
-            var hitsBeforeRenewal = manifestHits;
-
-            var third = await client.GetVerifiedManifestAsync(
-                "stable",
-                "windows",
-                "x64",
-                "portable",
-                TestContext.CancellationToken);
-            Assert.IsFalse(third.FromCache);
-            Assert.AreEqual(10, third.Manifest.Deployment.Sequence);
-            Assert.AreEqual(2, third.Manifest.Deployment.PublicationSequence);
-            Assert.AreEqual(hitsBeforeRenewal + 2, manifestHits);
-        }
-        finally
-        {
-            Directory.Delete(Path.GetDirectoryName(statePath)!, true);
         }
     }
 
-    [TestMethod]
-    public async Task RejectsSequenceRollbackAndPublicationSequenceRollback()
+    private Task<VerifiedManifestResult> Read(Feed feed, string arch = "x64")
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var statePath = CreateTempStateFile();
-        try
+        return feed.Client.GetVerifiedManifestAsync(
+            feed.Current.Channel,
+            "windows",
+            arch,
+            "portable",
+            TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public async Task RechecksCachedBytesAndExpiryOn304AndReusesVerifiedIndexOnRenewal()
+    {
+        using var feed = new Feed
         {
-            var time =
-                new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero));
-            var activeVector = vectors.ReleaseSeq10Pub2Renewal;
+            RespondNotModified = true
+        };
+        var first = await Read(feed);
+        Assert.IsFalse(first.FromCache);
+        Assert.IsTrue((await Read(feed)).FromCache);
+        Assert.AreEqual(1, feed.Indexes);
+        const string key = "stable:windows:x64:portable";
+        var store = feed.Client.StateStore;
+        var state = store.GetTargetState(key)!;
+        state.Index![0] ^= 1;
+        store.UpdateTargetState(key, state);
+        Assert.IsFalse((await Read(feed)).FromCache);
+        Assert.AreEqual(2, feed.Indexes);
+        Assert.AreEqual(4, feed.Heads);
 
-            using var http = new HttpClient(
-                new StubHttpMessageHandler((req, _) =>
-                {
-                    var path = req.RequestUri!.AbsolutePath;
-                    if (path.EndsWith("/updates/stable", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            CreateManifestResponse(activeVector, $"\"{Guid.NewGuid():N}\""));
-                    if (path.EndsWith(".mldsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new ByteArrayContent(activeVector.MlDsaBytes)
-                            });
-                    if (path.EndsWith(".rsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new ByteArrayContent(activeVector.RsaBytes)
-                            });
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-                }));
-
-            var client = new ApiV3Client(
-                TestOptions,
-                vectors.CreateTrustStore(),
-                new ApiV3StateStore(statePath),
-                () => http,
-                time);
-
-            // 记录 sequence=10, publicationSequence=2
-            await client.GetVerifiedManifestAsync(
-                "stable",
-                "windows",
-                "x64",
-                "portable",
-                TestContext.CancellationToken);
-
-            // 回退到 publicationSequence=1 -> 必须拒绝
-            activeVector = vectors.ReleaseSeq10Pub1;
-            var pubRollbackEx = await Assert.ThrowsAsync<ApiV3SecurityException>(() =>
-                client.GetVerifiedManifestAsync(
-                    "stable",
-                    "windows",
-                    "x64",
-                    "portable",
-                    TestContext.CancellationToken));
-            Assert.AreEqual(ApiV3SecurityFailureKind.RollbackDetected, pubRollbackEx.Kind);
-
-            // 回退到 sequence=9 -> 必须拒绝
-            activeVector = vectors.ReleaseSeq9Rollback;
-            var seqRollbackEx = await Assert.ThrowsAsync<ApiV3SecurityException>(() =>
-                client.GetVerifiedManifestAsync(
-                    "stable",
-                    "windows",
-                    "x64",
-                    "portable",
-                    TestContext.CancellationToken));
-            Assert.AreEqual(ApiV3SecurityFailureKind.RollbackDetected, seqRollbackEx.Kind);
-        }
-        finally
+        feed.Clock.CurrentUtc = feed.Current.ExpiresAt;
+        feed.Current = Head(Release, 11, "renew") with
         {
-            Directory.Delete(Path.GetDirectoryName(statePath)!, true);
+            ExpiresAt = Now.AddDays(4)
+        };
+        var renewed = await Read(feed);
+        Assert.AreEqual(11L, renewed.Release!.DeploymentSequence);
+        Assert.AreEqual(6, feed.Heads);
+        Assert.AreEqual(2, feed.Indexes);
+    }
+
+    [TestMethod]
+    public async Task RejectsSequenceRegressionAcrossTargetsAndRewrittenHeadsButIsolatesChannels()
+    {
+        using var feed = new Feed();
+        await Read(feed);
+        feed.Current = Head(Release, 9, "pause");
+        var failure = await Assert.ThrowsAsync<ApiV3SecurityException>(() => Read(feed, "arm64"));
+        Assert.AreEqual(ApiV3SecurityFailureKind.RollbackDetected, failure.Kind);
+        feed.Current = Head(Release, 10, "pause");
+        failure = await Assert.ThrowsAsync<ApiV3SecurityException>(() => Read(feed));
+        Assert.AreEqual(ApiV3SecurityFailureKind.RollbackDetected, failure.Kind);
+
+        feed.PublishNightly(new string('a', 40));
+        feed.Current = Head(feed.Index, 1);
+        var nightly = await Read(feed);
+        Assert.AreEqual("nightly", nightly.Release!.Channel);
+        Assert.HasCount(2, feed.Client.StateStore.Load().Targets);
+    }
+
+    [TestMethod]
+    public void NightlyMetadataKeepsTheBaseVersionAndDisplaysTheExactCommitSuffix()
+    {
+        var nightly = new LauncherVersionModel("2.15.1", "nightly.abcdef123456", 524, "2.12.1");
+        const string expected = "2.15.1-nightly.abcdef123456";
+        Assert.AreEqual(expected, nightly.BaseName);
+        Assert.AreEqual(expected, PageSetupUpdateViewModel.VersionNameFormat(nightly.BaseName));
+        Assert.AreEqual(UpdateChannel.Nightly, ApiV3Options.InstalledChannel(nightly.BaseName));
+        Assert.AreEqual(
+            "2.15.1-beta.1",
+            new LauncherVersionModel("2.15.1", "beta.1", 524, "2.12.1").BaseName);
+        Assert.AreEqual("2.15.1", new LauncherVersionModel("2.15.1", "", 524, "2.12.1").BaseName);
+    }
+
+    [TestMethod]
+    [DataRow("ffffffffffffffffffffffffffffffffffffffff", 501, UpdateStage.UpdateAvailable)]
+    [DataRow("aaaaaaaaaaaaffffffffffffffffffffffffffff", 501, UpdateStage.UpdateAvailable)]
+    [DataRow("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 800, UpdateStage.UpdateAvailable)]
+    [DataRow("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 100, UpdateStage.UpToDate)]
+    public async Task NightlyUsesEntireCommitNotVersionOrdering(
+        string installed,
+        int currentCode,
+        UpdateStage expected)
+    {
+        using var feed = new Feed();
+        feed.PublishNightly(new string('a', 40));
+        using var engine = feed.NightlyEngine(installed, code: currentCode);
+        var result =
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(expected, result.Stage, result.Error);
+        Assert.AreEqual(feed.Index.Commit, result.Release!.Commit);
+
+        feed.Current = Head(feed.Index, 11, "renew");
+        result = await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(expected, result.Stage, result.Error);
+        Assert.AreEqual(1, feed.Indexes);
+        feed.Current = Head(feed.Index);
+        var error = await Assert.ThrowsAsync<ApiV3SecurityException>(() => Read(feed));
+        Assert.AreEqual(ApiV3SecurityFailureKind.RollbackDetected, error.Kind);
+    }
+
+    [TestMethod]
+    public async Task NumericHashWithLeadingZeroesRemainsAnExactString()
+    {
+        using var feed = new Feed();
+        feed.PublishNightly("000000000001" + new string('b', 28));
+        using var engine = feed.NightlyEngine(new string('c', 40));
+        var result =
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(UpdateStage.UpdateAvailable, result.Stage, result.Error);
+        Assert.AreEqual("2.15.0-nightly.000000000001", result.Release!.VersionName);
+    }
+
+    [TestMethod]
+    public async Task SameCommitStillAllowsExplicitSwitchFromStableToNightly()
+    {
+        using var feed = new Feed();
+        feed.PublishNightly(new string('a', 40));
+        using var engine = feed.NightlyEngine(feed.Index.Commit, "2.15.0");
+        var result =
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(UpdateStage.UpdateAvailable, result.Stage, result.Error);
+    }
+
+    [TestMethod]
+    [DataRow("native")]
+    [DataRow("aaaaaaaaaaaa")]
+    [DataRow("aaaaaaaaaaaafffffffffffffffffffffffffffz")]
+    [DataRow("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")]
+    public async Task InvalidInstalledNightlyIdentityCannotCauseUpdateLoop(string commit)
+    {
+        using var feed = new Feed();
+        feed.PublishNightly(new string('f', 40));
+        using var engine = feed.NightlyEngine(commit, "2.15.0-nightly.aaaaaaaaaaaa");
+        var result =
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(UpdateStage.Failed, result.Stage);
+        Assert.IsNull(result.Release);
+
+        feed.Current = Head(Release);
+        feed.Index = Release;
+        var stable = await engine.CheckForUpdateAsync(
+            UpdateChannel.Release,
+            TestContext.CancellationToken);
+        Assert.AreEqual(UpdateStage.UpdateAvailable, stable.Stage, stable.Error);
+    }
+
+    [TestMethod]
+    [DataRow(UpdateStage.Paused)]
+    [DataRow(UpdateStage.Unsupported)]
+    public async Task WithdrawnTargetAfterDownloadBlocksInstallEvenWithoutAnotherUserCheck(
+        UpdateStage expected)
+    {
+        using var feed = new Feed();
+        feed.PublishNightly(new string('a', 40));
+        using var engine = feed.NightlyEngine(new string('b', 40));
+        await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        var ready = await engine.DownloadAndStageAsync(TestContext.CancellationToken);
+        Assert.IsTrue(ready.IsReadyToInstall);
+        if (expected == UpdateStage.Unsupported)
+        {
+            feed.Index = feed.Index with
+            {
+                ReleaseId = Guid.NewGuid(),
+                Targets =
+                [
+                    WindowsTarget with
+                    {
+                        Arch = "arm64"
+                    }
+                ]
+            };
+            feed.Current = Head(feed.Index, 11);
         }
+        else
+        {
+            feed.Current = Head(feed.Index, 11, "pause");
+        }
+
+        feed.RespondNotModified = true;
+        Assert.IsFalse(await engine.LaunchStagedUpdaterAsync(false, TestContext.CancellationToken));
+        Assert.AreEqual(expected, engine.Snapshot.Stage);
+        Assert.IsNull(feed.Client.StateStore.GetPendingInstall());
+        Assert.IsFalse(File.Exists(ready.PendingInstall!.StagedExecutablePath));
+    }
+
+    [TestMethod]
+    public async Task PortableCopiesKeepSeparatePendingInstallsAfterRenewalAndChannelChanges()
+    {
+        using var feed = new Feed();
+        var installed = new string('f', 40);
+        feed.PublishNightly(new string('a', 40));
+        var first = Path.Combine(feed.Root.FullName, "first.exe");
+        var second = Path.Combine(feed.Root.FullName, "second.exe");
+        foreach (
+            var path in new[]
+            {
+                first,
+                second
+            })
+        {
+            using var copy = feed.NightlyEngine(installed, executable: path);
+            Assert.IsFalse(copy.Snapshot.IsReadyToInstall);
+            await copy.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+            Assert.IsTrue(
+                (await copy.DownloadAndStageAsync(TestContext.CancellationToken)).IsReadyToInstall);
+        }
+
+        feed.Current = Head(feed.Index, 11, "renew");
+        using var a = feed.NightlyEngine(installed, executable: first);
+        var renewed = await a.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        using var b = feed.NightlyEngine(installed, executable: second);
+        Assert.AreEqual(11L, b.Snapshot.PendingInstall!.DeploymentSequence);
+        var staged = b.Snapshot.PendingInstall.StagedExecutablePath;
+        Assert.AreNotEqual(staged, renewed.PendingInstall!.StagedExecutablePath);
+        a.SetChannel(UpdateChannel.Release);
+        Assert.IsFalse(File.Exists(renewed.PendingInstall.StagedExecutablePath));
+        Assert.IsTrue(File.Exists(staged));
+        Assert.AreEqual(
+            staged,
+            feed.Client.StateStore.GetPendingInstall(second)?.StagedExecutablePath);
+    }
+
+    [TestMethod]
+    public async Task RenewalPreservesStagedNightlyUntilThatCommitIsInstalled()
+    {
+        using var feed = new Feed();
+        var current = new string('f', 40);
+        feed.PublishNightly(new string('a', 40));
+        string path;
+        using (var engine = feed.NightlyEngine(current))
+        {
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+            var staged = await engine.DownloadAndStageAsync(TestContext.CancellationToken);
+            Assert.IsTrue(staged.IsReadyToInstall, staged.Error);
+            Assert.AreEqual(feed.Index.Commit, staged.PendingInstall!.Commit);
+            path = staged.PendingInstall.StagedExecutablePath;
+            feed.Current = Head(feed.Index, 11, "renew");
+            var renewed =
+                await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+            Assert.IsTrue(renewed.IsReadyToInstall, renewed.Error);
+            Assert.AreEqual(path, renewed.PendingInstall!.StagedExecutablePath);
+            Assert.AreEqual(11L, renewed.PendingInstall.DeploymentSequence);
+        }
+
+        using (var restarted = feed.NightlyEngine(current))
+        {
+            Assert.IsTrue(restarted.Snapshot.IsReadyToInstall);
+        }
+
+        using var updated = feed.NightlyEngine(feed.Index.Commit);
+        Assert.IsFalse(updated.Snapshot.IsReadyToInstall);
+        Assert.IsNull(feed.Client.StateStore.GetPendingInstall());
+        Assert.IsFalse(File.Exists(path));
+    }
+
+    [TestMethod]
+    [DataRow("2.16.0-nightly.abcdef123456", UpdateStage.UpdateAvailable)]
+    [DataRow("2.16.0-beta.2", UpdateStage.UpdateAvailable)]
+    [DataRow("2.16.0", UpdateStage.UpToDate)]
+    public async Task AllowsLowerStableVersionOnlyWhenSwitchingChannels(
+        string installed,
+        UpdateStage expected)
+    {
+        using var feed = new Feed();
+        using var engine = new UpdateEngine(
+            feed.Client,
+            target: new UpdateTarget("windows", "x64", "portable", UpdateInstallMode.SingleFile),
+            initialChannel: ApiV3Options.InstalledChannel(installed),
+            currentVersionCodeProvider: () => 701,
+            currentVersionNameProvider: () => installed);
+        engine.SetChannel(UpdateChannel.Release);
+        var result =
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(expected, result.Stage, result.Error);
     }
 
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task DiscardsPendingInstallOnPauseOrTrustChange(bool trustChanged)
+    public async Task DiscardsPendingInstallOnPauseOrExpiredAuthorization(bool expired)
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var statePath = CreateTempStateFile();
-        const string deploymentId = "10000000-0000-4000-8000-000000000010";
-        var fakeStagingRoot = Path.Combine(
-            Path.GetDirectoryName(statePath)!,
-            $"{deploymentId}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(fakeStagingRoot);
-        var fakeExe = Path.Combine(fakeStagingRoot, "PCL.Launcher.exe");
-        await File.WriteAllTextAsync(fakeExe, "staged-binary", TestContext.CancellationToken);
-
-        try
-        {
-            var time =
-                new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero));
-            var stateStore = new ApiV3StateStore(statePath);
-            var release = vectors.ReleaseSeq10Pub1;
-            stateStore.UpdateTargetState(
-                "stable:windows:x64:portable",
-                new ApiV3TargetState
-                {
-                    LastDeploymentId = deploymentId,
-                    LastSequence = 10,
-                    LastPublicationSequence = 1,
-                    CachedManifestSha256 = release.Sha256,
-                    CachedManifestRawJson = release.RawJson,
-                    CachedMlDsaSignature = release.MlDsaSignatureBase64,
-                    CachedRsaSignature = release.RsaSignatureBase64
-                });
-            stateStore.SetPendingInstall(
-                new ApiV3PendingInstallState
-                {
-                    Channel = "stable",
-                    TargetKey = "stable:windows:x64:portable",
-                    DeploymentId = deploymentId,
-                    DeploymentSequence = 10,
-                    VersionName = "2.15.0",
-                    VersionCode = 21500,
-                    InstallMode = nameof(UpdateInstallMode.SingleFile),
-                    StagedPath = fakeExe,
-                    StagingRoot = fakeStagingRoot,
-                    StagedExecutablePath = fakeExe,
-                    AssetSha256 = new string('b', 64)
-                });
-
-            using var http = new HttpClient(
-                new StubHttpMessageHandler((req, _) =>
-                {
-                    var path = req.RequestUri!.AbsolutePath;
-                    if (path.EndsWith("/updates/stable", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            CreateManifestResponse(vectors.PauseSeq11Pub1, "\"pause-11\""));
-                    if (path.EndsWith(".mldsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new ByteArrayContent(vectors.PauseSeq11Pub1.MlDsaBytes)
-                            });
-                    if (path.EndsWith(".rsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new ByteArrayContent(vectors.PauseSeq11Pub1.RsaBytes)
-                            });
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-                }));
-
-            var client = new ApiV3Client(
-                TestOptions,
-                trustChanged
-                    ? ApiV3TrustStore.FromJson("""{"keys":[]}""")
-                    : vectors.CreateTrustStore(),
-                stateStore,
-                () => http,
-                time);
-
-            var target = UpdateTargetDetector.Detect(
-                PlatformKind.Windows,
-                Architecture.X64,
-                null,
-                null);
-            using var engine = new UpdateEngine(
-                client,
-                target: target,
-                initialChannel: UpdateChannel.Release,
-                currentVersionCodeProvider: () => 21400,
-                currentVersionNameProvider: () => "2.14.0",
-                stagingParentDirectory: Path.GetDirectoryName(statePath)!);
-
-            if (trustChanged)
+        using var feed = new Feed();
+        var release = (await Read(feed)).Release!;
+        var staged = feed.Root.CreateSubdirectory($"{release.DeploymentId}-{Guid.NewGuid():N}");
+        var exe = Path.Combine(staged.FullName, release.AssetFileName);
+        await File.WriteAllTextAsync(exe, "test", TestContext.CancellationToken);
+        feed.Client.StateStore.SetPendingInstall(
+            new ApiV3PendingInstallState
             {
-                Assert.IsFalse(engine.Snapshot.IsReadyToInstall);
-                Assert.IsNull(stateStore.GetPendingInstall());
-                Assert.IsFalse(Directory.Exists(fakeStagingRoot));
-                return;
-            }
-
-            Assert.IsTrue(engine.Snapshot.IsReadyToInstall);
-
-            var snapshot =
-                await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
-            Assert.AreEqual(UpdateStage.Paused, snapshot.Stage);
-            Assert.IsNull(stateStore.GetPendingInstall());
-            Assert.IsFalse(Directory.Exists(fakeStagingRoot));
-            Assert.AreEqual(
-                UpdateVersionStatus.Paused,
-                await engine.GetVersionStatusAsync(TestContext.CancellationToken));
-        }
-        finally
+                InstallationPath = Basics.ExecutablePath,
+                Channel = "stable",
+                TargetKey = "stable:windows:x64:portable",
+                DeploymentId = release.DeploymentId,
+                DeploymentSequence = release.DeploymentSequence,
+                VersionName = release.VersionName,
+                VersionCode = release.VersionCode,
+                Commit = release.Commit,
+                InstallMode = nameof(UpdateInstallMode.SingleFile),
+                StagedPath = exe,
+                StagingRoot = staged.FullName,
+                StagedExecutablePath = exe,
+                AssetSha256 = release.AssetSha256
+            });
+        if (expired) feed.Clock.CurrentUtc = Now.AddYears(1);
+        using var engine = new UpdateEngine(
+            feed.Client,
+            target: new UpdateTarget("windows", "x64", "portable", UpdateInstallMode.SingleFile),
+            initialChannel: UpdateChannel.Release,
+            currentVersionCodeProvider: () => 500,
+            currentVersionNameProvider: () => "2.14.0",
+            stagingParentDirectory: feed.Root.FullName);
+        Assert.AreEqual(!expired, engine.Snapshot.IsReadyToInstall);
+        if (!expired)
         {
-            Directory.Delete(Path.GetDirectoryName(statePath)!, true);
+            feed.Current = Head(Release, 11, "pause");
+            var result =
+                await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+            Assert.AreEqual(UpdateStage.Paused, result.Stage);
+            Assert.AreEqual(1, feed.Indexes);
         }
+
+        Assert.IsNull(feed.Client.StateStore.GetPendingInstall());
+        Assert.IsFalse(File.Exists(exe));
     }
 
     [TestMethod]
-    [DataRow("rel-21600", true)]
-    [DataRow("rel-21500", false)]
-    public async Task LinuxDebFallsBackToTarGzManifestOnTargetNotDirectAndFetchesLocalizedNotes(
-        string notesReleaseId,
-        bool useLocalizedNotes)
+    public async Task MissingBuildForInstalledArchitectureDoesNotOfferAnotherArchitecture()
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var statePath = CreateTempStateFile();
-        try
+        using var feed = new Feed();
+        using var engine = new UpdateEngine(
+            feed.Client,
+            target: UpdateTargetDetector.Detect(
+                PlatformKind.Windows,
+                Architecture.Arm64,
+                "portable",
+                null),
+            initialChannel: UpdateChannel.Release,
+            currentVersionCodeProvider: () => 500,
+            currentVersionNameProvider: () => "2.14.0");
+        var result =
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(UpdateStage.Unsupported, result.Stage, result.Error);
+        Assert.IsNull(result.Release);
+    }
+
+    [TestMethod]
+    [DataRow("deb", "apt", false, true)]
+    [DataRow("rpm", "rpm", true, true)]
+    [DataRow("deb", "rpm", false, false)]
+    [DataRow("rpm", null, false, false)]
+    public async Task LinuxPackagesRequireMatchingSignedRepositoryAndLocalizedNotes(
+        string package,
+        string? repository,
+        bool wrongNotes,
+        bool available)
+    {
+        using var feed = new Feed
         {
-            var time =
-                new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero));
-            using var http = new HttpClient(
-                new StubHttpMessageHandler((req, _) =>
-                {
-                    var uri = req.RequestUri!;
-                    if (uri.AbsolutePath.EndsWith("/updates/stable", StringComparison.Ordinal))
-                    {
-                        if (uri.Query.Contains("package_format=deb", StringComparison.Ordinal))
-                        {
-                            const string problem =
-                                // language=JSON
-                                """
-                                {
-                                  "type": "https://api.pclc.cc/problems/target-not-direct",
-                                  "title": "Target Not Direct",
-                                  "status": 404,
-                                  "code": "TARGET_NOT_DIRECT",
-                                  "detail": "deb is managed via package_repo"
-                                }
-                                """;
-                            return Task.FromResult(
-                                new HttpResponseMessage(HttpStatusCode.NotFound)
-                                {
-                                    Content = new StringContent(
-                                        problem,
-                                        Encoding.UTF8,
-                                        "application/problem+json")
-                                });
-                        }
-
-                        if (uri.Query.Contains("package_format=tar-gz", StringComparison.Ordinal))
-                            return Task.FromResult(
-                                CreateManifestResponse(vectors.LinuxTarGzSeq12, "\"linux-12\""));
-                    }
-
-                    if (uri.AbsolutePath.EndsWith(".mldsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new ByteArrayContent(vectors.LinuxTarGzSeq12.MlDsaBytes)
-                            });
-
-                    if (uri.AbsolutePath.EndsWith(".rsa", StringComparison.Ordinal))
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new ByteArrayContent(vectors.LinuxTarGzSeq12.RsaBytes)
-                            });
-
-                    if (uri.AbsolutePath.Contains(
-                            "/releases/rel-21600/notes",
-                            StringComparison.Ordinal))
-                    {
-                        var notesJson =
-                            // language=JSON
-                            $$"""
-                              {
-                                "releaseId": "{{notesReleaseId}}",
-                                "version": "2.16.0",
-                                "versionCode": 21600,
-                                "locale": "zh-CN",
-                                "requestedLocale": "zh-CN",
-                                "fallbackUsed": false,
-                                "availableLocales": ["zh-CN", "en-US"],
-                                "notesMarkdown": "## 更新内容\n- 完整接入 APIv3"
-                              }
-                              """;
-                        return Task.FromResult(
-                            new HttpResponseMessage(HttpStatusCode.OK)
-                            {
-                                Content = new StringContent(
-                                    notesJson,
-                                    Encoding.UTF8,
-                                    "application/json")
-                            });
-                    }
-
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-                }));
-
-            var client = new ApiV3Client(
-                TestOptions,
-                vectors.CreateTrustStore(),
-                new ApiV3StateStore(statePath),
-                () => http,
-                time);
-
-            var debTarget = UpdateTargetDetector.Detect(
+            WrongNotes = wrongNotes
+        };
+        var options = feed.Client.Options;
+        var apt = repository == "apt";
+        var descriptor = repository is null
+            ? null
+            : new RepositoryPackage(
+                repository,
+                "x64",
+                apt ? "pcl.deb" : "pcl.rpm",
+                new string('c', 64),
+                "pcl-ce",
+                "2.15.1-1",
+                apt ? "amd64" : "x86_64",
+                options.BuildProjectUri(apt ? "deb" : "rpm").AbsoluteUri,
+                "stable",
+                apt ? "main" : null,
+                apt ? null : $"better-apiv3-{options.Organization}-{options.Project}-stable",
+                new string('b', 64),
+                [new string('C', 40)],
+                apt ? [] : [new string('D', 40)],
+                !apt);
+        var target = WindowsTarget with
+        {
+            Platform = "linux",
+            PackageFormat = "tar-gz",
+            Format = "tar_gz",
+            Repositories = repository is null ? null : [repository],
+            RepositoryPackages = descriptor is null ? null : [descriptor]
+        };
+        feed.Index = Release with
+        {
+            Files = descriptor is null
+                ? null
+                :
+                [
+                    new ApiV3ReleaseFile(target.Name, target.Sha256, target.Bytes, false),
+                    new ApiV3ReleaseFile(
+                        descriptor.File,
+                        descriptor.Sha256,
+                        42,
+                        false,
+                        "x64",
+                        Repository: repository)
+                ],
+            Targets = [target]
+        };
+        feed.Current = Head(feed.Index);
+        using var engine = new UpdateEngine(
+            feed.Client,
+            target: UpdateTargetDetector.Detect(
                 PlatformKind.Linux,
                 Architecture.X64,
-                "deb",
-                null);
-            using var engine = new UpdateEngine(
-                client,
-                target: debTarget,
-                initialChannel: UpdateChannel.Release,
-                currentVersionCodeProvider: () => 21400,
-                currentVersionNameProvider: () => "2.14.0");
-
-            var snapshot =
-                await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
-            Assert.AreEqual(UpdateStage.PackageManagerUpdateAvailable, snapshot.Stage);
-            Assert.IsNotNull(snapshot.Release);
-            Assert.AreEqual("2.16.0", snapshot.Release.VersionName);
-            if (useLocalizedNotes)
-                Assert.Contains("完整接入 APIv3", snapshot.Release.EffectiveChangelog);
-            else
-                Assert.AreEqual(
-                    snapshot.Release.FallbackChangelog,
-                    snapshot.Release.EffectiveChangelog);
-        }
-        finally
+                package,
+                null),
+            initialChannel: UpdateChannel.Release,
+            currentVersionCodeProvider: () => 500,
+            currentVersionNameProvider: () => "2.14.0");
+        var result =
+            await engine.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
+        if (!available)
         {
-            Directory.Delete(Path.GetDirectoryName(statePath)!, true);
+            Assert.AreEqual(UpdateStage.Unsupported, result.Stage, result.Error);
+            Assert.IsNull(result.Release);
+            return;
         }
+
+        Assert.AreEqual(UpdateStage.PackageManagerUpdateAvailable, result.Stage, result.Error);
+        Assert.AreEqual(
+            wrongNotes ? Release.Changes : "本地化更新日志",
+            result.Release!.EffectiveChangelog);
+        Assert.AreEqual(1, feed.Heads);
     }
 
     [TestMethod]
@@ -641,5 +600,133 @@ public sealed class ApiV3ClientAndRollbackTests
             });
         Assert.AreEqual(LobbyHealthState.Operational, operational.State);
         Assert.IsFalse(operational.BlocksLobbyUsage);
+    }
+
+    private sealed class Feed : IDisposable
+    {
+        private const string Prefix = "/v3/pcl-community/pcl-ce";
+        internal readonly ApiV3Client Client;
+        internal readonly FakeTimeProvider Clock = new(Now);
+
+        internal readonly DirectoryInfo Root = Directory.CreateTempSubdirectory("pcl-apiv3-");
+        private readonly HttpClient _http;
+        internal ChannelHead Current = Head(Release);
+
+        internal byte[]? Delegation;
+        internal int Heads;
+        internal ReleaseIndex Index = Release;
+        internal int Indexes;
+        internal bool RespondNotModified;
+        internal bool WrongNotes;
+
+        internal Feed(ApiV3TrustStore? trust = null)
+        {
+            _http = new HttpClient(
+                new StubHttpMessageHandler((request, _) =>
+                    Task.FromResult(Respond(request))));
+            Client = new ApiV3Client(
+                new ApiV3Options("https://api.test.local", "pcl-community", "pcl-ce"),
+                trust ?? Trust(),
+                new ApiV3StateStore(Path.Combine(Root.FullName, "state.json")),
+                () => _http,
+                Clock);
+        }
+
+        public void Dispose()
+        {
+            _http.Dispose();
+            Root.Delete(true);
+        }
+
+        internal void PublishNightly(string commit)
+        {
+            Index = Release with
+            {
+                Channel = "nightly",
+                ChannelId = NightlyPolicy.ChannelId,
+                Commit = commit,
+                Version = $"2.15.0-nightly.{commit[..12]}"
+            };
+            Current = Head(Index);
+        }
+
+        internal UpdateEngine NightlyEngine(
+            string commit,
+            string? installed = null,
+            int code = 501,
+            string? executable = null)
+        {
+            return new UpdateEngine(
+                Client,
+                new UpdateArtifactDownloader(() => _http),
+                new UpdateTarget("windows", "x64", "portable", UpdateInstallMode.SingleFile),
+                UpdateChannel.Nightly,
+                () => code,
+                () => installed ?? $"2.15.0-nightly.{commit[..12]}",
+                () => executable ?? Basics.ExecutablePath,
+                Root.FullName,
+                () => commit);
+        }
+
+        private HttpResponseMessage Respond(HttpRequestMessage request)
+        {
+            if (request.RequestUri!.AbsoluteUri == WindowsTarget.Url)
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent("test"u8.ToArray())
+                };
+
+            var path = request.RequestUri.AbsolutePath;
+            if (path == $"{Prefix}/channels/{Current.Channel}/head")
+            {
+                Heads++;
+                if (RespondNotModified && request.Headers.IfNoneMatch.Count != 0)
+                    return new HttpResponseMessage(HttpStatusCode.NotModified);
+                var keys = Current.Channel == "nightly" ? Nightly : Stable;
+                var response = Json(keys.Sign(HeadType, Current));
+                if (Delegation is not null)
+                    response.Headers.Add("X-ApiV3-Delegation", Digest(Delegation));
+                response.Headers.ETag = new EntityTagHeaderValue("\"head\"");
+                return response;
+            }
+
+            if (Delegation is not null && path == $"{Prefix}/delegations/{Digest(Delegation)}.json")
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(Delegation)
+                };
+
+            if (path == $"{Prefix}/indexes/{Current.Index.Sha256}.json")
+            {
+                Indexes++;
+                return Json(Index);
+            }
+
+            if (path == $"{Prefix}/releases/{Current.ReleaseId}/notes")
+                return Json(
+                    new
+                    {
+                        releaseId = WrongNotes ? Guid.NewGuid() : Current.ReleaseId,
+                        Index.Version,
+                        Index.VersionCode,
+                        notesMarkdown = "本地化更新日志"
+                    });
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        private static HttpResponseMessage Json(object body)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(Encode(body))
+                {
+                    Headers =
+                    {
+                        ContentType = new MediaTypeHeaderValue("application/json")
+                    }
+                }
+            };
+        }
     }
 }

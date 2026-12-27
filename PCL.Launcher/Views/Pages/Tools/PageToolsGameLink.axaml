@@ -30,15 +30,23 @@
                            VerticalScrollBarVisibility="Auto">
             <Grid Margin="10"
                   RowDefinitions="Auto,*,Auto">
-                <ui:MyHint x:Name="HintAnnounce"
-                           Grid.Row="0"
-                           Margin="10"
-                           MinHeight="36"
-                           MaxHeight="64"
-                           HorizontalAlignment="Stretch"
-                           IsVisible="{Binding AnnouncementVisible}"
-                           Text="{Binding AnnouncementText}"
-                           Theme="Blue" />
+                <StackPanel Grid.Row="0">
+                    <ui:MyHint x:Name="HintHealth"
+                               Margin="10"
+                               MinHeight="36"
+                               HorizontalAlignment="Stretch"
+                               IsVisible="{Binding HasHealthNotice}"
+                               Text="{Binding HealthMessage}"
+                               Theme="Red" />
+                    <ui:MyHint x:Name="HintAnnounce"
+                               Margin="10"
+                               MinHeight="36"
+                               MaxHeight="64"
+                               HorizontalAlignment="Stretch"
+                               IsVisible="{Binding AnnouncementVisible}"
+                               Text="{Binding AnnouncementText}"
+                               Theme="Blue" />
+                </StackPanel>
 
                 <StackPanel x:Name="PanEula"
                             Grid.Row="1"
@@ -95,7 +103,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Nat.Title}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <svg:SvgIcon Width="14"
@@ -124,7 +133,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Natayark.Account}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <svg:SvgIcon Width="14"
@@ -253,7 +263,8 @@
                                         ToolTip.Tip="{Binding FinishQualityToolTip}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -276,7 +287,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.PingToHost}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -296,7 +308,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.LobbyId}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -318,7 +331,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.ConnectionType}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -345,7 +359,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.UserName}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="14"
@@ -369,7 +384,8 @@
                                         ToolTip.Tip="{loc:Loc Tools.GameLink.Finish.UserType}">
                                 <StackPanel.Transitions>
                                     <Transitions>
-                                        <BrushTransition Property="Background" Duration="0:0:0.3" />
+                                        <BrushTransition Property="Background"
+                                                         Duration="0:0:0.3" />
                                     </Transitions>
                                 </StackPanel.Transitions>
                                 <ui:MyIconButton Width="13"

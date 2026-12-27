@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+[ "$#" -eq 1 ] || exit 2
+case "$1" in stable|beta|nightly) ;; *) exit 2 ;; esac
+[ "$(/usr/bin/id -u)" -eq 0 ] || exit 1
+umask 077
+cd /opt/pcl-ce
+/usr/bin/install -d -m 0700 /var/lib/pcl-ce-repository
+exec /usr/bin/env -i HOME=/var/lib/pcl-ce-repository PATH=/usr/bin:/bin LANG=C \
+    /opt/pcl-ce/PCL.Launcher --configure-system-source "$1"

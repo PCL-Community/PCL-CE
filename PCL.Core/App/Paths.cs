@@ -148,8 +148,7 @@ public static class Paths
             && packageKind.Trim().ToLowerInvariant() is
                 "deb"
                 or "rpm"
-                or "macos-app"
-                or "macos-dmg";
+                or "macos-app";
     }
 
     private static bool _CanWriteDirectory(string directory)

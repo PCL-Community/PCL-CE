@@ -79,6 +79,10 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: Check release plans and artifact selection
+        if: runner.os == 'Linux'
+        run: node --test scripts/apiv3-build.test.mjs
+
       - name: Check assemblies, platform services and resources
         run: dotnet run --project tools/PCL.Checks -c CI
 

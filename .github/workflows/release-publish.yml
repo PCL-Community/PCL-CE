@@ -1,90 +1,111 @@
-name: Release publish
+name: Release build
+run-name: apiv3-${{ inputs.plan_id }}-${{ fromJSON(inputs.build_spec).attempt }}
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 on:
   workflow_dispatch:
     inputs:
-      configuration:
-        description: 'Build configuration (Beta is published as prerelease)'
+      plan_id:
         required: true
-        default: Beta
+        type: string
+      expected_sha:
+        required: true
+        type: string
+      channel:
+        required: true
         type: choice
-        options:
-          - Release
-          - Beta
+        options: [ stable, beta, nightly ]
       version:
-        description: 'Version to release (e.g., 2.14.2)'
+        required: true
+        type: string
+      version_code:
+        required: true
+        type: string
+      build_spec:
+        required: true
+        type: string
+      plan_sha256:
         required: true
         type: string
 
 concurrency:
-  group: release-v${{ inputs.version }}
+  group: apiv3-${{ inputs.plan_id }}
   cancel-in-progress: false
 
 jobs:
   validate:
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      trust_digest: ${{ steps.trust.outputs.digest }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          dotnet-version: 11.0.x
-      - name: Validate release version
+      - name: Require a protected branch and the planned commit
         env:
-          VERSION: ${{ inputs.version }}
-          CONFIGURATION: ${{ inputs.configuration }}
-        run: bash scripts/verify-release-version.sh "$VERSION" "$CONFIGURATION"
-      - name: Reject already published versions
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: v${{ inputs.version }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
-          published="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft == false) | .tag_name')"
-          if grep -Fxq -- "$TAG" <<< "$published"; then
-            echo "::error::Release $TAG has already been published"
-            exit 1
-          fi
+          [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF_PROTECTED" == true && "$GITHUB_SHA" == "$EXPECTED_SHA" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --test scripts/apiv3-build.test.mjs
+      - name: Validate APIv3 build plan
+        id: plan
+        env:
+          BUILD_SPEC: ${{ inputs.build_spec }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          PLAN_SHA256: ${{ inputs.plan_sha256 }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          APIV3_AUTOMATION_URL: ${{ vars.APIV3_AUTOMATION_URL }}
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          node scripts/apiv3-build.mjs validate
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Verify channel delegation with the client
+        id: trust
+        env:
+          PCL_APIV3_PROJECT: ${{ secrets.APIV3_PROJECT }}
+          PCL_APIV3_TRUST_STORE: ${{ secrets.APIV3_TRUST_STORE }}${{ secrets.APIV3_TRUST_STORE_CONTINUED }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          dotnet run --project tools/PCL.Checks -c CI -- --verify-release-trust "$CHANNEL"
+          printf '%s' "$PCL_APIV3_TRUST_STORE" > trust-store.json
+          echo "digest=$(sha256sum trust-store.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Share verified public keys with build runners
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: apiv3-public-trust
+          path: trust-store.json
+          retention-days: 1
+          overwrite: true
 
   build:
     needs: validate
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - target: windows_x64
-            runner: windows-latest
-            rid: win-x64
-            platform: x64
-          - target: windows_ARM64
-            runner: windows-latest
-            rid: win-arm64
-            platform: ARM64
-          - target: linux_x64
-            runner: ubuntu-latest
-            rid: linux-x64
-            platform: x64
-          - target: linux_ARM64
-            runner: ubuntu-24.04-arm
-            rid: linux-arm64
-            platform: ARM64
-          - target: macos_ARM64
-            runner: macos-latest
-            rid: osx-arm64
-            platform: ARM64
-          - target: macos_x64
-            runner: macos-latest
-            rid: osx-x64
-            platform: x64
-
+      matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
     uses: ./.github/workflows/reusable-build.yml
     with:
-      configuration: ${{ inputs.configuration }}
+      configuration: ${{ inputs.channel == 'stable' && 'Release' || 'Beta' }}
+      channel: ${{ inputs.channel }}
+      version_code: ${{ inputs.version_code }}
+      plan_id: ${{ inputs.plan_id }}
+      trust_digest: ${{ needs.validate.outputs.trust_digest }}
+      build_spec: ${{ inputs.build_spec }}
+      plan_sha256: ${{ inputs.plan_sha256 }}
+      expected_sha: ${{ inputs.expected_sha }}
       target: ${{ matrix.target }}
       rid: ${{ matrix.rid }}
       platform: ${{ matrix.platform }}
@@ -94,113 +115,45 @@ jobs:
       include_apple_signing: true
     secrets: inherit
 
-  changelog:
-    needs: validate
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout all
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Install git-cliff
-        uses: taiki-e/install-action@e407f7bafb71fd004bc5c2da3032e5470cbb6ef0 # v2.87.24
-        with:
-          tool: git-cliff
-
-      - name: Create local release tag
-        env:
-          VERSION: ${{ inputs.version }}
-        run: git tag -f "v$VERSION"
-
-      - name: Generate changelog
-        run: git-cliff --latest -o CHANGELOG.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create or update release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
-        with:
-          draft: true
-          tag_name: v${{ inputs.version }}
-          name: Release ${{ inputs.version }}
-          body_path: CHANGELOG.md
-          prerelease: ${{ inputs.configuration == 'Beta' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  publish_assets:
-    needs: [ build, changelog ]
+  release_files:
+    needs: build
+    if: fromJSON(inputs.build_spec).github
+    env:
+      BUILD_SPEC: ${{ inputs.build_spec }}
+      CHANNEL: ${{ inputs.channel }}
     permissions:
       actions: read
-      contents: write
+      contents: read
       id-token: write
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Download Build Artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: PCL2_CE_${{ inputs.configuration }}_*
+          pattern: PCL2_CE_${{ inputs.channel == 'stable' && 'Release' || 'Beta' }}_*
           path: ./release
           merge-multiple: true
 
       - name: Generate checksums
-        working-directory: release
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat {linux,osx,win}-{arm64,x64}.sha256 > SHA256SUMS.launcher
-          rm -- {linux,osx,win}-{arm64,x64}.sha256
-          sha256sum *.zip *.dmg *.tar.gz *.deb *.rpm > SHA256SUMS
+        id: checksums
+        run: node scripts/apiv3-build.mjs checksums
 
       - name: Sign release archives and checksums
         uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
         with:
-          inputs: |
-            release/SHA256SUMS
-            release/SHA256SUMS.launcher
-            release/*.zip
-            release/*.dmg
-            release/*.tar.gz
-            release/*.deb
-            release/*.rpm
+          inputs: ${{ steps.checksums.outputs.inputs }}
+          release-signing-artifacts: false
           verify: true
-          verify-cert-identity: https://github.com/${{ github.repository }}/.github/workflows/release-publish.yml@refs/heads/dev
+          verify-cert-identity: https://github.com/${{ github.repository }}/.github/workflows/release-publish.yml@${{ github.ref }}
           verify-oidc-issuer: https://token.actions.githubusercontent.com
 
-      - name: Upload archives and signatures to Release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
-        with:
-          draft: true
-          tag_name: v${{ inputs.version }}
-          files: release/*
+      - name: Upload checksums and Sigstore bundles to APIv3
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  publish_draft:
-    needs: [ publish_assets ]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Publish Draft
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
-        with:
-          tag_name: v${{ inputs.version }}
-
-      - name: Trigger MirrorChyanUploading
-        run: |
-          MRC_CHANNEL="stable"
-          if [ "${{ inputs.configuration }}" = "Beta" ]; then
-            MRC_CHANNEL="beta"
-          fi
-
-          for arch in x64 arm64; do
-            gh workflow run --repo $GITHUB_REPOSITORY mirrorchyan_uploading.yml -f channel=$MRC_CHANNEL -f arch=$arch
-          done
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Trigger MirrorChyanReleaseNote
-        run: |
-          gh workflow run --repo $GITHUB_REPOSITORY mirrorchyan_release_note.yml
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          PLAN_SHA256: ${{ inputs.plan_sha256 }}
+          CHANNEL: ${{ inputs.channel }}
+          APIV3_AUTOMATION_URL: ${{ vars.APIV3_AUTOMATION_URL }}
+        run: node scripts/apiv3-build.mjs upload-signatures

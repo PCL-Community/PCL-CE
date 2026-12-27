@@ -12,10 +12,15 @@ public static class PlatformServiceRegistration
     {
 #pragma warning disable CA1416
         services.AddSingleton<IExternalCommandRunner, ExternalCommandRunner>();
+        services.AddSingleton<INativeUpdateSession>(_ => kind == PlatformKind.MacOs
+            ? new MacOsUpdateSession()
+            : new UnsupportedUpdateSession());
+        services.AddSingleton<ISystemRepository>(sp => kind == PlatformKind.Linux
+            ? new LinuxSystemRepository(sp.GetRequiredService<IExternalCommandRunner>())
+            : new UnsupportedSystemRepository());
         services.AddSingleton<IElevationService, PlatformElevationService>();
         services.AddSingleton<IProcessLauncher, PlatformProcessLauncher>();
         services.AddSingleton<IProcessRelauncher>(_ => new PlatformProcessRelauncher(kind));
-        services.AddSingleton<IMacOsExternalUpdater, NoOpMacOsExternalUpdater>();
 
         services.AddSingleton<IPlatformFontProvider>(sp => kind switch
         {

@@ -55,10 +55,12 @@ public abstract class MyMsgDialogBase : UserControl
             Text = dialog.Title,
             FontSize = DialogTheme.TitleFontSize,
             Margin = new Thickness(7d, -1d, 70d, 9d),
-            TextWrapping = TextWrapping.NoWrap,
-            TextTrimming = TextTrimming.None,
+            TextWrapping = TextWrapping.Wrap,
+            MaxLines = 3,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Top
         };
+        ToolTip.SetTip(LabTitle, dialog.Title);
         DialogTheme.BindBrush(LabTitle, TextBlock.ForegroundProperty, titleBrushKey);
 
         var shapeLine = new Rectangle

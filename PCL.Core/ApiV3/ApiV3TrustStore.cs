@@ -1,139 +1,276 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Crypto.Signers;
+using Org.BouncyCastle.Security;
 using PCL.Core.App;
 using PCL.Core.Logging;
 
 namespace PCL.Core.ApiV3;
 
-/// <summary>APIv3 公钥信任库条目。</summary>
-public sealed record ApiV3TrustKeyEntry
+internal sealed record SignatureKey(
+    string Algorithm,
+    [property: JsonPropertyName("keyid")] string KeyId,
+    string SpkiBase64);
+
+internal sealed record ChannelPolicy(
+    Guid OrgId,
+    Guid ProjectId,
+    string Project,
+    Guid ChannelId,
+    string Channel,
+    long Epoch,
+    long PolicyVersion,
+    string PayloadType,
+    SignatureKey[] Keys,
+    ApiV3FeedKey[]? SparkleKeys = null);
+
+internal sealed record DsseSignature(
+    [property: JsonPropertyName("keyid")] string KeyId,
+    string Sig);
+
+internal sealed record DsseEnvelope(
+    string PayloadType,
+    string Payload,
+    DsseSignature[] Signatures)
 {
-    [JsonPropertyName("scheme")] public required string Scheme { get; init; }
+    private static readonly JsonSerializerOptions _Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+        AllowDuplicateProperties = false
+    };
 
-    [JsonPropertyName("keyId")] public required string KeyId { get; init; }
+    internal static T Parse<T>(ReadOnlySpan<byte> bytes) where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(bytes, _Options)
+                ?? throw new JsonException();
+        }
+        catch (JsonException ex)
+        {
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.InvalidManifestFormat,
+                "频道签名数据格式错误",
+                ex);
+        }
+    }
 
-    [JsonPropertyName("spkiBase64")] public required string SpkiBase64 { get; init; }
+    internal byte[] Verify(string expectedType, SignatureKey[] keys)
+    {
+        if (PayloadType != expectedType)
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.InvalidManifestFormat,
+                "频道签名用途不匹配");
+        if (Signatures.Length != 2 || Signatures.Any(item => item is null))
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.MissingSignature,
+                "频道声明需要两份独立签名");
 
-    [JsonPropertyName("status")] public string Status { get; init; } = "active";
+        try
+        {
+            var payload = Convert.FromBase64String(Payload);
+            var prefix = Encoding.ASCII.GetBytes(
+                FormattableString.Invariant(
+                    $"DSSEv1 {expectedType.Length} {expectedType} {payload.Length} "));
+            byte[] pae = [.. prefix, .. payload];
+            foreach (var key in keys)
+            {
+                var signature = Array.Find(Signatures, item => item.KeyId == key.KeyId)
+                    ?? throw new ApiV3SecurityException(
+                        ApiV3SecurityFailureKind.UntrustedOrRevokedKey,
+                        "缺少指定密钥的签名");
+                var spki = Convert.FromBase64String(key.SpkiBase64);
+                var bytes = Convert.FromBase64String(signature.Sig);
+                if (!_VerifySignature(key.Algorithm, spki, bytes, pae))
+                    throw new ApiV3SecurityException(
+                        ApiV3SecurityFailureKind.InvalidSignature,
+                        $"{key.Algorithm} 签名校验失败");
+            }
+
+            return payload;
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException)
+        {
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.InvalidSignature,
+                "频道签名格式无效",
+                ex);
+        }
+    }
+
+    private static bool _VerifySignature(
+        string algorithm,
+        byte[] spki,
+        byte[] signature,
+        byte[] pae)
+    {
+        if (algorithm == "rsa-4096-pss-sha512")
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportSubjectPublicKeyInfo(spki, out var consumed);
+            return consumed == spki.Length
+                && rsa.KeySize == 4096
+                && rsa.VerifyData(
+                    pae,
+                    signature,
+                    HashAlgorithmName.SHA512,
+                    RSASignaturePadding.Pss);
+        }
+
+        if (algorithm != "ml-dsa-87"
+            || PublicKeyFactory.CreateKey(spki) is not MLDsaPublicKeyParameters key
+            || !Equals(key.Parameters, MLDsaParameters.ml_dsa_87))
+            return false;
+
+        var verifier = new MLDsaSigner(MLDsaParameters.ml_dsa_87, false);
+        verifier.Init(false, key);
+        verifier.BlockUpdate(pae);
+        return verifier.VerifySignature(signature);
+    }
 }
 
-/// <summary>APIv3 公钥信任库配置文档。</summary>
-public sealed record ApiV3TrustStoreDocument
-{
-    [JsonPropertyName("keys")] public IReadOnlyList<ApiV3TrustKeyEntry> Keys { get; init; } = [];
-
-    [JsonPropertyName("revokedKeyIds")]
-    public IReadOnlyList<string> RevokedKeyIds { get; init; } = [];
-}
-
-/// <summary>APIv3 签名公钥信任库：支持多活跃密钥并行轮换与显式吊销黑名单， 并在加载阶段强制校验 <c>sha256(spkiDer) == keyId</c>。</summary>
 public sealed class ApiV3TrustStore
 {
-    public const string EmbeddedResourceName = "PCL.Core.ApiV3.trust-store.json";
+    private const string PolicyType = "application/vnd.apiv3.channel-policy.v1+json";
+    internal const string HeadType = "application/vnd.apiv3.channel-head.v1+json";
+    private readonly DateTimeOffset _expiresAt;
 
-    private readonly Dictionary<(string Scheme, string KeyId), byte[]> _activeKeys;
-    private readonly HashSet<string> _revokedKeyIds;
+    private readonly Dictionary<(string Project, string Channel), ChannelPolicy> _policies = [];
+    private SignatureKey[] _roots = [];
 
-    private ApiV3TrustStore(
-        Dictionary<(string Scheme, string KeyId), byte[]> activeKeys,
-        HashSet<string> revokedKeyIds)
+    private ApiV3TrustStore(DateTimeOffset expiresAt)
     {
-        _activeKeys = activeKeys;
-        _revokedKeyIds = revokedKeyIds;
+        _expiresAt = expiresAt;
     }
+
+    internal int Revision { get; private init; }
+    internal string? PolicyHash { get; private init; }
 
     public static ApiV3TrustStore Default { get; } = _LoadDefault();
 
-    public bool HasAnyKeys => _activeKeys.Count > 0;
-
-    public int ActiveKeyCount => _activeKeys.Count;
-
-    public bool IsRevoked(string keyId)
+    public void RequireChannel(string project, string channel)
     {
-        return !string.IsNullOrWhiteSpace(keyId)
-            && _revokedKeyIds.Contains(keyId.Trim().ToLowerInvariant());
+        GetPolicy(project, channel, DateTimeOffset.UtcNow);
     }
 
-    public bool TryGetActiveKey(string scheme, string keyId, out byte[] spkiDer)
+    internal ChannelPolicy GetPolicy(string project, string channel, DateTimeOffset now)
     {
-        spkiDer = [];
-        if (string.IsNullOrWhiteSpace(scheme) || string.IsNullOrWhiteSpace(keyId))
-            return false;
-
-        var normalizedScheme = scheme.Trim().ToLowerInvariant();
-        var normalizedKeyId = keyId.Trim().ToLowerInvariant();
-        if (_revokedKeyIds.Contains(normalizedKeyId))
-            return false;
-
-        if (_activeKeys.TryGetValue((normalizedScheme, normalizedKeyId), out var stored))
-        {
-            spkiDer = stored;
-            return true;
-        }
-
-        return false;
-    }
-
-    public static string ComputeKeyId(ReadOnlySpan<byte> spkiDer)
-    {
-        var hash = SHA256.HashData(spkiDer);
-        return Convert.ToHexStringLower(hash);
+        if (!_policies.TryGetValue((project, channel), out var policy))
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.UntrustedOrRevokedKey,
+                "此项目的更新频道尚未获得授权");
+        if (_expiresAt <= now)
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.ManifestExpired,
+                "更新频道的签名授权已过期");
+        return policy;
     }
 
     public static ApiV3TrustStore FromJson(string json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-            throw new InvalidDataException("APIv3 公钥信任库 JSON 为空");
-
-        var doc = JsonSerializer.Deserialize<ApiV3TrustStoreDocument>(json)
-            ?? throw new InvalidDataException("无法解析 APIv3 公钥信任库 JSON");
-
-        return FromDocument(doc);
+        var document = DsseEnvelope.Parse<Document>(Encoding.UTF8.GetBytes(json));
+        return _Load(document.Delegation, document.Roots);
     }
 
-    public static ApiV3TrustStore FromDocument(ApiV3TrustStoreDocument document)
+    internal ApiV3TrustStore Resolve(byte[]? bundle, string project, string channel)
     {
-        ArgumentNullException.ThrowIfNull(document);
+        if (bundle is null) return this;
+        if (!_policies.TryGetValue((project, channel), out var installed))
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.UntrustedOrRevokedKey,
+                "未配置此频道的信任根");
+        var candidate = _Load(DsseEnvelope.Parse<Document>(bundle).Delegation, _roots);
+        if (candidate.Revision < Revision
+            || (candidate.Revision == Revision && candidate.PolicyHash != PolicyHash)
+            || !candidate._policies.TryGetValue((project, channel), out var next)
+            || next.OrgId != installed.OrgId
+            || next.ProjectId != installed.ProjectId
+            || next.ChannelId != installed.ChannelId
+            || next.Epoch < installed.Epoch
+            || next.PolicyVersion < installed.PolicyVersion
+            || (next.Epoch == installed.Epoch
+                && !next
+                    .Keys.Select(k => k.KeyId)
+                    .ToHashSet()
+                    .SetEquals(installed.Keys.Select(k => k.KeyId))))
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.RollbackDetected,
+                "频道授权与已安装的信任信息不一致");
+        return candidate;
+    }
 
-        var revoked = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in document.RevokedKeyIds)
-            if (!string.IsNullOrWhiteSpace(id))
-                revoked.Add(id.Trim().ToLowerInvariant());
+    private static ApiV3TrustStore _Load(DsseEnvelope envelope, SignatureKey[] roots)
+    {
+        var usedKeys = new HashSet<string>(StringComparer.Ordinal);
+        _ValidateKeys(roots, usedKeys);
+        var bytes = envelope.Verify(PolicyType, roots);
+        var delegation = DsseEnvelope.Parse<Delegation>(bytes);
+        if (delegation.Version != 1 || delegation.Revision <= 0 || delegation.Policies.Length == 0)
+            throw new InvalidDataException("频道授权版本或内容无效");
 
-        var active = new Dictionary<(string Scheme, string KeyId), byte[]>();
-        foreach (var entry in document.Keys)
+        var store = new ApiV3TrustStore(delegation.ExpiresAt)
         {
-            var scheme = entry.Scheme.Trim().ToLowerInvariant();
-            var keyId = entry.KeyId.Trim().ToLowerInvariant();
-            var status = entry.Status.Trim().ToLowerInvariant();
-
-            if (scheme is not (ManifestSignatureVerifier.SchemeMlDsa87
-                or ManifestSignatureVerifier.SchemeRsa4096))
-                throw new InvalidDataException($"不支持的签名算法：{entry.Scheme}");
-
-            var spkiDer = Convert.FromBase64String(entry.SpkiBase64.Trim());
-            var computedKeyId = ComputeKeyId(spkiDer);
-            if (!string.Equals(computedKeyId, keyId, StringComparison.Ordinal))
-                throw new InvalidDataException(
-                    $"APIv3 信任库公钥 keyId 不匹配：声明 {keyId}，实际 {computedKeyId}");
-
-            switch (status)
-            {
-                case "revoked":
-                    revoked.Add(keyId);
-                    continue;
-
-                case "active" when !revoked.Contains(keyId):
-                    active[(scheme, keyId)] = spkiDer;
-                    break;
-            }
+            _roots = roots,
+            Revision = delegation.Revision,
+            PolicyHash = Convert.ToHexStringLower(SHA256.HashData(bytes))
+        };
+        var ids = new HashSet<Guid>();
+        var projects = new Dictionary<string, (Guid Org, Guid Project)>();
+        foreach (var policy in delegation.Policies)
+        {
+            if (policy is null
+                || policy.OrgId == Guid.Empty
+                || policy.ProjectId == Guid.Empty
+                || policy.ChannelId == Guid.Empty
+                || !ids.Add(policy.ChannelId)
+                || string.IsNullOrWhiteSpace(policy.Project)
+                || policy.Channel is not ("stable" or "beta" or "nightly")
+                || policy.Epoch <= 0
+                || policy.PolicyVersion <= 0
+                || policy.PayloadType != HeadType
+                || !store._policies.TryAdd((policy.Project, policy.Channel), policy))
+                throw new InvalidDataException("频道授权字段无效或重复");
+            var identity = (policy.OrgId, policy.ProjectId);
+            if (!projects.TryAdd(policy.Project, identity) && projects[policy.Project] != identity)
+                throw new InvalidDataException("频道授权的项目标识不一致");
+            _ValidateKeys(policy.Keys, usedKeys);
+            if (policy.SparkleKeys is { } feed)
+                if (feed.Length != 2
+                    || feed.All(k => k.Scheme != "rsa-4096")
+                    || feed.All(k => k.Scheme != "ml-dsa-87")
+                    || feed.Any(k => Convert.ToHexStringLower(
+                            SHA256.HashData(Convert.FromBase64String(k.SpkiBase64)))
+                        != k.KeyId))
+                    throw new InvalidDataException("订阅签名公钥无效");
         }
 
-        return new ApiV3TrustStore(active, revoked);
+        return store;
+    }
+
+    private static void _ValidateKeys(SignatureKey[] keys, HashSet<string> usedKeys)
+    {
+        if (keys.Length != 2
+            || keys.Any(key => key is null)
+            || keys.All(key => key.Algorithm != "ml-dsa-87")
+            || keys.All(key => key.Algorithm != "rsa-4096-pss-sha512"))
+            throw new InvalidDataException("签名授权必须包含两种指定算法的公钥");
+        if ((
+                from key in keys
+                let spki = Convert.FromBase64String(key.SpkiBase64)
+                where spki.Length == 0
+                    || Convert.ToHexStringLower(SHA256.HashData(spki)) != key.KeyId
+                    || !usedKeys.Add(key.KeyId)
+                select key).Any())
+            throw new InvalidDataException("签名公钥指纹不匹配或重复使用");
     }
 
     private static ApiV3TrustStore _LoadDefault()
@@ -141,31 +278,37 @@ public sealed class ApiV3TrustStore
         try
         {
 #if DEBUG
-            var overridePath = Environment.GetEnvironmentVariable("PCL_APIV3_TRUST_STORE_PATH");
-            if (!string.IsNullOrWhiteSpace(overridePath) && File.Exists(overridePath))
-            {
-                LogWrapper.Info("ApiV3", $"使用调试公钥信任库：{overridePath}");
-                return FromJson(File.ReadAllText(overridePath));
-            }
+            var path = Environment.GetEnvironmentVariable("PCL_APIV3_TRUST_STORE_PATH");
+            if (!string.IsNullOrWhiteSpace(path))
+                return FromJson(File.ReadAllText(path));
 #endif
             if (!string.IsNullOrWhiteSpace(Secrets.ApiV3TrustStoreJson))
                 return FromJson(Secrets.ApiV3TrustStoreJson);
 
-            using var stream =
-                typeof(ApiV3TrustStore).Assembly.GetManifestResourceStream(EmbeddedResourceName);
-            if (stream is null)
+            using var stream = typeof(ApiV3TrustStore).Assembly
+                .GetManifestResourceStream("PCL.Core.ApiV3.trust-store.json");
+            if (stream is not null)
             {
-                LogWrapper.Warn("ApiV3", $"未找到内嵌信任库资源：{EmbeddedResourceName}");
-                return new ApiV3TrustStore([], []);
+                using var reader = new StreamReader(stream);
+                var json = reader.ReadToEnd().Trim();
+                if (json != "{}") return FromJson(json);
             }
-
-            using var reader = new StreamReader(stream);
-            return FromJson(reader.ReadToEnd());
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, "ApiV3", "加载 APIv3 公钥信任库失败，将以空信任库运行");
-            return new ApiV3TrustStore([], []);
+            LogWrapper.Error(ex, "ApiV3", "更新频道授权无效，已停用更新");
         }
+
+        return new ApiV3TrustStore(default);
     }
+
+    private sealed record Document(
+        SignatureKey[] Roots,
+        DsseEnvelope Delegation);
+
+    private sealed record Delegation(
+        int Version,
+        DateTimeOffset ExpiresAt,
+        ChannelPolicy[] Policies,
+        int Revision = 1);
 }

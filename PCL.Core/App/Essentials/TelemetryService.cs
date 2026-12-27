@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using PCL.Core.ApiV3;
 using PCL.Core.App.IoC;
 using PCL.Core.IO.Net;
 using PCL.Core.Logging;
@@ -156,11 +157,11 @@ public sealed partial class TelemetryService
             Is64Bit = Environment.Is64BitOperatingSystem,
             IsArm64 = RuntimeInformation.OSArchitecture.Equals(Architecture.Arm64),
             Launcher = Basics.VersionName,
-            LauncherBranch = Config.Update.UpdateChannel switch
+            LauncherBranch = ApiV3Options.SelectedChannel switch
             {
                 UpdateChannel.Release => "Release",
                 UpdateChannel.Beta => "Beta",
-                UpdateChannel.Dev => "Dev",
+                UpdateChannel.Nightly => "Nightly",
                 _ => "Unknown"
             },
             // 官方启动器 EULA 记录在 Windows 注册表中，非 Windows 没有对应概念（不可抗力），固定为 false

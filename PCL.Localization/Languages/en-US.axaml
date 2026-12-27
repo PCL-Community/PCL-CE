@@ -3316,7 +3316,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] News Today (Author: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI Dashboard Lite (Authors: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM Dashboard (Author: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE Announcements</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">PCL CE Announcements</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] PCL New Feature Manual (Author: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">PCL Homepage Market (Author: MoYuan-CN)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">PCL News Bulletin (Author: Joker2184)</sys:String>
@@ -3396,6 +3396,14 @@
     <sys:String x:Key="Setup.Update.Changelog.Unavailable">No changelog available...</sys:String>
     <sys:String x:Key="Setup.Update.Changelog.View">Full changelog</sys:String>
     <sys:String x:Key="Setup.Update.CheckAgain">Check again</sys:String>
+    <sys:String x:Key="Setup.Update.RecheckBeforeInstall">This update has changed or been paused. Check for updates again.</sys:String>
+    <sys:String x:Key="Setup.Update.ConfirmOnline">Could not confirm this update is still available. Reconnect and try again.</sys:String>
+    <sys:String x:Key="Setup.Update.Mac.Download">Download DMG</sys:String>
+    <sys:String x:Key="Setup.Update.Mac.Description">This version requires manual installation. Open the downloaded DMG and drag PCL CE into Applications to replace the current version.</sys:String>
+    <sys:String x:Key="Setup.Update.Mac.Move">Move PCL CE to Applications to update.</sys:String>
+    <sys:String x:Key="Setup.Update.ReadOnly">Move PCL CE to a writable folder to update.</sys:String>
+    <sys:String x:Key="Setup.Update.Mac.Unavailable">This channel has no newer compatible build yet. Wait for the next release.</sys:String>
+    <sys:String x:Key="Setup.Update.CancelProgress">Cancel · {0}</sys:String>
     <sys:String x:Key="Setup.Update.CheckFailed">Failed to check for updates</sys:String>
     <sys:String x:Key="Setup.Update.Checking">Checking for updates...</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">Download .NET {0} Runtime</sys:String>
@@ -3403,16 +3411,57 @@
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Launcher update - missing runtime</sys:String>
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">Unable to retrieve latest version information. Please check your network connection.</sys:String>
     <sys:String x:Key="Setup.Update.Install">Download and install</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">Open download page</sys:String>
     <sys:String x:Key="Setup.Update.Announcement.Links">View links</sys:String>
     <sys:String x:Key="Setup.Update.Announcement.Title">Launcher Announcement</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Browse">Browse announcements</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">No announcements for this channel.</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">Could not load announcements. Refresh to try again.</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">Load more</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">Pinned</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">Read</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">Unread</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">MirrorChyan downloads</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">Save</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">Enter subscription key (CDK)</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">Saved. Enter a new key to replace it.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">Save a CDK to use MirrorChyan for full stable and beta downloads.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">MirrorChyan is enabled. If the download fails, the official source will be used.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">Nightly always uses the official source. The CDK is only used for stable and beta releases.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">Check your CDK and enter it again. This update uses the official source.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">Your CDK has expired. Renew or replace it. This update uses the official source.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">Daily download limit reached. This update uses the official source.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">This update is unavailable on MirrorChyan. Using the official source.</sys:String>
     <sys:String x:Key="Setup.Update.AppTranslocated.Message">PCL CE is currently running from a temporary read-only location (App Translocation) and cannot apply in-app updates.&#xA;Please move PCL CE.app to your Applications folder (/Applications), relaunch it, and try updating again.</sys:String>
     <sys:String x:Key="Setup.Update.AppTranslocated.Title">In-app update unavailable</sys:String>
     <sys:String x:Key="Setup.Update.Latest">Already up to date</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 is the first major update of PCL CE. It brings a refreshing new design, uses the latest development technologies, completely rebuilds the core experience, and adds support for macOS, Linux, and other platforms.</sys:String>
     <sys:String x:Key="Setup.Update.OtherOptions.Title">Other update options - upgrade to AquaCL</sys:String>
     <sys:String x:Key="Setup.Update.PackageManager">Update via package manager</sys:String>
-    <sys:String x:Key="Setup.Update.PackageManager.Message">A new version ({0}) is available. Because PCL CE is installed as a system package ({1}), please upgrade using your system package manager or download the new package from the Releases page.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">System repository</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Heading">{0}  ·  Active channel {1}  ·  Selected {2}</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.None">Not configured</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Current">Repository enabled. The system has {0} installed.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Unavailable">No package is available for this channel. Your current source will stay in place.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.External">This installation is managed by another repository or your administrator. Use your system updater.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Switch">Your system still uses {0}. Switching will get future updates from {1}.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Configure">Set up this repository to update PCL CE with your package manager.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Refresh">The system cannot find {0} yet. Refresh package metadata, then check again.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Install">Installed {0}. Available {1}. Restart the launcher after updating.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Restart">The system has installed {0}. Restart PCL CE.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Unknown">Could not determine the current repository. Check again.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">Copy and run the command in a terminal, then select Check again.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">Key fingerprints</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Manage">Set up repository</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Change">Switch repository</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Update">Update package</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Sync">Refresh repository</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Recheck">Check again</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Collapse">Hide steps</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Downgrade">Installed package {0}, requested package {1}. This could be a downgrade. Confirm before copying the command.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Copied">Command copied. Run it in a terminal.</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager.CopyCommand">Copy command</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager.CopyFailed">Could not copy the update command</sys:String>
+    <sys:String x:Key="Setup.Update.PackageManager.Unavailable">This channel does not provide {0} packages for {1}.</sys:String>
     <sys:String x:Key="Setup.Update.PackageManager.Title">Update via package manager</sys:String>
     <sys:String x:Key="Setup.Update.Paused">Updates for this channel are paused</sys:String>
     <sys:String x:Key="Setup.Update.PausedWithReason">Updates for this channel are paused: {0}</sys:String>
@@ -3436,7 +3485,7 @@
 
     <sys:String x:Key="Setup.Update.Channel.Beta">Beta</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">Potentially unstable beta versions for early feature testing. Suitable for users who want to help test and have some technical ability.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">You are switching the launcher update channel to Beta.&#xA;Beta versions provide previews of upcoming updates, but may include insufficiently tested features and have reduced stability.&#xA;&#xA;After upgrading to Beta, you will need to wait for the next Release version or manually re-download the launcher to switch back to Release.&#xA;This option is only recommended for users with some basic knowledge and ability. If you are creating a modpack, please use the Release version!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">You are switching the launcher update channel to Beta.&#xA;Beta versions provide previews of upcoming updates, but may include insufficiently tested features and have reduced stability.&#xA;&#xA;You can switch back to Release here. Switching channels requires a full download.&#xA;This option is only recommended for users with some basic knowledge and ability. If you are creating a modpack, please use the Release version!</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">I understand</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">Before continuing...</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Release">Release</sys:String>
@@ -3445,14 +3494,14 @@
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">Dev</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">Nightly</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">I confirm switching to this branch and am aware of the risks</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Are you sure you want to switch to the Dev channel?&#xA;Dev versions may have serious issues or even fail to launch!&#xA;&#xA;After upgrading to Dev, you will not be able to switch back to any other update channel without manually re-downloading the launcher.&#xA;&#xA;This option is only recommended for advanced users. If you are creating a modpack, please use the Release version!&#xA;Please enter "{0}" to confirm.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Enter the following text to switch to Nightly.&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Submit</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">Final confirmation</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">The content you entered is incorrect...</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Potentially highly unstable development versions built directly from the latest source code. Suitable for highly technical users.&#xA;Good internet connectivity may be required to download updates from this channel.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">You are switching the launcher update channel to Dev.&#xA;This channel provides early access to development builds from the latest code, but may be extremely unstable or even fail to launch.&#xA;&#xA;After upgrading to Dev, you can only manually re-download the launcher to switch back to Release or Beta.&#xA;This option is only recommended for advanced users. If you are creating a modpack, please use the Release version!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Enter the full text exactly as shown above.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Nightly builds use the latest code from the dev branch. They can be highly unstable and are recommended only for advanced users.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">You are switching to Nightly. These builds use the latest code from the dev branch and may be extremely unstable or fail to launch.&#xA;&#xA;You can switch back to Release or Beta here. Switching channels requires a full download.&#xA;Nightly is recommended only for advanced users. If you are creating a modpack, please use Release!</sys:String>
 
     <!-- Speed -->
 
@@ -3521,6 +3570,8 @@
     <sys:String x:Key="Tools.GameLink.Error.UpdateRequired">Please update to the latest PCL CE to use lobby features.</sys:String>
     <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Some lobby services are currently degraded; connections may be unstable.</sys:String>
     <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">The lobby service is currently under maintenance. Please try again later.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">Couldn’t refresh lobby status. Retrying shortly.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">Heartbeat timed out</sys:String>
     <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">The lobby service is temporarily unavailable. Please try again later.</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.Disabled">Lobby feature disabled!</sys:String>
     <sys:String x:Key="Tools.GameLink.Eula.NotAccepted">You haven't accepted the lobby terms yet</sys:String>
@@ -3755,6 +3806,7 @@
     <sys:String x:Key="Update.CommunityNotice.Title">PCL CE notice</sys:String>
     <sys:String x:Key="Update.Error.FetchFailed">Failed to get launcher update. Please check your network connection.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">Update file not found</sys:String>
+    <sys:String x:Key="Update.Error.Http">Request failed (HTTP {0}). Please try again later.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">An update operation failed. See the details below.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">Update file SHA256 mismatch. Expected: {0}, actual: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">Unable to get update information</sys:String>

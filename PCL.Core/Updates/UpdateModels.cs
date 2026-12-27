@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Updates;
 
@@ -13,8 +14,7 @@ public enum UpdateInstallMode
     SingleFile = 1,
     Directory = 2,
     MacAppBundle = 3,
-    PackageManagerOnly = 4,
-    ExternalSparkle = 5
+    PackageManagerOnly = 4
 }
 
 /// <summary>更新状态机阶段。</summary>
@@ -30,7 +30,9 @@ public enum UpdateStage
     Verifying = 7,
     ReadyToInstall = 8,
     Failed = 9,
-    Unsupported = 10
+    Unsupported = 10,
+    ManualInstall = 11,
+    ReadOnlyLocation = 12
 }
 
 /// <summary>供反馈与崩溃分析使用的精简版本状态。</summary>
@@ -57,9 +59,14 @@ public sealed record UpdateTarget(
             or UpdateInstallMode.MacAppBundle
         && !IsAppTranslocated;
 
-    public bool SupportsExternalUpdater => InstallMode == UpdateInstallMode.ExternalSparkle;
-
     public bool IsPackageManaged => InstallMode == UpdateInstallMode.PackageManagerOnly;
+
+    public LauncherAutoUpdateBehavior ResolveUpdateMode(LauncherAutoUpdateBehavior configured)
+    {
+        return SupportsInAppSelfUpdate || configured == LauncherAutoUpdateBehavior.Disable
+            ? configured
+            : LauncherAutoUpdateBehavior.AnnounceOnly;
+    }
 }
 
 /// <summary>通过 APIv3 验签后的目标版本详情。</summary>
@@ -79,7 +86,13 @@ public sealed record UpdateReleaseInfo(
     string FallbackChangelog,
     DateTimeOffset ReleasedAt,
     string TargetDelivery,
-    string? LocalizedNotesMarkdown = null)
+    string? LocalizedNotesMarkdown = null,
+    string? Commit = null,
+    IReadOnlyList<ApiV3ReleaseFile>? Files = null,
+    IReadOnlyList<ApiV3FeedKey>? SparkleKeys = null,
+    IReadOnlyList<RepositoryPackage>? RepositoryPackages = null,
+    IReadOnlyList<string>? Repositories = null,
+    string? NotesLocale = null)
 {
     public string EffectiveChangelog =>
         !string.IsNullOrWhiteSpace(LocalizedNotesMarkdown)
@@ -96,10 +109,13 @@ public sealed record UpdateSnapshot(
     double Progress = 0d,
     string? Error = null,
     bool IsStale = false,
-    ApiV3PendingInstallState? PendingInstall = null)
+    SystemRepositoryStatus? RepositoryStatus = null,
+    ApiV3PendingInstallState? PendingInstall = null,
+    bool NativeReady = false,
+    ApiV3ReleaseFile? ManualInstaller = null)
 {
     public bool IsReadyToInstall =>
-        Stage == UpdateStage.ReadyToInstall && PendingInstall is not null;
+        Stage == UpdateStage.ReadyToInstall && (PendingInstall is not null || NativeReady);
 
     public bool IsBusy =>
         Stage is UpdateStage.Checking or UpdateStage.Downloading or UpdateStage.Verifying;

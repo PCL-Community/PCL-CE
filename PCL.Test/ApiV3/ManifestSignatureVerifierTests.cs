@@ -1,366 +1,337 @@
 using System;
 using System.IO;
-using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.ApiV3;
+using static PCL.Test.ApiV3.ChannelFixture;
 
 namespace PCL.Test.ApiV3;
 
 [TestClass]
 public sealed class ManifestSignatureVerifierTests
 {
-    private static readonly ManifestVerificationExpectation WindowsStableExpectation =
-        new("stable", "windows", "x64", "portable");
-
     [TestMethod]
-    public void VerifiesRealNodeJsDualSignedReleaseManifest()
+    public void RequiresBothRootSignaturesAndIndependentChannelKeys()
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var trustStore = vectors.CreateTrustStore();
-        var verifier = new ManifestSignatureVerifier(
-            trustStore,
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var manifest = verifier.Verify(
-            vectors.ReleaseSeq10Pub1.RawBytes,
-            vectors.ReleaseSeq10Pub1.MlDsaBytes,
-            vectors.ReleaseSeq10Pub1.RsaBytes,
-            WindowsStableExpectation with
-            {
-                ExpectedManifestSha256 = vectors.ReleaseSeq10Pub1.Sha256
-            },
-            out var actualSha);
-
-        Assert.AreEqual(vectors.ReleaseSeq10Pub1.Sha256, actualSha);
-        Assert.AreEqual(1, manifest.SchemaVersion);
-        Assert.IsFalse(manifest.Paused);
-        Assert.AreEqual(10, manifest.Deployment.Sequence);
-        Assert.AreEqual(1, manifest.Deployment.PublicationSequence);
-        Assert.AreEqual("portable", manifest.Target.PackageFormat);
-        Assert.IsNotNull(manifest.Asset);
-        Assert.AreEqual("PCL2_CE_Release_win_x64.exe", manifest.Asset.FileName);
-        Assert.AreEqual("single_file", manifest.Asset.Format);
-        Assert.AreEqual("2.15.0", manifest.Asset.Version.Name);
-        Assert.AreEqual(21500, manifest.Asset.Version.Code);
-        Assert.AreEqual(
-            new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
-            manifest.Asset.ReleasedAt);
-        Assert.HasCount(1, manifest.Asset.Patches);
-        Assert.HasCount(1, manifest.Asset.Patches[0].Urls);
-        Assert.StartsWith("https://", manifest.Asset.Patches[0].Urls[0]);
-    }
-
-    [TestMethod]
-    public void VerifiesRealNodeJsDualSignedPauseManifest()
-    {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var manifest = verifier.Verify(
-            vectors.PauseSeq11Pub1.RawBytes,
-            vectors.PauseSeq11Pub1.MlDsaBytes,
-            vectors.PauseSeq11Pub1.RsaBytes,
-            WindowsStableExpectation,
-            out _);
-
-        Assert.AreEqual(1, manifest.SchemaVersion);
-        Assert.IsTrue(manifest.Paused);
-        Assert.IsNull(manifest.Deployment.ReleaseId);
-        Assert.IsNull(manifest.Asset);
-        Assert.AreEqual(11, manifest.Deployment.Sequence);
-    }
-
-    [TestMethod]
-    public void VerifiesRealNodeJsDualSignedMacAppZipManifest()
-    {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var manifest = verifier.Verify(
-            vectors.MacAppZipSeq13.RawBytes,
-            vectors.MacAppZipSeq13.MlDsaBytes,
-            vectors.MacAppZipSeq13.RsaBytes,
-            new ManifestVerificationExpectation("stable", "macos", "arm64", "macos-app"),
-            out _);
-
-        Assert.AreEqual(1, manifest.SchemaVersion);
-        Assert.IsFalse(manifest.Paused);
-        Assert.IsNotNull(manifest.Asset);
-        Assert.AreEqual(ApiV3AssetFormats.Zip, manifest.Asset.Format);
-        Assert.AreEqual("PCL2_CE_Release_macos_arm64.app.zip", manifest.Asset.FileName);
-    }
-
-    [TestMethod]
-    public void RejectsLegacySchemaVersionAndMalformedV1ManifestFields()
-    {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        void AssertInvalidFormat(string json)
+        var grant = Delegate([StablePolicy, NightlyPolicy]);
+        var invalid = grant with
         {
-            var ex = Assert.Throws<ApiV3SecurityException>(() =>
-                verifier.Verify(
-                    Encoding.UTF8.GetBytes(json),
-                    vectors.ReleaseSeq10Pub1.MlDsaBytes,
-                    vectors.ReleaseSeq10Pub1.RsaBytes,
-                    WindowsStableExpectation,
-                    out _));
-            Assert.AreEqual(ApiV3SecurityFailureKind.InvalidManifestFormat, ex.Kind);
+            Signatures = [grant.Signatures[0]]
+        };
+        Assert.Throws<ApiV3SecurityException>(() => Trust(invalid));
+
+        var changed = grant with
+        {
+            Payload = Delegate([StablePolicy]).Payload
+        };
+        Assert.Throws<ApiV3SecurityException>(() => Trust(changed));
+
+        var shared = NightlyPolicy with
+        {
+            Keys = [Nightly.Keys[0], Stable.Keys[1]]
+        };
+        Assert.Throws<InvalidDataException>(() => Trust(Delegate([StablePolicy, shared])));
+
+        var wrongId = Stable.Keys[0] with
+        {
+            KeyId = new string('0', 64)
+        };
+        var invalidPolicy = StablePolicy with
+        {
+            Keys = [wrongId, Stable.Keys[1]]
+        };
+        Assert.Throws<InvalidDataException>(() => Trust(Delegate([invalidPolicy])));
+    }
+
+    [TestMethod]
+    public void ReleaseBuildRequiresAValidChannelDelegation()
+    {
+        var store = Trust(Delegate([StablePolicy], DateTimeOffset.MaxValue));
+        store.RequireChannel("pcl-ce", "stable");
+        Assert.Throws<ApiV3SecurityException>(() => store.RequireChannel("pcl-ce", "nightly"));
+        var expired = Trust(Delegate([StablePolicy], DateTimeOffset.MinValue));
+        Assert.Throws<ApiV3SecurityException>(() => expired.RequireChannel("pcl-ce", "stable"));
+    }
+
+    [TestMethod]
+    public void RejectsMismatchedPurposeSignatureAndChannel()
+    {
+        var verifier = new ManifestSignatureVerifier(Trust(), new FakeTimeProvider(Now));
+        var head = Head(Release);
+        var valid = Stable.Sign(HeadType, head);
+        var signatures = valid.Signatures;
+
+        Reject(Stable.Sign(PolicyType, head), ApiV3SecurityFailureKind.InvalidManifestFormat);
+        Reject(
+            valid with
+            {
+                Signatures = [signatures[0]]
+            },
+            ApiV3SecurityFailureKind.MissingSignature);
+        Reject(
+            valid with
+            {
+                Signatures = [signatures[1], signatures[1]]
+            },
+            ApiV3SecurityFailureKind.UntrustedOrRevokedKey);
+        Reject(Nightly.Sign(HeadType, head), ApiV3SecurityFailureKind.UntrustedOrRevokedKey);
+        Reject(
+            Stable.Sign(
+                HeadType,
+                head with
+                {
+                    Channel = "nightly"
+                }),
+            ApiV3SecurityFailureKind.ChannelMismatch);
+        Reject(
+            Stable.Sign(
+                HeadType,
+                head with
+                {
+                    PolicyVersion = 6
+                }),
+            ApiV3SecurityFailureKind.ChannelMismatch);
+        Reject(
+            valid with
+            {
+                Payload = Convert.ToBase64String(
+                    Encode(
+                        head with
+                        {
+                            Sequence = 11
+                        }))
+            },
+            ApiV3SecurityFailureKind.InvalidSignature);
+        foreach (
+            var index in new[]
+            {
+                0,
+                1
+            })
+        {
+            var altered = signatures[..];
+            var bytes = Convert.FromBase64String(altered[index].Sig);
+            bytes[0] ^= 1;
+            altered[index] = altered[index] with
+            {
+                Sig = Convert.ToBase64String(bytes)
+            };
+            Reject(
+                valid with
+                {
+                    Signatures = altered
+                },
+                ApiV3SecurityFailureKind.InvalidSignature);
         }
 
-        // 1. schemaVersion != 1 (旧版 2 必须拒绝)
-        AssertInvalidFormat(
-            vectors.ReleaseSeq10Pub1.RawJson.Replace(
-                "\"schemaVersion\":1",
-                "\"schemaVersion\":2",
-                StringComparison.Ordinal));
+        return;
 
-        // 2. 正常清单 asset 为 null
-        AssertInvalidFormat(
-            vectors
-                .PauseSeq11Pub1.RawJson
-                .Replace("\"paused\":true", "\"paused\":false", StringComparison.Ordinal)
-                .Replace(
-                    "\"releaseId\":null",
-                    "\"releaseId\":\"rel-1\"",
-                    StringComparison.Ordinal));
-
-        // 3. 暂停清单 asset 不为 null
-        AssertInvalidFormat(
-            vectors
-                .ReleaseSeq10Pub1.RawJson
-                .Replace("\"paused\":false", "\"paused\":true", StringComparison.Ordinal)
-                .Replace(
-                    "\"releaseId\":\"rel-21500\"",
-                    "\"releaseId\":null",
-                    StringComparison.Ordinal));
-
-        // 4. 旧格式 zip_single_file 必须拒绝
-        AssertInvalidFormat(
-            vectors.ReleaseSeq10Pub1.RawJson.Replace(
-                "\"format\":\"single_file\"",
-                "\"format\":\"zip_single_file\"",
-                StringComparison.Ordinal));
-
-        // 5. 补丁文件名不符合 {baseSha256}_{targetSha256}.patch
-        var validBase = new string('a', 64);
-        var validTarget = new string('b', 64);
-        AssertInvalidFormat(
-            vectors.ReleaseSeq10Pub1.RawJson.Replace(
-                $"\"name\":\"{validBase}_{validTarget}.patch\"",
-                "\"name\":\"wrong.patch\"",
-                StringComparison.Ordinal));
-
-        // 6. 补丁 targetSha256 与 asset.sha256 不一致
-        AssertInvalidFormat(
-            vectors.ReleaseSeq10Pub1.RawJson.Replace(
-                $"\"targetSha256\":\"{validTarget}\"",
-                $"\"targetSha256\":\"{new string('d', 64)}\"",
-                StringComparison.Ordinal));
-
-        // 7. 补丁 urls 包含非 HTTPS 链接
-        AssertInvalidFormat(
-            vectors.ReleaseSeq10Pub1.RawJson.Replace(
-                "https://cdn.pclc.cc/patches/",
-                "http://cdn.pclc.cc/patches/",
-                StringComparison.Ordinal));
-
-        // 8. 补丁 urls 为空数组
-        AssertInvalidFormat(
-            vectors.ReleaseSeq10Pub1.RawJson.Replace(
-                $"\"urls\":[\"https://cdn.pclc.cc/patches/{validBase}_{validTarget}.patch\"]",
-                "\"urls\":[]",
-                StringComparison.Ordinal));
+        void Reject(DsseEnvelope envelope, ApiV3SecurityFailureKind failure)
+        {
+            var ex = Assert.Throws<ApiV3SecurityException>(() =>
+                verifier.VerifyHead(Encode(envelope), "pcl-ce", "stable", out _));
+            Assert.AreEqual(failure, ex.Kind);
+        }
     }
 
     [TestMethod]
-    public void RejectsSingleByteTamperedManifest()
+    public void RechecksDelegationAndHeadValidityOnEveryUse()
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
+        var clock = new FakeTimeProvider(Now);
         var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
+            Trust(Delegate([StablePolicy], Now.AddHours(1))),
+            clock);
+        var head = Head(Release);
+        var envelope = Encode(Stable.Sign(HeadType, head));
 
-        var tampered = vectors.ReleaseSeq10Pub1.RawBytes;
-        tampered[^1] ^= 0x01;
+        Assert.AreEqual(head, Read());
+        clock.CurrentUtc = Now.AddTicks(-1);
+        Assert.AreEqual(
+            ApiV3SecurityFailureKind.ManifestExpired,
+            Assert.Throws<ApiV3SecurityException>(Read).Kind);
+        clock.CurrentUtc = Now.AddHours(1);
+        Assert.AreEqual(
+            ApiV3SecurityFailureKind.ManifestExpired,
+            Assert.Throws<ApiV3SecurityException>(Read).Kind);
+        return;
 
-        var ex = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                tampered,
-                vectors.ReleaseSeq10Pub1.MlDsaBytes,
-                vectors.ReleaseSeq10Pub1.RsaBytes,
-                WindowsStableExpectation,
-                out _));
-
-        Assert.IsTrue(
-            ex.Kind is ApiV3SecurityFailureKind.InvalidManifestFormat
-                or ApiV3SecurityFailureKind.InvalidSignature);
+        ChannelHead Read()
+        {
+            return verifier.VerifyHead(envelope, "pcl-ce", "stable", out _);
+        }
     }
 
     [TestMethod]
-    public void RejectsTamperedJsonPreservingSyntax()
+    [DataRow("2.15.0-nightly.gaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [DataRow("2.15.0.nightly.aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [DataRow("2.15-nightly.aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [DataRow("2.15.0-nightly.20261226.1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [DataRow("2.15.0-nightly.bbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [DataRow("2.15.0-nightly.aaaaaaaaaaaa.1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [DataRow("2.15.0-nightly.aaaaaaaaaaaa", "aaaaaaaaaaaa")]
+    [DataRow("2.15.0-nightly.aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaX")]
+    public void SignedNightlySuffixMustMatchExactlyTwelveLowercaseCommitDigits(
+        string version,
+        string commit)
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var modifiedJson = vectors.ReleaseSeq10Pub1.RawJson.Replace(
-            "2.15.0",
-            "2.15.1",
-            StringComparison.Ordinal);
-        var modifiedBytes = Encoding.UTF8.GetBytes(modifiedJson);
-
-        var ex = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                modifiedBytes,
-                vectors.ReleaseSeq10Pub1.MlDsaBytes,
-                vectors.ReleaseSeq10Pub1.RsaBytes,
-                WindowsStableExpectation,
-                out _));
-
-        Assert.AreEqual(ApiV3SecurityFailureKind.InvalidSignature, ex.Kind);
+        var index = Release with
+        {
+            Channel = "nightly",
+            ChannelId = NightlyPolicy.ChannelId,
+            Version = version,
+            Commit = commit
+        };
+        var error = Assert.Throws<ApiV3SecurityException>(() =>
+            ManifestSignatureVerifier.VerifyIndex(
+                Head(index),
+                Encode(index),
+                "windows",
+                "x64",
+                "portable"));
+        Assert.AreEqual(ApiV3SecurityFailureKind.InvalidManifestFormat, error.Kind);
     }
 
     [TestMethod]
-    public void RejectsWrongMlDsaContextSignature()
+    public void AcceptsOnlyPatchesBoundToSelectedTarget()
     {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var ex = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                vectors.ReleaseSeq10Pub1.RawBytes,
-                vectors.ReleaseSeq10Pub1.MlDsaWrongContextBytes,
-                vectors.ReleaseSeq10Pub1.RsaBytes,
-                WindowsStableExpectation,
-                out _));
-
-        Assert.AreEqual(ApiV3SecurityFailureKind.InvalidSignature, ex.Kind);
-    }
-
-    [TestMethod]
-    public void RejectsEmptyRsaOrMlDsaSignature()
-    {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var exNoRsa = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                vectors.ReleaseSeq10Pub1.RawBytes,
-                vectors.ReleaseSeq10Pub1.MlDsaBytes,
-                ReadOnlySpan<byte>.Empty,
-                WindowsStableExpectation,
-                out _));
-        Assert.IsTrue(
-            exNoRsa.Kind is ApiV3SecurityFailureKind.MissingSignature
-                or ApiV3SecurityFailureKind.InvalidSignature);
-
-        var exNoMlDsa = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                vectors.ReleaseSeq10Pub1.RawBytes,
-                ReadOnlySpan<byte>.Empty,
-                vectors.ReleaseSeq10Pub1.RsaBytes,
-                WindowsStableExpectation,
-                out _));
-        Assert.IsTrue(
-            exNoMlDsa.Kind is ApiV3SecurityFailureKind.MissingSignature
-                or ApiV3SecurityFailureKind.InvalidSignature);
-    }
-
-    [TestMethod]
-    public void RejectsRevokedSigningKey()
-    {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var ex = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                vectors.RevokedKeyManifest.RawBytes,
-                vectors.RevokedKeyManifest.MlDsaBytes,
-                vectors.RevokedKeyManifest.RsaBytes,
-                WindowsStableExpectation,
-                out _));
-
-        Assert.AreEqual(ApiV3SecurityFailureKind.UntrustedOrRevokedKey, ex.Kind);
-    }
-
-    [TestMethod]
-    public void RejectsExpiredManifest()
-    {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2028, 1, 1, 0, 0, 0, TimeSpan.Zero)));
-
-        var ex = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                vectors.ReleaseSeq10Pub1.RawBytes,
-                vectors.ReleaseSeq10Pub1.MlDsaBytes,
-                vectors.ReleaseSeq10Pub1.RsaBytes,
-                WindowsStableExpectation,
-                out _));
-
-        Assert.AreEqual(ApiV3SecurityFailureKind.ManifestExpired, ex.Kind);
-    }
-
-    [TestMethod]
-    public void RejectsTargetAndChannelMismatch()
-    {
-        var vectors = ApiV3TestFixtureLoader.Vectors;
-        var verifier = new ManifestSignatureVerifier(
-            vectors.CreateTrustStore(),
-            new FakeTimeProvider(new DateTimeOffset(2026, 6, 15, 0, 0, 0, TimeSpan.Zero)));
-
-        var exTarget = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                vectors.ReleaseSeq10Pub1.RawBytes,
-                vectors.ReleaseSeq10Pub1.MlDsaBytes,
-                vectors.ReleaseSeq10Pub1.RsaBytes,
-                new ManifestVerificationExpectation("stable", "linux", "x64", "tar-gz"),
-                out _));
-        Assert.AreEqual(ApiV3SecurityFailureKind.TargetMismatch, exTarget.Kind);
-
-        var exChannel = Assert.Throws<ApiV3SecurityException>(() =>
-            verifier.Verify(
-                vectors.ReleaseSeq10Pub1.RawBytes,
-                vectors.ReleaseSeq10Pub1.MlDsaBytes,
-                vectors.ReleaseSeq10Pub1.RsaBytes,
-                new ManifestVerificationExpectation("beta", "windows", "x64", "portable"),
-                out _));
-        Assert.AreEqual(ApiV3SecurityFailureKind.ChannelMismatch, exChannel.Kind);
-    }
-
-    [TestMethod]
-    public void TrustStoreRejectsKeyIdNotMatchingSpkiSha256()
-    {
-        const string badJson =
-            // language=JSON
-            """
-            {
-              "keys": [
+        var from = new string('f', 64);
+        var patch = new ApiV3ManifestPatch
+        {
+            Name = $"{from}_{WindowsTarget.Sha256}.patch",
+            Sha256 = new string('a', 64),
+            BaseSha256 = from,
+            TargetSha256 = WindowsTarget.Sha256,
+            Size = 3,
+            Urls = ["https://example.org/update.patch"]
+        };
+        var index = Release with
+        {
+            Targets =
+            [
+                WindowsTarget with
                 {
-                  "scheme": "ml-dsa-87",
-                  "keyId": "0000000000000000000000000000000000000000000000000000000000000000",
-                  "spkiBase64": "AQIDBA=="
+                    Patches = [patch]
                 }
-              ],
-              "revokedKeyIds": []
-            }
-            """;
+            ]
+        };
+        var verified = ManifestSignatureVerifier.VerifyIndex(
+            Head(index),
+            Encode(index),
+            "windows",
+            "x64",
+            "portable");
+        Assert.AreEqual(from, verified.Patches[0].BaseSha256);
 
-        Assert.Throws<InvalidDataException>(() => ApiV3TrustStore.FromJson(badJson));
+        var other = index with
+        {
+            Targets =
+            [
+                WindowsTarget with
+                {
+                    Patches =
+                    [
+                        patch with
+                        {
+                            TargetSha256 = from
+                        }
+                    ]
+                }
+            ]
+        };
+        Assert.Throws<ApiV3SecurityException>(() => ManifestSignatureVerifier.VerifyIndex(
+            Head(other),
+            Encode(other),
+            "windows",
+            "x64",
+            "portable"));
+    }
+
+    [TestMethod]
+    public void BindsIndexToExactBytesChannelTargetAndVersion()
+    {
+        var head = Head(Release);
+        var bytes = Encode(Release);
+        var success = ManifestSignatureVerifier.VerifyIndex(
+            head,
+            bytes,
+            "windows",
+            "x64",
+            "portable");
+        Assert.AreEqual("PCL.Launcher-win-x64.exe", success.AssetFileName);
+        Assert.HasCount(2, success.Downloads);
+        bytes[^2] ^= 1;
+        Assert.AreEqual(
+            ApiV3SecurityFailureKind.DigestMismatch,
+            Assert.Throws<ApiV3SecurityException>(() =>
+                    ManifestSignatureVerifier.VerifyIndex(
+                        head,
+                        bytes,
+                        "windows",
+                        "x64",
+                        "portable"))
+                .Kind);
+        Assert.AreEqual(
+            ApiV3SecurityFailureKind.TargetMismatch,
+            Assert.Throws<ApiV3SecurityException>(() =>
+                    ManifestSignatureVerifier.VerifyIndex(
+                        head,
+                        Encode(Release),
+                        "windows",
+                        "arm64",
+                        "portable"))
+                .Kind);
+
+        Reject(
+            Release with
+            {
+                ChannelId = NightlyPolicy.ChannelId
+            });
+        Reject(
+            Release with
+            {
+                Version = "2.15.0-nightly.aaaaaaaaaaaa"
+            });
+        Reject(
+            Release with
+            {
+                Targets = [WindowsTarget, WindowsTarget]
+            });
+        Reject(
+            Release with
+            {
+                Targets =
+                [
+                    WindowsTarget with
+                    {
+                        Format = "zip"
+                    }
+                ]
+            });
+        Reject(
+            Release with
+            {
+                Targets =
+                [
+                    WindowsTarget with
+                    {
+                        Mirrors = ["http://test.invalid/pkg"]
+                    }
+                ]
+            });
+        return;
+
+        void Reject(ReleaseIndex index)
+        {
+            var signed = head with
+            {
+                Index = Head(index).Index
+            };
+            Assert.Throws<ApiV3SecurityException>(() =>
+                ManifestSignatureVerifier.VerifyIndex(
+                    signed,
+                    Encode(index),
+                    "windows",
+                    "x64",
+                    "portable"));
+        }
     }
 }

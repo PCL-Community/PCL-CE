@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Text.Json.Serialization;
+using PCL.Core.Updates;
 
 namespace PCL.Core.ApiV3;
 
@@ -20,95 +21,22 @@ public static class ApiV3AssetFormats
     }
 }
 
-/// <summary>APIv3 签名清单（schemaVersion = 1，包含正常发布清单与暂停/撤回清单）。</summary>
-public sealed record ApiV3Manifest
-{
-    [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; init; }
+public sealed record ApiV3ReleaseFile(
+    string Name,
+    string Sha256,
+    long Bytes,
+    bool Publish,
+    string? Arch = null,
+    bool Sparkle = false,
+    string? SparkleSignature = null,
+    string? SparkleVersion = null,
+    string? Url = null,
+    string? Repository = null);
 
-    [JsonPropertyName("paused")] public bool Paused { get; init; }
-
-    [JsonPropertyName("deployment")] public required ApiV3Deployment Deployment { get; init; }
-
-    [JsonPropertyName("target")] public required ApiV3Target Target { get; init; }
-
-    [JsonPropertyName("expiresAt")] public DateTimeOffset ExpiresAt { get; init; }
-
-    [JsonPropertyName("signaturePolicy")]
-    public required ApiV3SignaturePolicy SignaturePolicy { get; init; }
-
-    [JsonPropertyName("asset")] public ApiV3ManifestAsset? Asset { get; init; }
-}
-
-public sealed record ApiV3Deployment
-{
-    [JsonPropertyName("id")] public required string Id { get; init; }
-
-    [JsonPropertyName("sequence")] public long Sequence { get; init; }
-
-    [JsonPropertyName("publicationSequence")]
-    public long PublicationSequence { get; init; }
-
-    [JsonPropertyName("releaseId")] public string? ReleaseId { get; init; }
-
-    [JsonPropertyName("publishedAt")] public DateTimeOffset PublishedAt { get; init; }
-}
-
-public sealed record ApiV3Target
-{
-    [JsonPropertyName("platform")] public required string Platform { get; init; }
-
-    [JsonPropertyName("arch")] public required string Arch { get; init; }
-
-    [JsonPropertyName("packageFormat")] public required string PackageFormat { get; init; }
-
-    [JsonPropertyName("delivery")] public required string Delivery { get; init; }
-}
-
-public sealed record ApiV3SignaturePolicy
-{
-    [JsonPropertyName("scope")] public required string Scope { get; init; }
-
-    [JsonPropertyName("required")]
-    public IReadOnlyList<ApiV3RequiredSignature> Required { get; init; } = [];
-}
-
-public sealed record ApiV3RequiredSignature
-{
-    [JsonPropertyName("scheme")] public required string Scheme { get; init; }
-
-    [JsonPropertyName("keyId")] public required string KeyId { get; init; }
-}
-
-public sealed record ApiV3ManifestAsset
-{
-    [JsonPropertyName("fileName")] public string FileName { get; init; } = string.Empty;
-
-    [JsonPropertyName("format")] public string Format { get; init; } = string.Empty;
-
-    [JsonPropertyName("version")] public required ApiV3AssetVersion Version { get; init; }
-
-    [JsonPropertyName("releasedAt")] public DateTimeOffset ReleasedAt { get; init; }
-
-    [JsonPropertyName("downloads")] public IReadOnlyList<string> Downloads { get; init; } = [];
-
-    [JsonPropertyName("patches")]
-    public IReadOnlyList<ApiV3ManifestPatch> Patches { get; init; } = [];
-
-    [JsonPropertyName("sha256")] public string Sha256 { get; init; } = string.Empty;
-
-    [JsonPropertyName("size")] public long Size { get; init; }
-
-    [JsonPropertyName("changelog")] public string Changelog { get; init; } = string.Empty;
-}
-
-public sealed record ApiV3AssetVersion
-{
-    [JsonPropertyName("channel")] public required string Channel { get; init; }
-
-    [JsonPropertyName("name")] public required string Name { get; init; }
-
-    [JsonPropertyName("code")] public int Code { get; init; }
-}
+public sealed record ApiV3FeedKey(
+    string Scheme,
+    string KeyId,
+    string SpkiBase64);
 
 public sealed record ApiV3ManifestPatch
 {
@@ -127,9 +55,7 @@ public sealed record ApiV3ManifestPatch
 
 /// <summary>经过完整双签名与防回滚验证的清单结果。</summary>
 public sealed record VerifiedManifestResult(
-    ApiV3Manifest Manifest,
-    string Sha256,
-    string RawJson,
+    UpdateReleaseInfo? Release,
     bool FromCache,
     bool IsStale);
 
@@ -271,8 +197,6 @@ public sealed record ApiV3ProjectTargetInfo
     [JsonPropertyName("packageFormat")] public required string PackageFormat { get; init; }
 
     [JsonPropertyName("delivery")] public required string Delivery { get; init; }
-
-    [JsonPropertyName("patchSupported")] public bool PatchSupported { get; init; }
 
     [JsonPropertyName("label")] public string? Label { get; init; }
 }

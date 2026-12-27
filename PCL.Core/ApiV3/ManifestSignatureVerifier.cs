@@ -1,399 +1,264 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
-using System.Text.Json;
-using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.Crypto.Signers;
-using Org.BouncyCastle.Security;
+using PCL.Core.Updates;
+using PCL.Core.Utils;
 
 namespace PCL.Core.ApiV3;
 
-/// <summary>清单校验预期约束参数。</summary>
-public sealed record ManifestVerificationExpectation(
-    string ExpectedChannel,
-    string ExpectedPlatform,
-    string ExpectedArch,
-    string ExpectedPackageFormat,
-    string? ExpectedManifestSha256 = null,
-    DateTimeOffset? ServerDateUtc = null,
-    bool AllowPackageRepoDelivery = true);
+internal sealed record IndexReference(string Sha256, int Bytes);
 
-/// <summary>
-/// APIv3 清单双签名与完整性校验器：
-/// <list type="bullet">
-///     <item>
-///     ML-DSA-87（FIPS 204 纯模式，context = <c>apiv3-manifest-v1</c>，基于
-///     BouncyCastle.Cryptography 全平台托管实现）；
-///     </item>
-///     <item>RSA-4096 PSS（SHA-512，saltLength = 64，基于 .NET 原生 <see cref="RSA" /> 实现）。</item>
-/// </list>
-/// </summary>
-public sealed class ManifestSignatureVerifier(
+internal sealed record ChannelHead(
+    Guid OrgId,
+    Guid ProjectId,
+    string Project,
+    Guid ChannelId,
+    string Channel,
+    long Epoch,
+    long PolicyVersion,
+    long Sequence,
+    string Operation,
+    Guid ReleaseId,
+    string AuthorizationSha256,
+    DateTimeOffset IssuedAt,
+    DateTimeOffset ExpiresAt,
+    IndexReference Index);
+
+internal sealed record IndexTarget(
+    string Platform,
+    string Arch,
+    string PackageFormat,
+    string Format,
+    string Name,
+    long Bytes,
+    string Sha256,
+    string Url,
+    string[]? Mirrors = null,
+    ApiV3ManifestPatch[]? Patches = null,
+    string[]? Repositories = null,
+    RepositoryPackage[]? RepositoryPackages = null);
+
+internal sealed record ReleaseIndex(
+    Guid OrgId,
+    Guid ProjectId,
+    string Project,
+    Guid ChannelId,
+    string Channel,
+    Guid ReleaseId,
+    long RepositoryId,
+    string Commit,
+    string Version,
+    int VersionCode,
+    string Changes,
+    IndexTarget[] Targets,
+    ApiV3ReleaseFile[]? Files = null);
+
+internal sealed class ManifestSignatureVerifier(
     ApiV3TrustStore trustStore,
-    TimeProvider? timeProvider = null)
+    TimeProvider timeProvider)
 {
-    public const int SupportedSchemaVersion = 1;
-    public const string SchemeMlDsa87 = "ml-dsa-87";
-    public const string SchemeRsa4096 = "rsa-4096";
-    public const string ManifestScope = "manifest";
-    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
-
-    private readonly ApiV3TrustStore _trustStore =
-        trustStore ?? throw new ArgumentNullException(nameof(trustStore));
-
-    /// <summary>better-apiv3 规定的 ML-DSA-87 固定签名上下文（17 字节 UTF-8）。</summary>
-    public static ReadOnlySpan<byte> MlDsaContext => "apiv3-manifest-v1"u8;
-
-    /// <summary>对原始 Manifest 字节执行摘要、结构、双签名、过期与目标一致性完整校验。</summary>
-    public ApiV3Manifest Verify(
-        ReadOnlySpan<byte> rawManifestBytes,
-        ReadOnlySpan<byte> mlDsaSignature,
-        ReadOnlySpan<byte> rsaSignature,
-        ManifestVerificationExpectation expectation,
-        out string manifestSha256)
+    internal ChannelHead VerifyHead(
+        byte[] envelope,
+        string project,
+        string channel,
+        out string payloadHash)
     {
-        ArgumentNullException.ThrowIfNull(expectation);
-
-        if (rawManifestBytes.IsEmpty)
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                "Manifest 响应体为空");
-
-        manifestSha256 = Convert.ToHexStringLower(SHA256.HashData(rawManifestBytes));
-        if (!string.IsNullOrWhiteSpace(expectation.ExpectedManifestSha256)
-            && !string.Equals(
-                manifestSha256,
-                expectation.ExpectedManifestSha256.Trim().ToLowerInvariant(),
-                StringComparison.Ordinal))
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.DigestMismatch,
-                $"Manifest SHA-256 校验失败：期望 {expectation.ExpectedManifestSha256}，实际 {manifestSha256}");
-
-        ApiV3Manifest manifest;
-        try
-        {
-            manifest = JsonSerializer.Deserialize<ApiV3Manifest>(rawManifestBytes)
-                ?? throw new InvalidOperationException("反序列化结果为 null");
-        }
-        catch (Exception ex) when (ex is not ApiV3SecurityException)
-        {
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                $"无法解析 APIv3 Manifest JSON：{ex.Message}",
-                ex);
-        }
-
-        _ValidateStructure(manifest, expectation);
-        _VerifyRequiredDualSignatures(rawManifestBytes, manifest, mlDsaSignature, rsaSignature);
-        _ValidateExpiry(manifest, expectation.ServerDateUtc);
-
-        return manifest;
-    }
-
-    /// <summary>使用 BouncyCastle 验证 FIPS 204 纯模式 ML-DSA-87 签名（context = apiv3-manifest-v1）。</summary>
-    public static bool VerifyMlDsa87(
-        ReadOnlySpan<byte> rawManifestBytes,
-        ReadOnlySpan<byte> signature,
-        byte[] spkiDer)
-    {
-        if (signature.IsEmpty || spkiDer.Length == 0)
-            return false;
-
-        try
-        {
-            var asymmetricKey = PublicKeyFactory.CreateKey(spkiDer);
-            if (asymmetricKey is not MLDsaPublicKeyParameters mlDsaKey)
-                return false;
-
-            if (!Equals(mlDsaKey.Parameters, MLDsaParameters.ml_dsa_87))
-                return false;
-
-            var signer = new MLDsaSigner(MLDsaParameters.ml_dsa_87, false);
-            signer.Init(
-                false,
-                new ParametersWithContext(mlDsaKey, MlDsaContext.ToArray()));
-            signer.BlockUpdate(rawManifestBytes);
-            return signer.VerifySignature([.. signature]);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    /// <summary>使用 .NET 原生 RSA 验证 RSA-4096 PSS (SHA-512, saltLength = 64) 签名。</summary>
-    public static bool VerifyRsa4096PssSha512(
-        ReadOnlySpan<byte> rawManifestBytes,
-        ReadOnlySpan<byte> signature,
-        ReadOnlySpan<byte> spkiDer)
-    {
-        if (signature.IsEmpty || spkiDer.IsEmpty)
-            return false;
-
-        try
-        {
-            using var rsa = RSA.Create();
-            rsa.ImportSubjectPublicKeyInfo(spkiDer, out _);
-            if (rsa.KeySize != 4096)
-                return false;
-
-            return rsa.VerifyData(
-                rawManifestBytes,
-                signature,
-                HashAlgorithmName.SHA512,
-                RSASignaturePadding.Pss);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private void _VerifyRequiredDualSignatures(
-        ReadOnlySpan<byte> rawManifestBytes,
-        ApiV3Manifest manifest,
-        ReadOnlySpan<byte> mlDsaSignature,
-        ReadOnlySpan<byte> rsaSignature)
-    {
-        if (manifest.SignaturePolicy is null
-            || !string.Equals(
-                manifest.SignaturePolicy.Scope,
-                ManifestScope,
-                StringComparison.Ordinal))
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                $"不支持的签名范围：{manifest.SignaturePolicy?.Scope}");
-
-        string? mlDsaKeyId = null;
-        string? rsaKeyId = null;
-
-        foreach (var req in manifest.SignaturePolicy.Required)
-        {
-            var scheme = req.Scheme.Trim().ToLowerInvariant();
-            var keyId = req.KeyId.Trim().ToLowerInvariant();
-
-            (mlDsaKeyId, rsaKeyId) = (scheme, mlDsaKeyId, rsaKeyId) switch
-            {
-                (SchemeMlDsa87, not null, _)
-                    => throw new ApiV3SecurityException(
-                        ApiV3SecurityFailureKind.InvalidManifestFormat,
-                        "Manifest 重复声明了 ml-dsa-87 签名策略"),
-                (SchemeMlDsa87, null, _)
-                    => (keyId, rsaKeyId),
-                (SchemeRsa4096, _, not null)
-                    => throw new ApiV3SecurityException(
-                        ApiV3SecurityFailureKind.InvalidManifestFormat,
-                        "Manifest 重复声明了 rsa-4096 签名策略"),
-                (SchemeRsa4096, _, null)
-                    => (mlDsaKeyId, keyId),
-                _ => throw new ApiV3SecurityException(
-                    ApiV3SecurityFailureKind.InvalidManifestFormat,
-                    $"Manifest 声明了未知的必需签名算法：{req.Scheme}")
-            };
-        }
-
-        switch (mlDsaKeyId, rsaKeyId)
-        {
-            case (null, _) or (_, null):
-                throw new ApiV3SecurityException(
-                    ApiV3SecurityFailureKind.MissingSignature,
-                    "Manifest 缺少必需的 ml-dsa-87 + rsa-4096 双签名声明");
-
-            case (_, _) when mlDsaSignature.IsEmpty || rsaSignature.IsEmpty:
-                throw new ApiV3SecurityException(
-                    ApiV3SecurityFailureKind.MissingSignature,
-                    "缺少必需的 .mldsa 或 .rsa 独立签名字节");
-
-            case ({ } m, { } r):
-                switch (
-                    _trustStore.TryGetActiveKey(SchemeMlDsa87, m, out var mlDsaSpki),
-                    _trustStore.TryGetActiveKey(SchemeRsa4096, r, out var rsaSpki))
-                {
-                    case (false, _):
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.UntrustedOrRevokedKey,
-                            $"ML-DSA-87 公钥不受信任或已被吊销：{m}");
-
-                    case (_, false):
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.UntrustedOrRevokedKey,
-                            $"RSA-4096 公钥不受信任或已被吊销：{r}");
-
-                    case (true, true) when !VerifyMlDsa87(
-                        rawManifestBytes,
-                        mlDsaSignature,
-                        mlDsaSpki):
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.InvalidSignature,
-                            $"ML-DSA-87 签名校验失败（keyId = {m}）");
-
-                    case (true, true) when !VerifyRsa4096PssSha512(
-                        rawManifestBytes,
-                        rsaSignature,
-                        rsaSpki):
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.InvalidSignature,
-                            $"RSA-4096 签名校验失败（keyId = {r}）");
-                }
-
-                break;
-        }
-    }
-
-    private void _ValidateExpiry(ApiV3Manifest manifest, DateTimeOffset? serverDateUtc)
-    {
-        var nowUtc = _timeProvider.GetUtcNow();
-        if (nowUtc <= manifest.ExpiresAt)
-            return;
-
-        var clockHint = string.Empty;
-        if (serverDateUtc is { } srv && Math.Abs((nowUtc - srv).TotalMinutes) >= 10)
-            clockHint = $"（检测到本地系统时间与服务器时间偏差约 {(int)(nowUtc - srv).TotalMinutes} 分钟，请检查系统时钟）";
-
-        throw new ApiV3SecurityException(
-            ApiV3SecurityFailureKind.ManifestExpired,
-            $"更新清单已于 {manifest.ExpiresAt:O} 过期，当前 UTC 时间为 {nowUtc:O}{clockHint}");
-    }
-
-    private static void _ValidateStructure(
-        ApiV3Manifest manifest,
-        ManifestVerificationExpectation expectation)
-    {
-        if (manifest.SchemaVersion != SupportedSchemaVersion)
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                $"不支持的 Manifest schemaVersion：{manifest.SchemaVersion}");
-
-        if (manifest.Deployment is null
-            || string.IsNullOrWhiteSpace(manifest.Deployment.Id)
-            || manifest.Deployment.Sequence <= 0
-            || manifest.Deployment.PublicationSequence <= 0)
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                "Manifest deployment 元数据不完整");
-
-        if (manifest.Target is null)
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.TargetMismatch,
-                "Manifest 缺少 target 字段");
-
-        if (!string.Equals(
-                manifest.Target.Platform,
-                expectation.ExpectedPlatform,
-                StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(
-                manifest.Target.Arch,
-                expectation.ExpectedArch,
-                StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(
-                manifest.Target.PackageFormat,
-                expectation.ExpectedPackageFormat,
-                StringComparison.OrdinalIgnoreCase))
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.TargetMismatch,
-                $"Manifest 目标不匹配：期望 {expectation.ExpectedPlatform}/{expectation.ExpectedArch}/{expectation.ExpectedPackageFormat}，"
-                + $"实际 {manifest.Target.Platform}/{manifest.Target.Arch}/{manifest.Target.PackageFormat}");
-
-        var validDelivery = string.Equals(
-                manifest.Target.Delivery,
-                "direct",
-                StringComparison.OrdinalIgnoreCase)
-            || (expectation.AllowPackageRepoDelivery
-                && string.Equals(
-                    manifest.Target.Delivery,
-                    "package_repo",
-                    StringComparison.OrdinalIgnoreCase));
-        if (!validDelivery)
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.TargetMismatch,
-                $"不支持的清单交付类型：{manifest.Target.Delivery}");
-
-        if (manifest.Paused)
-        {
-            if (manifest.Asset is not null || manifest.Deployment.ReleaseId is not null)
-                throw new ApiV3SecurityException(
-                    ApiV3SecurityFailureKind.InvalidManifestFormat,
-                    "Pause Manifest 必须满足 asset 为 null 且 releaseId 为 null");
-
-            return;
-        }
-
-        var asset = manifest.Asset
-            ?? throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                "正常发布清单缺少必需的 asset 对象");
-
-        if (asset.Version is null)
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                "Manifest asset 缺少 version 字段");
-
-        if (!string.Equals(
-                asset.Version.Channel,
-                expectation.ExpectedChannel,
-                StringComparison.OrdinalIgnoreCase))
+        var policy = trustStore.GetPolicy(project, channel, timeProvider.GetUtcNow());
+        var payload = DsseEnvelope
+            .Parse<DsseEnvelope>(envelope)
+            .Verify(policy.PayloadType, policy.Keys);
+        var head = DsseEnvelope.Parse<ChannelHead>(payload);
+        if (head.OrgId != policy.OrgId
+            || head.ProjectId != policy.ProjectId
+            || head.Project != project
+            || head.ChannelId != policy.ChannelId
+            || head.Channel != channel
+            || head.Epoch != policy.Epoch
+            || head.PolicyVersion != policy.PolicyVersion)
             throw new ApiV3SecurityException(
                 ApiV3SecurityFailureKind.ChannelMismatch,
-                $"Manifest 渠道不匹配：期望 {expectation.ExpectedChannel}，实际 {asset.Version.Channel}");
+                "频道声明与本地授权不匹配");
 
-        if (string.Equals(manifest.Target.Delivery, "direct", StringComparison.OrdinalIgnoreCase))
+        if (head.Sequence <= 0
+            || head.Operation is not ("publish" or "renew" or "pause")
+            || head.ReleaseId == Guid.Empty
+            || !_IsHex(head.AuthorizationSha256, 64)
+            || !_IsHex(head.Index.Sha256, 64)
+            || head.Index.Bytes is <= 0 or > 16 * 1024 * 1024
+            || head.IssuedAt == default
+            || head.IssuedAt >= head.ExpiresAt)
+            throw _Invalid("频道声明字段无效");
+        payloadHash = Convert.ToHexStringLower(SHA256.HashData(payload));
+        CheckValidity(head);
+        return head;
+    }
+
+    internal void CheckValidity(ChannelHead head)
+    {
+        var now = timeProvider.GetUtcNow();
+        trustStore.GetPolicy(head.Project, head.Channel, now);
+        if (now >= head.ExpiresAt || now < head.IssuedAt)
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.ManifestExpired,
+                "频道声明尚未生效或已过期，请检查系统时间");
+    }
+
+    internal static UpdateReleaseInfo VerifyIndex(
+        ChannelHead head,
+        byte[] bytes,
+        string platform,
+        string arch,
+        string packageFormat)
+    {
+        if (bytes.Length != head.Index.Bytes
+            || Convert.ToHexStringLower(SHA256.HashData(bytes)) != head.Index.Sha256)
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.DigestMismatch,
+                "发布索引的长度或摘要不匹配");
+
+        var index = DsseEnvelope.Parse<ReleaseIndex>(bytes);
+        if (index.OrgId != head.OrgId
+            || index.ProjectId != head.ProjectId
+            || index.Project != head.Project
+            || index.ChannelId != head.ChannelId
+            || index.Channel != head.Channel
+            || index.ReleaseId != head.ReleaseId)
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.ChannelMismatch,
+                "发布索引与频道声明不匹配");
+        if (index.RepositoryId <= 0
+            || !_IsHex(index.Commit, 40)
+            || index.VersionCode <= 0
+            || !_VersionMatches(index.Version, head.Channel, index.Commit)
+            || index.Targets.Length == 0)
+            throw _Invalid("发布索引缺少版本、来源或更新目标");
+
+        var files = new Dictionary<string, ApiV3ReleaseFile>(StringComparer.Ordinal);
+        foreach (var file in index.Files ?? [])
+            if (file is null
+                || string.IsNullOrWhiteSpace(file.Name)
+                || file.Name is "." or ".."
+                || file.Name.IndexOfAny(['/', '\\', ':', '\0']) >= 0
+                || !files.TryAdd(file.Name, file)
+                || !_IsHex(file.Sha256, 64)
+                || file.Bytes <= 0
+                || (file.Url is not null && !_IsHttps(file.Url)))
+                throw _Invalid("发布文件无效或重复");
+
+        var targets = new HashSet<(string, string, string)>();
+        IndexTarget? selected = null;
+        foreach (var item in index.Targets)
         {
-            if (!ApiV3AssetFormats.IsSupported(asset.Format))
-                throw new ApiV3SecurityException(
-                    ApiV3SecurityFailureKind.InvalidManifestFormat,
-                    $"不支持的资产格式：{asset.Format}");
+            if (item is null
+                || !targets.Add((item.Platform, item.Arch, item.PackageFormat))
+                || item.Arch is not ("x64" or "arm64")
+                || item.Bytes <= 0
+                || (item.Platform, item.PackageFormat, item.Format) is not
+                (("windows", "portable", ApiV3AssetFormats.SingleFile)
+                or ("linux", "tar-gz", ApiV3AssetFormats.TarGz)
+                or ("macos", "macos-app", ApiV3AssetFormats.Zip))
+                || !_IsHex(item.Sha256, 64)
+                || !_IsHttps(item.Url)
+                || string.IsNullOrWhiteSpace(item.Name)
+                || item.Name is "." or ".."
+                || item.Name.IndexOfAny(['/', '\\', ':', '\0']) >= 0
+                || item.Mirrors?.Any(url => !_IsHttps(url)) == true)
+                throw _Invalid("更新目标重复或下载信息无效");
 
-            if (asset.Downloads is null
-                || asset.Downloads.Count == 0
-                || string.IsNullOrWhiteSpace(asset.Sha256)
-                || asset.Size <= 0)
-                throw new ApiV3SecurityException(
-                    ApiV3SecurityFailureKind.InvalidManifestFormat,
-                    "direct 交付清单缺少必需的 downloads / sha256 / size");
+            if (
+                item.Repositories is { Length: > 0 } repositories
+                && (item.Platform != "linux"
+                    || repositories.Any(format => format is not ("apt" or "rpm"))
+                    || repositories.Distinct().Count() != repositories.Length))
+                throw _Invalid("软件源格式无效或重复");
+            var packages = item.RepositoryPackages ?? [];
+            if (packages.Length != (item.Repositories?.Length ?? 0)
+                || packages.Any(pkg => pkg is null
+                    || !pkg.MatchesTarget(head.Channel, item.Arch, files)
+                    || item.Repositories?.Contains(pkg.Repository) != true)
+                || packages.Select(p => p.Repository).Distinct().Count() != packages.Length)
+                throw _Invalid("软件包与当前频道、架构或构建文件不匹配");
+            if (
+                (item.Patches ?? [])
+                .Any(patch => patch is null
+                    || patch.Size <= 0
+                    || !_IsHex(patch.Sha256, 64)
+                    || !_IsHex(patch.BaseSha256, 64)
+                    || patch.TargetSha256 != item.Sha256
+                    || patch.Name != $"{patch.BaseSha256}_{item.Sha256}.patch"
+                    || patch.Urls.Count == 0
+                    || patch.Urls.Any(url => !_IsHttps(url))))
+                throw _Invalid("增量补丁与更新目标不匹配");
+            if (index.Files is not null
+                && (!files.TryGetValue(item.Name, out var source)
+                    || source.Sha256 != item.Sha256
+                    || source.Bytes != item.Bytes))
+                throw _Invalid("更新目标与发布文件不一致");
 
-            foreach (var url in asset.Downloads)
-                if (string.IsNullOrWhiteSpace(url)
-                    || !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                    throw new ApiV3SecurityException(
-                        ApiV3SecurityFailureKind.InvalidManifestFormat,
-                        $"清单包含非 HTTPS 下载链接：{url}");
-
-            if (asset.Patches is not null)
-                foreach (var patch in asset.Patches)
-                {
-                    if (string.IsNullOrWhiteSpace(patch.BaseSha256)
-                        || string.IsNullOrWhiteSpace(patch.TargetSha256)
-                        || string.IsNullOrWhiteSpace(patch.Sha256)
-                        || patch.Size <= 0)
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.InvalidManifestFormat,
-                            $"增量补丁元数据不完整：{patch.Name}");
-
-                    if (!string.Equals(
-                            patch.TargetSha256,
-                            asset.Sha256,
-                            StringComparison.OrdinalIgnoreCase))
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.InvalidManifestFormat,
-                            $"增量补丁目标哈希与资产哈希不一致：{patch.Name}");
-
-                    var expectedPatchName = $"{patch.BaseSha256}_{patch.TargetSha256}.patch";
-                    if (!string.Equals(patch.Name, expectedPatchName, StringComparison.Ordinal))
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.InvalidManifestFormat,
-                            $"增量补丁文件名不符合规范：{patch.Name}（期望 {expectedPatchName}）");
-
-                    if (patch.Urls is null || patch.Urls.Count == 0)
-                        throw new ApiV3SecurityException(
-                            ApiV3SecurityFailureKind.InvalidManifestFormat,
-                            $"增量补丁缺少下载地址：{patch.Name}");
-
-                    foreach (var patchUrl in patch.Urls)
-                        if (string.IsNullOrWhiteSpace(patchUrl)
-                            || !patchUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                            throw new ApiV3SecurityException(
-                                ApiV3SecurityFailureKind.InvalidManifestFormat,
-                                $"增量补丁包含非 HTTPS 下载链接：{patchUrl}");
-                }
+            if (item.Platform == platform
+                && item.Arch == arch
+                && item.PackageFormat == packageFormat)
+                selected = item;
         }
+
+        if (selected is null)
+            throw new ApiV3SecurityException(
+                ApiV3SecurityFailureKind.TargetMismatch,
+                "发布索引不包含此安装目标");
+        return new UpdateReleaseInfo(
+            head.ReleaseId.ToString(),
+            head.Sequence,
+            head.ReleaseId.ToString(),
+            head.Channel,
+            index.Version,
+            index.VersionCode,
+            selected.Name,
+            selected.Format,
+            selected.Sha256,
+            selected.Bytes,
+            [selected.Url, .. selected.Mirrors ?? []],
+            selected.Patches ?? [],
+            index.Changes,
+            head.IssuedAt,
+            "direct",
+            Commit: index.Commit,
+            Files: index.Files,
+            RepositoryPackages: selected.RepositoryPackages,
+            Repositories: selected.Repositories);
+    }
+
+    private static bool _VersionMatches(string version, string channel, string commit)
+    {
+        if (channel == "nightly")
+            return ApiV3Options.MatchesNightlyCommit(version, commit);
+        if (version.Length is 0 or > 64
+            || !char.IsAsciiDigit(version[0])
+            || version.Contains('+')
+            || !RegexPatterns.SemVer.IsMatch(version))
+            return false;
+        var separator = version.IndexOf('-');
+        return separator < 0
+            ? channel == "stable"
+            : channel == "beta"
+            && version.AsSpan(separator + 1).StartsWith("beta.", StringComparison.Ordinal);
+    }
+
+    private static bool _IsHttps(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+            && uri.Host.Length > 0
+            && uri.UserInfo.Length == 0;
+    }
+
+    private static bool _IsHex(string value, int length)
+    {
+        return value.Length == length && value.All(char.IsAsciiHexDigitLower);
+    }
+
+    private static ApiV3SecurityException _Invalid(string message)
+    {
+        return new ApiV3SecurityException(ApiV3SecurityFailureKind.InvalidManifestFormat, message);
     }
 }

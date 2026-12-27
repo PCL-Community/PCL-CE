@@ -1,4 +1,5 @@
 name: Mirror Chyan (Upload)
+run-name: apiv3-followup-${{ inputs.apiv3_request }}
 
 permissions:
   contents: read
@@ -6,6 +7,12 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      apiv3_request:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
       channel:
         required: true
         default: 'stable'
@@ -24,17 +31,33 @@ on:
 jobs:
   mirrorchyan_uploading:
     runs-on: macos-latest
+    env:
+      ARCHIVE: PCL2_CE_${{ inputs.channel == 'stable' && 'Release' || 'Beta' }}_windows_${{ inputs.arch == 'x64' && 'x64' || 'ARM64' }}.zip
 
     steps:
+      - name: Download the requested release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          CHANNEL: ${{ inputs.channel }}
+          ARCH: ${{ inputs.arch }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF_PROTECTED" == true ]]
+          [[ "$ARCH" == x64 || "$ARCH" == arm64 ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta(\.[a-zA-Z0-9-]+)+)?$ ]]
+          if [[ "$TAG" == *-beta.* ]]; then [[ "$CHANNEL" == beta ]]; else [[ "$CHANNEL" == stable ]]; fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft |
+            jq -e --arg tag "$TAG" '.tagName == $tag and .isDraft == false'
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ARCHIVE"
       - uses: MirrorChyan/uploading-action@ea9a0f6f516fafb6b0a3046a1fe4b0dccb29eca8 # v1
         with:
-          filetype: latest-release
-          filename: "PCL2_CE_${{ inputs.channel == 'stable' && 'Release' || 'Beta' }}_windows_${{ inputs.arch == 'x64' && 'x64' || 'ARM64' }}.zip"
+          filetype: local
+          filename: ${{ env.ARCHIVE }}
+          version_name: ${{ inputs.tag }}
           mirrorchyan_rid: PCL2-CE
 
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          owner: PCL-Community
-          repo: PCL2-CE
           upload_token: ${{ secrets.MirrorChyanUploadToken }}
           os: win
           arch: ${{ inputs.arch }}

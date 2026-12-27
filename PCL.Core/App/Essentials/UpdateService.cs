@@ -87,8 +87,7 @@ public sealed class UpdateService : GeneralService
             if (ex is null)
             {
                 Context.Info("更新文件替换完成");
-                if (!job.Restart)
-                    MarkCompletedUpdate(jobPath, Path.Combine(Paths.Temp, "Update"));
+                MarkCompletedUpdate(jobPath, Path.Combine(Paths.Temp, "Update"));
             }
             else
             {
@@ -288,7 +287,7 @@ public sealed class UpdateService : GeneralService
         try
         {
             if (UpdateEngine.IsStagingDirectory(path, Path.Combine(Paths.Temp, "Update"))
-                && File.Exists(Path.Combine(path, "update-job.json")))
+                && File.Exists(Path.Combine(path, CompletedJob)))
             {
                 Directory.Delete(path, true);
                 Context.Debug($"已清理更新暂存目录：{path}");

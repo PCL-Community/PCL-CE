@@ -6,6 +6,7 @@ using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Core.UI.Game;
 using PCL.Navigation;
+using PCL.Platform;
 using PCL.UI;
 using PCL.Views;
 
@@ -17,6 +18,15 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args is ["--configure-system-source", var channel])
+        {
+            Environment.ExitCode = LinuxRepositorySetup
+                .ConfigureAsync(channel)
+                .GetAwaiter()
+                .GetResult();
+            return;
+        }
+
         var platform = PlatformDetector.Detect();
 
         PlatformStartup.Initialize(platform, args);

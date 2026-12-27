@@ -1,0 +1,26 @@
+version: 1
+sparkle: true
+build:
+  workflow: release-publish.yml
+  reusableWorkflows: [ reusable-build.yml ]
+  followUps: [ mirrorchyan_release_note.yml, mirrorchyan_uploading.yml ]
+  versionFile: PCL.Launcher/Resources/metadata.json
+  basePointer: /version/base
+  codePointer: /version/code
+channels:
+  stable: stable
+  beta: beta
+  nightly: nightly
+platforms:
+  windows:
+    architectures: [ x64, arm64 ]
+    packages: [ portable, zip ]
+    direct: portable
+  linux:
+    architectures: [ x64, arm64 ]
+    packages: [ tar-gz, deb, rpm ]
+    direct: tar-gz
+  macos:
+    architectures: [ x64, arm64 ]
+    packages: [ macos-app, dmg ]
+    direct: macos-app

@@ -108,15 +108,3 @@ public sealed class PlatformProcessRelauncher(PlatformKind kind) : IProcessRelau
                 kind == PlatformKind.Windows ? "PCL.Launcher.exe" : "PCL.Launcher");
     }
 }
-
-/// <summary>默认空实现：待 better-apiv3 补齐 Sparkle Appcast 后替换为 Sparkle.framework 桥接。</summary>
-public sealed class NoOpMacOsExternalUpdater : IMacOsExternalUpdater
-{
-    public bool IsAvailable => false;
-
-    public Task<bool> CheckForUpdatesAsync(
-        CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(false);
-    }
-}

@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using PCL.Core.App;
+using PCL.Core.IO;
 using PCL.Core.Logging;
 
 namespace PCL.Core.ApiV3;
@@ -12,26 +14,30 @@ namespace PCL.Core.ApiV3;
 /// <summary>单个 channel+target 维度的防回滚与缓存状态。</summary>
 public sealed record ApiV3TargetState
 {
+    [JsonPropertyName("delegation")] public byte[]? Delegation { get; init; }
+
+    [JsonPropertyName("delegationRevision")]
+    public int DelegationRevision { get; init; }
+
+    [JsonPropertyName("policyHash")] public string? PolicyHash { get; init; }
+
     [JsonPropertyName("lastSequence")] public long LastSequence { get; init; }
 
-    [JsonPropertyName("lastPublicationSequence")]
-    public long LastPublicationSequence { get; init; }
+    [JsonPropertyName("epoch")] public long Epoch { get; init; }
+
+    [JsonPropertyName("policyVersion")] public long PolicyVersion { get; init; }
+
+    [JsonPropertyName("channelId")] public Guid ChannelId { get; init; }
+
+    [JsonPropertyName("payloadHash")] public string? PayloadHash { get; init; }
 
     [JsonPropertyName("lastDeploymentId")] public string? LastDeploymentId { get; init; }
 
     [JsonPropertyName("lastETag")] public string? LastETag { get; init; }
 
-    [JsonPropertyName("cachedManifestSha256")]
-    public string? CachedManifestSha256 { get; init; }
+    [JsonPropertyName("envelope")] public byte[]? Envelope { get; init; }
 
-    [JsonPropertyName("cachedManifestRawJson")]
-    public string? CachedManifestRawJson { get; init; }
-
-    [JsonPropertyName("cachedMlDsaSignature")]
-    public string? CachedMlDsaSignature { get; init; }
-
-    [JsonPropertyName("cachedRsaSignature")]
-    public string? CachedRsaSignature { get; init; }
+    [JsonPropertyName("index")] public byte[]? Index { get; init; }
 
     [JsonPropertyName("isPaused")] public bool IsPaused { get; init; }
 
@@ -43,6 +49,8 @@ public sealed record ApiV3PendingInstallState
 {
     [JsonPropertyName("channel")] public required string Channel { get; init; }
 
+    [JsonPropertyName("installationPath")] public required string InstallationPath { get; init; }
+
     [JsonPropertyName("targetKey")] public required string TargetKey { get; init; }
 
     [JsonPropertyName("deploymentId")] public required string DeploymentId { get; init; }
@@ -53,6 +61,8 @@ public sealed record ApiV3PendingInstallState
     [JsonPropertyName("versionName")] public required string VersionName { get; init; }
 
     [JsonPropertyName("versionCode")] public int VersionCode { get; init; }
+
+    [JsonPropertyName("commit")] public string? Commit { get; init; }
 
     [JsonPropertyName("installMode")] public required string InstallMode { get; init; }
 
@@ -72,8 +82,15 @@ public sealed record ApiV3PersistedState
     public Dictionary<string, ApiV3TargetState> Targets { get; init; } =
         new(StringComparer.OrdinalIgnoreCase);
 
-    [JsonPropertyName("pendingInstall")]
-    public ApiV3PendingInstallState? PendingInstall { get; init; }
+    [JsonPropertyName("pendingInstalls")]
+    public List<ApiV3PendingInstallState> PendingInstalls { get; init; } = [];
+
+    public ApiV3PendingInstallState? FindPendingInstall(string executablePath)
+    {
+        return PendingInstalls.FirstOrDefault(p => Files.ArePathsEqual(
+            p.InstallationPath,
+            executablePath));
+    }
 }
 
 /// <summary>APIv3 防回滚状态校验器。</summary>
@@ -91,43 +108,23 @@ public static class AntiRollbackValidator
             + $":{packageFormat.Trim().ToLowerInvariant()}";
     }
 
-    /// <summary>
-    /// 校验清单序号单调性：
-    /// <list type="bullet">
-    ///     <item>禁止 <c>deployment.sequence</c> 回退；</item>
-    ///     <item>
-    ///     当 <c>deployment.sequence</c> 不变时（如清单过期续签），禁止
-    ///     <c>deployment.publicationSequence</c> 回退；
-    ///     </item>
-    ///     <item>允许完全相同的 <c>(sequence, publicationSequence)</c>（重复拉取同一清单）。</item>
-    /// </list>
-    /// </summary>
-    public static void Validate(ApiV3TargetState? previous, ApiV3Manifest incoming)
-    {
-        ArgumentNullException.ThrowIfNull(incoming);
-        ValidateSequence(
-            previous,
-            incoming.Deployment.Sequence,
-            incoming.Deployment.PublicationSequence);
-    }
-
-    internal static void ValidateSequence(
-        ApiV3TargetState? previous,
-        long sequence,
-        long publication)
+    internal static void Validate(ApiV3TargetState? previous, ApiV3TargetState incoming)
     {
         if (previous is null) return;
-
-        if (sequence < previous.LastSequence)
+        if (previous.ChannelId != incoming.ChannelId
+            || incoming.DelegationRevision < previous.DelegationRevision
+            || (incoming.DelegationRevision == previous.DelegationRevision
+                && previous.PolicyHash is not null
+                && incoming.PolicyHash != previous.PolicyHash)
+            || incoming.Epoch < previous.Epoch
+            || incoming.PolicyVersion < previous.PolicyVersion
+            || (incoming.Epoch == previous.Epoch
+                && (incoming.LastSequence < previous.LastSequence
+                    || (incoming.LastSequence == previous.LastSequence
+                        && incoming.PayloadHash != previous.PayloadHash))))
             throw new ApiV3SecurityException(
                 ApiV3SecurityFailureKind.RollbackDetected,
-                $"检测到更新清单部署序号回滚：本地记录 sequence={previous.LastSequence}，收到 sequence={sequence}");
-
-        if (sequence == previous.LastSequence
-            && publication < previous.LastPublicationSequence)
-            throw new ApiV3SecurityException(
-                ApiV3SecurityFailureKind.RollbackDetected,
-                $"检测到更新清单发布序号回滚：本地记录 publicationSequence={previous.LastPublicationSequence}，收到 publicationSequence={publication}");
+                "频道声明序号回退或相同序号的内容发生变化");
     }
 }
 
@@ -142,7 +139,7 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
     private static readonly Lock _Sync = new();
 
     private readonly string _stateFilePath = string.IsNullOrWhiteSpace(stateFilePath)
-        ? Path.Combine(Paths.State, "apiv3-state.json")
+        ? Path.Combine(Paths.State, "apiv3-channels.json")
         : stateFilePath;
 
     public ApiV3PersistedState Load()
@@ -154,7 +151,9 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
                 var json = File.ReadAllText(_stateFilePath);
                 var state =
                     JsonSerializer.Deserialize<ApiV3PersistedState>(json, _SerializerOptions);
-                return state?.Targets is null ? new ApiV3PersistedState() : state;
+                return state?.Targets is null || state.PendingInstalls is null
+                    ? throw new JsonException()
+                    : state;
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -162,8 +161,7 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
             }
             catch (JsonException ex)
             {
-                LogWrapper.Debug(ex, "ApiV3", "本地 APIv3 状态格式错误，已重置为空状态");
-                return new ApiV3PersistedState();
+                throw new IOException("无法解析本地更新状态", ex);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -178,21 +176,60 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
         return state.Targets.GetValueOrDefault(targetKey);
     }
 
-    public void UpdateTargetState(string targetKey, ApiV3TargetState targetState)
+    internal void CheckSequence(string targetKey, ApiV3TargetState incoming)
+    {
+        _CheckSequence(Load(), targetKey, incoming);
+    }
+
+    private static void _CheckSequence(
+        ApiV3PersistedState state,
+        string targetKey,
+        ApiV3TargetState incoming)
+    {
+        AntiRollbackValidator.Validate(state.Targets.GetValueOrDefault(targetKey), incoming);
+        if (incoming.ChannelId == Guid.Empty) return;
+        foreach (
+            var previous in state.Targets.Values
+                .Where(previous => previous.ChannelId == incoming.ChannelId))
+            AntiRollbackValidator.Validate(previous, incoming);
+    }
+
+    public void UpdateTargetState(
+        string targetKey,
+        ApiV3TargetState targetState,
+        bool isRenewal = false)
     {
         lock (_Sync)
         {
             var state = Load();
-            AntiRollbackValidator.ValidateSequence(
-                state.Targets.GetValueOrDefault(targetKey),
-                targetState.LastSequence,
-                targetState.LastPublicationSequence);
+            _CheckSequence(state, targetKey, targetState);
             var targets = new Dictionary<string, ApiV3TargetState>(
                 state.Targets,
                 StringComparer.OrdinalIgnoreCase)
             {
                 [targetKey] = targetState
             };
+            if (isRenewal
+                && state.Targets.TryGetValue(targetKey, out var previous)
+                && !previous.IsPaused
+                && !targetState.IsPaused
+                && previous.Epoch == targetState.Epoch
+                && previous.PolicyVersion == targetState.PolicyVersion
+                && previous.LastDeploymentId == targetState.LastDeploymentId
+                && previous.Index is not null
+                && previous.Index.AsSpan().SequenceEqual(targetState.Index))
+                for (var i = 0; i < state.PendingInstalls.Count; i++)
+                {
+                    var pending = state.PendingInstalls[i];
+                    if (pending.TargetKey == targetKey
+                        && previous.LastDeploymentId == pending.DeploymentId
+                        && previous.LastSequence == pending.DeploymentSequence)
+                        state.PendingInstalls[i] = pending with
+                        {
+                            DeploymentSequence = targetState.LastSequence
+                        };
+                }
+
             _SaveLocked(
                 state with
                 {
@@ -201,29 +238,33 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
         }
     }
 
-    public ApiV3PendingInstallState? GetPendingInstall()
+    public ApiV3PendingInstallState? GetPendingInstall(string? executablePath = null)
     {
-        return Load().PendingInstall;
+        return Load().FindPendingInstall(executablePath ?? Basics.ExecutablePath);
     }
 
-    public void SetPendingInstall(ApiV3PendingInstallState? pendingInstall)
+    public void SetPendingInstall(ApiV3PendingInstallState pendingInstall)
     {
         lock (_Sync)
         {
             var state = Load();
-            if (pendingInstall is not null
-                && (!state.Targets.TryGetValue(pendingInstall.TargetKey, out var target)
-                    || target is null
-                    || target.IsPaused
-                    || target.LastDeploymentId != pendingInstall.DeploymentId
-                    || target.LastSequence != pendingInstall.DeploymentSequence))
+            if (!Path.IsPathFullyQualified(pendingInstall.InstallationPath)
+                || !state.Targets.TryGetValue(pendingInstall.TargetKey, out var target)
+                || target is null
+                || target.IsPaused
+                || target.LastDeploymentId != pendingInstall.DeploymentId
+                || target.LastSequence != pendingInstall.DeploymentSequence)
                 throw new InvalidOperationException("更新部署已变更，请重新检查更新");
 
-            _SaveLocked(
-                state with
-                {
-                    PendingInstall = pendingInstall
-                });
+            state.PendingInstalls.RemoveAll(p => Files.ArePathsEqual(
+                p.InstallationPath,
+                pendingInstall.InstallationPath));
+            if (state.PendingInstalls.Any(p => Files.ArePathsEqual(
+                    p.StagingRoot,
+                    pendingInstall.StagingRoot)))
+                throw new InvalidOperationException("暂存目录已被其他安装使用");
+            state.PendingInstalls.Add(pendingInstall);
+            _SaveLocked(state);
         }
     }
 
@@ -232,12 +273,8 @@ public sealed class ApiV3StateStore(string? stateFilePath = null)
         lock (_Sync)
         {
             var state = Load();
-            if (state.PendingInstall == pending)
-                _SaveLocked(
-                    state with
-                    {
-                        PendingInstall = null
-                    });
+            if (state.PendingInstalls.Remove(pending))
+                _SaveLocked(state);
         }
     }
 
