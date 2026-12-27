@@ -371,11 +371,6 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
             PageInstanceLeft.SetCurrentInstance(result.Instance);
 
             RefreshInstanceList();
-            PageRouter.Navigate(
-                new PageRoute(
-                    PageIds.InstanceSetup,
-                    SubPageIds.VersionOverall,
-                    result.Instance));
             InstanceChanged?.Invoke();
         }
         catch (Exception ex)
