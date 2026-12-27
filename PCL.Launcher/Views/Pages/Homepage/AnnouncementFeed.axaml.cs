@@ -7,7 +7,7 @@ using PCL.Core.UI.Controls;
 
 namespace PCL.Views.Pages.Homepage;
 
-public class AnnouncementFeed : UserControl
+public partial class AnnouncementFeed : UserControl
 {
     private readonly AnnouncementFeedViewModel _feed = new();
 
