@@ -30,7 +30,6 @@
                     <TextBlock Grid.Row="2"
                                Grid.ColumnSpan="4"
                                Margin="10,15,10,5"
-                               HorizontalAlignment="Center"
                                Classes="EmptyStateDescription"
                                Text="{loc:Loc Instance.Saves.Empty.Message}" />
                     <ui:MyButton x:Name="BtnEmptyOpen"

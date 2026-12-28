@@ -378,20 +378,16 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
         DragGhost.VerticalOffset = rowOrigin.Y;
     }
 
-    private Action<double> PrepareGhostReturn(Point from, Point to)
+    private Action<double>? PrepareGhostReturn(Point from, Point to)
     {
         var delta = to - from;
         var card = new Rect(from, new Size(DragGhostItem.Width, DragGhostItem.Height));
         var path = card.Union(card.Translate(delta));
         var surface = path.Inflate(DragGhostCard.Margin);
-        var screenBounds = new PixelRect(
-            PanScroll.PointToScreen(surface.TopLeft),
-            PanScroll.PointToScreen(surface.BottomRight));
-
-        if (TopLevel.GetTopLevel(PanScroll) is not { } owner
-            || TopLevel.GetTopLevel(DragGhostCard)?.RenderScaling != owner.RenderScaling
-            || owner.Screens?.ScreenFromPoint(screenBounds.TopLeft)?.Bounds.Contains(screenBounds) != true)
-            return progress => MoveGhost(from + delta * progress);
+        var canExpandPopup = TopLevel.GetTopLevel(PanScroll) is { } owner
+            && TopLevel.GetTopLevel(DragGhostCard)?.RenderScaling == owner.RenderScaling;
+        if (!canExpandPopup)
+            return null;
 
         DragGhost.Width = surface.Width;
         DragGhost.Height = surface.Height;
@@ -472,6 +468,12 @@ public partial class PageSelectLeft : MyPageLeft, IRefreshable
         }
 
         var move = PrepareGhostReturn(from, to);
+        if (move is null)
+        {
+            FinishReturn();
+            return;
+        }
+
         var progress = 0d;
         _returningFolder = drag.Folder;
         AnimationService.Run(

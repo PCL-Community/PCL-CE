@@ -2,10 +2,12 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
+using PCL.Install.Selection;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.UI.Install;
@@ -14,35 +16,55 @@ using PCL.Views.Pages.Download;
 namespace PCL.Views.Pages.Instance;
 
 /// <summary>
-/// 实例安装/修改页：进入后直接展示当前实例的加载器选择，点击 Minecraft 卡片才回到版本列表。 加载器选择复用
-/// <see cref="InstallLoaderSelector" />。
+/// 实例安装/修改页：进入后直接展示当前实例的加载器选择，点击 Minecraft 卡片回到版本列表。
+/// 本地 API 识别/清理与已有实例加载器回填分别委托给 <see cref="IInstanceLocalApiManager" /> 与
+/// <see cref="IExistingInstanceSelectionHydrator" />。
 /// </summary>
 public partial class PageInstanceInstall : MyPageRight, IRefreshable
 {
-    private readonly InstallLoaderSelector _selector = null!;
+    private static readonly Loading.LoaderBase[] ComponentLoaders =
+    [
+        CompDownloadLoaders.DlFabricApiLoader,
+        CompDownloadLoaders.DlLegacyFabricApiLoader,
+        CompDownloadLoaders.DlOptiFabricLoader,
+        GameDownload.DlLabyModListLoader
+    ];
+
+    private readonly IExistingInstanceSelectionHydrator _hydrator;
+    private readonly IInstanceLocalApiManager _localApiManager;
+    private readonly InstallLoaderSelector _selector;
     private readonly bool _uiBuilt;
     private readonly PageInstanceInstallViewModel _vm = new();
+
+    private ExistingInstanceApiSnapshot _apiSnapshot = new();
     private string _baselineInfo = "";
-    private Comp.CompFile? _currentFabricApi;
-    private LocalComp.LocalCompFile? _currentFabricApiLocal;
-    private string? _currentFabricApiPath;
-    private Comp.CompFile? _currentLegacyFabricApi;
-    private LocalComp.LocalCompFile? _currentLegacyFabricApiLocal;
-    private string? _currentLegacyFabricApiPath;
-    private Comp.CompFile? _currentOptiFabric;
-    private LocalComp.LocalCompFile? _currentOptiFabricLocal;
-    private string? _currentOptiFabricPath;
+    private bool _componentEventsSubscribed;
     private Loading.LoaderCombo<string>? _installCombo;
     private McInstance? _instance;
     private string _instanceFolder = "";
     private string _versionIcon = $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
 
     public PageInstanceInstall()
+        : this(
+            InstallLoaderSelectorFactory.CreateDefault(),
+            new ExistingInstanceSelectionHydrator(),
+            new InstanceLocalApiManager())
     {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public PageInstanceInstall(
+        IInstallLoaderSelectorFactory selectorFactory,
+        IExistingInstanceSelectionHydrator hydrator,
+        IInstanceLocalApiManager localApiManager)
+    {
+        _hydrator = hydrator;
+        _localApiManager = localApiManager;
+
         InitializeComponent();
         DataContext = _vm;
         PanScroll = PanBack;
-        _selector = new InstallLoaderSelector(
+        _selector = selectorFactory.Create(
             LoaderCardsView.Host,
             OnSelectionChanged,
             _vm.Selection);
@@ -61,10 +83,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
         BtnStart.Click += (_, _) => _ = StartInstallAsync();
 
-        CompDownloadLoaders.DlFabricApiLoader.OnStateChangedUi += OnComponentListStateChanged;
-        CompDownloadLoaders.DlLegacyFabricApiLoader.OnStateChangedUi += OnComponentListStateChanged;
-        CompDownloadLoaders.DlOptiFabricLoader.OnStateChangedUi += OnComponentListStateChanged;
-        GameDownload.DlLabyModListLoader.OnStateChangedUi += OnComponentListStateChanged;
+        SubscribeComponentLoaders();
 
         PageLoaderInit(
             LoadMinecraft,
@@ -86,10 +105,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
     private bool IsInstanceVersionSelected =>
         _instance is not null
-        && string.Equals(
-            _vm.VersionName,
-            _instance.Info.VanillaName,
-            StringComparison.Ordinal);
+        && string.Equals(_vm.VersionName, _instance.Info.VanillaName, StringComparison.Ordinal);
 
     public void Refresh()
     {
@@ -118,6 +134,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
+        SubscribeComponentLoaders();
         _selector.Activate();
         VersionList.Activate();
         ReloadInstance(InstancePageHelper.ResolveInstance(parameter));
@@ -137,6 +154,31 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         EnterCurrentSelection(false);
     }
 
+    public override void OnNavigatedFrom()
+    {
+        UnsubscribeComponentLoaders();
+        _selector.Deactivate();
+        VersionList.Deactivate();
+    }
+
+    private void SubscribeComponentLoaders()
+    {
+        if (_componentEventsSubscribed)
+            return;
+        _componentEventsSubscribed = true;
+        foreach (var loader in ComponentLoaders)
+            loader.OnStateChangedUi += OnComponentListStateChanged;
+    }
+
+    private void UnsubscribeComponentLoaders()
+    {
+        if (!_componentEventsSubscribed)
+            return;
+        _componentEventsSubscribed = false;
+        foreach (var loader in ComponentLoaders)
+            loader.OnStateChangedUi -= OnComponentListStateChanged;
+    }
+
     private void UpdateSummary(McInstance? instance, bool resetVersion = true)
     {
         if (instance is null)
@@ -149,58 +191,16 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             return;
         }
 
-        var info = instance.Info;
         _vm.InstanceName = instance.Name;
         if (resetVersion)
         {
-            _vm.VersionName = info.VanillaName;
+            _vm.VersionName = instance.Info.VanillaName;
             _vm.VersionUrl = instance.JsonObject?["url"]?.ToString();
         }
 
-        _vm.CurrentInfo = FormatLoaders(instance);
+        _vm.CurrentInfo = _hydrator.FormatInstanceLoaders(instance);
         if (!_vm.IsSelecting)
             _vm.RefreshSelectedInfo();
-    }
-
-    private static string FormatLoaders(McInstance instance)
-    {
-        var info = instance.Info;
-        var loaders = new List<string>();
-        if (info.HasForge)
-            loaders.Add($"Forge {info.Forge ?? string.Empty}");
-        if (info.HasNeoForge)
-            loaders.Add($"NeoForge {info.NeoForge ?? string.Empty}");
-        if (info.HasCleanroom)
-            loaders.Add($"Cleanroom {info.Cleanroom ?? string.Empty}");
-        if (info.HasFabric)
-            loaders.Add($"Fabric {(info.Fabric ?? string.Empty).Replace("+build", "")}");
-        if (info.HasLegacyFabric)
-            loaders.Add($"Legacy Fabric {info.LegacyFabric ?? string.Empty}");
-        if (info.HasLiteLoader)
-            loaders.Add("LiteLoader");
-        if (info.HasOptiFine)
-            loaders.Add($"OptiFine {FormatOptiFine(info)}");
-        if (info.HasLabyMod)
-        {
-            var labyMod = (info.LabyMod ?? string.Empty)
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault();
-            loaders.Add($"LabyMod {labyMod}");
-        }
-
-        if (info.HasQuilt)
-            loaders.Add($"Quilt {info.Quilt ?? string.Empty}");
-        return loaders.Count == 0
-            ? Lang.Text("Instance.Install.NoExtraInstall")
-            : string.Join(", ", loaders);
-    }
-
-    private static string FormatOptiFine(McInstanceInfo info)
-    {
-        var version = info.OptiFine ?? string.Empty;
-        if (!version.StartsWith("HD_U", StringComparison.OrdinalIgnoreCase))
-            version = $"HD_U_{version}";
-        return version.Replace("HD_U_", "").Replace("_", " ");
     }
 
     private void EnterCurrentSelection(bool forceRestartLoaders)
@@ -208,10 +208,9 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (!_uiBuilt || _instance is null)
             return;
 
-        var info = _instance.Info;
         BeginSelection(
             false,
-            info.VanillaName,
+            _instance.Info.VanillaName,
             _instance.JsonObject?["url"]?.ToString(),
             $"{LauncherPaths.ImageRoot}Blocks/Grass.png",
             forceRestartLoaders,
@@ -256,7 +255,11 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (_instance is null || _vm.IsInstalling)
             return;
 
-        LoadCurrentApiInfo(_instance);
+        _apiSnapshot = _localApiManager.Scan(
+            _instance,
+            CompDownloadLoaders.DlFabricApiLoader.output,
+            CompDownloadLoaders.DlLegacyFabricApiLoader.output,
+            CompDownloadLoaders.DlOptiFabricLoader.output);
         _vm.IsSelecting = true;
 
         var info = _instance.Info;
@@ -267,21 +270,16 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         _versionIcon = versionIcon ?? $"{LauncherPaths.ImageRoot}Blocks/Grass.png";
         _vm.MinecraftIcon = _versionIcon;
 
-        _selector.SetMinecraft(
-            selectedName,
-            _vm.VersionUrl,
-            true,
-            forceRestartLoaders);
+        _selector.SetMinecraft(selectedName, _vm.VersionUrl, true, forceRestartLoaders);
         if (string.Equals(selectedName, info.VanillaName, StringComparison.Ordinal))
         {
             _selector.ApplyExisting(_instance);
-            TryResolveExistingLabyMod();
-            TryApplyCurrentApis();
+            SyncExistingComponents();
         }
 
         if (captureBaseline)
         {
-            _baselineInfo = FormatWpfSelectInfo(_selector.Selection, selectedName);
+            _baselineInfo = _hydrator.FormatSelectionSummary(_selector.Selection, selectedName);
             _vm.CurrentInfo = _baselineInfo;
         }
 
@@ -297,7 +295,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             return;
         _vm.IsSelecting = false;
         _selector.ClearAll();
-        WarningsView.SetWarnings(new InstallLoaderSelector.InstallLoaderWarningState());
+        WarningsView.SetWarnings(new InstallLoaderWarningState());
         _vm.RefreshSelectedInfo();
         _vm.SetAction("Instance.Install.Action.StartModify");
         BtnStart.SvgIcon = "lucide/download";
@@ -320,9 +318,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         AnimationService.CancelAnimationByName(StageAnimationKey);
         PanSelect.IsVisible = true;
         PanBack?.ScrollToHome();
-        // 与 WPF 相同：进入选择页时折叠所有卡片
         _selector.CollapseAll();
-        // 选择页的内容可能被刷新/切页动画隐藏过，但不会因加载结束而再次显示，这里手动恢复
         ResetAnimControls(PanSelect);
 
         if (!CanAnimateStage)
@@ -356,10 +352,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             true);
     }
 
-    /// <summary>
-    /// 切换到 Minecraft 版本列表阶段，对应 WPF 的 ExitSelectPage。 与 WPF
-    /// 一样每次都重新生成版本列表：页面创建前版本列表可能早已加载完成， 此时不会再收到加载完成事件，若不在这里生成就会出现空白页。
-    /// </summary>
+    /// <summary>切换到 Minecraft 版本列表阶段，对应 WPF 的 ExitSelectPage。</summary>
     private void ShowSummaryStage(bool animate = true)
     {
         _vm.IsSelecting = false;
@@ -407,7 +400,6 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             true);
     }
 
-    /// <summary>把面板内参与页面动画的控件恢复为完全显示（页面退出动画会把它们设为透明且不可点击）。</summary>
     private void ResetAnimControls(Control panel)
     {
         foreach (var control in GetAllAnimControls(panel))
@@ -452,9 +444,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             isReset
                 ? "Instance.Install.Action.StartReset"
                 : "Instance.Install.Action.StartModify");
-        BtnStart.SvgIcon = isReset
-            ? "lucide/rotate-ccw"
-            : "lucide/pencil";
+        BtnStart.SvgIcon = isReset ? "lucide/rotate-ccw" : "lucide/pencil";
         _vm.CanStartInstall = !_vm.IsInstalling && !string.IsNullOrEmpty(_vm.VersionName);
         _vm.VersionIcon = McInstallFlow.ResolveSelectionIcon(_selector.Selection, _versionIcon);
         WarningsView.SetWarnings(_selector.GetWarningFlags());
@@ -465,7 +455,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (_instance is null || string.IsNullOrEmpty(_baselineInfo))
             return false;
         return string.Equals(
-            FormatWpfSelectInfo(_selector.Selection, _vm.VersionName),
+            _hydrator.FormatSelectionSummary(_selector.Selection, _vm.VersionName),
             _baselineInfo,
             StringComparison.Ordinal);
     }
@@ -477,48 +467,10 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (!_vm.IsSelecting)
             return _vm.CurrentInfo;
 
-        var selectedInfo = FormatWpfSelectInfo(_selector.Selection, _vm.VersionName);
+        var selectedInfo = _hydrator.FormatSelectionSummary(_selector.Selection, _vm.VersionName);
         return IsCurrentSelection() || string.IsNullOrEmpty(_baselineInfo)
             ? selectedInfo
             : $"{_baselineInfo} → {selectedInfo}";
-    }
-
-    private static string FormatWpfSelectInfo(
-        InstallLoaderSelection selection,
-        string? vanillaName)
-    {
-        var parts = new List<string>
-        {
-            vanillaName ?? ""
-        };
-        AddLoader(
-            parts,
-            "Common.Installation.Fabric",
-            selection.FabricVersion?.Replace("+build", ""));
-        AddLoader(parts, "Common.Installation.LegacyFabric", selection.LegacyFabricVersion);
-        AddLoader(parts, "Common.Installation.Forge", selection.Forge?.VersionName);
-        AddLoader(parts, "Common.Installation.NeoForge", selection.NeoForge?.VersionName);
-        AddLoader(parts, "Common.Installation.Cleanroom", selection.Cleanroom?.VersionName);
-        AddLoader(parts, "Common.Installation.LabyMod", selection.LabyModVersion);
-        if (selection.OptiFine is not null)
-        {
-            var display = selection.OptiFine.DisplayName ?? "";
-            if (!string.IsNullOrEmpty(vanillaName))
-                display = display.Replace(vanillaName + " ", "");
-            AddLoader(parts, "Common.Installation.OptiFine", display);
-        }
-
-        if (selection.LiteLoader is not null)
-            parts.Add(Lang.Text("Common.Installation.LiteLoader"));
-        if (parts.Count == 1)
-            parts.Add(Lang.Text("Instance.Install.NoExtraInstall"));
-        return string.Join("  |  ", parts);
-    }
-
-    private static void AddLoader(List<string> parts, string nameKey, string? version)
-    {
-        if (!string.IsNullOrWhiteSpace(version))
-            parts.Add($"{Lang.Text(nameKey)} {version}");
     }
 
     private void OnVersionSelected(JsonObject version)
@@ -548,255 +500,29 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         {
             if (_instance is null || _vm.IsInstalling)
                 return;
-            TryResolveExistingLabyMod();
-            TryApplyCurrentApis();
+            SyncExistingComponents();
         });
     }
 
-    private void LoadCurrentApiInfo(McInstance instance)
+    private void SyncExistingComponents()
     {
-        _currentFabricApiLocal = TryGetLocalComp(
-            instance,
-            ["fabric-api", "fabric"],
-            "fabric",
-            "api");
-        _currentLegacyFabricApiLocal = TryGetLocalComp(
-            instance,
-            ["legacy-fabric-api", "legacy-fabric"],
-            "legacy-fabric",
-            "api");
-        _currentOptiFabricLocal = TryGetLocalComp(
-            instance,
-            ["optifabric"],
-            "optifabric",
-            "opti");
-        _currentFabricApiPath = _currentFabricApiLocal?.path;
-        _currentLegacyFabricApiPath = _currentLegacyFabricApiLocal?.path;
-        _currentOptiFabricPath = _currentOptiFabricLocal?.path;
-        _currentFabricApi = MatchCurrentApi(
-            _currentFabricApiLocal,
-            CompDownloadLoaders.DlFabricApiLoader.output);
-        _currentLegacyFabricApi = MatchCurrentApi(
-            _currentLegacyFabricApiLocal,
-            CompDownloadLoaders.DlLegacyFabricApiLoader.output);
-        _currentOptiFabric = MatchCurrentApi(
-            _currentOptiFabricLocal,
+        if (_instance is null || !IsInstanceVersionSelected)
+            return;
+
+        _hydrator.TryResolveExistingLabyMod(
+            _instance,
+            _selector.Selection,
+            GameDownload.DlLabyModListLoader.output.Value);
+
+        var apisChanged = _localApiManager.ApplyMatchedApis(
+            _instance,
+            _apiSnapshot,
+            _selector.Selection,
+            CompDownloadLoaders.DlFabricApiLoader.output,
+            CompDownloadLoaders.DlLegacyFabricApiLoader.output,
             CompDownloadLoaders.DlOptiFabricLoader.output);
-    }
-
-    private static LocalComp.LocalCompFile? TryGetLocalComp(
-        McInstance instance,
-        string[] modIds,
-        string mainKeyword,
-        params string[] keywords)
-    {
-        try
-        {
-            return LocalComp.GetModLocalCompByKeywords(
-                instance,
-                modIds,
-                mainKeyword,
-                keywords);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "识别实例本地 API 文件失败");
-            return null;
-        }
-    }
-
-    private static Comp.CompFile? MatchCurrentApi(
-        LocalComp.LocalCompFile? local,
-        List<Comp.CompFile>? output)
-    {
-        if (local is null || output is null || output.Count == 0)
-            return null;
-        try
-        {
-            var hash = local.ModrinthHash;
-            if (string.IsNullOrEmpty(hash))
-                return null;
-            return output.FirstOrDefault(comp => string.Equals(
-                comp.Hash,
-                hash,
-                StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "匹配实例本地 API 文件失败");
-            return null;
-        }
-    }
-
-    private void TryApplyCurrentApis()
-    {
-        if (_instance is null || _selector is null || !IsInstanceVersionSelected)
-            return;
-
-        var info = _instance.Info;
-        var selection = _selector.Selection;
-        var changed = false;
-        if (info.HasFabric && selection.FabricVersion is not null)
-        {
-            _currentFabricApi ??= MatchCurrentApi(
-                _currentFabricApiLocal,
-                CompDownloadLoaders.DlFabricApiLoader.output);
-            if (_currentFabricApi is not null && selection.FabricApi is null)
-            {
-                selection.FabricApi = _currentFabricApi;
-                changed = true;
-            }
-        }
-
-        if (info.HasLegacyFabric && selection.LegacyFabricVersion is not null)
-        {
-            _currentLegacyFabricApi ??= MatchCurrentApi(
-                _currentLegacyFabricApiLocal,
-                CompDownloadLoaders.DlLegacyFabricApiLoader.output);
-            if (_currentLegacyFabricApi is not null && selection.LegacyFabricApi is null)
-            {
-                selection.LegacyFabricApi = _currentLegacyFabricApi;
-                changed = true;
-            }
-        }
-
-        if (info is { HasFabric: true, HasOptiFine: true } && selection.FabricVersion is not null)
-        {
-            _currentOptiFabric ??= MatchCurrentApi(
-                _currentOptiFabricLocal,
-                CompDownloadLoaders.DlOptiFabricLoader.output);
-            if (_currentOptiFabric is not null && selection.OptiFabric is null)
-            {
-                selection.OptiFabric = _currentOptiFabric;
-                changed = true;
-            }
-        }
-
-        if (changed)
+        if (apisChanged)
             _selector.RefreshAll();
-    }
-
-    private void TryResolveExistingLabyMod()
-    {
-        if (_instance is null
-            || !_instance.Info.HasLabyMod
-            || _selector is null
-            || !IsInstanceVersionSelected)
-            return;
-
-        var selection = _selector.Selection;
-        if (selection.LabyModVersion is null
-            || !string.IsNullOrEmpty(selection.LabyModCommitRef))
-            return;
-        var existingVersion = _instance.Info.LabyMod;
-        if (string.IsNullOrEmpty(existingVersion))
-            return;
-
-        var value = GameDownload.DlLabyModListLoader.output.Value;
-        if (value is null)
-            return;
-
-        foreach (
-            var channel in new[]
-            {
-                "production",
-                "snapshot"
-            })
-        {
-            if (value[channel] is not JsonObject channelNode)
-                continue;
-            var minecraftVersions = channelNode["minecraftVersions"] as JsonArray;
-            if (minecraftVersions is null
-                || !minecraftVersions
-                    .OfType<JsonObject>()
-                    .Any(version => string.Equals(
-                        version["version"]?.ToString(),
-                        _instance.Info.VanillaName,
-                        StringComparison.OrdinalIgnoreCase)))
-                continue;
-
-            var version = channelNode["labyModVersion"]?.ToString() ?? "";
-            if (string.IsNullOrEmpty(version)
-                || (!string.Equals(version, existingVersion, StringComparison.OrdinalIgnoreCase)
-                    && !version.StartsWith(
-                        existingVersion,
-                        StringComparison.OrdinalIgnoreCase)))
-                continue;
-
-            var commitRef = channelNode["commitReference"]?.ToString();
-            if (string.IsNullOrEmpty(commitRef))
-                continue;
-
-            selection.LabyModChannel = channel;
-            selection.LabyModCommitRef = commitRef;
-            if (string.IsNullOrEmpty(selection.LabyModVersion))
-            {
-                selection.LabyModVersion =
-                    $"{version} {(channel == "snapshot"
-                        ? Lang.Text("Download.Version.Type.Snapshot")
-                        : Lang.Text("Download.Version.Type.Stable"))}";
-                _selector.RefreshAll();
-            }
-
-            return;
-        }
-    }
-
-    private void DeleteReplacedApiFiles()
-    {
-        var selection = _selector.Selection;
-        DeleteReplacedApiFile(
-            _currentFabricApiPath,
-            _currentFabricApi,
-            selection.FabricApi);
-        DeleteReplacedApiFile(
-            _currentLegacyFabricApiPath,
-            _currentLegacyFabricApi,
-            selection.LegacyFabricApi);
-        DeleteReplacedApiFile(
-            _currentOptiFabricPath,
-            _currentOptiFabric,
-            selection.OptiFabric);
-    }
-
-    private static void DeleteReplacedApiFile(
-        string? path,
-        Comp.CompFile? current,
-        Comp.CompFile? selected)
-    {
-        if (string.IsNullOrEmpty(path) || selected is null)
-            return;
-        if (IsSameApi(selected, current, path))
-            return;
-        try
-        {
-            if (!File.Exists(path))
-                return;
-            File.Delete(path);
-            LauncherCommon.Log($"[Install] 已删除被替换的旧 API 文件：{path}");
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, $"删除旧 API 文件失败：{path}");
-        }
-    }
-
-    private static bool IsSameApi(
-        Comp.CompFile? selected,
-        Comp.CompFile? current,
-        string? currentPath)
-    {
-        if (selected is null)
-            return false;
-        if (current is not null
-            && (string.Equals(selected.Hash, current.Hash, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(selected.Id, current.Id, StringComparison.Ordinal)))
-            return true;
-        return !string.IsNullOrEmpty(currentPath)
-            && string.Equals(
-                selected.FileName,
-                Path.GetFileName(currentPath),
-                StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task StartInstallAsync()
@@ -805,11 +531,9 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             return;
         if (_instance.Info.HasQuilt)
         {
-            HintService.Show(
-                Hints.Info(Lang.Text("Instance.Overall.Reset.QuiltUnsupported")));
+            HintService.Show(Hints.Info(Lang.Text("Instance.Overall.Reset.QuiltUnsupported")));
             return;
         }
-
 
         if (string.IsNullOrEmpty(_vm.VersionName))
         {
@@ -817,7 +541,12 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             return;
         }
 
-        TryResolveExistingLabyMod();
+        if (IsInstanceVersionSelected)
+            _hydrator.TryResolveExistingLabyMod(
+                _instance,
+                _selector.Selection,
+                GameDownload.DlLabyModListLoader.output.Value);
+
         var instance = _instance;
         var selection = _selector.Selection;
         var isReset = IsCurrentSelection();
@@ -840,7 +569,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
                 return;
         }
 
-        DeleteNonIsolatedLabyModFolder(instance);
+        _localApiManager.DeleteNonIsolatedLabyModFolder(instance);
         var request = new McInstallRequest
         {
             targetInstanceName = instance.Name,
@@ -849,15 +578,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             minecraftName = _vm.VersionName
         };
         selection.ApplyTo(request);
-        if (IsSameApi(selection.FabricApi, _currentFabricApi, _currentFabricApiPath))
-            request.fabricApi = null;
-        if (IsSameApi(
-                selection.LegacyFabricApi,
-                _currentLegacyFabricApi,
-                _currentLegacyFabricApiPath))
-            request.legacyFabricApi = null;
-        if (IsSameApi(selection.OptiFabric, _currentOptiFabric, _currentOptiFabricPath))
-            request.optiFabric = null;
+        _localApiManager.StripUnchangedApiDownloads(request, selection, _apiSnapshot);
 
         _instanceFolder = instance.PathInstance;
         _installCombo = McInstallFlow.TryStart(
@@ -869,32 +590,12 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             (loader, newState) => OnInstallStateChanged(loader, newState, isReset));
         if (_installCombo is null)
             return;
+
         _vm.IsInstalling = true;
         _selector.SetInstalling(true);
         _vm.CanStartInstall = false;
-        DeleteReplacedApiFiles();
+        _localApiManager.DeleteReplacedApiFiles(selection, _apiSnapshot);
         PageRouter.Navigate(PageIds.Launch);
-    }
-
-    private static void DeleteNonIsolatedLabyModFolder(McInstance instance)
-    {
-        if (!instance.Info.HasLabyMod
-            || string.Equals(
-                instance.PathIndie,
-                instance.PathInstance,
-                StringComparison.OrdinalIgnoreCase))
-            return;
-
-        var folder = Path.Combine(instance.PathIndie, "labymod-neo");
-        try
-        {
-            if (Directory.Exists(folder))
-                Directory.Delete(folder, true);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "删除非隔离实例的 LabyMod 目录失败");
-        }
     }
 
     private void OnInstallStateChanged(
@@ -944,8 +645,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         }
         catch (Exception ex)
         {
-            LauncherCommon.Log(ex, "安装完成后刷新实例信息失败");
+            LauncherCommon.Log(ex, "实例修改完成后刷新状态失败");
         }
     }
-
 }

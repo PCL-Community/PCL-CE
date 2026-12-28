@@ -7,6 +7,12 @@
                 x:DataType="vm:PageSetupAboutViewModel"
                 x:CompileBindings="True"
                 x:Class="PCL.Views.Pages.Setup.PageSetupAbout">
+    <ui:MyPageRight.Styles>
+        <Style Selector="Grid.credits > ui|MyButton">
+            <Setter Property="MinWidth" Value="105" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+    </ui:MyPageRight.Styles>
     <ui:MyScrollViewer x:Name="PanBack"
                        HorizontalScrollBarVisibility="Disabled"
                        VerticalScrollBarVisibility="Auto">
@@ -14,7 +20,8 @@
             <ui:MyCard Margin="0,15"
                        Title="{loc:Loc Setup.About.Title}">
                 <Grid Margin="21,40,21,16"
-                      ColumnDefinitions="40,*,150"
+                      Classes="credits"
+                      ColumnDefinitions="40,*,Auto"
                       RowDefinitions="45,45,45">
                     <ui:MyImage Grid.Row="0"
                                 Width="34"
@@ -83,7 +90,8 @@
                        Title="{loc:Loc Setup.About.SpecialThanks.Title}">
                 <Grid x:Name="PanThanks"
                       Margin="21,40,21,16"
-                      ColumnDefinitions="40,*,150"
+                      Classes="credits"
+                      ColumnDefinitions="40,*,Auto"
                       RowDefinitions="45,45,45,45,45,45,45">
                     <ui:MyImage Grid.Row="0"
                                 Grid.Column="0"

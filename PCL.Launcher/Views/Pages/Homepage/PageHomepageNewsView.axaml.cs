@@ -156,25 +156,27 @@ public partial class PageHomepageNewsView : UserControl
         Grid.SetRow(titleBorder, 1);
         grid.Children.Add(titleBorder);
 
-        var meta = new Grid
+        var meta = new WrapPanel
         {
             Margin = new Thickness(0, 5, 0, 0),
-            ColumnDefinitions = new ColumnDefinitions("*,Auto")
+            ItemSpacing = 12,
+            LineSpacing = 2
         };
         var author = new TextBlock
         {
             Text = item.Author ?? "",
+            TextWrapping = TextWrapping.Wrap,
             Foreground = FindBrush("ColorBrushGray2")
         };
         var date = new TextBlock
         {
+            TextWrapping = TextWrapping.Wrap,
             Foreground = FindBrush("ColorBrushGray2")
         };
         LocalizedText.Bind(
             date,
             TextBlock.TextProperty,
-            () => item.PublishDate.ToString("g", LocalizationService.CurrentFormatCulture));
-        Grid.SetColumn(date, 1);
+            () => Lang.Date(item.PublishDate, "g"));
         meta.Children.Add(author);
         meta.Children.Add(date);
         Grid.SetRow(meta, 2);

@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using PCL.Views.Pages.Download;
+using PCL.Install.Selection;
 
 namespace PCL.UI.Controls.Minecraft;
 
@@ -49,7 +49,7 @@ public class MinecraftInstallWarningsView : UserControl
         Content = panel;
     }
 
-    internal void SetWarnings(InstallLoaderSelector.InstallLoaderWarningState flags)
+    internal void SetWarnings(InstallLoaderWarningState flags)
     {
         _legacyOptiFabric.IsVisible = flags.LegacyOptiFabric;
         _legacyFabricApi.IsVisible = flags.LegacyFabricApi;

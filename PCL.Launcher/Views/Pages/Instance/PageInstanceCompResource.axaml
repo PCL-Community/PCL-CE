@@ -239,8 +239,7 @@
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock Margin="10,10,10,0"
                                Text="{loc:Loc Instance.Resource.Schematic.Unavailable.Message}"
-                               Classes="EmptyStateDescription"
-                               HorizontalAlignment="Center" />
+                               Classes="EmptyStateDescription" />
                     <WrapPanel Margin="10,20,10,5"
                                HorizontalAlignment="Center">
                         <ui:MyButton x:Name="BtnSchematicDownloadMod"

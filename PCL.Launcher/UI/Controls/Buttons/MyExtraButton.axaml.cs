@@ -68,6 +68,7 @@ public partial class MyExtraButton : Grid
     {
         InitializeComponent();
 
+        IsTabStop = false;
         Tooltip.Enable();
 
         PanProgress.Clip = _rectProgress;
@@ -315,6 +316,7 @@ public partial class MyExtraButton : Grid
         }
 
         IsHitTestVisible = value;
+        IsTabStop = value;
 
         if (value)
         {

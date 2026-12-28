@@ -3,7 +3,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
-using PCL.Views.Pages.Download;
+using PCL.Install.Selection;
 
 namespace PCL.UI.Install;
 
@@ -18,7 +18,9 @@ internal static class McInstallFlow
         Action<Loading.LoaderBase, LoadState> onTerminal)
     {
         var identifier = McInstallPipeline.GetIdentifier(request.targetInstanceFolder);
-        if (Loading.loaderTaskbar.Any(loader => loader.Identifier == identifier))
+        if (Loading.loaderTaskbar.Any(
+                loader => loader.Identifier == identifier
+                    && loader.State is LoadState.Waiting or LoadState.Loading))
         {
             HintService.Show(
                 Hints.Error(Lang.Text("Minecraft.Download.Error.InstanceDownloading")));

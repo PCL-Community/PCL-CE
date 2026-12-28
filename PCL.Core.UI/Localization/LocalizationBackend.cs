@@ -85,16 +85,13 @@ public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizatio
                 app.Resources.MergedDictionaries.Remove(provider);
             _languageProviders.Clear();
 
-            // 基础语言先合并、当前语言后合并；资源字典按逆序查找，保证当前语言覆盖基础语言
-            var isBaseLoaded = _TryAddLanguage(app, baseLanguageCode);
-            var isCurrentLoaded = !string.IsNullOrWhiteSpace(currentLanguageCode)
-                && !string.Equals(
-                    baseLanguageCode,
-                    currentLanguageCode,
-                    StringComparison.OrdinalIgnoreCase)
-                && _TryAddLanguage(app, currentLanguageCode!);
+            var lookupOrder = LocalizationService.GetResourceLookupOrder(
+                currentLanguageCode,
+                baseLanguageCode);
+            foreach (var code in lookupOrder.Reverse())
+                _TryAddLanguage(app, code);
 
-            if (!isBaseLoaded && !isCurrentLoaded)
+            if (_languageProviders.Count == 0)
             {
                 LogWrapper.Warn(
                     ModuleName,
@@ -110,7 +107,7 @@ public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizatio
             $"[PCL.Core.UI] 已应用语言资源：base={baseLanguageCode}, current={currentLanguageCode ?? "<null>"}");
     }
 
-    private bool _TryAddLanguage(Application app, string languageCode)
+    private void _TryAddLanguage(Application app, string languageCode)
     {
         var baseUri = new Uri($"avares://{AssemblyName}/");
         var source = new Uri(baseUri, string.Format(ResourcePathFormat, languageCode));
@@ -122,12 +119,10 @@ public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizatio
             };
             app.Resources.MergedDictionaries.Add(include);
             _languageProviders.Add(include);
-            return true;
         }
         catch (Exception ex)
         {
             LogWrapper.Error(ex, ModuleName, $"加载语言资源字典失败：{source}");
-            return false;
         }
     }
 }

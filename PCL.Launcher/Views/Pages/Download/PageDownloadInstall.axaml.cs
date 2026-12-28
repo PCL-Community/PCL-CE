@@ -3,11 +3,13 @@ using Avalonia;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Core.Utils.Validate;
+using PCL.Install.Selection;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.UI.Install;
@@ -21,6 +23,7 @@ namespace PCL.Views.Pages.Download;
 /// </summary>
 public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
 {
+    private readonly IInstanceDefaultNameGenerator _defaultNameGenerator;
     private readonly Loading.LoaderBase.PreviewFinishEventHandler _folderLoaderHandler;
     private readonly InstallLoaderSelector _selector;
     private readonly bool _uiBuilt;
@@ -33,12 +36,23 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
     private string? _waitingVersionName;
 
     public PageDownloadInstall()
+        : this(
+            InstallLoaderSelectorFactory.CreateDefault(),
+            new InstanceDefaultNameGenerator())
     {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public PageDownloadInstall(
+        IInstallLoaderSelectorFactory selectorFactory,
+        IInstanceDefaultNameGenerator defaultNameGenerator)
+    {
+        _defaultNameGenerator = defaultNameGenerator;
         InitializeComponent();
         DataContext = _vm;
         PanScroll = PanBack;
         BtnStart.Show = false;
-        _selector = new InstallLoaderSelector(
+        _selector = selectorFactory.Create(
             LoaderCardsView.Host,
             OnSelectionChanged,
             _vm.Selection);
@@ -297,25 +311,10 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
 
     private void SetDefaultInstanceName()
     {
-        var name = BuildDefaultInstanceName();
-        try
-        {
-            var folder = GameFolders.mcFolderSelected;
-            if (!string.IsNullOrEmpty(folder))
-            {
-                var versionsFolder = Path.Combine(folder, "versions");
-                var index = 2;
-                while (Directory.Exists(Path.Combine(versionsFolder, name)))
-                {
-                    name = $"{BuildDefaultInstanceName()} ({index})";
-                    index++;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "生成默认实例名称失败");
-        }
+        var name = _defaultNameGenerator.Generate(
+            _vm.VersionName,
+            _selector.Selection,
+            GameFolders.mcFolderSelected);
 
         _updatingInstanceName = true;
         try
@@ -338,12 +337,6 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
         ];
         TextInstanceName.Validate();
         UpdateLocation();
-    }
-
-    private string BuildDefaultInstanceName()
-    {
-        var name = string.IsNullOrEmpty(_vm.VersionName) ? "Minecraft" : _vm.VersionName;
-        return name + _selector.Selection.GetSuffix();
     }
 
     private void RefreshInstanceNameIfNeeded()

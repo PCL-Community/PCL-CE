@@ -60,10 +60,11 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
 
     public static McInstance? ResolveInstance()
     {
-        return PageRouter.Current.Page == PageIds.InstanceSetup
-            && PageRouter.Current.Parameter is McInstance routed
-                ? routed
-                : CurrentInstance ?? InstanceList.McMcInstanceSelected;
+        return CurrentInstance
+            ?? (PageRouter.Current.Page == PageIds.InstanceSetup
+                && PageRouter.Current.Parameter is McInstance routed
+                    ? routed
+                    : InstanceList.McMcInstanceSelected);
     }
 
     /// <summary>页面构造时登记当前视图模型。</summary>

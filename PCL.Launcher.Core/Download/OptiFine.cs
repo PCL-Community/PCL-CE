@@ -132,16 +132,9 @@ public static partial class GameDownload
                     IsPreview = name[i].ContainsF("pre", true),
                     Inherit = name[i].Split(" ")[0],
                     NameFile =
-                        $"{(name[i].ContainsF("pre", true) ? "preview_" : "")}OptiFine_{name[i].Replace(" ", "_")}.jar",
-                    RequiredForgeVersion = forge[i].Replace("Forge ", "").Replace("#", "")
+                        $"{(name[i].ContainsF("pre", true) ? "preview_" : "")}OptiFine_{name[i].Replace(" ", "_")}.jar"
                 };
-                if (entry.RequiredForgeVersion.Contains("N/A"))
-                    entry.RequiredForgeVersion = null;
-                else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
-                {
-                    entry.RequiredNeoForgeVersion = entry.RequiredForgeVersion[3..].Trim();
-                    entry.RequiredForgeVersion = null;
-                }
+                DlOptiFineListEntry.ApplyCompatRequirement(entry, forge[i]);
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{name[i].Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
                 versions.Add(entry);
@@ -187,19 +180,9 @@ public static partial class GameDownload
                     ReleaseTime = null,
                     IsPreview = (token["patch"]?.ToString() ?? "").ContainsF("pre", true),
                     Inherit = token["mcversion"]?.ToString() ?? "",
-                    NameFile = token["filename"]?.ToString() ?? "",
-                    RequiredForgeVersion = (token["forge"] ?? "")
-                        .ToString()
-                        .Replace("Forge ", "")
-                        .Replace("#", "")
+                    NameFile = token["filename"]?.ToString() ?? ""
                 };
-                if (entry.RequiredForgeVersion.Contains("N/A"))
-                    entry.RequiredForgeVersion = null;
-                else if (entry.RequiredForgeVersion.StartsWithF("Neo", true))
-                {
-                    entry.RequiredNeoForgeVersion = entry.RequiredForgeVersion[3..].Trim();
-                    entry.RequiredForgeVersion = null;
-                }
+                DlOptiFineListEntry.ApplyCompatRequirement(entry, (token["forge"] ?? "").ToString());
                 entry.NameVersion =
                     $"{entry.Inherit}-OptiFine_{((token["type"]?.ToString() ?? "") + " " + (token["patch"]?.ToString() ?? ""))
                         .Replace(".0 ", " ").Replace(" ", "_").Replace($"{entry.Inherit}_", "")}";
@@ -301,6 +284,29 @@ public static partial class GameDownload
         }
 
         /// <summary>
+        ///     解析官方源或 BMCLAPI 返回的 Forge/NeoForge 兼容字段并写入条目。
+        /// </summary>
+        internal static void ApplyCompatRequirement(DlOptiFineListEntry entry, string? rawForge)
+        {
+            var cleaned = (rawForge ?? "").Replace("Forge ", "").Replace("#", "");
+            if (cleaned.Contains("N/A"))
+            {
+                entry.RequiredForgeVersion = null;
+                entry.RequiredNeoForgeVersion = null;
+            }
+            else if (cleaned.StartsWithF("Neo", true))
+            {
+                entry.RequiredNeoForgeVersion = cleaned[3..].Trim();
+                entry.RequiredForgeVersion = null;
+            }
+            else
+            {
+                entry.RequiredForgeVersion = cleaned;
+                entry.RequiredNeoForgeVersion = null;
+            }
+        }
+
+        /// <summary>
         ///     对应的 Minecraft 版本，如“1.12.2”。
         /// </summary>
         public string? Inherit
@@ -308,7 +314,7 @@ public static partial class GameDownload
             get;
             init
             {
-                if (value is not null && value.EndsWithF(".0"))
+                if (value is not null && value.EndsWithF(".0") && value.Count('.') >= 2)
                     value = value[..^2];
                 field = value;
             }
