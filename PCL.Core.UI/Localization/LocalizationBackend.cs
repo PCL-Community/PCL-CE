@@ -18,10 +18,7 @@ public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizatio
 
     private readonly Lock _stateLock = new();
     private string? _appliedBaseLanguage;
-    private string? _appliedCurrentLanguage;
-
-    private ResourceDictionary? _baseResources;
-    private ResourceDictionary? _currentResources;
+    private List<(string Code, ResourceDictionary Dictionary)> _languageResources = [];
 
     public string? TryFindResource(string key)
     {
@@ -65,44 +62,38 @@ public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizatio
 
         lock (_stateLock)
         {
-            var isSameBase = string.Equals(
-                _appliedBaseLanguage,
-                baseLanguageCode,
-                StringComparison.OrdinalIgnoreCase);
-            var isSameCurrent = string.Equals(
-                _appliedCurrentLanguage,
+            var lookupOrder = LocalizationService.GetResourceLookupOrder(
                 currentLanguageCode,
-                StringComparison.OrdinalIgnoreCase);
-            if (isSameBase && isSameCurrent) return;
+                baseLanguageCode);
+            var shared = 0;
+            while (shared < _languageResources.Count && shared < lookupOrder.Count
+                && string.Equals(
+                    _languageResources[shared].Code,
+                    lookupOrder[lookupOrder.Count - 1 - shared],
+                    StringComparison.OrdinalIgnoreCase))
+                shared++;
+            if (shared == lookupOrder.Count && shared == _languageResources.Count) return;
 
-            var baseResources = isSameBase ? _baseResources : _LoadLanguage(baseLanguageCode);
-            var currentResources = string.IsNullOrWhiteSpace(currentLanguageCode)
-                || string.Equals(
-                    baseLanguageCode,
-                    currentLanguageCode,
-                    StringComparison.OrdinalIgnoreCase)
-                    ? null
-                    : _LoadLanguage(currentLanguageCode);
-
-            if (baseResources is null && currentResources is null) return;
+            var resources = _languageResources.GetRange(0, shared);
+            for (var i = lookupOrder.Count - 1 - shared; i >= 0; i--)
+            {
+                var code = lookupOrder[i];
+                if (_LoadLanguage(code) is { } dictionary)
+                    resources.Add((code, dictionary));
+            }
+            if (resources.Count == 0) return;
 
             var merged = app.Resources.MergedDictionaries;
-            if (_currentResources is not null)
-                merged.Remove(_currentResources);
-            if (!isSameBase)
-            {
-                if (_baseResources is not null)
-                    merged.Remove(_baseResources);
-                if (baseResources is not null)
-                    merged.Add(baseResources);
-            }
+            for (var i = _languageResources.Count - 1; i >= shared; i--)
+                merged.Remove(_languageResources[i].Dictionary);
+            for (var i = shared; i < resources.Count; i++)
+                merged.Add(resources[i].Dictionary);
 
-            if (currentResources is not null)
-                merged.Add(currentResources);
-            _baseResources = baseResources;
-            _currentResources = currentResources;
-            _appliedBaseLanguage = baseResources is null ? null : baseLanguageCode;
-            _appliedCurrentLanguage = currentResources is null ? null : currentLanguageCode;
+            _languageResources = resources;
+            _appliedBaseLanguage = string.Equals(
+                resources[0].Code,
+                baseLanguageCode,
+                StringComparison.OrdinalIgnoreCase) ? baseLanguageCode : null;
         }
 
         Trace.WriteLine(

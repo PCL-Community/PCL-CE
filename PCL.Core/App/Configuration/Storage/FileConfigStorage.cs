@@ -57,9 +57,7 @@ public class FileConfigStorage : ConfigStorage
                 SingleWriter = false
             });
         var cancellation = new CancellationTokenSource();
-        var completion = Task.Run(
-            () => _WriteLoopAsync(signal.Reader, cancellation.Token),
-            cancellation.Token);
+        var completion = Task.Run(() => _WriteLoopAsync(signal.Reader, cancellation.Token));
         return new Writer(signal.Writer, cancellation, completion);
     }
 

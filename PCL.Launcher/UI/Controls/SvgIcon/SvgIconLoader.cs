@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using Avalonia.Platform;
+using PCL.Core.Logging;
 
 namespace PCL.UI.Controls.SvgIcon;
 

@@ -1,10 +1,12 @@
 using Avalonia;
+using Avalonia.Logging;
 using Avalonia.Markup.Xaml;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.UI;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Behaviors;
+using PCL.UI.Diagnostics;
 using PCL.UI.Theming;
 using PCL.Views;
 

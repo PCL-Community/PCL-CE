@@ -101,7 +101,7 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         SetupOption.SetItems(
             ComboArgumentIndieV2,
             new SetupOption(
-                "Common.Action.Close",
+                "Common.Option.Off",
                 "Setup.Launch.Options.InstanceIsolation.None.ToolTip"),
             new SetupOption(
                 "Setup.Launch.Options.InstanceIsolation.ModdedOnly",
