@@ -220,7 +220,7 @@ jobs:
         shell: bash
         run: |
           ditto -c -k --sequesterRsrc --keepParent "dist/PCL CE.app" "dist/${ASSET_NAME}.zip"
-          if [[ -n "$BUILD_SPEC" ]] && ! jq -e .github <<< "$BUILD_SPEC" >/dev/null; then exit 0; fi
+          if [[ -n "$BUILD_SPEC" ]] && ! jq -e '.github or .sparkle' <<< "$BUILD_SPEC" >/dev/null; then exit 0; fi
           DMG_ROOT="dist/.dmg-root-${RID}"
           rm -rf "$DMG_ROOT"
           mkdir -p "$DMG_ROOT"

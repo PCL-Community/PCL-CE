@@ -19,18 +19,21 @@ const targets = Object.entries({
     linux: "tar-gz",
     macos: "macos-app",
 }).flatMap(([platform, packageFormat]) =>
-    ["x64", "arm64"].map(arch => ({platform, packageFormat, arch})),
+    ["x64", "arm64"].map((arch) => ({platform, packageFormat, arch})),
 );
 
 function fullPlan(channel, options = {}) {
-    return parsePlan(channel, JSON.stringify({
-        targets,
-        attempt: 1,
-        github: channel !== "nightly",
-        repositories: [],
-        sparkle: false,
-        ...options,
-    }));
+    return parsePlan(
+        channel,
+        JSON.stringify({
+            targets,
+            attempt: 1,
+            github: channel !== "nightly",
+            repositories: [],
+            sparkle: false,
+            ...options,
+        }),
+    );
 }
 
 const commit = "0123456789abcdef0123456789abcdef01234567";
@@ -48,90 +51,80 @@ const plan = {
     ACTIONS_ID_TOKEN_REQUEST_TOKEN: "runner",
 };
 
-test(
-    "nightly uses the stable baseline supplied by APIv3 and uses the first 12 SHA characters verbatim",
-    async t => {
-        const path = await mkdtemp(join(tmpdir(), "apiv3-build-"));
+test("nightly uses the stable baseline supplied by APIv3 and uses the first 12 SHA characters verbatim", async (t) => {
+    const path = await mkdtemp(join(tmpdir(), "apiv3-build-"));
 
-        t.after(() => rm(path, {recursive: true, force: true}));
+    t.after(() => rm(path, {recursive: true, force: true}));
 
-        await mkdir(join(path, "Resources"));
+    await mkdir(join(path, "Resources"));
 
-        const metadata = join(path, "Resources", "metadata.json");
-        const csproj = join(path, "PCL.Launcher.csproj");
-        const source = {
-            upstream: "2.1.1",
-            base: "3.0.0",
-            code: 531,
-            suffix: "beta.9",
-        };
+    const metadata = join(path, "Resources", "metadata.json");
+    const csproj = join(path, "PCL.Launcher.csproj");
+    const source = {
+        upstream: "2.1.1",
+        base: "3.0.0",
+        code: 531,
+        suffix: "beta.9",
+    };
 
-        await writeFile(metadata, JSON.stringify({version: source}));
-        await writeFile(
-            csproj,
-            ["Version", "AssemblyVersion", "FileVersion", "InformationalVersion"]
-                .map(name => `<${name}>3.0.0.0</${name}>`)
-                .join("\n"),
-        );
+    await writeFile(metadata, JSON.stringify({version: source}));
+    await writeFile(
+        csproj,
+        ["Version", "AssemblyVersion", "FileVersion", "InformationalVersion"]
+            .map((name) => `<${name}>3.0.0.0</${name}>`)
+            .join("\n"),
+    );
 
-        for (const mismatch of [
-            {VERSION: "3.0.1-nightly.532"},
-            {VERSION: "3.0.1-nightly.0123456789ac"},
-            {VERSION: "3.0.1-nightly.g0123456789ab"},
-            {GITHUB_SHA: commit.slice(0, -1) + "8"},
-            {EXPECTED_SHA: "a".repeat(40)},
-        ]) {
-            await assert.rejects(applyVersion({...plan, ...mismatch}, path));
-        }
+    for (const mismatch of [
+        {VERSION: "3.0.1-nightly.532"},
+        {VERSION: "3.0.1-nightly.0123456789ac"},
+        {VERSION: "3.0.1-nightly.g0123456789ab"},
+        {GITHUB_SHA: `${commit.slice(0, -1)}8`},
+        {EXPECTED_SHA: "a".repeat(40)},
+    ]) {
+        await assert.rejects(applyVersion({...plan, ...mismatch}, path));
+    }
 
-        assert.deepEqual(JSON.parse(await readFile(metadata)).version, source);
+    assert.deepEqual(JSON.parse(await readFile(metadata)).version, source);
 
-        await applyVersion(plan, path);
+    await applyVersion(plan, path);
 
-        assert.deepEqual(JSON.parse(await readFile(metadata)).version, {
-            ...source,
-            base: "3.0.1",
-            code: 532,
-            suffix: "nightly.0123456789ab",
-            releaseId: plan.PLAN_ID,
-        });
+    assert.deepEqual(JSON.parse(await readFile(metadata)).version, {
+        ...source,
+        base: "3.0.1",
+        code: 532,
+        suffix: "nightly.0123456789ab",
+        releaseId: plan.PLAN_ID,
+    });
 
-        const properties = await readFile(csproj, "utf8");
+    const properties = await readFile(csproj, "utf8");
 
-        assert.match(properties, /<AssemblyVersion>3\.0\.1\.0<\/AssemblyVersion>/);
-        assert.match(properties, /<FileVersion>3\.0\.1\.0<\/FileVersion>/);
-        assert.ok(properties.includes(
-            `<InformationalVersion>${plan.VERSION}</InformationalVersion>`,
-        ));
-        assert.ok(properties.includes(`<PackageVersion>${plan.VERSION}</PackageVersion>`));
+    assert.match(properties, /<AssemblyVersion>3\.0\.1\.0<\/AssemblyVersion>/);
+    assert.match(properties, /<FileVersion>3\.0\.1\.0<\/FileVersion>/);
+    assert.ok(properties.includes(`<InformationalVersion>${plan.VERSION}</InformationalVersion>`));
+    assert.ok(properties.includes(`<PackageVersion>${plan.VERSION}</PackageVersion>`));
 
-        const next = "012345678901" + "a".repeat(28);
-        const VERSION = "3.0.1-nightly.012345678901";
+    const next = `012345678901${"a".repeat(28)}`;
+    const VERSION = "3.0.1-nightly.012345678901";
 
-        await applyVersion({...plan, GITHUB_SHA: next, EXPECTED_SHA: next, VERSION}, path);
+    await applyVersion({...plan, GITHUB_SHA: next, EXPECTED_SHA: next, VERSION}, path);
 
-        assert.deepEqual(
-            JSON.parse(await readFile(metadata)).version,
-            {
-                ...source,
-                base: "3.0.1",
-                code: 532,
-                suffix: "nightly.012345678901",
-                releaseId: plan.PLAN_ID,
-            },
-        );
+    assert.deepEqual(JSON.parse(await readFile(metadata)).version, {
+        ...source,
+        base: "3.0.1",
+        code: 532,
+        suffix: "nightly.012345678901",
+        releaseId: plan.PLAN_ID,
+    });
 
-        const numeric = await readFile(csproj, "utf8");
+    const numeric = await readFile(csproj, "utf8");
 
-        assert.ok(numeric.includes(`<Version>${VERSION}</Version>`));
-        assert.ok(numeric.includes(`<InformationalVersion>${VERSION}</InformationalVersion>`));
-        assert.ok(numeric.includes(
-            "<PackageVersion>3.0.1-nightly-012345678901</PackageVersion>",
-        ));
-    },
-);
+    assert.ok(numeric.includes(`<Version>${VERSION}</Version>`));
+    assert.ok(numeric.includes(`<InformationalVersion>${VERSION}</InformationalVersion>`));
+    assert.ok(numeric.includes("<PackageVersion>3.0.1-nightly-012345678901</PackageVersion>"));
+});
 
-test("manual releases can set a new version and code", async t => {
+test("manual releases can set a new version and code", async (t) => {
     const path = await mkdtemp(join(tmpdir(), "apiv3-release-"));
 
     t.after(() => rm(path, {recursive: true, force: true}));
@@ -141,17 +134,20 @@ test("manual releases can set a new version and code", async t => {
     const metadata = join(path, "Resources", "metadata.json");
     const csproj = join(path, "PCL.Launcher.csproj");
 
-    await writeFile(metadata, JSON.stringify({
-        version: {
-            upstream: "2.1.1",
-            code: 1,
-        },
-    }));
+    await writeFile(
+        metadata,
+        JSON.stringify({
+            version: {
+                upstream: "2.1.1",
+                code: 1,
+            },
+        }),
+    );
 
     await writeFile(
         csproj,
         ["Version", "AssemblyVersion", "FileVersion", "InformationalVersion"]
-            .map(name => `<${name}>2.2.2</${name}>`)
+            .map((name) => `<${name}>2.2.2</${name}>`)
             .join("\n"),
     );
 
@@ -174,13 +170,7 @@ test("manual releases can set a new version and code", async t => {
         assert.match(properties, /<AssemblyVersion>3\.0\.2\.0<\/AssemblyVersion>/);
     }
 
-    for (const VERSION of [
-        "1.2.3",
-        "1.2.3-beta",
-        "01.2.3-beta.1",
-        "1.2.3-beta.01",
-        plan.VERSION,
-    ]) {
+    for (const VERSION of ["1.2.3", "1.2.3-beta", "01.2.3-beta.1", "1.2.3-beta.01", plan.VERSION]) {
         assert.throws(() => releaseVersion({...plan, CHANNEL: "beta", VERSION}));
     }
 
@@ -195,19 +185,22 @@ test("only GitHub release archives get published and signed alongside checksums"
         const files = spec.matrix.flatMap(({rid}) => buildFiles(channel, rid, spec));
         const prefix = channel === "stable" ? "PCL2_CE_Release_" : "PCL2_CE_Beta_";
 
-        const direct = ["x64", "ARM64"].flatMap(cpu => [
+        const direct = ["x64", "ARM64"].flatMap((cpu) => [
             `${prefix}windows_${cpu}.exe`,
             `${prefix}macos_${cpu}.zip`,
             `${prefix}linux_${cpu}.tar.gz`,
         ]);
 
         assert.deepEqual(
-            files.filter(file => file.target).map(file => file.name).sort(),
+            files
+                .filter((file) => file.target)
+                .map((file) => file.name)
+                .sort(),
             direct.sort(),
         );
 
         if (channel === "nightly") {
-            assert.ok(files.every(file => file.target && !file.publish));
+            assert.ok(files.every((file) => file.target && !file.publish));
             assert.throws(() => signatureFiles(channel, spec));
             continue;
         }
@@ -223,35 +216,42 @@ test("only GitHub release archives get published and signed alongside checksums"
             "linux_ARM64_arm64.deb",
             "linux_x64_x86_64.rpm",
             "linux_ARM64_aarch64.rpm",
-        ].map(name => prefix + name);
+        ].map((name) => prefix + name);
 
         assert.deepEqual(
-            files.filter(file => file.publish).map(file => file.name).sort(),
+            files
+                .filter((file) => file.publish)
+                .map((file) => file.name)
+                .sort(),
             archives.sort(),
         );
 
         const checksums = ["SHA256SUMS", "SHA256SUMS.launcher"];
-        const signatures = [...archives, ...checksums].map(name => name + ".sigstore.json");
+        const signatures = [...archives, ...checksums].map((name) => `${name}.sigstore.json`);
 
         assert.deepEqual(
-            signatureFiles(channel, spec).map(file => file.name).sort(),
+            signatureFiles(channel, spec)
+                .map((file) => file.name)
+                .sort(),
             [...checksums, ...signatures].sort(),
         );
     }
 });
 
-test("only selected targets are built and signed, including a Windows-only release", async t => {
+test("only selected targets are built and signed, including a Windows-only release", async (t) => {
     const spec = fullPlan("stable", {
         targets: [targets[1]],
         attempt: 2,
     });
 
-    assert.deepEqual(spec.matrix, [{
-        target: "windows_ARM64",
-        rid: "win-arm64",
-        runner: "windows-latest",
-        platform: "ARM64",
-    }]);
+    assert.deepEqual(spec.matrix, [
+        {
+            target: "windows_ARM64",
+            rid: "win-arm64",
+            runner: "windows-latest",
+            platform: "ARM64",
+        },
+    ]);
 
     assert.throws(() => buildFiles("stable", "linux-x64", spec));
 
@@ -259,14 +259,14 @@ test("only selected targets are built and signed, including a Windows-only relea
     const zip = "PCL2_CE_Release_windows_ARM64.zip";
 
     assert.deepEqual(
-        archives.filter(file => file.publish).map(file => file.name),
+        archives.filter((file) => file.publish).map((file) => file.name),
         [zip],
     );
 
     const files = signatureFiles("stable", spec);
 
     assert.equal(files.length, 5);
-    assert.ok(files.some(file => file.name === zip + ".sigstore.json"));
+    assert.ok(files.some((file) => file.name === `${zip}.sigstore.json`));
 
     const folder = await mkdtemp(join(tmpdir(), "apiv3-checksum-"));
 
@@ -279,10 +279,8 @@ test("only selected targets are built and signed, including a Windows-only relea
 
     const hash = createHash("sha256").update("abc").digest("hex");
 
-    await writeFile(
-        join(folder, "win-arm64.sha256"),
-        hash + "  win-arm64/PCL.Launcher.exe\n",
-    );
+    await writeFile(join(folder, "win-arm64.sha256"), `${hash}  win-arm64/PCL.Launcher.exe
+`);
 
     await assert.rejects(createChecksums(env, spec, folder), /ENOENT/);
 
@@ -291,10 +289,8 @@ test("only selected targets are built and signed, including a Windows-only relea
 
     await createChecksums(env, spec, folder);
 
-    assert.equal(
-        await readFile(join(folder, "SHA256SUMS"), "utf8"),
-        hash + "  " + zip + "\n",
-    );
+    assert.equal(await readFile(join(folder, "SHA256SUMS"), "utf8"), `${hash}  ${zip}
+`);
 
     const output = await readFile(env.GITHUB_OUTPUT, "utf8");
 
@@ -316,7 +312,7 @@ test("Linux packages can be distributed independently of GitHub", () => {
         assert.equal(files[1].arch, "arm64");
         assert.equal(files[1].repository, "apt");
         assert.match(files[1].name, /_arm64\.deb$/);
-        assert.ok(files.every(file => !file.publish));
+        assert.ok(files.every((file) => !file.publish));
         assert.throws(() => signatureFiles(channel, spec));
     }
 
@@ -327,11 +323,11 @@ test("Linux packages can be distributed independently of GitHub", () => {
     const files = buildFiles("beta", "linux-x64", spec);
 
     assert.deepEqual(
-        files.map(file => file.repository),
+        files.map((file) => file.repository),
         [undefined, "apt", "rpm"],
     );
 
-    assert.ok(files.every(file => file.publish));
+    assert.ok(files.every((file) => file.publish));
     assert.equal(files[2].arch, "x64");
     assert.match(files[2].name, /_x86_64\.rpm$/);
 });
@@ -343,20 +339,31 @@ test("Sparkle uses one build version for both direct archives and never signs th
             macBuildNumber: 10009,
         });
 
-        const files = spec.matrix.flatMap(job => buildFiles(channel, job.rid, spec));
-        const selected = files.filter(file => file.sparkle);
+        const files = spec.matrix.flatMap((job) => buildFiles(channel, job.rid, spec));
+        const selected = files.filter((file) => file.sparkle);
+        const installers = files.filter((file) => file.installerFor);
+        assert.equal(installers.length, 2);
+        for (const archive of selected) {
+            const image = installers.find((file) => file.installerFor === archive.name);
+            assert.equal(image.name, archive.name.replace(/\.zip$/, ".dmg"));
+            assert.equal(image.publish, true);
+            assert.equal(image.sparkle, undefined);
+        }
 
         assert.deepEqual(
-            selected.map(file => file.arch),
+            selected.map((file) => file.arch),
             ["x64", "arm64"],
         );
 
-        assert.ok(selected.every(file =>
-            file.sparkleVersion === "10009"
-            && file.target?.format === "zip"
-            && file.target.platform === "macos"
-            && !file.publish
-        ));
+        assert.ok(
+            selected.every(
+                (file) =>
+                    file.sparkleVersion === "10009"
+                    && file.target?.format === "zip"
+                    && file.target.platform === "macos"
+                    && !file.publish,
+            ),
+        );
     }
 });
 
@@ -377,10 +384,10 @@ test("invalid or incomplete plans fail before build", () => {
     }
 });
 
-test("OIDC audience authenticates the precise metadata and bytes sent to the plan", async t => {
+test("OIDC audience authenticates the precise metadata and bytes sent to the plan", async (t) => {
     const path = new URL(import.meta.url);
     const bytes = await readFile(path);
-    const digest = payload => createHash("sha256").update(payload).digest("hex");
+    const digest = (payload) => createHash("sha256").update(payload).digest("hex");
     const calls = [];
 
     t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -402,10 +409,7 @@ test("OIDC audience authenticates the precise metadata and bytes sent to the pla
     assert.equal(calls.length, 2);
     assert.equal(auth.options.redirect, "manual");
     assert.equal(auth.options.headers.Authorization, "Bearer runner");
-    assert.equal(
-        put.url.href,
-        `https://api.example/api/v3/automation/plans/${plan.PLAN_ID}/files`,
-    );
+    assert.equal(put.url.href, `https://api.example/api/v3/automation/plans/${plan.PLAN_ID}/files`);
     assert.equal(put.options.method, "PUT");
     assert.equal(put.options.redirect, "manual");
     assert.equal(put.options.headers.Authorization, "Bearer oidc");
@@ -452,12 +456,12 @@ test("OIDC audience authenticates the precise metadata and bytes sent to the pla
     }
 });
 
-test("dispatch recovery can outlast the normal upload retry budget", async t => {
+test("dispatch recovery can outlast the normal upload retry budget", async (t) => {
     const tokens = [];
 
     t.mock.method(globalThis, "fetch", async (_url, options) => {
         if (!options.body) {
-            return Response.json({value: "token-" + tokens.length});
+            return Response.json({value: `token-${tokens.length}`});
         }
 
         tokens.push(options.headers.Authorization);
@@ -471,23 +475,17 @@ test("dispatch recovery can outlast the normal upload retry budget", async t => 
 
     const [file] = buildFiles("beta", "linux-x64", fullPlan("beta"));
 
-    await upload(
-        {...plan, CHANNEL: "beta"},
-        [{...file, path: new URL(import.meta.url)}],
-    );
+    await upload({...plan, CHANNEL: "beta"}, [{...file, path: new URL(import.meta.url)}]);
 
-    assert.deepEqual(
-        tokens,
-        [
-            "Bearer token-0",
-            "Bearer token-1",
-            "Bearer token-2",
-            "Bearer token-3",
-        ],
-    );
+    assert.deepEqual(tokens, [
+        "Bearer token-0",
+        "Bearer token-1",
+        "Bearer token-2",
+        "Bearer token-3",
+    ]);
 });
 
-test("uploads retry temporary failures with fresh credentials and stop on redirect", async t => {
+test("uploads retry temporary failures with fresh credentials and stop on redirect", async (t) => {
     const requests = [];
     let token = 0;
 
@@ -508,20 +506,11 @@ test("uploads retry temporary failures with fresh credentials and stop on redire
     const [file] = buildFiles("beta", "linux-x64", fullPlan("beta"));
 
     await assert.rejects(
-        upload(
-            {...plan, CHANNEL: "beta"},
-            [{...file, path: new URL(import.meta.url)}],
-        ),
+        upload({...plan, CHANNEL: "beta"}, [{...file, path: new URL(import.meta.url)}]),
         /307/,
     );
 
     assert.equal(requests.length, 2);
-    assert.equal(
-        requests[0]["X-Artifact-Metadata"],
-        requests[1]["X-Artifact-Metadata"],
-    );
-    assert.notEqual(
-        requests[0].Authorization,
-        requests[1].Authorization,
-    );
+    assert.equal(requests[0]["X-Artifact-Metadata"], requests[1]["X-Artifact-Metadata"]);
+    assert.notEqual(requests[0].Authorization, requests[1].Authorization);
 });

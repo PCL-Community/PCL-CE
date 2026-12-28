@@ -13,52 +13,64 @@ on:
       tag:
         required: true
         type: string
-      channel:
-        required: true
-        default: 'stable'
-        type: choice
-        options:
-          - stable
-          - beta
-      arch:
-        required: true
-        default: 'x64'
-        type: choice
-        options:
-          - x64
-          - arm64
 
 jobs:
-  mirrorchyan_uploading:
-    runs-on: macos-latest
-    env:
-      ARCHIVE: PCL2_CE_${{ inputs.channel == 'stable' && 'Release' || 'Beta' }}_windows_${{ inputs.arch == 'x64' && 'x64' || 'ARM64' }}.zip
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.assets.outputs.packages }}
+      channel: ${{ steps.assets.outputs.channel }}
+    steps:
+      - name: Select Windows packages from the published release
+        id: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF_PROTECTED" == true ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta(\.[a-zA-Z0-9-]+)+)?$ ]]
+          if [[ "$TAG" == *-beta.* ]]; then
+            echo "channel=beta" >> "$GITHUB_OUTPUT"
+            config=Beta
+          else
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+            config=Release
+          fi
+          packages=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets |
+            jq -ce --arg tag "$TAG" --arg config "$config" '
+              select(.tagName == $tag and .isDraft == false)
+              | [.assets[].name] as $names
+              | ["x64", "ARM64"]
+              | map({arch: ascii_downcase, archive: "PCL2_CE_\($config)_windows_\(.).zip"})
+              | map(select(.archive as $name | $names | index($name) != null))
+              | if length == 0 then error("No matching Windows archive in this release") else . end')
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
 
+  mirrorchyan_uploading:
+    needs: release
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.release.outputs.packages) }}
     steps:
       - name: Download the requested release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-          CHANNEL: ${{ inputs.channel }}
-          ARCH: ${{ inputs.arch }}
+          ARCHIVE: ${{ matrix.package.archive }}
         run: |
-          set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF_PROTECTED" == true ]]
-          [[ "$ARCH" == x64 || "$ARCH" == arm64 ]]
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta(\.[a-zA-Z0-9-]+)+)?$ ]]
-          if [[ "$TAG" == *-beta.* ]]; then [[ "$CHANNEL" == beta ]]; else [[ "$CHANNEL" == stable ]]; fi
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft |
-            jq -e --arg tag "$TAG" '.tagName == $tag and .isDraft == false'
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ARCHIVE"
       - uses: MirrorChyan/uploading-action@ea9a0f6f516fafb6b0a3046a1fe4b0dccb29eca8 # v1
         with:
           filetype: local
-          filename: ${{ env.ARCHIVE }}
+          filename: ${{ matrix.package.archive }}
           version_name: ${{ inputs.tag }}
           mirrorchyan_rid: PCL2-CE
 
           github_token: ${{ secrets.GITHUB_TOKEN }}
           upload_token: ${{ secrets.MirrorChyanUploadToken }}
           os: win
-          arch: ${{ inputs.arch }}
-          channel: ${{ inputs.channel }}
+          arch: ${{ matrix.package.arch }}
+          channel: ${{ needs.release.outputs.channel }}

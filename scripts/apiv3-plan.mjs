@@ -29,7 +29,7 @@ export function parsePlan(channel, json) {
         || typeof spec.sparkle !== "boolean"
         || !Array.isArray(spec.repositories)
         || new Set(spec.repositories).size !== spec.repositories.length
-        || !spec.repositories.every(r => ["apt", "rpm"].includes(r))
+        || !spec.repositories.every((r) => ["apt", "rpm"].includes(r))
         || !["stable", "beta", "nightly"].includes(channel)
         || (channel === "nightly" && spec.github)
     ) {
@@ -66,20 +66,15 @@ export function parsePlan(channel, json) {
         };
     });
 
-    if (
-        spec.repositories.length
-        && !spec.targets.some(t => t.platform === "linux")
-    ) {
+    if (spec.repositories.length && !spec.targets.some((t) => t.platform === "linux")) {
         throw new Error("Linux software repositories require a Linux target");
     }
 
     if (
         spec.sparkle
-        && (
-            !spec.targets.some(t => t.platform === "macos")
+        && (!spec.targets.some((t) => t.platform === "macos")
             || !Number.isSafeInteger(spec.macBuildNumber)
-            || spec.macBuildNumber < 1
-        )
+            || spec.macBuildNumber < 1)
     ) {
         throw new Error("Sparkle requires a macOS target and a numeric build version");
     }
@@ -93,7 +88,7 @@ export function parsePlan(channel, json) {
 }
 
 export function buildFiles(channel, rid, plan) {
-    const job = plan.matrix.find(entry => entry.rid === rid);
+    const job = plan.matrix.find((entry) => entry.rid === rid);
 
     if (!job) {
         throw new Error("Unexpected build target");
@@ -137,6 +132,11 @@ export function buildFiles(channel, rid, plan) {
             file.arch = arch;
         }
 
+        if (platform === "macos" && suffix === ".dmg" && plan.sparkleVersion) {
+            file.publish = true;
+            file.installerFor = `${prefix}.zip`;
+        }
+
         if (file.publish || file.target || file.repository) {
             files.push(file);
         }
@@ -150,14 +150,14 @@ export function buildFiles(channel, rid, plan) {
 
         case "linux":
             add(".tar.gz", {format: "tar_gz", github: true});
-            add(
-                arch === "arm64" ? "_arm64.deb" : "_amd64.deb",
-                {repository: "apt", github: true},
-            );
-            add(
-                arch === "arm64" ? "_aarch64.rpm" : "_x86_64.rpm",
-                {repository: "rpm", github: true},
-            );
+            add(arch === "arm64" ? "_arm64.deb" : "_amd64.deb", {
+                repository: "apt",
+                github: true,
+            });
+            add(arch === "arm64" ? "_aarch64.rpm" : "_x86_64.rpm", {
+                repository: "rpm",
+                github: true,
+            });
             break;
 
         case "macos":
@@ -176,8 +176,8 @@ export function releaseArchives(channel, plan) {
 
     return plan.matrix
         .flatMap(({rid}) => buildFiles(channel, rid, plan))
-        .filter(file => file.publish)
-        .map(file => file.name)
+        .filter((file) => file.publish)
+        .map((file) => file.name)
         .sort();
 }
 
@@ -185,10 +185,9 @@ export function signatureFiles(channel, plan) {
     const checksums = ["SHA256SUMS", "SHA256SUMS.launcher"];
     const inputs = [...releaseArchives(channel, plan), ...checksums];
 
-    return [...checksums, ...inputs.map(name => `${name}.sigstore.json`)]
-        .map(name => ({
-            name,
-            path: `release/${name}`,
-            publish: true,
-        }));
+    return [...checksums, ...inputs.map((name) => `${name}.sigstore.json`)].map((name) => ({
+        name,
+        path: `release/${name}`,
+        publish: true,
+    }));
 }
