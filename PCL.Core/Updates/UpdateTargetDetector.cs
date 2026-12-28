@@ -40,6 +40,13 @@ public static class UpdateTargetDetector
                 "unsupported",
                 UpdateInstallMode.Unsupported);
 
+        if (Basics.IsDotnetHost(executablePath))
+            return new UpdateTarget(
+                _ToPlatformSlug(platform),
+                archSlug,
+                "unsupported",
+                UpdateInstallMode.Unsupported);
+
         var normalizedKind = packageKind?.Trim().ToLowerInvariant() ?? string.Empty;
 
         switch (platform)

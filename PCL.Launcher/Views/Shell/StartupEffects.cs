@@ -292,6 +292,7 @@ public sealed class StartupEffects(
             await ShowEnvironmentWarningAsync();
             await ShowEulaDialogAsync();
             if (!States.System.LauncherEula) return;
+            if (await UseExistingDataAsync()) return;
             await ShowTelemetryDialogAsync();
             UpdateManager.StartBackgroundChecks();
             HardwareInfo.GetHardwareInfo();
@@ -299,6 +300,39 @@ public sealed class StartupEffects(
         catch (Exception ex)
         {
             LogWrapper.Error(ex, "UI", "启动弹窗提示失败");
+        }
+    }
+
+    private static async Task<bool> UseExistingDataAsync()
+    {
+        if (Paths.ExistingDataDirectory is not { } existing) return false;
+
+        var result = await DialogService.Instance.ShowAsync(
+            new TextDialogRequest
+            {
+                Title = Lang.Text("Main.ExistingData.Title"),
+                Content = Lang.Text("Main.ExistingData.Message", existing, Paths.Data),
+                Buttons = DialogButtons.Create("Main.ExistingData.Use", "Main.ExistingData.Keep")
+            });
+        if (!result.IsConfirmed) return false;
+
+        try
+        {
+            Paths.SelectExistingData();
+            UiInteraction.RunOnUi(UiInteraction.Restart);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogWrapper.Warn(ex, "UI", "无法保存启动器数据目录选择");
+            await DialogService.Instance.ShowAsync(
+                new TextDialogRequest
+                {
+                    Title = Lang.Text("Main.ExistingData.Title"),
+                    Content = Lang.Text("Main.ExistingData.Failed", Paths.Data),
+                    Buttons = DialogButtons.Ok
+                });
+            return false;
         }
     }
 

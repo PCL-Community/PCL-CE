@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
+using PCL.Core.UI.Controls;
 using PCL.Core.Updates;
 
 namespace PCL.Test.ApiV3;
@@ -56,6 +57,30 @@ public sealed class AnnouncementManagerTests
                         NextCursor = cursor
                     })
             });
+    }
+
+    [TestMethod]
+    public void ReadNotificationsUpdateOnlyMatchingRowsAcrossPages()
+    {
+        var feed = new AnnouncementFeedViewModel();
+        var pinned = new AnnouncementRow(Item("first"), false);
+        var secondPage = new AnnouncementRow(Item("second", false), false);
+        feed.Rows.Add(pinned);
+        feed.Rows.Add(secondPage);
+        feed.MarkRead(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "FIRST"
+            });
+        Assert.IsTrue(pinned.Read);
+        Assert.IsFalse(secondPage.Read);
+        feed.MarkRead(
+            new HashSet<string>
+            {
+                "second"
+            });
+        Assert.IsTrue(secondPage.Read);
+        Assert.IsTrue(pinned.Read);
     }
 
     [TestMethod]

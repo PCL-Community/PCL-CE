@@ -32,7 +32,9 @@ public enum UpdateStage
     Failed = 9,
     Unsupported = 10,
     ManualInstall = 11,
-    ReadOnlyLocation = 12
+    ReadOnlyLocation = 12,
+    InvalidStaging = 13,
+    InstallFailed = 14
 }
 
 /// <summary>供反馈与崩溃分析使用的精简版本状态。</summary>
@@ -112,10 +114,13 @@ public sealed record UpdateSnapshot(
     SystemRepositoryStatus? RepositoryStatus = null,
     ApiV3PendingInstallState? PendingInstall = null,
     bool NativeReady = false,
-    ApiV3ReleaseFile? ManualInstaller = null)
+    ApiV3ReleaseFile? ManualInstaller = null,
+    bool InspectingRepository = false)
 {
     public bool IsReadyToInstall =>
         Stage == UpdateStage.ReadyToInstall && (PendingInstall is not null || NativeReady);
+
+    public bool CanRetryInstall => Stage == UpdateStage.InstallFailed && PendingInstall is not null;
 
     public bool IsBusy =>
         Stage is UpdateStage.Checking or UpdateStage.Downloading or UpdateStage.Verifying;

@@ -98,6 +98,45 @@ public sealed class CrossPlatformUpdateTests
     }
 
     [TestMethod]
+    public void PortableDataOnlyOffersAnExistingConfigurationOrGameInstance()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var portable = root.CreateSubdirectory("便携版 PCL").FullName;
+            var xdg = root.CreateSubdirectory("xdg").FullName;
+            var versions = Directory.CreateDirectory(Path.Combine(xdg, ".minecraft", "versions"));
+            var config = Path.Combine(xdg, "config.v1.yml");
+            File.WriteAllText(config, "");
+            Assert.AreEqual((portable, (string?)null), Paths.ResolvePortableData(portable, xdg));
+            File.WriteAllText(config, "SystemUpdateChannel: Beta");
+            Assert.AreEqual((portable, xdg), Paths.ResolvePortableData(portable, xdg));
+            File.Delete(config);
+            var game = versions.CreateSubdirectory("sample");
+            File.WriteAllText(Path.Combine(game.FullName, "sample.json"), "{}");
+            Assert.AreEqual((portable, xdg), Paths.ResolvePortableData(portable, xdg));
+            File.WriteAllText(Path.Combine(portable, "config.v1.yml"), "LocalFileVersion: 1");
+            Assert.AreEqual((portable, (string?)null), Paths.ResolvePortableData(portable, xdg));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(PlatformKind.Windows, @"C:\Program Files\dotnet\dotnet.exe")]
+    [DataRow(PlatformKind.Linux, "/usr/lib64/dotnet/dotnet")]
+    [DataRow(PlatformKind.Linux, "/home/user/.dotnet/dotnet")]
+    [DataRow(PlatformKind.MacOs, "/usr/local/share/dotnet/dotnet")]
+    public void DotnetHostRequiresManualInstallation(PlatformKind platform, string executable)
+    {
+        var target = UpdateTargetDetector.Detect(platform, Architecture.X64, null, executable);
+        Assert.AreEqual(UpdateInstallMode.Unsupported, target.InstallMode);
+        Assert.IsFalse(target.SupportsInAppSelfUpdate);
+    }
+
+    [TestMethod]
     [DataRow("apt", "stable", "amd64", "2.15.1-1")]
     [DataRow("apt", "nightly", "arm64", "2.15.1+nightly.242.012345abcdef-1")]
     [DataRow("rpm", "stable", "x86_64", "2.15.1-1")]
@@ -139,6 +178,10 @@ public sealed class CrossPlatformUpdateTests
             [file.Name] = file
         };
         Assert.IsTrue(package.MatchesTarget(channel, package.Arch, files));
+        var keyFile = apt ? "key.gpg" : "key.asc";
+        Assert.AreEqual(
+            $"{package.BaseUrl}/{keyFile}?sha256={package.KeySha256}",
+            LinuxRepositorySetup.KeyUrl(package));
         Assert.IsFalse(
             (package with
             {
@@ -438,7 +481,7 @@ public sealed class CrossPlatformUpdateTests
                 var job = Path.Combine(dir.FullName, "update-job.json");
                 File.WriteAllText(job, "{}");
                 if (dir != pending)
-                    UpdateService.MarkCompletedUpdate(job, parent.FullName);
+                    UpdateService.MarkUpdateResult(job, parent.FullName, true);
             }
 
             UpdateService.CleanupCompletedUpdates(parent.FullName);
@@ -707,6 +750,15 @@ public sealed class CrossPlatformUpdateTests
                 await File.ReadAllTextAsync(
                     staged.StagedExecutablePath,
                     TestContext.CancellationToken));
+
+            Assert.IsTrue(
+                UpdateArtifactDownloader.MatchesStagedArtifact(staged, release, linuxTarget));
+            var manifest = Path.Combine(staged.StagedPath, InstallManifest.FileName);
+            var content = await File.ReadAllBytesAsync(manifest, TestContext.CancellationToken);
+            content[0] ^= 1;
+            await File.WriteAllBytesAsync(manifest, content, TestContext.CancellationToken);
+            Assert.IsFalse(
+                UpdateArtifactDownloader.MatchesStagedArtifact(staged, release, linuxTarget));
 
             // 2. 构造 Zip-Slip 恶意压缩包 -> 必须拒绝
             var evilZipBytes = CreateZip(("../evil.txt", "pwned"), ("PCL.Launcher.exe", "fake"));

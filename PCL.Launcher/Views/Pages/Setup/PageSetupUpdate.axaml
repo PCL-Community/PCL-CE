@@ -67,6 +67,10 @@
                        Margin="0,15">
                 <StackPanel Margin="20,20,20,20"
                             IsVisible="{Binding ShowUpdateCard}">
+                    <TextBlock IsVisible="{Binding InstallProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Margin="0,0,0,12"
+                               TextWrapping="Wrap"
+                               Text="{Binding InstallProblem}" />
                     <Grid ColumnDefinitions="50,10,*,Auto"
                           RowDefinitions="29,1,20,8,Auto,10,Auto">
                         <Image Grid.Row="0"
@@ -126,20 +130,18 @@
                                          Text="{loc:Loc Setup.Update.Changelog.MoreInfo}" />
                     </Grid>
                 </StackPanel>
-                <StackPanel Margin="20,20,20,20"
-                            IsVisible="{Binding ShowCheckCard}">
-                    <Grid ColumnDefinitions="50,10,*,80,10,100"
-                          RowDefinitions="29,1,20">
-                        <Image Grid.Row="0"
-                               Grid.RowSpan="3"
-                               Grid.Column="0"
-                               Width="50"
-                               Height="50"
-                               HorizontalAlignment="Left"
-                               VerticalAlignment="Center"
-                               Source="avares://PCL.Launcher/Assets/Images/icon.png" />
+                <Grid Margin="20"
+                      ColumnDefinitions="50,*"
+                      ColumnSpacing="10"
+                      IsVisible="{Binding ShowCheckCard}">
+                    <Image Width="50"
+                           Height="50"
+                           VerticalAlignment="Top"
+                           Source="avares://PCL.Launcher/Assets/Images/icon.png" />
+                    <Grid Grid.Column="1"
+                          ColumnDefinitions="*,Auto,100"
+                          RowDefinitions="30,Auto">
                         <Viewbox Grid.Row="0"
-                                 Grid.Column="2"
                                  Margin="0,0,8,0"
                                  StretchDirection="DownOnly"
                                  HorizontalAlignment="Left"
@@ -151,45 +153,51 @@
                                        Text="{Binding CurrentVersionText}" />
                         </Viewbox>
                         <TextBlock x:Name="TextCurrentDesc"
-                                   Grid.Row="2"
-                                   Grid.Column="2"
+                                   Grid.Row="1"
+                                   Grid.ColumnSpan="3"
                                    FontSize="14"
                                    HorizontalAlignment="Left"
                                    VerticalAlignment="Top"
-                                   TextTrimming="CharacterEllipsis"
-                                   ToolTip.Tip="{Binding CurrentDescText}"
+                                   MinHeight="20"
+                                   TextWrapping="Wrap"
                                    Text="{Binding CurrentDescText}" />
                         <ui:MyButton x:Name="BtnCheckAgain"
                                      Grid.Row="0"
-                                     Grid.RowSpan="2"
-                                     Grid.Column="3"
-                                     HorizontalAlignment="Stretch"
-                                     VerticalAlignment="Stretch"
+                                     Grid.Column="1"
+                                     IsVisible="{Binding ShowCheckAgain}"
+                                     Width="80"
+                                     Margin="0,0,10,0"
                                      ColorType="Highlight"
                                      IsEnabled="{Binding CheckAgainEnabled}"
                                      Text="{loc:Loc Setup.Update.CheckAgain}" />
                         <ui:MyButton x:Name="BtnChangelog"
                                      Grid.Row="0"
-                                     Grid.RowSpan="2"
-                                     Grid.Column="5"
-                                     HorizontalAlignment="Stretch"
-                                     VerticalAlignment="Stretch"
+                                     Grid.Column="2"
                                      ColorType="Normal"
                                      Text="{loc:Loc Setup.Update.Changelog.View}" />
                     </Grid>
-                </StackPanel>
+                </Grid>
             </ui:MyCard>
 
             <ui:MyCard IsVisible="{Binding ShowRepository}"
                        Margin="0,0,0,15"
-                       Title="{loc:Loc Setup.Update.Repository.Title}">
-                <StackPanel Margin="20,40,20,18"
+                       Title="{Binding RepositoryTitle}">
+                <StackPanel Margin="20,37,20,16"
                             Spacing="10">
-                    <TextBlock Text="{Binding RepositorySummary}"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding RepositoryDescription}"
-                               TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,Auto"
+                          ColumnSpacing="12">
+                        <TextBlock Text="{Binding RepositoryDescription}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <ui:MyButton x:Name="BtnRepositoryCheck"
+                                     Grid.Column="1"
+                                     Height="30"
+                                     Padding="13,0"
+                                     VerticalAlignment="Center"
+                                     ColorType="Highlight"
+                                     IsEnabled="{Binding CheckAgainEnabled}"
+                                     Text="{loc:Loc Setup.Update.CheckAgain}" />
+                    </Grid>
                     <StackPanel IsVisible="{Binding ShowRepositorySteps}"
                                 Spacing="8">
                         <SelectableTextBlock Text="{Binding RepositoryUrl}"
@@ -203,7 +211,8 @@
                         <SelectableTextBlock Text="{Binding RepositoryCommand}"
                                              TextWrapping="Wrap" />
                     </StackPanel>
-                    <WrapPanel Margin="0,2,0,-6">
+                    <WrapPanel Margin="0,2,0,-6"
+                               IsVisible="{Binding HasRepositoryAction}">
                         <ui:MyButton x:Name="BtnRepositoryCopy"
                                      Height="30"
                                      Padding="14,0"
@@ -215,14 +224,7 @@
                                      Height="30"
                                      Padding="14,0"
                                      Margin="0,0,10,6"
-                                     IsVisible="{Binding HasRepositoryAction}"
                                      Text="{Binding RepositoryActionText}" />
-                        <ui:MyTextButton x:Name="BtnRepositoryCheck"
-                                         IsVisible="{Binding !ShowCheckCard}"
-                                         Margin="0,0,0,6"
-                                         VerticalAlignment="Center"
-                                         IsEnabled="{Binding CheckAgainEnabled}"
-                                         Text="{loc:Loc Setup.Update.Repository.Recheck}" />
                     </WrapPanel>
                 </StackPanel>
             </ui:MyCard>

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using PCL.Core.IO;
 using PCL.Core.Utils.OS;
 using Special = System.Environment.SpecialFolder;
@@ -55,11 +56,21 @@ public static class Paths
                 : Path.Combine(
                     Environment.GetFolderPath(Special.UserProfile),
                     "PCLCE");
+        else if (isLinux && PackageKind == "tar-gz")
+        {
+            var selection = ResolvePortableData(Data, Path.Combine(XdgPaths.DataHome, appName));
+            Data = selection.Directory;
+            ExistingDataDirectory = selection.Existing;
+        }
 
 #if DEBUG
         // read environment variables
         var data = Data;
-        if (EnvironmentInterop.ReadVariable("PCL_PATH", ref data)) Data = data;
+        if (EnvironmentInterop.ReadVariable("PCL_PATH", ref data))
+        {
+            Data = data;
+            ExistingDataDirectory = null;
+        }
         var sharedData = SharedData;
         if (EnvironmentInterop.ReadVariable("PCL_PATH_SHARED", ref sharedData)) SharedData =
  sharedData;
@@ -149,6 +160,52 @@ public static class Paths
                 "deb"
                 or "rpm"
                 or "macos-app";
+    }
+
+    public static string? ExistingDataDirectory { get; }
+
+    private const string UseXdgData = ".use-xdg-data";
+
+    internal static (string Directory, string? Existing) ResolvePortableData(
+        string portable,
+        string xdg)
+    {
+        var selected = File.Exists(Path.Combine(portable, UseXdgData));
+        if ((!selected && _HasLauncherData(portable)) || !_HasLauncherData(xdg))
+            return (portable, null);
+        if (selected) return (xdg, null);
+        return (portable, xdg);
+    }
+
+    public static void SelectExistingData()
+    {
+        if (ExistingDataDirectory is null)
+            throw new InvalidOperationException("找不到已有启动器数据目录");
+        using var marker = File.Open(
+            Path.Combine(Data, UseXdgData),
+            FileMode.CreateNew,
+            FileAccess.Write);
+    }
+
+    private static bool _HasLauncherData(string directory)
+    {
+        try
+        {
+            if (new FileInfo(Path.Combine(directory, "config.v1.yml")) is
+                    { Exists: true, Length: > 0 }
+                || new FileInfo(Path.Combine(directory, "setup.ini")) is
+                    { Exists: true, Length: > 0 })
+                return true;
+            var versions = Path.Combine(directory, ".minecraft", "versions");
+            return Directory.Exists(versions)
+                && Directory
+                    .EnumerateDirectories(versions)
+                    .Any(dir => File.Exists(Path.Combine(dir, Path.GetFileName(dir) + ".json")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static bool _CanWriteDirectory(string directory)

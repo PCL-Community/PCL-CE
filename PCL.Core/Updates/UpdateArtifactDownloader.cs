@@ -368,7 +368,6 @@ public sealed partial class UpdateArtifactDownloader(
                 _ExtractZipSafely(downloadedPath, extractDir, cancellationToken);
                 var exePath = _LocateSingleExecutable(extractDir, target.Platform);
                 _EnsureExecutableBit(exePath, target.Platform);
-                _TryDeleteFile(downloadedPath);
                 return new StagedUpdateArtifact(stagingRoot, exePath, exePath);
             }
 
@@ -393,7 +392,6 @@ public sealed partial class UpdateArtifactDownloader(
                 var payloadRoot = _UnwrapSingleTopLevelDirectory(extractDir);
                 var exePath = _LocateDirectoryLauncherExecutable(payloadRoot, target.Platform);
                 _EnsureExecutableBit(exePath, target.Platform);
-                _TryDeleteFile(downloadedPath);
                 return new StagedUpdateArtifact(stagingRoot, payloadRoot, exePath);
             }
 
@@ -418,12 +416,129 @@ public sealed partial class UpdateArtifactDownloader(
                     throw new InvalidDataException($"macOS 更新包缺少入口可执行文件：{exePath}");
 
                 _EnsureExecutableBit(exePath, target.Platform);
-                _TryDeleteFile(downloadedPath);
                 return new StagedUpdateArtifact(stagingRoot, appBundleDir, exePath);
             }
 
             default:
                 throw new NotSupportedException($"当前安装模式不支持应用内解包：{target.InstallMode}");
+        }
+    }
+
+    internal static bool MatchesStagedArtifact(
+        StagedUpdateArtifact pending,
+        UpdateReleaseInfo release,
+        UpdateTarget target)
+    {
+        try
+        {
+            var direct = release.AssetFormat == ApiV3AssetFormats.SingleFile;
+            var source = direct
+                ? pending.StagedPath
+                : Path.Combine(pending.StagingRoot, _SanitizeFileName(release.AssetFileName));
+            var file = new FileInfo(source);
+            if (!file.Exists || file.LinkTarget is not null || file.Length != release.AssetSize)
+                return false;
+
+            using var input = file.OpenRead();
+            var hash = Convert.ToHexStringLower(SHA256.HashData(input));
+            if (!hash.Equals(release.AssetSha256, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (direct) return target.InstallMode == UpdateInstallMode.SingleFile;
+
+            var extracted = Path.Combine(pending.StagingRoot, "extracted");
+            var files = new Dictionary<string, FileSystemInfo>(StringComparer.Ordinal);
+            var root = new DirectoryInfo(extracted);
+            if (root.LinkTarget is not null) return false;
+            Collect(root);
+            input.Position = 0;
+            if (release.AssetFormat == ApiV3AssetFormats.TarGz)
+            {
+                using var gzip = new GZipStream(input, CompressionMode.Decompress);
+                using var tar = new TarReader(gzip);
+                while (tar.GetNextEntry() is { } entry)
+                {
+                    if (entry.EntryType == TarEntryType.Directory) continue;
+                    if (entry.EntryType == TarEntryType.SymbolicLink)
+                    {
+                        if (!files.Remove(Resolve(entry.Name), out var link)
+                            || link.LinkTarget != entry.LinkName) return false;
+                    }
+                    else if (!Matches(entry.Name, entry.Length, entry.DataStream))
+                    {
+                        return false;
+                    }
+                }
+            }
+            else if (release.AssetFormat == ApiV3AssetFormats.Zip)
+            {
+                using var zip = new ZipArchive(input, ZipArchiveMode.Read);
+                foreach (var entry in zip.Entries)
+                {
+                    if (entry.Name.Length == 0) continue;
+                    using var content = entry.Open();
+                    if (!Matches(entry.FullName, entry.Length, content)) return false;
+                }
+            }
+            else
+            {
+                return false;
+            }
+
+            if (files.Count != 0) return false;
+            var payloadRoot = target.InstallMode switch
+            {
+                UpdateInstallMode.Directory => _UnwrapSingleTopLevelDirectory(extracted),
+                UpdateInstallMode.MacAppBundle => _LocateMacAppBundle(extracted),
+                _ => _LocateSingleExecutable(extracted, target.Platform)
+            };
+            var executable = target.InstallMode switch
+            {
+                UpdateInstallMode.Directory => _LocateDirectoryLauncherExecutable(
+                    payloadRoot,
+                    target.Platform),
+                UpdateInstallMode.MacAppBundle => Path.Combine(
+                    payloadRoot,
+                    "Contents",
+                    "MacOS",
+                    "PCL.Launcher"),
+                _ => payloadRoot
+            };
+            return Files.ArePathsEqual(pending.StagedPath, payloadRoot)
+                && Files.ArePathsEqual(pending.StagedExecutablePath, executable);
+
+            void Collect(DirectoryInfo directory)
+            {
+                foreach (var child in directory.EnumerateFileSystemInfos())
+                    if (child is DirectoryInfo folder && folder.LinkTarget is null)
+                        Collect(folder);
+                    else
+                        files.Add(child.FullName, child);
+            }
+
+            string Resolve(string name)
+            {
+                return Path.GetFullPath(
+                    Path.Combine(extracted, name.Replace('\\', '/').TrimStart('/')));
+            }
+
+            bool Matches(string name, long length, Stream? content)
+            {
+                if (!files.Remove(Resolve(name), out var item)
+                    || item is not FileInfo { LinkTarget: null } actual
+                    || actual.Length != length) return false;
+                if (length == 0) return true;
+                using var local = actual.OpenRead();
+                return content is not null
+                    && SHA256.HashData(content).AsSpan().SequenceEqual(SHA256.HashData(local));
+            }
+        }
+        catch (Exception ex) when (ex is IOException
+                                       or InvalidDataException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException)
+        {
+            LogWrapper.Debug(ex, "Update", "无法验证暂存更新文件");
+            return false;
         }
     }
 

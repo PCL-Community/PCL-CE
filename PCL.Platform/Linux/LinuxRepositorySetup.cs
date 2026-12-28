@@ -40,6 +40,12 @@ public static class LinuxRepositorySetup
         }
     }
 
+    internal static string KeyUrl(RepositoryPackage package)
+    {
+        var name = package.Repository == "apt" ? "key.gpg" : "key.asc";
+        return $"{package.BaseUrl}/{name}?sha256={package.KeySha256}";
+    }
+
     [SupportedOSPlatform("linux")]
     private static async Task ConfigureSourceAsync(string channel, CancellationToken token)
     {
@@ -95,9 +101,7 @@ public static class LinuxRepositorySetup
             throw new InvalidOperationException(
                 "This source is already configured or managed externally.");
 
-        var key = await client.GetByteArrayAsync(
-            package.BaseUrl + (apt ? "/key.gpg" : "/key.asc"),
-            token);
+        var key = await client.GetByteArrayAsync(KeyUrl(package), token);
 
         if (Convert.ToHexStringLower(SHA256.HashData(key)) != package.KeySha256)
             throw new InvalidDataException("Repository key fingerprint mismatch.");

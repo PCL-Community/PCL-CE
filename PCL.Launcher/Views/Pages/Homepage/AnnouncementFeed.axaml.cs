@@ -2,6 +2,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Threading;
+using PCL.Core.ApiV3;
 using PCL.Core.App.Localization;
 using PCL.Core.UI.Controls;
 
@@ -19,17 +20,26 @@ public partial class AnnouncementFeed : UserControl
         RefreshButton.Click += async (_, _) => await _feed.LoadAsync(true);
         Loaded += (_, _) =>
         {
+            AnnouncementManager.ReadChanged += OnReadChanged;
+            if (_feed.Rows.Count > 0)
+                _feed.MarkRead(AnnouncementManager.GetShowedAnnouncementIds());
             LocalizationService.LanguageChanged += Reload;
             Reload();
         };
         Unloaded += (_, _) =>
         {
+            AnnouncementManager.ReadChanged -= OnReadChanged;
             LocalizationService.LanguageChanged -= Reload;
             _feed.Stop();
         };
     }
 
     public Func<bool>? ShouldLoad { get; set; }
+
+    private void OnReadChanged(IReadOnlySet<string> read)
+    {
+        Dispatcher.UIThread.Post(() => _feed.MarkRead(read));
+    }
 
     public void Reload()
     {

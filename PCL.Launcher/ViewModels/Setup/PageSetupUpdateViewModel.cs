@@ -33,7 +33,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     private RepositoryPackage? _package;
 
     private SystemRepositoryStatus? _repository;
-    private UpdateStage _repositoryStage;
+    private UpdateSnapshot? _repositorySnapshot;
     private UpdateButtonState _updateButtonState = UpdateButtonState.Install;
     private double _updateProgress;
 
@@ -58,6 +58,14 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         3);
 
     [ObservableProperty] public partial string UpdateNameText { get; set; } = string.Empty;
+
+    public string InstallProblem =>
+        UpdateManager.Snapshot.Stage switch
+        {
+            UpdateStage.InvalidStaging => Lang.Text("Setup.Update.InvalidStaging"),
+            UpdateStage.InstallFailed => Lang.Text("Setup.Update.InstallFailed"),
+            _ => string.Empty
+        };
 
     public string ChangelogText =>
         !ShowUpdateCard
@@ -96,6 +104,9 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
 
     public bool ShowRepository => UpdateManager.Target.IsPackageManaged;
 
+    public bool ShowCheckAgain =>
+        !ShowRepository && UpdateManager.Target.InstallMode != UpdateInstallMode.Unsupported;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RepositoryActionText))]
     public partial bool ShowRepositorySteps { get; set; }
@@ -111,20 +122,23 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                 Environment.NewLine,
                 _package.Fingerprints.Concat(_package.PackageFingerprints).Distinct());
 
-    public string RepositorySummary =>
+    public string RepositoryTitle =>
         Lang.Text(
-            "Setup.Update.Repository.Heading",
-            UpdateManager.Target.PackageFormat == "deb" ? "APT" : "RPM",
-            _repository is null
-            || _repository.Action is RepositoryAction.Unknown or RepositoryAction.ManagedExternally
-                ? "—"
-                : ChannelName(_repository.ActiveChannel),
-            ChannelName(ApiV3Options.ToChannelSlug(ApiV3Options.SelectedChannel)));
+            "Setup.Update.Repository.Title",
+            UpdateManager.Target.PackageFormat == "deb" ? "APT" : "RPM");
 
     public string RepositoryDescription =>
-        _repositoryStage == UpdateStage.Checking
-            ? Lang.Text("Setup.Update.Checking")
-            : _repository?.Action switch
+        _repositorySnapshot switch
+        {
+            { InspectingRepository: true } => Lang.Text("Setup.Update.Repository.Checking"),
+            { Stage: UpdateStage.Checking } => Lang.Text("Setup.Update.Checking"),
+            { Stage: UpdateStage.Failed } => Lang.Text("Setup.Update.Repository.CheckFailed"),
+            { Stage: UpdateStage.Paused } => Lang.Text("Setup.Update.Paused"),
+            { Stage: UpdateStage.Unsupported, RepositoryStatus: null } =>
+                Lang.Text("Setup.Update.Repository.Unavailable"),
+            { IsStale: true } => Lang.Text("Setup.Update.Repository.Stale"),
+            { RepositoryStatus: null } or null => Lang.Text("Setup.Update.Repository.NotChecked"),
+            _ => _repository?.Action switch
             {
                 RepositoryAction.ManagedExternally => Lang.Text("Setup.Update.Repository.External"),
                 RepositoryAction.Install => Lang.Text(
@@ -133,6 +147,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                     _package?.PackageVersion),
                 RepositoryAction.Current => Lang.Text(
                     "Setup.Update.Repository.Current",
+                    ChannelName(_repository.ActiveChannel),
                     _repository.InstalledVersion),
                 RepositoryAction.Restart => Lang.Text(
                     "Setup.Update.Repository.Restart",
@@ -144,11 +159,13 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                     "Setup.Update.Repository.Switch",
                     ChannelName(_repository.ActiveChannel),
                     ChannelName(_package?.Channel)),
+                RepositoryAction.Configure when _repository.ActiveChannel is not null =>
+                    Lang.Text("Setup.Update.Repository.Reconfigure"),
                 RepositoryAction.Configure => Lang.Text("Setup.Update.Repository.Configure"),
                 RepositoryAction.Unavailable => Lang.Text("Setup.Update.Repository.Unavailable"),
-                _ when _repositoryStage == UpdateStage.Paused => Lang.Text("Setup.Update.Paused"),
                 _ => Lang.Text("Setup.Update.Repository.Unknown")
-            };
+            }
+        };
 
     public string RepositoryActionText =>
         ShowRepositorySteps
@@ -351,7 +368,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
 
         if (!target.SupportsInAppSelfUpdate) return;
 
-        if (UpdateManager.IsUpdateWaitingRestart)
+        if (UpdateManager.IsUpdateWaitingRestart || UpdateManager.Snapshot.CanRetryInstall)
         {
             await UpdateManager.ApplyPendingUpdateAndExitAsync(true);
             return;
@@ -523,6 +540,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     private void ApplySnapshot(UpdateSnapshot snapshot, bool showFailureHint)
     {
         ApplyRepository(snapshot);
+        OnPropertyChanged(nameof(InstallProblem));
         ChannelEnabled = !_checking
             && snapshot.Stage is not
                 (UpdateStage.Checking or UpdateStage.Downloading or UpdateStage.Verifying);
@@ -593,6 +611,19 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                 break;
             }
 
+            case UpdateStage.InvalidStaging:
+            case UpdateStage.InstallFailed:
+            {
+                ShowUpdateCard = true;
+                ShowCheckCard = false;
+                SetExternalUpdateButtonText(
+                    snapshot.Stage == UpdateStage.InvalidStaging
+                        ? "Setup.Update.DownloadAgain"
+                        : "Setup.Update.RetryInstall");
+                UpdateButtonEnabled = true;
+                break;
+            }
+
             case UpdateStage.UpdateAvailable:
             case UpdateStage.PackageManagerUpdateAvailable:
             {
@@ -651,13 +682,16 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                         target.PackageFormat.ToUpperInvariant(),
                         target.Arch);
                 else
-                    SetStatusText("Setup.Update.Unsupported");
+                    SetStatusText(
+                        UpdateManager.Target.InstallMode == UpdateInstallMode.Unsupported
+                            ? "Setup.Update.ManualOnly"
+                            : "Setup.Update.Unsupported");
                 break;
             }
 
             case UpdateStage.Failed:
             {
-                if (showFailureHint)
+                if (showFailureHint && !ShowRepository)
                 {
                     var message = string.IsNullOrWhiteSpace(snapshot.Error)
                         ? Lang.Text("Setup.Update.Error.NetworkFailed")
@@ -686,9 +720,9 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     {
         return slug switch
         {
-            "stable" => Lang.Text("Setup.Update.Channel.Release"),
-            "beta" => Lang.Text("Setup.Update.Channel.Beta"),
-            "nightly" => Lang.Text("Setup.Update.Channel.Dev"),
+            "stable" => Lang.Text("Setup.Update.Repository.Release"),
+            "beta" => Lang.Text("Setup.Update.Repository.Beta"),
+            "nightly" => Lang.Text("Setup.Update.Repository.Nightly"),
             _ => Lang.Text("Setup.Update.Repository.None")
         };
     }
@@ -696,12 +730,12 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     private void ApplyRepository(UpdateSnapshot snapshot)
     {
         if (!ShowRepository) return;
-        _repositoryStage = snapshot.Stage;
+        _repositorySnapshot = snapshot;
+        CheckAgainEnabled = !snapshot.IsBusy;
         _repository = snapshot.RepositoryStatus;
         _package = snapshot.Release?.RepositoryPackages?.SingleOrDefault(pkg =>
             pkg.Repository == (snapshot.Target?.PackageFormat == "deb" ? "apt" : "rpm"));
         if (!HasRepositoryAction) ShowRepositorySteps = false;
-        OnPropertyChanged(nameof(RepositorySummary));
         OnPropertyChanged(nameof(RepositoryDescription));
         OnPropertyChanged(nameof(RepositoryActionText));
         OnPropertyChanged(nameof(HasRepositoryAction));

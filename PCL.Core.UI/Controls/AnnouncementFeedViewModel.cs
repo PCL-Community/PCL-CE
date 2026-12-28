@@ -20,6 +20,7 @@ public sealed partial class AnnouncementRow : ObservableObject
         OpenCommand = new AsyncRelayCommand(OpenAsync);
     }
 
+    public string Id => _item.Id;
     public string Title => _item.Title;
     public string Info => _item.PublishedAt.ToLocalTime().ToString("g");
 
@@ -44,7 +45,7 @@ public sealed partial class AnnouncementRow : ObservableObject
         if (UpdateUi.Current is not { } ui || !await ui.ShowAnnouncementDialogAsync(_item))
             return;
         AnnouncementManager.MarkAsShown([_item.Id]);
-        Read = true;
+        Read = AnnouncementManager.GetShowedAnnouncementIds().Contains(Id);
     }
 }
 
@@ -61,6 +62,13 @@ public sealed partial class AnnouncementFeedViewModel : ObservableObject
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool HasNext { get; set; }
     [ObservableProperty] public partial string Message { get; set; } = string.Empty;
+
+    public void MarkRead(IReadOnlySet<string> read)
+    {
+        foreach (var row in Rows)
+            if (!row.Read && read.Contains(row.Id))
+                row.Read = true;
+    }
 
     public void Stop()
     {

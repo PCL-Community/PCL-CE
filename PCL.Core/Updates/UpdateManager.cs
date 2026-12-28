@@ -166,7 +166,7 @@ public static class UpdateManager
         bool restartAfterUpdate,
         bool exitCurrentApp = true)
     {
-        if (!IsUpdateWaitingRestart)
+        if (!IsUpdateWaitingRestart && !(exitCurrentApp && Snapshot.CanRetryInstall))
             return;
 
         try
@@ -177,9 +177,13 @@ public static class UpdateManager
             {
                 if (exitCurrentApp)
                     UpdateUi.Current?.ShowHint(
-                        Snapshot.Stage == UpdateStage.Unsupported
-                            ? Lang.Text("Setup.Update.Unsupported")
-                            : Lang.Text("Setup.Update.RecheckBeforeInstall"));
+                        Snapshot.Stage switch
+                        {
+                            UpdateStage.Unsupported => Lang.Text("Setup.Update.Unsupported"),
+                            UpdateStage.ReadOnlyLocation => Lang.Text("Setup.Update.ReadOnly"),
+                            UpdateStage.InvalidStaging => Lang.Text("Setup.Update.InvalidStaging"),
+                            _ => Lang.Text("Setup.Update.RecheckBeforeInstall")
+                        });
                 return;
             }
 
@@ -235,6 +239,16 @@ public static class UpdateManager
                     "Main.Extra.UpdateRestart.ToolTipWithVersion",
                     Basics.VersionName,
                     alreadyReady.VersionName);
+                return;
+            }
+
+            if (snapshot.Stage is UpdateStage.InvalidStaging or UpdateStage.InstallFailed)
+            {
+                UpdateUi.Current?.ShowHint(
+                    snapshot.Stage == UpdateStage.InvalidStaging
+                        ? Lang.Text("Setup.Update.InvalidStaging")
+                        : Lang.Text("Setup.Update.InstallFailed"),
+                    UpdateHintSeverity.Error);
                 return;
             }
 

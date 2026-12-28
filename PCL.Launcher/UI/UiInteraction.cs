@@ -469,8 +469,7 @@ public sealed class UpdateUiBridge : IUpdateUi
                         ? DialogButtons.Ok
                         : DialogButtons.Create(
                             "Setup.Update.Announcement.Links",
-                            "Common.Action.Close"),
-                    IsWarn = announcement.Pinned
+                            "Common.Action.Close")
                 })
             .ConfigureAwait(false);
         if (!result.IsConfirmed || links.Count == 0)

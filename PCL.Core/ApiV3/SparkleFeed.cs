@@ -24,7 +24,10 @@ public sealed partial class ApiV3Client
         CancellationToken token)
     {
         var uri = Options.BuildProjectUri(
-            $"sparkle/{release.Channel}/appcast.xml?arch={arch}&package_format=macos-app");
+            $"sparkle/{release.Channel}/appcast.xml?"
+            + $"arch={arch}"
+            + $"&package_format=macos-app"
+            + $"&release_id={release.ReleaseId}");
         using var request = _CreateRequest(HttpMethod.Get, uri, null);
         using var response =
             await _SendAsync(request, token, 2 * 1024 * 1024).ConfigureAwait(false);

@@ -50,7 +50,7 @@ public sealed class AnnouncementDialogTests
         Assert.IsTrue(shown);
         var notice = (MarkdownDialogRequest)dialogs.Requests[0];
         Assert.AreEqual("Update available", notice.Content);
-        Assert.IsTrue(notice.IsWarn);
+        Assert.IsFalse(notice.IsWarn);
         var menu = (SelectDialogRequest)dialogs.Requests[1];
         Assert.HasCount(3, menu.Options);
         Assert.AreEqual("[Support]", menu.Options[2].Text);

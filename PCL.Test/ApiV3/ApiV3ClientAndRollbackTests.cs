@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
+using PCL.Core.App.Essentials;
 using PCL.Core.Platform;
 using PCL.Core.Updates;
 using static PCL.Test.ApiV3.ChannelFixture;
@@ -242,8 +243,93 @@ public sealed class ApiV3ClientAndRollbackTests
         feed.RespondNotModified = true;
         Assert.IsFalse(await engine.LaunchStagedUpdaterAsync(false, TestContext.CancellationToken));
         Assert.AreEqual(expected, engine.Snapshot.Stage);
-        Assert.IsNull(feed.Client.StateStore.GetPendingInstall());
+        Assert.IsNull(feed.Client.StateStore.GetPendingInstall(feed.Executable));
         Assert.IsFalse(File.Exists(ready.PendingInstall!.StagedExecutablePath));
+    }
+
+    [TestMethod]
+    [DataRow("missing")]
+    [DataRow("truncated")]
+    [DataRow("modified")]
+    [DataRow("recheck")]
+    [DataRow("launch")]
+    public async Task InvalidStagingIsDiscardedAndCanBeDownloadedAgain(string damage)
+    {
+        using var feed = new Feed();
+        var token = TestContext.CancellationToken;
+        feed.PublishNightly(new string('a', 40));
+        var current = new string('b', 40);
+        using var engine = feed.NightlyEngine(current);
+        await engine.CheckForUpdateAsync(cancellationToken: token);
+        var staged = (await engine.DownloadAndStageAsync(token)).PendingInstall!;
+        if (damage == "missing")
+            File.Delete(staged.StagedPath);
+        else
+            await File.WriteAllTextAsync(
+                staged.StagedPath,
+                damage == "truncated" ? string.Empty : "fail",
+                token);
+
+        using var restarted = damage is "recheck" or "launch" ? null : feed.NightlyEngine(current);
+        var active = restarted ?? engine;
+        if (damage == "launch")
+            Assert.IsFalse(await engine.LaunchStagedUpdaterAsync(false, token));
+        else if (restarted is not null)
+            Assert.AreEqual(UpdateStage.InvalidStaging, restarted.Snapshot.Stage);
+
+        var checkedAgain = await active.CheckForUpdateAsync(cancellationToken: token);
+        Assert.AreEqual(UpdateStage.InvalidStaging, checkedAgain.Stage);
+        Assert.IsFalse(Directory.Exists(staged.StagingRoot));
+        Assert.IsNull(feed.Client.StateStore.GetPendingInstall(feed.Executable));
+        var downloaded = await active.DownloadAndStageAsync(token);
+        Assert.IsTrue(downloaded.IsReadyToInstall, downloaded.Error);
+        Assert.AreEqual(
+            "test",
+            await File.ReadAllTextAsync(downloaded.PendingInstall!.StagedPath, token));
+    }
+
+    [TestMethod]
+    public async Task SingleFilePermissionChangesAndFailedReplacementRequireExplicitRetry()
+    {
+        using var feed = new Feed();
+        var token = TestContext.CancellationToken;
+        var current = new string('e', 40);
+        feed.PublishNightly(new string('a', 40));
+        var file = new FileInfo(feed.Executable);
+        try
+        {
+            file.IsReadOnly = true;
+            using var engine = feed.NightlyEngine(current);
+            var check = await engine.CheckForUpdateAsync(cancellationToken: token);
+            Assert.AreEqual(UpdateStage.ReadOnlyLocation, check.Stage);
+            Assert.AreEqual(
+                UpdateStage.ReadOnlyLocation,
+                (await engine.DownloadAndStageAsync(token)).Stage);
+            file.IsReadOnly = false;
+            await engine.CheckForUpdateAsync(cancellationToken: token);
+            var staged = (await engine.DownloadAndStageAsync(token)).PendingInstall!;
+            file.IsReadOnly = true;
+            Assert.IsFalse(await engine.LaunchStagedUpdaterAsync(true, token));
+            using var restored = feed.NightlyEngine(current);
+            Assert.AreEqual(UpdateStage.ReadOnlyLocation, restored.Snapshot.Stage);
+            file.IsReadOnly = false;
+            Assert.IsTrue(
+                (await restored.CheckForUpdateAsync(cancellationToken: token)).IsReadyToInstall);
+
+            var job = Path.Combine(staged.StagingRoot, "update-job.json");
+            await File.WriteAllTextAsync(job, "{}", token);
+            UpdateService.MarkUpdateResult(job, feed.Root.FullName, false);
+            using var failed = feed.NightlyEngine(current);
+            Assert.IsTrue(failed.Snapshot.CanRetryInstall);
+            Assert.IsFalse(failed.Snapshot.IsReadyToInstall);
+            var retried = await failed.CheckForUpdateAsync(cancellationToken: token);
+            Assert.AreEqual(UpdateStage.InstallFailed, retried.Stage);
+            Assert.AreEqual("original", await File.ReadAllTextAsync(file.FullName, token));
+        }
+        finally
+        {
+            file.IsReadOnly = false;
+        }
     }
 
     [TestMethod]
@@ -261,6 +347,7 @@ public sealed class ApiV3ClientAndRollbackTests
                 second
             })
         {
+            await File.WriteAllTextAsync(path, "original", TestContext.CancellationToken);
             using var copy = feed.NightlyEngine(installed, executable: path);
             Assert.IsFalse(copy.Snapshot.IsReadyToInstall);
             await copy.CheckForUpdateAsync(cancellationToken: TestContext.CancellationToken);
@@ -312,7 +399,7 @@ public sealed class ApiV3ClientAndRollbackTests
 
         using var updated = feed.NightlyEngine(feed.Index.Commit);
         Assert.IsFalse(updated.Snapshot.IsReadyToInstall);
-        Assert.IsNull(feed.Client.StateStore.GetPendingInstall());
+        Assert.IsNull(feed.Client.StateStore.GetPendingInstall(feed.Executable));
         Assert.IsFalse(File.Exists(path));
     }
 
@@ -328,6 +415,7 @@ public sealed class ApiV3ClientAndRollbackTests
         using var engine = new UpdateEngine(
             feed.Client,
             target: new UpdateTarget("windows", "x64", "portable", UpdateInstallMode.SingleFile),
+            currentExecutablePathProvider: () => feed.Executable,
             initialChannel: ApiV3Options.InstalledChannel(installed),
             currentVersionCodeProvider: () => 701,
             currentVersionNameProvider: () => installed);
@@ -350,7 +438,7 @@ public sealed class ApiV3ClientAndRollbackTests
         feed.Client.StateStore.SetPendingInstall(
             new ApiV3PendingInstallState
             {
-                InstallationPath = Basics.ExecutablePath,
+                InstallationPath = feed.Executable,
                 Channel = "stable",
                 TargetKey = "stable:windows:x64:portable",
                 DeploymentId = release.DeploymentId,
@@ -368,6 +456,7 @@ public sealed class ApiV3ClientAndRollbackTests
         using var engine = new UpdateEngine(
             feed.Client,
             target: new UpdateTarget("windows", "x64", "portable", UpdateInstallMode.SingleFile),
+            currentExecutablePathProvider: () => feed.Executable,
             initialChannel: UpdateChannel.Release,
             currentVersionCodeProvider: () => 500,
             currentVersionNameProvider: () => "2.14.0",
@@ -382,7 +471,7 @@ public sealed class ApiV3ClientAndRollbackTests
             Assert.AreEqual(1, feed.Indexes);
         }
 
-        Assert.IsNull(feed.Client.StateStore.GetPendingInstall());
+        Assert.IsNull(feed.Client.StateStore.GetPendingInstall(feed.Executable));
         Assert.IsFalse(File.Exists(exe));
     }
 
@@ -621,6 +710,7 @@ public sealed class ApiV3ClientAndRollbackTests
 
         internal Feed(ApiV3TrustStore? trust = null)
         {
+            File.WriteAllText(Executable, "original");
             _http = new HttpClient(
                 new StubHttpMessageHandler((request, _) =>
                     Task.FromResult(Respond(request))));
@@ -637,6 +727,8 @@ public sealed class ApiV3ClientAndRollbackTests
             _http.Dispose();
             Root.Delete(true);
         }
+
+        internal string Executable => Path.Combine(Root.FullName, "PCL.exe");
 
         internal void PublishNightly(string commit)
         {
@@ -663,7 +755,7 @@ public sealed class ApiV3ClientAndRollbackTests
                 UpdateChannel.Nightly,
                 () => code,
                 () => installed ?? $"2.15.0-nightly.{commit[..12]}",
-                () => executable ?? Basics.ExecutablePath,
+                () => executable ?? Executable,
                 Root.FullName,
                 () => commit);
         }

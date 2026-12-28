@@ -17,7 +17,10 @@ namespace PCL.Core.ApiV3;
 public sealed class AnnouncementManager(ApiV3Client? client = null)
 {
     private const int MaxUnread = 20;
+    private static readonly Lock _ReadGate = new();
     private readonly ApiV3Client _client = client ?? new ApiV3Client();
+
+    public static event Action<IReadOnlySet<string>>? ReadChanged;
 
     /// <summary>获取本次启动应当展示的未读公告列表（置顶公告优先，按发布时间倒序）。</summary>
     public async Task<IReadOnlyList<ApiV3AnnouncementItem>> FetchUnreadAnnouncementsAsync(
@@ -128,14 +131,21 @@ public sealed class AnnouncementManager(ApiV3Client? client = null)
 
     public static void MarkAsShown(IEnumerable<string> announcementIds)
     {
-        var showed = GetShowedAnnouncementIds();
-        var changed = false;
-        foreach (var id in announcementIds)
-            if (!string.IsNullOrWhiteSpace(id) && showed.Add(id.Trim()))
-                changed = true;
+        HashSet<string> showed;
+        lock (_ReadGate)
+        {
+            showed = GetShowedAnnouncementIds();
+            var count = showed.Count;
+            foreach (var id in announcementIds)
+                if (!string.IsNullOrWhiteSpace(id))
+                    showed.Add(id.Trim());
 
-        if (changed)
-            States.ShowedAnnouncements = string.Join('|', showed);
+            if (showed.Count == count
+                || !States.ShowedAnnouncementsConfig.SetValue(string.Join('|', showed)))
+                return;
+        }
+
+        ReadChanged?.Invoke(showed);
     }
 
     public static bool IsSafeActionUrl(string? url)

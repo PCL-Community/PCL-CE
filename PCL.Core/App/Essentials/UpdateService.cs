@@ -14,6 +14,7 @@ namespace PCL.Core.App.Essentials;
 public sealed class UpdateService : GeneralService
 {
     private const string CompletedJob = "update-completed.json";
+    internal const string FailedJob = "update-failed.json";
     private static LifecycleContext? _context;
 
     private UpdateService() : base("update", "更新", false)
@@ -84,15 +85,11 @@ public sealed class UpdateService : GeneralService
 
             Context.Debug($"正在应用更新（mode={job.InstallMode}, target={job.TargetPath}）");
             var ex = UpdateHelper.ApplyJob(job);
+            MarkUpdateResult(jobPath, Path.Combine(Paths.Temp, "Update"), ex is null);
             if (ex is null)
-            {
                 Context.Info("更新文件替换完成");
-                MarkCompletedUpdate(jobPath, Path.Combine(Paths.Temp, "Update"));
-            }
             else
-            {
                 Context.Error("替换更新文件出错", ex);
-            }
 
             if (job.Restart)
             {
@@ -116,6 +113,7 @@ public sealed class UpdateService : GeneralService
         }
         catch (Exception ex)
         {
+            MarkUpdateResult(jobPath, Path.Combine(Paths.Temp, "Update"), false);
             Context.Error("更新过程出错", ex);
         }
 
@@ -236,7 +234,7 @@ public sealed class UpdateService : GeneralService
         }
     }
 
-    internal static void MarkCompletedUpdate(string jobPath, string stagingParent)
+    internal static void MarkUpdateResult(string jobPath, string stagingParent, bool succeeded)
     {
         if (Path.GetFileName(jobPath) != "update-job.json"
             || Path.GetDirectoryName(jobPath) is not { } root
@@ -245,11 +243,11 @@ public sealed class UpdateService : GeneralService
 
         try
         {
-            File.Move(jobPath, Path.Combine(root, CompletedJob));
+            File.Move(jobPath, Path.Combine(root, succeeded ? CompletedJob : FailedJob), true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            LogWrapper.Debug(ex, "Update", "记录更新完成状态失败");
+            LogWrapper.Debug(ex, "Update", "记录更新结果失败");
         }
     }
 

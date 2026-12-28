@@ -17,14 +17,12 @@ namespace PCL.Core.App.Configuration.Storage;
 public class FileConfigStorage : ConfigStorage
 {
     private const long SyncInterval = 10000;
-
-    private sealed record PendingWrite(object? Value, Action Apply);
+    private readonly Lock _ioGate = new();
 
     private readonly Dictionary<string, PendingWrite?> _pendingWrites = [];
     private readonly TimeSpan _stopTimeout;
-    private readonly Lock _writeGate = new();
-    private readonly Lock _ioGate = new();
     private readonly CancellationTokenSource _writeCts = new();
+    private readonly Lock _writeGate = new();
     private readonly Channel<byte> _writeSignal;
     private readonly Task _writerTask;
     private long _lastSyncTick;
@@ -226,6 +224,19 @@ public class FileConfigStorage : ConfigStorage
                     if (!File.Exists(strKey)) return false;
                     try
                     {
+                        if (typeof(TValue) == typeof(UpdateChannel)
+                            && strKey == "SystemUpdateChannel"
+                            && File is YamlFileProvider
+                            && string.Equals(
+                                File.Get<string>(strKey),
+                                "Dev",
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            value = (TValue)(object)UpdateChannel.Nightly;
+                            SetValue(strKey, UpdateChannel.Nightly);
+                            return true;
+                        }
+
                         value = File.Get<TValue>(strKey);
                         return true;
                     }
@@ -274,4 +285,6 @@ public class FileConfigStorage : ConfigStorage
     {
         return $"{base.ToString()} ({File.FilePath})";
     }
+
+    private sealed record PendingWrite(object? Value, Action Apply);
 }
