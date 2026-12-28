@@ -170,6 +170,8 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     public event Action? ReloadRequested;
 
+    public event Action? PreserveViewReloadRequested;
+
     public void Configure(Comp.CompType compType, string rootFolder)
     {
         CompType = compType;
@@ -591,10 +593,15 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             .ToList();
         if (targets.Count == 0)
             return;
+        var toggledCount = 0;
         foreach (var entry in targets)
-            ToggleEntry(entry, false);
+            if (ToggleEntry(entry, false))
+                toggledCount++;
+        if (toggledCount == 0)
+            return;
         _selection.Clear();
-        ReloadRequested?.Invoke();
+        UpdateSelectionState();
+        PreserveViewReloadRequested?.Invoke();
     }
 
     [RelayCommand]
@@ -603,7 +610,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         ToggleEntry(entry, true);
     }
 
-    public void ToggleEntry(LocalComp.LocalCompFile entry, bool requestReload)
+    public bool ToggleEntry(LocalComp.LocalCompFile entry, bool requestReload)
     {
         var toggled = false;
         try
@@ -645,13 +652,12 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
         }
 
-        if (!requestReload)
-            return;
-        if (toggled
-            && entry.State is LocalComp.LocalCompFile.LocalFileStatus.Fine
-                or LocalComp.LocalCompFile.LocalFileStatus.Disabled)
-            _selection.Remove(entry.RawPath);
-        ReloadRequested?.Invoke();
+        if (!requestReload || !toggled)
+            return toggled;
+        if (_selection.Remove(entry.RawPath))
+            UpdateSelectionState();
+        PreserveViewReloadRequested?.Invoke();
+        return true;
     }
 
     /// <summary>移动资源文件；若目标已存在则按 WPF 规则处理同名文件冲突。</summary>

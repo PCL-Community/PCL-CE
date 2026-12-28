@@ -32,6 +32,8 @@ public partial class PageInstanceCompResource
     private bool _isBuilding;
     private bool _loaderInitialized;
     private bool _refreshed;
+    private Vector? _pendingScrollOffset;
+    private bool _scrollRestoreHooked;
 
     public PageInstanceCompResource() : this(Comp.CompType.Mod)
     {
@@ -104,6 +106,7 @@ public partial class PageInstanceCompResource
             });
         ViewModel.Configure(compType, CurrentLoaderFolder);
         ViewModel.ReloadRequested += () => ReloadList(true);
+        ViewModel.PreserveViewReloadRequested += () => ReloadList(true, preserveViewState: true);
         ViewModel.PropertyChanged += (_, args) =>
         {
             if (string.IsNullOrEmpty(args.PropertyName))
@@ -226,6 +229,7 @@ public partial class PageInstanceCompResource
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
+        ClearPendingScrollRestore();
         ViewModel.ResetListViewState();
         ViewModel.SetCurrentFolder(string.Empty);
         ViewModel.Configure(_compType, CurrentLoaderFolder);
@@ -245,6 +249,7 @@ public partial class PageInstanceCompResource
 
     public override void OnNavigatedFrom()
     {
+        ClearPendingScrollRestore();
         _infoRequest++;
         _searchTimer.Stop();
         UpdateSelection(ViewModel.ClearSelection);
@@ -351,21 +356,81 @@ public partial class PageInstanceCompResource
             loaderInput: GetLoaderData());
     }
 
-    private void ReloadList(bool forceReload = false)
+    private void ReloadList(bool forceReload = false, bool preserveViewState = false)
     {
+        var scrollOffset = preserveViewState ? PanBack.Offset : (Vector?)null;
         if (!LoaderRun(
                 forceReload
                     ? Loading.LoaderFolderRunType.ForceRun
                     : Loading.LoaderFolderRunType.RunOnUpdated))
+        {
+            ClearPendingScrollRestore();
             return;
+        }
 
         // 只有真正开始新一轮加载时才收起旧内容，避免无变化刷新把页面清空。
         ViewModel.BeginLoading();
-        ViewModel.ResetListViewState();
-        PanSelect.UpdateSelection(false, 0, ViewModel.SelectedText);
-        SearchBox.Text = string.Empty;
-        PanBack.ScrollToHome();
+        if (preserveViewState)
+        {
+            _pendingScrollOffset = scrollOffset;
+            RefreshSelectBar();
+        }
+        else
+        {
+            ClearPendingScrollRestore();
+            ViewModel.ResetListViewState();
+            PanSelect.UpdateSelection(false, 0, ViewModel.SelectedText);
+            SearchBox.Text = string.Empty;
+            PanBack.ScrollToHome();
+        }
+
         LauncherCommon.Log($"[System] 已刷新 {_compType} 列表");
+    }
+
+    private void ScheduleScrollRestore()
+    {
+        if (_pendingScrollOffset is null)
+            return;
+        if (!_scrollRestoreHooked)
+        {
+            _scrollRestoreHooked = true;
+            PanBack.LayoutUpdated += OnPanBackLayoutUpdated;
+        }
+
+        Dispatcher.UIThread.Post(TryRestorePendingScrollOffset, DispatcherPriority.Background);
+    }
+
+    private void OnPanBackLayoutUpdated(object? sender, EventArgs e)
+    {
+        TryRestorePendingScrollOffset();
+    }
+
+    private void TryRestorePendingScrollOffset()
+    {
+        if (_pendingScrollOffset is not { } scrollOffset)
+        {
+            ClearPendingScrollRestore();
+            return;
+        }
+
+        if (!PanBack.IsEffectivelyVisible || PanBack.Viewport.Height <= 0d)
+            return;
+        ClearPendingScrollRestore();
+        PanBack.Offset = new Vector(
+            scrollOffset.X,
+            Math.Clamp(
+                scrollOffset.Y,
+                0d,
+                Math.Max(0d, PanBack.Extent.Height - PanBack.Viewport.Height)));
+    }
+
+    private void ClearPendingScrollRestore()
+    {
+        _pendingScrollOffset = null;
+        if (!_scrollRestoreHooked)
+            return;
+        _scrollRestoreHooked = false;
+        PanBack.LayoutUpdated -= OnPanBackLayoutUpdated;
     }
 
     public static void ForceReload(Comp.CompType compType)
@@ -408,10 +473,16 @@ public partial class PageInstanceCompResource
 
             var instance = PageInstanceLeft.ResolveInstance();
             if (instance is null)
-                return;
-
-            if (!ViewModel.HasEntriesInCurrentFolder)
             {
+                ClearPendingScrollRestore();
+                return;
+            }
+
+            if (!ViewModel.HasEntriesInCurrentFolder
+                && !ViewModel.IsSearching
+                && ViewModel.FilterIndex == 0)
+            {
+                ClearPendingScrollRestore();
                 if (_compType == Comp.CompType.Schematic
                     && !Directory.Exists(Path.Combine(instance.PathIndie, "schematics")))
                     ShowSchematicEmptyPanel();
@@ -423,9 +494,11 @@ public partial class PageInstanceCompResource
             ViewModel.ShowListPanel();
             PanListBack.Opacity = 1d;
             BuildList();
+            ScheduleScrollRestore();
         }
         catch (Exception ex)
         {
+            ClearPendingScrollRestore();
             LauncherCommon.Log(
                 ex,
                 Lang.Text("Instance.Resource.Error.OperationFailed"),
