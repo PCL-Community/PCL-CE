@@ -294,8 +294,11 @@ public static partial class Comp
             var url = data["downloadUrl"]?.ToString() ?? string.Empty;
 
             if (string.IsNullOrWhiteSpace(url))
+            {
+                var id = long.Parse(result.Id);
                 url =
-                    $"https://edge.forgecdn.net/files/{int.Parse(result.Id[..4])}/{int.Parse(result.Id[4..])}/{result.FileName}";
+                    $"https://edge.forgecdn.net/files/{id / 1000}/{id % 1000}/{result.FileName}";
+            }
 
             if (!string.IsNullOrEmpty(result.FileName))
                 url = url.Replace(result.FileName, WebUtility.UrlEncode(result.FileName));

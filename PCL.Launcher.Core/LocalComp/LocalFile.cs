@@ -56,14 +56,17 @@ public static partial class LocalComp
         }
 
         /// <summary>
-        ///     获取图标路径。
+        ///     获取图标路径。若本地图标尚未提取，则先返回占位图标并在后台异步提取。
         /// </summary>
         public string GetLogo()
         {
             if (Comp?.LogoUrl != null)
                 return Comp.LogoUrl;
+
             if (Logo is not null)
                 return Logo;
+
+            QueueLocalLogoExtraction();
 
             return IsFolder
                 ? $"{LauncherPaths.ImageRoot}Icons/Folder.png"

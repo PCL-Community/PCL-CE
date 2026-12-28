@@ -30,7 +30,7 @@ public class MyCard : Grid
     private const int ShadowColorTime = 90;
     private const int ThemeColorTime = 300;
 
-    /// <summary>高度变化超过该值时直接完成布局，不再逐帧播放高度动画。</summary>
+    /// <summary>开合高度变化超过该值时改用无回弹的分段高度动画。</summary>
     private const double MaxAnimatedHeightDelta = 1200d;
 
     // 卡片开合弹簧比下拉框的默认弹簧（ζ=0.69、ω=30、260ms）更慢、阻尼更大，但保留清晰可见的回弹：
@@ -298,6 +298,24 @@ public class MyCard : Grid
         base.MeasureOverride(_isHeightAnimating && SwapControl is { IsVisible: true }
             ? new Size(availableSize.Width, double.PositiveInfinity)
             : availableSize);
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (!_isHeightAnimating
+            || SwapControl is not { IsVisible: true } swapControl
+            || RowDefinitions.Count > 0
+            || ColumnDefinitions.Count > 0)
+            return base.ArrangeOverride(finalSize);
+
+        var swapHeight = Math.Max(swapControl.DesiredSize.Height, SwapedHeight);
+        foreach (var child in Children)
+        {
+            var childHeight = ReferenceEquals(child, swapControl) ? swapHeight : finalSize.Height;
+            child.Arrange(new Rect(0d, 0d, finalSize.Width, childHeight));
+        }
+
+        return finalSize;
+    }
 
     #region 高度改变动画
 
@@ -577,8 +595,7 @@ public class MyCard : Grid
             {
                 if (start - SwapedHeight > MaxAnimatedHeightDelta)
                 {
-                    TriggerForceResize();
-                    SwapControl.IsVisible = false;
+                    StartHeightAnimation(SwapedHeight - start, start, SwapedHeight);
                 }
                 else
                 {
@@ -593,9 +610,8 @@ public class MyCard : Grid
             else
             {
                 var full = MeasureExpandedHeight();
-                // 长列表逐帧改变高度会触发整页重排，内容较多时直接展开。
                 if (full - start > MaxAnimatedHeightDelta)
-                    TriggerForceResize();
+                    StartHeightAnimation(full - start, start, double.NaN);
                 else
                     StartHeightAnimation(
                         full - start,

@@ -288,13 +288,15 @@ public class MyHint : Border
 
     #region 点击
 
+    public event EventHandler<PointerReleasedEventArgs>? Click;
+
     private void _OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (e.InitialPressMouseButton != MouseButton.Left || !_isMouseDown)
             return;
 
         _isMouseDown = false;
-        e.Handled = true;
+        Click?.Invoke(this, e);
         CustomEventService.Raise(this);
     }
 

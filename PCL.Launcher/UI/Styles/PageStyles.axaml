@@ -117,6 +117,10 @@
                 Value="{DynamicResource ColorBrush3}" />
     </Style>
     <Style Selector="TextBlock.EmptyStateDescription">
+        <Setter Property="HorizontalAlignment"
+                Value="Center" />
+        <Setter Property="TextAlignment"
+                Value="Center" />
         <Setter Property="Margin"
                 Value="10,10,10,0" />
         <Setter Property="TextWrapping"

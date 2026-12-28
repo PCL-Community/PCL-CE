@@ -204,8 +204,7 @@
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock Text="{loc:Loc Instance.Resource.Schematic.Unavailable.Message}"
-                               Classes="EmptyStateDescription"
-                               HorizontalAlignment="Center" />
+                               Classes="EmptyStateDescription" />
                     <WrapPanel Classes="EmptyStateActions">
                         <ui:MyIconTextButton x:Name="BtnSchematicDownloadMod"
                                              ColorType="Highlight"

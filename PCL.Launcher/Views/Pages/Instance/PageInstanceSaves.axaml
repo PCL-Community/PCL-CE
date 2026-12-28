@@ -22,7 +22,6 @@
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock Classes="EmptyStateDescription"
-                               HorizontalAlignment="Center"
                                Text="{loc:Loc Instance.Saves.Empty.Message}" />
                     <WrapPanel Classes="EmptyStateActions">
                         <ui:MyIconTextButton x:Name="BtnEmptyOpen"
