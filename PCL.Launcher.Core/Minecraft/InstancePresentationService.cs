@@ -112,7 +112,8 @@ public static class InstancePresentationService
                 or MinecraftInstanceState.NeoForge
                 or MinecraftInstanceState.Fabric
                 or MinecraftInstanceState.OptiFine
-                or MinecraftInstanceState.LiteLoader, { VanillaName: var name })
+                or MinecraftInstanceState.LiteLoader
+                or MinecraftInstanceState.LabyMod, { VanillaName: var name })
                 when name.Contains("pre", StringComparison.OrdinalIgnoreCase)
                 => Lang.Text("Select.Instance.Description.PreRelease", name),
 
@@ -121,7 +122,8 @@ public static class InstancePresentationService
                 or MinecraftInstanceState.NeoForge
                 or MinecraftInstanceState.Fabric
                 or MinecraftInstanceState.OptiFine
-                or MinecraftInstanceState.LiteLoader, { VanillaName: var name })
+                or MinecraftInstanceState.LiteLoader
+                or MinecraftInstanceState.LabyMod, { VanillaName: var name })
                 when name.Contains("rc", StringComparison.OrdinalIgnoreCase)
                 => Lang.Text("Select.Instance.Description.ReleaseCandidate", name),
 
@@ -130,7 +132,8 @@ public static class InstancePresentationService
                 or MinecraftInstanceState.NeoForge
                 or MinecraftInstanceState.Fabric
                 or MinecraftInstanceState.OptiFine
-                or MinecraftInstanceState.LiteLoader, { VanillaName: var name })
+                or MinecraftInstanceState.LiteLoader
+                or MinecraftInstanceState.LabyMod, { VanillaName: var name })
                 when name.Contains("experimental", StringComparison.OrdinalIgnoreCase)
                 => Lang.Text("Select.Instance.Description.ExperimentalSnapshot", name),
 
@@ -155,7 +158,7 @@ public static class InstancePresentationService
                 => instance.ErrorMessage
                 ?? Lang.Text("Select.Instance.Description.ReportUnknownError"),
             MinecraftInstanceError.UnknownVersion
-                => Lang.Text("Minecraft.Error.VersionNumberFetchFailed"),
+                => Lang.Text("Minecraft.Error.VersionNumberFetchFailed", instance.Name),
             MinecraftInstanceError.MissingInherit
                 => Lang.Text("Select.Instance.Description.NeedInherit", instance.ErrorMessage),
             MinecraftInstanceError.Unknown

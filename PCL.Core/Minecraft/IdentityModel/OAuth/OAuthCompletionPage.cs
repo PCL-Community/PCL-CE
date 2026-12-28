@@ -41,11 +41,12 @@ public static class OAuthCompletionPage
                 Close = Lang.Text("Common.Action.Close"),
                 Copy = Lang.Text("Common.Action.Copy"),
                 Title = Lang.Text("Launch.Account.Auth.OAuth.Page.Title"),
-                Welcome = Lang.Text("Launch.Account.Auth.OAuth.Page.Welcome"),
+                Welcome = Lang.Template("Launch.Account.Auth.OAuth.Page.Welcome"),
                 Success = Lang.Text("Launch.Account.Auth.OAuth.Page.Success"),
                 ErrorTitle = Lang.Text("Launch.Account.Auth.OAuth.Page.ErrorTitle"),
                 Failed = Lang.Text("Launch.Account.Auth.OAuth.Page.Failed"),
-                StatusFetchFailed = Lang.Text("Launch.Account.Auth.OAuth.Page.StatusFetchFailed")
+                StatusFetchFailed =
+                    Lang.Template("Launch.Account.Auth.OAuth.Page.StatusFetchFailed")
             }
         });
         return _Template.Value

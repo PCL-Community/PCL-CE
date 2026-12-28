@@ -12,12 +12,15 @@ namespace PCL.Services;
 /// <summary>把启动页操作落到具体页面和导航。</summary>
 public sealed class LaunchPageHost : ILaunchPageHost
 {
+    private static PageLaunchHost? LaunchPage =>
+        PageRegistry.GetHost(PageIds.Launch) as PageLaunchHost;
+
     public void ShowLaunching()
     {
         OnUi(() =>
         {
             PageRouter.Navigate(PageIds.Launch);
-            PageLaunchLeft.Current?.ShowLaunching();
+            LaunchPage?.Left.ShowLaunching();
         });
     }
 
@@ -25,29 +28,31 @@ public sealed class LaunchPageHost : ILaunchPageHost
     {
         OnUi(() =>
         {
-            if (GameLaunchService.Resolve().IsLaunching)
+            if (GameLaunchService.Resolve().IsLaunching || LaunchPage is not { } host)
                 return;
-            PageLaunchLeft.Current?.ShowLogin();
-            PageLaunchLeft.Current?.RefreshLaunchButtons();
+            host.Left.ShowLogin();
+            host.Left.RefreshLaunchButtons();
         });
     }
 
     public void ClearLaunchLog()
     {
-        OnUi(() => PageLaunchRight.Current?.ClearLaunchLog());
+        OnUi(() => LaunchPage?.Right.ClearLaunchLog());
     }
 
     public void AppendLaunchLog(string text)
     {
-        OnUi(() => PageLaunchRight.Current?.AppendLaunchLog(text));
+        OnUi(() => LaunchPage?.Right.AppendLaunchLog(text));
     }
 
     public void AttachLog(GameSession session)
     {
         OnUi(() =>
         {
-            PageRouter.Navigate(PageIds.GameLog);
-            PageLogLeft.Current?.AttachSession(session);
+            var route = new PageRoute(PageIds.GameLog);
+            if (PageRegistry.GetHost(route.Page)?.GetLeft(route) is PageLogLeft page)
+                page.AttachSession(session);
+            PageRouter.Navigate(route);
         });
     }
 
@@ -72,7 +77,7 @@ public sealed class LaunchPageHost : ILaunchPageHost
         {
             PageLoginAuth.PendingAuthServer = authServerAddress;
             PageRouter.Navigate(PageIds.Launch);
-            PageLaunchLeft.Current?.RefreshPage(true, profileType);
+            LaunchPage?.Left.RefreshPage(true, profileType);
         });
     }
 

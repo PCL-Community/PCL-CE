@@ -115,7 +115,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
     /// <summary>执行选中语义；键盘 Enter/Space 与自动化调用共用。</summary>
     public void PerformClick()
     {
-        if (!IsEnabled || Checked) return;
+        if (!IsEffectivelyEnabled || Checked) return;
         SetChecked(true, true);
     }
 
@@ -197,6 +197,12 @@ public partial class MyRadioBox : UserControl, IMyRadio
         if (Parent is not Panel panel)
             return;
 
+        if (panel is RadioGroupPanel group)
+        {
+            if (Checked) group.SelectItem(this);
+            return;
+        }
+
         var radioBoxList = new List<MyRadioBox>();
         var checkedCount = 0;
 
@@ -275,8 +281,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
         _mouseDowned = true;
         Focus();
         AnimateBackground(AnimationTimeOfPress, true);
-        if (!Checked)
-            AnimateBorderPress();
+        AnimateBorderPress();
     }
 
     private void Radiobox_MouseEnter(object? sender, PointerEventArgs e)
@@ -290,8 +295,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
         {
             _mouseDowned = false;
             AnimateBackground(AnimationTimeOfPress, true);
-            if (!Checked)
-                RestoreBorderScale();
+            RestoreBorderScale();
         }
 
         AnimateColors(AnimationTimeOfMouseOut);
@@ -492,7 +496,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
         var animate = time > 0 && InputAnimation.CanAnimate(this);
         var hover = IsPointerOver;
 
-        var borderKey = !IsEnabled
+        var borderKey = !IsEffectivelyEnabled
             ? InputTheme.DisabledTextKey
             : Checked
                 ? InputTheme.CheckedKey
@@ -508,7 +512,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
             BorderColorKey,
             animate);
 
-        var textKey = !IsEnabled
+        var textKey = !IsEffectivelyEnabled
             ? InputTheme.DisabledTextKey
             : hover
                 ? InputTheme.HoverKey
@@ -546,7 +550,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
         {
             LabTextElement?.Text = change.NewValue as string ?? string.Empty;
         }
-        else if (change.Property == IsEnabledProperty)
+        else if (change.Property == IsEffectivelyEnabledProperty)
         {
             AnimateColors(AnimationTimeOfMouseOut);
         }
@@ -569,7 +573,11 @@ public partial class MyRadioBox : UserControl, IMyRadio
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        SyncUI(false);
+        // 深浅色切换时只改变颜色：保留已勾选形状，只让背景、圆环与文字颜色平滑过渡。
+        if (InputAnimation.CanAnimate(this))
+            AnimateColors(ThemeTransition.DurationMilliseconds);
+        else
+            SyncUI(false);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer()
@@ -590,7 +598,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
             var members = panel
                 .Children
                 .OfType<MyRadioBox>()
-                .Where(x => x.IsEnabled && x.IsVisible)
+                .Where(x => x.IsEffectivelyEnabled && x.IsVisible)
                 .ToList();
             if (members.Count > 1)
             {

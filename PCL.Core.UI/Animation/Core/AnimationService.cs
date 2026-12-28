@@ -45,10 +45,18 @@ public sealed class AnimationService : GeneralService
         get =>
             _speedOverride
             ?? (ConfigService.IsInitialized ? MapSpeedValue(Config.Debug.AnimationSpeed) : 1d);
-        set => _speedOverride = value;
+        set
+        {
+            // NaN 与无穷会让 IsInstant、ScaleDuration 得到自相矛盾的结果（NaN 甚至会被当成“播放中”），
+            // 直接在入口拒绝，保证 Speed 只保存有限值；±∞ 不视为瞬时模式，需要瞬时请设为 0 或 ≥ 200。
+            if (!double.IsFinite(value))
+                throw new ArgumentOutOfRangeException(nameof(value), "动画速度必须是有限值。");
+            _speedOverride = value;
+        }
     }
 
-    public static bool IsEnabled => Speed > 0d;
+    /// <summary>动画总开关；关闭或处于瞬时模式（速度 ≥ 200）时都不播放过渡。</summary>
+    public static bool IsEnabled => !IsInstant;
 
     public static bool IsInstant => Speed is <= 0d or >= 200d;
 

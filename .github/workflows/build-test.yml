@@ -79,6 +79,18 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: Check assemblies, platform services and resources
+        run: dotnet run --project tools/PCL.Checks -c CI
+
       - name: Run tests
         timeout-minutes: 15
-        run: dotnet test PCL.Core.Test/PCL.Core.Test.csproj -c CI -p:Platform=AnyCPU --nologo --blame-hang --blame-hang-timeout 120s
+        run: dotnet test PCL.Test/PCL.Test.csproj -c CI -p:Platform=AnyCPU --nologo --blame-hang --blame-hang-timeout 120s
+
+      - name: Check Debug, Beta and Release builds
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          for configuration in Debug Beta Release; do
+            dotnet build PCL.Launcher/PCL.Launcher.csproj -c "$configuration" -p:Platform=AnyCPU
+            dotnet run --project tools/PCL.Checks -c "$configuration"
+          done

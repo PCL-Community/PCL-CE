@@ -55,11 +55,8 @@
                        Margin="0,15,0,0"
                        Title="{loc:Loc Instance.Saves.Info.Details.Title}"
                        IsVisible="{Binding ShowContent}">
-                <StackPanel Margin="15,35,15,15"
-                            Spacing="4">
-                    <StackPanel x:Name="PanInfo"
-                                Margin="0,4,0,0" />
-                </StackPanel>
+                <StackPanel x:Name="PanInfo"
+                            Margin="15,35,15,15" />
             </ui:MyCard>
 
             <ui:MyCard x:Name="PanSettings"

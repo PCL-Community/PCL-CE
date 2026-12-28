@@ -1,4 +1,5 @@
 using PCL.Core.IO;
+using PCL.Core.Minecraft.ModParser;
 using PCL.Core.Utils;
 using static PCL.Comp;
 using static PCL.Loading;
@@ -19,7 +20,7 @@ public static partial class LocalComp
 
         try
         {
-            CompLocalUi.Current?.SetLoadProgress(data.frm, false);
+            data.UpdatePage(page => page.LoadProgressVisible = false);
 
             if (!WaitForResourceUpdate(loader, data))
                 return;
@@ -64,16 +65,16 @@ public static partial class LocalComp
         LoaderTask<CompLocalLoaderData, List<LocalCompFile>> loader,
         CompLocalLoaderData data)
     {
-        if (!CompLocalUi.Current?.IsUpdating(data.compPath) == true)
+        if (!CompLocalUpdateRegistry.IsUpdating(data.compPath))
             return true;
 
         LauncherCommon.Log($"[Mod] 等待资源更新完成后才能继续加载资源列表：{data.compPath}");
 
         try
         {
-            CompLocalUi.Current?.SetLoadText(data.frm, "Instance.Resource.Update.WaitingForUpdate");
+            data.UpdatePage(page => page.SetLoadText("Instance.Resource.Update.WaitingForUpdate"));
 
-            while (CompLocalUi.Current?.IsUpdating(data.compPath) == true)
+            while (CompLocalUpdateRegistry.IsUpdating(data.compPath))
             {
                 if (loader.IsAborted)
                     return false;
@@ -83,10 +84,13 @@ public static partial class LocalComp
         }
         finally
         {
-            CompLocalUi.Current?.SetLoadText(data.frm, "Instance.Resource.List.Loading");
+            data.UpdatePage(page => page.SetLoadText("Instance.Resource.List.Loading"));
         }
 
-        CompLocalUi.Current?.UpdateOnly(data.frm);
+        data.UpdatePage(_ => LoaderFolderRun(
+            loader,
+            data.SearchPath,
+            LoaderFolderRunType.UpdateOnly));
         return true;
     }
 
@@ -108,10 +112,7 @@ public static partial class LocalComp
         CompLocalLoaderData data,
         List<LocalCompFile> modList)
     {
-        var currentFolderPath = CompLocalUi.Current?.GetCurrentFolderPath(data.frm) ?? "";
-        var searchPath = string.IsNullOrEmpty(currentFolderPath)
-            ? data.compPath
-            : currentFolderPath;
+        var searchPath = data.SearchPath;
 
         try
         {
@@ -139,26 +140,33 @@ public static partial class LocalComp
         }
     }
 
+    internal static IEnumerable<LocalCompFile> EnumerateDatapacks(string path)
+    {
+        return Directory
+            .EnumerateFiles(path, "*", SearchOption.TopDirectoryOnly)
+            .Where(file => LocalCompFile.IsCompFile(file, CompType.DataPack))
+            .Select(file => new LocalCompFile(file));
+    }
+
     private static void EnumerateRegularResourceFiles(
         CompLocalLoaderData data,
         List<LocalCompFile> modList)
     {
         try
         {
-            var directoryDepth = data.compType == CompType.DataPack
-                ? SearchOption.TopDirectoryOnly
-                : SearchOption.AllDirectories;
+            if (data.compType == CompType.DataPack)
+            {
+                modList.AddRange(EnumerateDatapacks(data.compPath));
+                return;
+            }
+
             modList.AddRange(
                 new DirectoryInfo(data.compPath)
-                    .EnumerateDirectories("*", directoryDepth)
+                    .EnumerateDirectories("*", SearchOption.AllDirectories)
                     .Select(directory =>
                         new LocalCompFile(Path.Combine(directory.FullName, "__FOLDER__"))));
 
-            var files = data.compType == CompType.DataPack
-                ? new DirectoryInfo(data.compPath).EnumerateFiles(
-                    "*",
-                    SearchOption.TopDirectoryOnly)
-                : Files.EnumerateFiles(data.compPath);
+            var files = Files.EnumerateFiles(data.compPath);
             foreach (var file in files)
                 try
                 {
@@ -183,7 +191,7 @@ public static partial class LocalComp
     {
         loader.Progress = 0.05d;
         if (modCount > 50)
-            CompLocalUi.Current?.SetLoadProgress(data.frm, true);
+            data.UpdatePage(page => page.LoadProgressVisible = true);
     }
 
     private static JsonObject LoadLocalModInfoCache()
@@ -224,6 +232,33 @@ public static partial class LocalComp
         JsonObject cache,
         List<LocalCompFile> modUpdateList)
     {
+        var preferredLoaders = GetPreferredParseLoaders(data);
+
+        if (data.compType != CompType.Schematic)
+        {
+            var archiveEntries = modList
+                .Where(static entry => !entry.IsFolder)
+                .ToList();
+
+            if (archiveEntries.Count > 0)
+            {
+                var parser = data.compType == CompType.Mod
+                    ? LocalModParser.FullParser
+                    : LocalModParser.ShallowParser;
+                var parseResults = parser
+                    .ParseManyAsync(
+                        archiveEntries.Select(static entry => entry.path),
+                        cancellationToken: loader.AbortedToken)
+                    .GetAwaiter()
+                    .GetResult();
+
+                for (var i = 0; i < archiveEntries.Count; i++)
+                    archiveEntries[i].ApplyParseResult(parseResults[i], preferredLoaders);
+            }
+        }
+
+        List<LocalCompFile>? iconExtractionTargets = null;
+
         foreach (var modEntry in modList)
         {
             loader.Progress += 0.94d / modList.Count;
@@ -236,7 +271,7 @@ public static partial class LocalComp
             if (data.compType == CompType.Schematic)
                 modEntry.LoadBasicInfo();
             else
-                modEntry.Load();
+                modEntry.Load(preferredLoaders);
 
             if (modEntry.State == LocalCompFile.LocalFileStatus.Unavailable)
                 continue;
@@ -248,6 +283,9 @@ public static partial class LocalComp
             if (cache[cacheKey] is JsonObject cachedJson)
             {
                 modEntry.FromJson(cachedJson);
+                if (modEntry.Comp?.LogoUrl is null)
+                    (iconExtractionTargets ??= []).Add(modEntry);
+
                 var cacheTime = cachedJson["Comp"]?["CacheTime"];
 
                 if (modEntry.CompLoaded
@@ -255,11 +293,50 @@ public static partial class LocalComp
                     && DateTime.Now - cacheTime.ToObject<DateTime>() < new TimeSpan(6, 0, 0))
                     continue;
             }
+            else if (modEntry.Comp?.LogoUrl is null)
+            {
+                (iconExtractionTargets ??= []).Add(modEntry);
+            }
 
             modUpdateList.Add(modEntry);
         }
 
+        if (iconExtractionTargets is { Count: > 0 })
+        {
+            try
+            {
+                Parallel.ForEach(
+                    iconExtractionTargets,
+                    new ParallelOptions { CancellationToken = loader.AbortedToken },
+                    static entry => entry.EnsureLocalLogoExtracted());
+            }
+            catch (OperationCanceledException) when (loader.IsAborted)
+            {
+                return false;
+            }
+        }
+
         return true;
+    }
+
+    private static IReadOnlyList<CompLoaderType> GetPreferredParseLoaders(CompLocalLoaderData data)
+    {
+        // Quilt 实例的 data.loaders 为兼顾在线检索把 Fabric 排在前面，本地元数据解析仍应优先精确匹配 Quilt。
+        if (data.gameVersion?.Info.HasQuilt == true
+            && !data.gameVersion.Info.HasFabric
+            && data.loaders.Contains(CompLoaderType.Quilt))
+        {
+            var ordered = new List<CompLoaderType>(data.loaders.Count) { CompLoaderType.Quilt };
+            foreach (var loader in data.loaders)
+            {
+                if (loader != CompLoaderType.Quilt)
+                    ordered.Add(loader);
+            }
+
+            return ordered;
+        }
+
+        return data.loaders;
     }
 
     private static int CompareLocalCompFiles(LocalCompFile left, LocalCompFile right)
@@ -285,11 +362,11 @@ public static partial class LocalComp
 
         loader.output = modList;
 
-        if (modUpdateList.Count == 0)
-            return;
-
-        data.detailInfo = new KeyValuePair<List<LocalCompFile>, JsonObject>(modUpdateList, cache);
-        CompUpdateDetailLoader.Start(loader.input, true);
+        if (modUpdateList.Count != 0)
+        {
+            data.detailInfo = new KeyValuePair<List<LocalCompFile>, JsonObject>(modUpdateList, cache);
+            CompUpdateDetailLoader.Start(data, true);
+        }
     }
 
     public class CompLocalLoaderData
@@ -298,8 +375,22 @@ public static partial class LocalComp
         public CompType compType;
 
         public KeyValuePair<List<LocalCompFile>, JsonObject> detailInfo;
-        public object? frm;
+        public ICompLocalPage? Page { get; init; }
+        public string? CurrentFolderPath { get; init; }
+
+        internal string SearchPath =>
+            string.IsNullOrEmpty(CurrentFolderPath) ? compPath : CurrentFolderPath;
         public MinecraftInstance gameVersion = null!;
         public List<CompLoaderType> loaders = [];
+
+        internal void UpdatePage(Action<ICompLocalPage> update)
+        {
+            if (Page is not { } page) return;
+            LauncherCommon.RunInUi(() =>
+            {
+                if (ReferenceEquals(CompResourceListLoader.input, this))
+                    update(page);
+            });
+        }
     }
 }

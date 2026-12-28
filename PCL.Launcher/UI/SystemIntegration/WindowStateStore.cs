@@ -12,7 +12,6 @@ public sealed class WindowStateStore
 {
     private readonly DispatcherTimer _saveTimer;
     private readonly Window _window;
-    private bool _normalizeScheduled;
     private bool _normalizing;
     private bool _restoring;
     private bool _saveEnabled;
@@ -27,6 +26,8 @@ public sealed class WindowStateStore
         _saveTimer.Tick += (_, _) =>
         {
             _saveTimer.Stop();
+            if (_window.WindowState != WindowState.Normal) return;
+            _normalizing = false;
             Save();
         };
 
@@ -45,26 +46,19 @@ public sealed class WindowStateStore
 
     private void NormalizeWindowState()
     {
-        if (_normalizing || _normalizeScheduled)
-            return;
-        if (_window.WindowState != WindowState.Maximized)
+        if (_normalizing || _window.WindowState != WindowState.Maximized)
             return;
 
-        _normalizeScheduled = true;
+        // KWin 可能在确认还原之前重复发送最大化状态，等窗口稳定后再接受下一次请求。
         _normalizing = true;
-        try
+        DispatcherTimer.RunOnce(
+            () =>
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                _normalizeScheduled = false;
-                if (_window.WindowState == WindowState.Maximized)
-                    _window.WindowState = WindowState.Normal;
-            });
-        }
-        finally
-        {
-            _normalizing = false;
-        }
+            if (_window.WindowState == WindowState.Maximized)
+                _window.WindowState = WindowState.Normal;
+            ScheduleSave();
+        },
+            TimeSpan.FromMilliseconds(80));
     }
 
     public void RestoreSize()

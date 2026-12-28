@@ -21,10 +21,7 @@
                           ColumnDefinitions="*,Auto,Auto,*">
                         <TextBlock Grid.Row="0"
                                    Grid.ColumnSpan="4"
-                                   Margin="0,0,0,9"
-                                   HorizontalAlignment="Center"
-                                   FontSize="19"
-                                   Foreground="{DynamicResource ColorBrush3}"
+                                   Classes="EmptyStateTitle"
                                    Text="{loc:Loc Instance.Screenshot.Empty.Title}" />
                         <Rectangle Grid.Row="1"
                                    Grid.ColumnSpan="4"
@@ -35,7 +32,7 @@
                                    Grid.ColumnSpan="4"
                                    Margin="10,15,10,5"
                                    Text="{loc:Loc Instance.Screenshot.Empty.Message}"
-                                   TextWrapping="Wrap" />
+                                   Classes="EmptyStateDescription" />
                         <ui:MyButton x:Name="BtnOpenFolderTop"
                                      Grid.Row="3"
                                      Grid.Column="1"

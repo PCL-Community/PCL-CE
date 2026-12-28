@@ -12,7 +12,7 @@ public sealed class PosixJavaParser : JavaParserBase
 {
     protected override JavaInstallation? ParseCore(string javaExePath)
     {
-        var resolvedPath = _ResolveLinkTarget(javaExePath);
+        var resolvedPath = ResolveExecutable(javaExePath);
         var javaFolder = Path.GetDirectoryName(resolvedPath)!;
         var release = _ReadReleaseFile(javaFolder);
 
@@ -47,7 +47,7 @@ public sealed class PosixJavaParser : JavaParserBase
         return new JavaInstallation(javaFolder, version, brand, architecture, is64Bit, isJre);
     }
 
-    private static string _ResolveLinkTarget(string path)
+    internal static string ResolveExecutable(string path)
     {
         try
         {

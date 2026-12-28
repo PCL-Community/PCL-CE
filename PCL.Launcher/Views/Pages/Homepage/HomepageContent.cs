@@ -5,6 +5,15 @@ using PCL.Network;
 
 namespace PCL.Views.Pages.Homepage;
 
+public enum HomepageSourceKind
+{
+    Blank,
+    Trivia,
+    Unavailable,
+    CustomXaml,
+    NewsFeed
+}
+
 /// <summary>
 /// 主页内容的解析结果：描述当前配置下主页应当展示什么，以及内容来自哪里。 运行时 XAML 主页在 <see cref="Xaml" /> 中携带原始内容，由 WPF
 /// 兼容渲染器 或 AXAML 运行时加载器转换；联网主页在没有缓存时返回 <see cref="IsLoading" />， 由界面层清空旧页并等待后台下载。
@@ -90,7 +99,7 @@ public static class HomepageSource
                 onNetworkDownload,
                 onBackgroundUpdated),
             3 => ResolvePreset(
-                Config.Preference.Homepage.SelectedPreset,
+                Config.Preference.Homepage.SelectedPresetId,
                 onNetworkDownload,
                 onBackgroundUpdated),
             _ => new HomepageContent
@@ -155,39 +164,38 @@ public static class HomepageSource
     }
 
     private static HomepageContent ResolvePreset(
-        int index,
+        string id,
         Action? onNetworkDownload,
         Action<HomepageContent>? onBackgroundUpdated)
     {
-        var preset = HomepagePresetTable.Find(index);
+        var preset = HomepagePresetCatalog.Current.Find(id);
         if (preset is null)
         {
-            LogWrapper.Info("Launch", $"主页预设索引无效：{index}，按空白主页处理");
+            LogWrapper.Info("Launch", $"主页预设不可用：{id}");
             return new HomepageContent
             {
-                Kind = HomepageSourceKind.Blank
+                Kind = HomepageSourceKind.Unavailable
             };
         }
 
         return preset.Kind switch
         {
-            HomepageSourceKind.Trivia => new HomepageContent
+            HomepagePresetKind.Trivia => new HomepageContent
             {
                 Kind = HomepageSourceKind.Trivia,
                 TitleKey = preset.NameKey,
                 TriviaText = HomepageHints.GetRandomHint(raw: true)
             },
-            HomepageSourceKind.Removed => new HomepageContent
-            {
-                Kind = HomepageSourceKind.Removed,
-                TitleKey = preset.NameKey
-            },
-            HomepageSourceKind.NewsFeed => new HomepageContent
+            HomepagePresetKind.NewsFeed => new HomepageContent
             {
                 Kind = HomepageSourceKind.NewsFeed,
                 TitleKey = preset.NameKey
             },
-            _ => ResolvePresetRemote(preset, onNetworkDownload, onBackgroundUpdated)
+            HomepagePresetKind.Remote => ResolvePresetRemote(
+                preset,
+                onNetworkDownload,
+                onBackgroundUpdated),
+            _ => throw new InvalidDataException($"未知主页类型：{preset.Kind}")
         };
     }
 

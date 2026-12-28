@@ -123,8 +123,6 @@ public static class McInstallPipeline
         McInstallRequest request,
         bool ignoreDump = false)
     {
-        RestrictedFeatures.ThrowIfRestricted("minecraft-install");
-
         NormalizeRequest(request);
         var combinationError = GetCombinationError(request);
         if (combinationError is not null)

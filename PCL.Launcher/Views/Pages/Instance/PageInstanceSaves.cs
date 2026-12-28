@@ -157,7 +157,11 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
 
     private void ShowSortMenu()
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu
+        {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            PlacementTarget = BtnSort
+        };
         foreach (var method in Enum.GetValues<SaveSortMethod>())
         {
             var item = new MyMenuItem

@@ -299,11 +299,16 @@ public sealed class DialogPresenter : IDialogPresenter
         if (!DialogService.Instance.HasPending)
             _AnimateMask(false, false);
 
-        if (_layer is null)
+        if (_layer is null || !AnimationService.IsEnabled)
             _FinishClosing();
 
         if (_closing is not null)
-            _StartReleaseTimer(FadeOutMilliseconds + 100);
+        {
+            var baseDuration = DialogService.Instance.HasPending
+                ? FadeOutMilliseconds
+                : Math.Max(FadeOutMilliseconds, 200);
+            _StartReleaseTimer(_GetFadeDuration(baseDuration) + 100);
+        }
     }
 
     private void _StartReleaseTimer(int milliseconds)
@@ -451,17 +456,22 @@ public sealed class DialogPresenter : IDialogPresenter
                 ? new NColor(80d, 0d, 0d, 140d)
                 : new NColor(0d, 0d, 0d, 90d)
             : new NColor(0d, 0d, 0d, 0d);
-        var duration = _GetFadeDuration(200);
-
-        if (duration <= 0 || !_CanAnimate(mask))
+        if (!_CanAnimate(mask))
         {
             _SetMaskColor(
                 (byte)Math.Round(target.A),
                 (byte)Math.Round(target.R),
                 (byte)Math.Round(target.G),
                 (byte)Math.Round(target.B));
+            if (Config.Preference.Blur.IsEnabled)
+                mask.SetValue(
+                    BlurBorder.BlurRadiusProperty,
+                    show ? Config.Preference.Blur.Radius : 0d);
             return;
         }
+
+        // 时长以未缩放的基准值传入，由动画引擎统一按速度换算，避免被缩放两次。
+        const int duration = 200;
 
         List<IAnimation> animations = [
             new ColorAnimation(

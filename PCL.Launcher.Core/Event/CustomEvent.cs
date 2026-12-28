@@ -366,7 +366,10 @@ public class CustomEvent
         {
             if (!CanWriteSettingFromCustomEvent(args[0]))
                 return;
-            item.SetValueNoType(args[1], InstanceList.McMinecraftInstanceSelected?.Directory);
+            var argument = item.Source == ConfigSource.GameInstance
+                ? InstanceList.McMinecraftInstanceSelected?.Directory
+                : null;
+            item.SetValueNoType(args[1], argument);
         }
 
         if (args.Length == 2)

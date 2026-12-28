@@ -33,9 +33,7 @@ public static class UiServiceRegistration
         typeof(ICrashAnalysisService),
         typeof(ICompNavigationService),
         typeof(ICompUi),
-        typeof(ICompLocalUi),
         typeof(IAuthorizationPrompt),
-        typeof(IRestrictedFeatures),
         typeof(IModpackUi),
         typeof(IEventUi)
     ];
@@ -63,9 +61,7 @@ public static class UiServiceRegistration
         services.AddSingleton<ICrashAnalysisService, CrashAnalysisBridge>();
         services.AddSingleton<ICompNavigationService, CompNavigationBridge>();
         services.AddSingleton<ICompUi, CompUiBridge>();
-        services.AddSingleton<ICompLocalUi, CompLocalUiBridge>();
         services.AddSingleton<IProfileUi, ProfileUiService>();
-        services.AddSingleton<IRestrictedFeatures, RestrictedFeaturesBridge>();
         services.AddSingleton<IAuthorizationPrompt, BrowserAuthorizationPromptService>();
         services.AddSingleton<IModpackUi, ModpackUiBridge>();
         services.AddSingleton<IEventUi, EventUiBridge>();

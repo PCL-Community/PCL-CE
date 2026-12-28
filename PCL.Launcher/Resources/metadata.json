@@ -15,7 +15,7 @@
     },
     {
       "name": "Avalonia",
-      "info": "Copyright © Avalonia Team\nLicensed under the MIT License.\nIncludes Avalonia.Desktop, Avalonia.Themes.Fluent and Avalonia.Fonts.Inter.",
+      "info": "Copyright © Avalonia Team\nLicensed under the MIT License.\nIncludes Avalonia.Desktop, Avalonia.Wayland, Avalonia.Themes.Fluent and Avalonia.Fonts.Inter.",
       "website": "https://avaloniaui.net/",
       "license": "https://licenses.nuget.org/MIT"
     },
@@ -30,18 +30,6 @@
       "info": "Copyright © DapperLib\nLicensed under the Apache-2.0 license.",
       "website": "https://github.com/DapperLib/Dapper",
       "license": "https://licenses.nuget.org/Apache-2.0"
-    },
-    {
-      "name": "DotNet.Glob",
-      "info": "Copyright © 2015-present Darrell Tunnell\nLicensed under the MIT license.",
-      "website": "https://github.com/dazinator/DotNet.Glob",
-      "license": "https://github.com/dazinator/DotNet.Glob/blob/master/LICENSE"
-    },
-    {
-      "name": "Downloader",
-      "info": "Copyright © Behzad Khosravifar\nLicensed under the MIT license.",
-      "website": "https://github.com/bezzad/Downloader",
-      "license": "https://github.com/bezzad/Downloader/blob/master/LICENSE"
     },
     {
       "name": "FluentValidation",
@@ -129,7 +117,7 @@
     },
     {
       "name": "MiniAudioEx",
-      "info": "Copyright © 2026 W.M.R Jap-A-Joe\nLicensed under the MIT License.\nIncludes JAJ.Packages.MiniAudioEx 3.3.7 and its miniaudio native backends.",
+      "info": "Copyright © 2026 W.M.R Jap-A-Joe\nLicensed under the MIT License.\nIncludes JAJ.Packages.MiniAudioEx and its miniaudio native backends.",
       "website": "https://github.com/japajoe/MiniAudioExNET",
       "license": "https://github.com/japajoe/MiniAudioExNET/blob/master/LICENSE"
     },
@@ -180,12 +168,6 @@
       "info": "Copyright © Eric Sink\nLicensed under the Apache-2.0 License.",
       "website": "https://github.com/ericsink/SQLitePCL.raw",
       "license": "https://licenses.nuget.org/Apache-2.0"
-    },
-    {
-      "name": "Stun.Net",
-      "info": "Copyright © Bruce Wayne",
-      "website": "https://github.com/HMBSbige/NatTypeTester",
-      "license": "https://github.com/HMBSbige/NatTypeTester/blob/master/LICENSE"
     },
     {
       "name": "System.IdentityModel.Tokens.Jwt",

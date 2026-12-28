@@ -2,12 +2,16 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.UI;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Theme;
 using PCL.Core.UI.Theming;
 using PCL.Core.ViewModel;
+using PCL.Views.Pages.Homepage;
 
 namespace PCL;
+
+public sealed record HomepagePresetOption(string Id, LocalizationTextSource Name);
 
 /// <summary>界面个性化设置页的视图模型。</summary>
 public partial class PageSetupUIViewModel : ViewModelBase
@@ -53,7 +57,14 @@ public partial class PageSetupUIViewModel : ViewModelBase
 
     [ObservableProperty] public partial string CustomNetText { get; set; } = string.Empty;
 
-    [ObservableProperty] public partial int CustomPresetSelectedIndex { get; set; } = -1;
+    public IReadOnlyList<HomepagePresetOption> HomepagePresets { get; } =
+    [
+        .. HomepagePresetCatalog
+            .Current.Presets
+            .Select(p => new HomepagePresetOption(p.Id, LocalizationTextSource.Get(p.NameKey)))
+    ];
+
+    [ObservableProperty] public partial HomepagePresetOption? SelectedHomepagePreset { get; set; }
 
     [ObservableProperty] public partial int DarkColorSelectedIndex { get; set; } = -1;
 
@@ -189,10 +200,10 @@ public partial class PageSetupUIViewModel : ViewModelBase
             Config.Preference.Background.WallpaperSuitMode = value;
     }
 
-    partial void OnCustomPresetSelectedIndexChanged(int value)
+    partial void OnSelectedHomepagePresetChanged(HomepagePresetOption? value)
     {
-        if (!_reloading && value >= 0)
-            Config.Preference.Homepage.SelectedPreset = value;
+        if (!_reloading && value is not null)
+            Config.Preference.Homepage.SelectedPresetId = value.Id;
     }
 
     partial void OnLogoTextChanged(string value)
@@ -250,10 +261,9 @@ public partial class PageSetupUIViewModel : ViewModelBase
                 8);
             LogoText = Config.Preference.WindowTitleCustomText;
             CustomNetText = Config.Preference.Homepage.CustomUrl;
-            CustomPresetSelectedIndex = Math.Clamp(
-                Config.Preference.Homepage.SelectedPreset,
-                0,
-                15);
+            var preset =
+                HomepagePresetCatalog.Current.Find(Config.Preference.Homepage.SelectedPresetId);
+            SelectedHomepagePreset = HomepagePresets.FirstOrDefault(p => p.Id == preset?.Id);
 
             MusicVolume = Config.Preference.Music.Volume;
         }

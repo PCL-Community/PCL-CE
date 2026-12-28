@@ -22,8 +22,8 @@ public static partial class Loading
 
     public static void LoaderTaskbarAdd<T>(LoaderCombo<T> loader)
     {
-        LoadingUi.Current?.TaskAdded(loader);
         loaderTaskbar.Add(loader);
+        LoadingUi.Current?.TaskAdded(loader);
         LauncherCommon.Log($"[Taskbar] {loader.name} 已加入任务列表");
     }
 
@@ -38,8 +38,8 @@ public static partial class Loading
                     || task.State == LoadState.Waiting
                     || task.State == LoadState.Aborted)
                 {
-                    LoadingUi.Current?.TaskRefreshed(task);
                     loaderTaskbar.Remove(task);
+                    LoadingUi.Current?.TaskRefreshed(task);
                     LauncherCommon.Log($"[Taskbar] {task.name} 已移出任务列表");
                 }
 

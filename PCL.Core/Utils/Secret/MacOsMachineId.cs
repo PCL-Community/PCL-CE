@@ -1,5 +1,7 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Text;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Utils.Secret;
 
@@ -9,6 +11,10 @@ internal static unsafe class MacOsMachineId
     private const uint Utf8Encoding = 0x08000100;
     private const int BufferSize = 128;
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsMacOS),
+        "仅在 macOS 上读取 IOPlatformUUID。")]
     public static bool TryGetIoPlatformUuid(out string? uuid)
     {
         uuid = null;
@@ -70,15 +76,18 @@ internal static unsafe class MacOsMachineId
         }
     }
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("创建 IOKit 平台设备匹配条件。")]
+    [DllImport(
         "/System/Library/Frameworks/IOKit.framework/IOKit")]
     private static extern nint IOServiceMatching(byte* name);
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("定位记录设备标识的 IOKit 服务。")]
+    [DllImport(
         "/System/Library/Frameworks/IOKit.framework/IOKit")]
     private static extern uint IOServiceGetMatchingService(uint mainPort, nint matching);
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("读取设备注册表中的平台标识。")]
+    [DllImport(
         "/System/Library/Frameworks/IOKit.framework/IOKit")]
     private static extern nint IORegistryEntryCreateCFProperty(
         uint entry,
@@ -86,11 +95,13 @@ internal static unsafe class MacOsMachineId
         nint allocator,
         uint options);
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("释放 IOKit 服务引用。")]
+    [DllImport(
         "/System/Library/Frameworks/IOKit.framework/IOKit")]
     private static extern int IOObjectRelease(uint obj);
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("构造设备属性查询所需的字符串键。")]
+    [DllImport(
         "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
     private static extern nint CFStringCreateWithBytes(
         nint allocator,
@@ -99,7 +110,8 @@ internal static unsafe class MacOsMachineId
         uint encoding,
         byte isExternalRepresentation);
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("将设备标识转换为 UTF-8 字节。")]
+    [DllImport(
         "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
     private static extern byte CFStringGetCString(
         nint value,
@@ -107,15 +119,18 @@ internal static unsafe class MacOsMachineId
         nint bufferSize,
         uint encoding);
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("取得系统字符串的类型标识。")]
+    [DllImport(
         "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
     private static extern nint CFStringGetTypeID();
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("校验设备标识的原生对象类型。")]
+    [DllImport(
         "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
     private static extern nuint CFGetTypeID(nint value);
 
-    [System.Runtime.InteropServices.DllImport(
+    [AllowNativeImport("释放查询设备标识时创建的 Core Foundation 对象。")]
+    [DllImport(
         "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
     private static extern void CFRelease(nint value);
 }

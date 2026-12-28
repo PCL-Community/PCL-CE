@@ -25,7 +25,7 @@ internal static class ContainerTheme
     /// </summary>
     public static void AttachStyles(StyledElement target)
     {
-        if (_styleAttachFailed)
+        if (Application.Current is App || _styleAttachFailed)
             return;
 
         try

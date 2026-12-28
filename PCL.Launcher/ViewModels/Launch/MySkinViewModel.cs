@@ -31,9 +31,9 @@ public partial class MySkinViewModel : ViewModelBase
             ? Lang.Text("Common.State.Loading")
             : Lang.Text("Launch.Skin.Change.ToolTip");
 
-    [ObservableProperty] public partial CroppedBitmap? FaceImage { get; set; }
+    [ObservableProperty] public partial Bitmap? FaceImage { get; set; }
 
-    [ObservableProperty] public partial CroppedBitmap? HatImage { get; set; }
+    [ObservableProperty] public partial Bitmap? HatImage { get; set; }
 
     /// <summary>请求上层打开更换披风流程。</summary>
     public event Action? CapeRequested;
@@ -150,7 +150,7 @@ public partial class MySkinViewModel : ViewModelBase
             await using var stream = OpenStream(localPath);
             if (stream is null)
                 throw new FileNotFoundException("皮肤文件不存在", localPath);
-            var bitmap = new Bitmap(stream);
+            using var bitmap = new Bitmap(stream);
             if (revision != _loadRevision)
                 return;
 
@@ -167,7 +167,12 @@ public partial class MySkinViewModel : ViewModelBase
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (revision != _loadRevision)
+                {
+                    face.Dispose();
+                    hat?.Dispose();
                     return;
+                }
+
                 FaceImage = face;
                 HatImage = hat;
                 IsLoading = false;
@@ -198,10 +203,13 @@ public partial class MySkinViewModel : ViewModelBase
                 : null;
     }
 
-    private static CroppedBitmap Crop(Bitmap source, int x, int y)
+    private static Bitmap Crop(Bitmap source, int x, int y)
     {
         var size = Math.Max(1, source.PixelSize.Width / 8);
         var rect = new PixelRect(x, y, size, size);
-        return new CroppedBitmap(source, rect);
+        var bitmap = new WriteableBitmap(rect.Size, source.Dpi, source.Format, source.AlphaFormat);
+        using var frame = bitmap.Lock();
+        source.CopyPixels(rect, frame.Address, frame.RowBytes * size, frame.RowBytes);
+        return bitmap;
     }
 }

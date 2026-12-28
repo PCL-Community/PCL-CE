@@ -3,6 +3,7 @@ using System.Management;
 using System.Runtime.InteropServices;
 using PCL.Core.App;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 using PCL.Core.Utils.Exts;
 using PCL.Core.Utils.Hash;
 
@@ -44,6 +45,10 @@ public static class IdentifyOld
     [Obsolete("Use Identify.EncryptKey instead")]
     public static string EncryptKey => _LazyEncryptKey.Value;
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "读取旧版设备标识以兼容现有配置。")]
     private static string? _GetCpuId()
     {
         if (!OperatingSystem.IsWindows()) return Identify.GetNonWindowsFingerprintMaterial();

@@ -3,7 +3,8 @@ namespace PCL.Views.Pages.Download;
 public sealed record CompCategoryTag(
     string TextKey,
     string? Tag,
-    bool IsIndented = false)
+    bool IsIndented = false,
+    string? ToolTipKey = null)
 {
     public bool IsGroupHeader => Tag is null;
 
@@ -66,7 +67,10 @@ public static class CompCategoryTags
         new("Download.Comp.Category.Modpack.SciFi", "4471/"),
         new("Download.Comp.Category.Modpack.Skyblock", "4736/"),
         new("Download.Comp.Category.Modpack.VanillaPlus", "5128/"),
-        new("Download.Comp.Category.Modpack.Ftb", "4487/"),
+        new(
+            "Download.Comp.Category.Modpack.Ftb",
+            "4487/",
+            ToolTipKey: "Download.Comp.Category.Modpack.Ftb.ToolTip"),
         new("Download.Comp.Category.Modpack.MapBased", "4480/"),
         new("Download.Comp.Category.Modpack.SmallLight", "4481/lightweight"),
         new("Download.Comp.Category.Modpack.ExtraLarge", "4482/")

@@ -1,5 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using PCL.Core.Minecraft.Instance;
 
 namespace PCL.Core.Minecraft.Launch;
@@ -8,6 +11,15 @@ namespace PCL.Core.Minecraft.Launch;
 public static class MemoryAllocator
 {
     private const double BytesPerGigabyte = 1024d * 1024d * 1024d;
+
+    private sealed record ModCount(string Path, DateTime LastWrite, int Count, long Timestamp);
+
+    private static readonly ConditionalWeakTable<MinecraftInstance, ModCount> _PreviewCounts = new();
+
+    public static double GetAutoRamPreview(MinecraftInstance? instance)
+    {
+        return Math.Round(_GetAutoRam(instance, true), 1);
+    }
 
     public static double GetRam(
         MinecraftInstance? instance,
@@ -68,7 +80,7 @@ public static class MemoryAllocator
             : _GetRamFromTick(settings.GlobalMemorySize);
     }
 
-    private static double _GetAutoRam(MinecraftInstance? instance)
+    private static double _GetAutoRam(MinecraftInstance? instance, bool preview = false)
     {
         var available = Math.Round(
                 GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / BytesPerGigabyte * 10)
@@ -78,18 +90,9 @@ public static class MemoryAllocator
         double target2;
         double target3;
 
-        var modCount = instance is null ? 0 : _GetModCount(instance);
-        if (instance is not null
-            && modCount >= 0
-            && (instance.Info.HasFabric
-                || instance.Info.HasForge
-                || instance.Info.HasNeoForge
-                || instance.Info.HasQuilt
-                || instance.Info.HasLegacyFabric
-                || instance.Info.HasCleanroom
-                || instance.Info.HasLiteLoader
-                || instance.Info.HasLabyMod))
+        if (instance?.Moddable == true)
         {
+            var modCount = _GetModCount(instance, preview);
             minimum = 0.5d + modCount / 150d;
             target1 = 1.5d + modCount / 90d;
             target2 = 2.7d + modCount / 50d;
@@ -128,12 +131,33 @@ public static class MemoryAllocator
         return Math.Max(result, minimum);
     }
 
-    private static int _GetModCount(MinecraftInstance instance)
+    private static int _GetModCount(MinecraftInstance instance, bool preview)
     {
         try
         {
             var directory = new DirectoryInfo(Path.Combine(instance.WorkingDirectory, "mods"));
-            return directory.Exists ? directory.GetFiles().Length : 0;
+            if (!directory.Exists)
+            {
+                _PreviewCounts.Remove(instance);
+                return 0;
+            }
+
+            if (preview && _PreviewCounts.TryGetValue(instance, out var previous)
+                && previous.Path == directory.FullName
+                && previous.LastWrite == directory.LastWriteTimeUtc
+                && Stopwatch.GetElapsedTime(previous.Timestamp) < TimeSpan.FromSeconds(5))
+                return previous.Count;
+
+            var count = directory.EnumerateFiles().Count();
+            if (preview)
+                _PreviewCounts.AddOrUpdate(
+                    instance,
+                    new ModCount(
+                        directory.FullName,
+                        directory.LastWriteTimeUtc,
+                        count,
+                        Stopwatch.GetTimestamp()));
+            return count;
         }
         catch
         {

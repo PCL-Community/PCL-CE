@@ -39,6 +39,12 @@
               VerticalAlignment="Top"
               Background="{DynamicResource ColorBrushSemiTransparent}"
               IsVisible="False">
+            <Grid.Transitions>
+                <Transitions>
+                    <BrushTransition Property="Background"
+                                     Duration="0:0:0.3" />
+                </Transitions>
+            </Grid.Transitions>
             <Path x:Name="BtnClearInner"
                   Width="10"
                   Height="10"

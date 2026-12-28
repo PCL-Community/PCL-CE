@@ -24,6 +24,7 @@ internal static partial class UiFramePump
         Environment.GetEnvironmentVariable("PCL_ANIMATION_TIMER") == "1";
 
     private static readonly List<AvaloniaRenderingClock> Subscribers = [];
+    private static AvaloniaRenderingClock[] _snapshot = [];
     private static readonly Lock SyncRoot = new();
 
     private static TopLevel? _topLevel;
@@ -48,6 +49,7 @@ internal static partial class UiFramePump
         {
             if (Subscribers.Contains(clock)) return;
             Subscribers.Add(clock);
+            _snapshot = [.. Subscribers];
         }
 
         if (Dispatcher.UIThread.CheckAccess())
@@ -61,7 +63,8 @@ internal static partial class UiFramePump
         bool empty;
         lock (SyncRoot)
         {
-            Subscribers.Remove(clock);
+            if (Subscribers.Remove(clock))
+                _snapshot = [.. Subscribers];
             empty = Subscribers.Count == 0;
         }
 
@@ -75,6 +78,11 @@ internal static partial class UiFramePump
 
     private static void Start()
     {
+        lock (SyncRoot)
+        {
+            if (Subscribers.Count == 0) return;
+        }
+
         if (IsRunning)
         {
             _ResolveAndDrive();
@@ -89,6 +97,10 @@ internal static partial class UiFramePump
     private static void Stop()
     {
         if (!IsRunning) return;
+        lock (SyncRoot)
+        {
+            if (Subscribers.Count != 0) return;
+        }
 
         IsRunning = false;
         _rafToken++;
@@ -195,7 +207,7 @@ internal static partial class UiFramePump
         {
             _topLevel.RequestAnimationFrame(time => _OnRaf(token, time));
             _StopFrameTimer();
-            _LogMode("raf", _Describe(_topLevel));
+            if (_loggedMode != "raf") _LogMode("raf", _Describe(_topLevel));
         }
         catch (Exception ex)
         {
@@ -344,7 +356,7 @@ internal static partial class UiFramePump
         lock (SyncRoot)
         {
             if (Subscribers.Count == 0) return;
-            subscribers = [.. Subscribers];
+            subscribers = _snapshot;
         }
 
         var diagTick = DiagTickStart();

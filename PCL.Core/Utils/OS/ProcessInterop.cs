@@ -8,11 +8,13 @@ using System.Security.Principal;
 using System.Text;
 using PCL.Core.App;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Utils.OS;
 
 public partial class ProcessInterop
 {
+    [AllowNativeImport("读取 Unix 有效用户 ID 以判断进程权限。")]
     [LibraryImport("libc", EntryPoint = "geteuid")]
     private static partial uint _GetEuid();
 
@@ -20,6 +22,10 @@ public partial class ProcessInterop
     ///     检查当前程序是否以管理员权限运行。
     /// </summary>
     /// <returns>如果当前用户具有管理员权限，则返回 true；否则返回 false。</returns>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "按操作系统检查当前进程的权限。")]
     public static bool IsAdmin()
     {
         if (OperatingSystem.IsWindows())
@@ -35,6 +41,11 @@ public partial class ProcessInterop
     /// </summary>
     /// <param name="processId">进程 ID</param>
     /// <returns>命令行参数文本</returns>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "按平台选择读取进程命令行的方式。")]
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsLinux), "按平台选择读取进程命令行的方式。")]
     public static string? GetCommandLine(int processId)
     {
         if (OperatingSystem.IsWindows())
@@ -70,6 +81,7 @@ public partial class ProcessInterop
     /// <param name="arguments">程序参数</param>
     /// <param name="runAsAdmin">指定是否以管理员身份启动该进程</param>
     /// <returns>新的进程实例</returns>
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsWindows), "按平台选择进程启动方式。")]
     public static Process? Start(
         string path,
         string? arguments = null,
@@ -109,6 +121,10 @@ public partial class ProcessInterop
         return Process.Start(psi);
     }
 
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "在 Unix 上检查文件的执行权限。")]
     private static bool _IsExecutable(string path)
     {
         if (OperatingSystem.IsWindows()) return true;
@@ -228,6 +244,7 @@ public partial class ProcessInterop
     /// <param name="timeout">等待进程退出超时，以毫秒为单位，-1 表示无限制</param>
     /// <param name="force">指定是否强制结束：Windows 上通过带 <c>/F</c> 参数的 <c>TASKKILL.EXE</c>，其余平台直接强制结束</param>
     /// <returns>进程返回值，若等待超时将返回 <see cref="int.MinValue" /></returns>
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsWindows), "按操作系统选择进程终止方式。")]
     public static int Kill(Process process, int timeout = 3000, bool force = false)
     {
         if (!force) process.Kill();

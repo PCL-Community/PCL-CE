@@ -287,46 +287,20 @@ internal static class UiInteraction
         else Dispatcher.UIThread.Post(action);
     }
 
-    internal static void WarnMissing(string feature, string todoId)
+    internal static void RunWithShell(Action<ExtraButtonsPanel> action)
     {
-        LogWrapper.Warn(
-            "UI",
-            $"UI {feature} 的界面宿主尚未接入（{todoId}），本次调用已跳过；需要页面/壳登记对应 页面/壳契约 接口");
-    }
-
-    internal static void NotImplemented(string feature, string todoId)
-    {
-        LogWrapper.Warn(
-            "UI",
-            $"UI {feature} 尚未实现（TODO({todoId})），本次调用已忽略");
-    }
-
-    internal static bool TryShellAction(
-        string feature,
-        string todoId,
-        Action<ExtraButtonsPanel> action)
-    {
-        var shell = ExtraButtonsPanel.Current;
-        if (shell is not null)
+        RunOnUi(() =>
         {
-            RunOnUi(() => action(shell));
-            return true;
-        }
-
-        WarnMissing(feature, todoId);
-        return false;
+            if (ExtraButtonsPanel.Current is { } panel)
+                action(panel);
+            else
+                Lifecycle.When(LifecycleState.WindowCreated, () => RunWithShell(action));
+        });
     }
 
-    internal static void RefreshDownloadButton(string feature)
+    internal static void RefreshDownloadButton()
     {
-        var panel = ExtraButtonsPanel.Current;
-        if (panel is not null)
-        {
-            RunOnUi(panel.RefreshDownloadButton);
-            return;
-        }
-
-        WarnMissing(feature, "SHELL");
+        RunWithShell(panel => panel.RefreshDownloadButton());
     }
 }
 
@@ -405,28 +379,22 @@ public sealed class UpdateUiBridge : IUpdateUi
 
     public void ShowUpdateRestartButton(string tooltipKey, params object?[] args)
     {
-        UiInteraction.TryShellAction(
-            nameof(ShowUpdateRestartButton),
-            "SHELL",
-            shell => shell.ShowUpdateRestartButton(tooltipKey, args));
+        UiInteraction.RunWithShell(shell => shell.ShowUpdateRestartButton(tooltipKey, args));
     }
 
     public void RefreshDownloadButton()
     {
-        UiInteraction.RefreshDownloadButton(nameof(RefreshDownloadButton));
+        UiInteraction.RefreshDownloadButton();
     }
 
     public void UpdateSetupButton(string textKey, bool enabled, params object?[] args)
     {
-        var page = PageSetupUpdate.Current
-            ?? PageRouter.CurrentPage as PageSetupUpdate;
-        if (page is null)
+        UiInteraction.RunOnUi(() =>
         {
-            UiInteraction.WarnMissing(nameof(UpdateSetupButton), "SETUP");
-            return;
-        }
-
-        UiInteraction.RunOnUi(() => page.SetUpdateButton(textKey, enabled, args));
+            var route = new PageRoute(PageIds.Setup, SubPageIds.SetupUpdate);
+            if (PageRegistry.GetHost(route.Page)?.GetRight(route) is PageSetupUpdate page)
+                page.SetUpdateButton(textKey, enabled, args);
+        });
     }
 
     public void ExitApplication(bool restart)
@@ -492,7 +460,7 @@ public sealed class CompUiBridge : ICompUi
 
     public void RefreshDownloadButton()
     {
-        UiInteraction.RefreshDownloadButton(nameof(RefreshDownloadButton));
+        UiInteraction.RefreshDownloadButton();
     }
 
     public void LoaderStateChangedHintOnly(Loading.LoaderBase loader)

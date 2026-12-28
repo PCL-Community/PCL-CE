@@ -1,8 +1,8 @@
-using PCL.Core.IO.Storage.Cache.Model;
-using PCL.Core.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using PCL.Core.IO.Storage.Cache.Model;
+using PCL.Core.Logging;
 
 namespace PCL.Core.IO.Storage.Cache;
 
@@ -22,22 +22,29 @@ internal class CacheEvictionService(SqliteCacheStorage db, FileCacheStorage file
             }
 
             _cts = new CancellationTokenSource();
-            _loop = Task.Run(() => _EvictionLoopAsync(_cts.Token));
+            var token = _cts.Token;
+            _loop = Task.Run(() => _EvictionLoopAsync(token));
         }
     }
 
-    public void Stop()
+    public async Task StopAsync()
     {
+        CancellationTokenSource? cts;
+        Task? loop;
         lock (_startLock)
         {
-            if (_cts is not null)
-            {
-                _cts.Cancel();
-                _cts.Dispose();
-                _cts = null;
-            }
-
+            cts = _cts;
+            loop = _loop;
+            _cts = null;
             _loop = null;
+        }
+
+        if (cts == null || loop == null)
+            return;
+        using (cts)
+        {
+            await cts.CancelAsync().ConfigureAwait(false);
+            await loop.ConfigureAwait(false);
         }
     }
 
@@ -53,8 +60,12 @@ internal class CacheEvictionService(SqliteCacheStorage db, FileCacheStorage file
         {
             try
             {
-                await Task.Delay(options.EvictionInterval, ct).ConfigureAwait(false);
-                await db.DeleteExpiredAsync(DateTime.UtcNow, ct).ConfigureAwait(false);
+                await Task
+                    .Delay(options.EvictionInterval, options.TimeProvider, ct)
+                    .ConfigureAwait(false);
+                await db
+                    .DeleteExpiredAsync(options.TimeProvider.GetUtcNow().UtcDateTime, ct)
+                    .ConfigureAwait(false);
 
                 var stats = await db.GetStatsAsync(ct).ConfigureAwait(false);
                 var excess = stats.TotalSizeBytes - (options.MaxCacheSize - options.ReserveBytes);

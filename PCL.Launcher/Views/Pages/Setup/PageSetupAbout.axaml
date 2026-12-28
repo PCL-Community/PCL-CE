@@ -7,6 +7,12 @@
                 x:DataType="vm:PageSetupAboutViewModel"
                 x:CompileBindings="True"
                 x:Class="PCL.Views.Pages.Setup.PageSetupAbout">
+    <ui:MyPageRight.Styles>
+        <Style Selector="Grid.credits > ui|MyButton">
+            <Setter Property="MinWidth" Value="105" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+    </ui:MyPageRight.Styles>
     <ui:MyScrollViewer x:Name="PanBack"
                        HorizontalScrollBarVisibility="Disabled"
                        VerticalScrollBarVisibility="Auto">
@@ -14,7 +20,8 @@
             <ui:MyCard Margin="0,15"
                        Title="{loc:Loc Setup.About.Title}">
                 <Grid Margin="21,40,21,16"
-                      ColumnDefinitions="40,*,150"
+                      Classes="credits"
+                      ColumnDefinitions="40,*,Auto"
                       RowDefinitions="45,45,45">
                     <ui:MyImage Grid.Row="0"
                                 Width="34"
@@ -83,7 +90,8 @@
                        Title="{loc:Loc Setup.About.SpecialThanks.Title}">
                 <Grid x:Name="PanThanks"
                       Margin="21,40,21,16"
-                      ColumnDefinitions="40,*,150"
+                      Classes="credits"
+                      ColumnDefinitions="40,*,Auto"
                       RowDefinitions="45,45,45,45,45,45,45">
                     <ui:MyImage Grid.Row="0"
                                 Grid.Column="0"
@@ -134,6 +142,7 @@
                                 Margin="3"
                                 CornerRadius="17"
                                 VerticalAlignment="Center"
+                                DecodeWidth="160"
                                 Source="avares://PCL.Launcher/Assets/Images/Heads/Pysio.jpg" />
                     <ui:MyListItem Grid.Row="2"
                                    Grid.Column="1"
@@ -154,6 +163,7 @@
                                 Margin="3"
                                 CornerRadius="17"
                                 VerticalAlignment="Center"
+                                DecodeWidth="160"
                                 Source="avares://PCL.Launcher/Assets/Images/Heads/Yunmoan.jpg" />
                     <ui:MyListItem Grid.Row="3"
                                    Grid.Column="1"
@@ -244,30 +254,34 @@
                                TextWrapping="Wrap"
                                Text="{loc:Loc Setup.About.Legal.PrivacyNotice}" />
                     <TextBlock Margin="0,0,0,2"
-                               LineHeight="17"
                                TextWrapping="Wrap"
+                               LineHeight="17"
                                Text="{loc:Loc Setup.About.Legal.PrivacyText}" />
                     <TextBlock Margin="0,12,0,4"
                                FontWeight="Bold"
                                TextWrapping="Wrap"
                                Text="{loc:Loc Setup.About.Legal.OtherInfo}" />
                     <TextBlock Margin="0,0,0,2"
-                               LineHeight="17"
                                TextWrapping="Wrap"
+                               LineHeight="17"
                                Text="{loc:Loc Setup.About.Legal.CopyrightText}" />
                     <WrapPanel Margin="0,12,0,0"
+                               ItemHeight="35"
                                HorizontalAlignment="Left"
                                Orientation="Horizontal">
                         <ui:MyTextButton x:Name="BtnCommunitySource"
                                          Classes="link"
+                                         VerticalAlignment="Center"
                                          Margin="0,0,20,0"
                                          Text="{loc:Loc Setup.About.Legal.CommunitySource}" />
                         <ui:MyTextButton x:Name="BtnCommunityLobbyPrivacy"
                                          Classes="link"
+                                         VerticalAlignment="Center"
                                          Margin="0,0,20,0"
                                          Text="{loc:Loc Setup.About.Legal.CommunityLobbyPrivacy}" />
                         <ui:MyTextButton x:Name="BtnNatayarkTerms"
                                          Classes="link"
+                                         VerticalAlignment="Center"
                                          Margin="0,0,20,0"
                                          Text="{loc:Loc Setup.About.Legal.NatayarkTerms}" />
                     </WrapPanel>
@@ -284,26 +298,29 @@
                                TextWrapping="Wrap"
                                Text="{loc:Loc Setup.About.Legal.PrivacyNotice}" />
                     <TextBlock Margin="0,0,0,2"
-                               LineHeight="17"
                                TextWrapping="Wrap"
+                               LineHeight="17"
                                Text="{loc:Loc Setup.About.UpstreamLegal.PrivacyText}" />
                     <TextBlock Margin="0,12,0,4"
                                FontWeight="Bold"
                                TextWrapping="Wrap"
                                Text="{loc:Loc Setup.About.Legal.OtherInfo}" />
                     <TextBlock Margin="0,0,0,2"
-                               LineHeight="17"
                                TextWrapping="Wrap"
+                               LineHeight="17"
                                Text="{loc:Loc Setup.About.UpstreamLegal.CopyrightText}" />
                     <WrapPanel Margin="0,12,0,0"
+                               ItemHeight="35"
                                HorizontalAlignment="Left"
                                Orientation="Horizontal">
                         <ui:MyTextButton x:Name="BtnUpstreamTerms"
                                          Classes="link"
+                                         VerticalAlignment="Center"
                                          Margin="0,0,20,0"
                                          Text="{loc:Loc Setup.About.UpstreamLegal.TermsAndDisclaimer}" />
                         <ui:MyTextButton x:Name="BtnUpstreamSource"
                                          Classes="link"
+                                         VerticalAlignment="Center"
                                          Margin="0,0,20,0"
                                          Text="{loc:Loc Setup.About.UpstreamLegal.OpenSource}" />
                     </WrapPanel>
@@ -329,8 +346,7 @@
                                            Text="{Binding Name}" />
                                 <StackPanel Grid.Column="2"
                                             Spacing="2">
-                                    <TextBlock LineHeight="17"
-                                               TextTrimming="None"
+                                    <TextBlock TextTrimming="None"
                                                TextWrapping="Wrap"
                                                Text="{Binding Information}" />
                                     <StackPanel Orientation="Horizontal"

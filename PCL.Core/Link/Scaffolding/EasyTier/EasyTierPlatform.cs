@@ -31,6 +31,7 @@ public sealed record EasyTierPackage(
 public static class EasyTierPlatform
 {
     /// <summary>当前宿主平台。仅本类允许根据操作系统选择平台。</summary>
+    [AllowPlatformKind("解析当前宿主系统。")]
     public static PlatformKind CurrentOs =>
         ApplicationRuntime.IsInitialized
             ? ApplicationRuntime.Current.Platform.Kind
@@ -40,11 +41,13 @@ public static class EasyTierPlatform
     /// 当前宿主使用的 EasyTier 依赖包。 使用系统架构以保持与 WPF 旧下载逻辑一致：Windows ARM64 上即使启动器以 x64
     /// 兼容模式运行，也优先使用原生 arm64 依赖包。
     /// </summary>
+    [AllowPlatformKind("为当前宿主系统选择 EasyTier 依赖包。")]
     public static EasyTierPackage Current { get; } =
         Resolve(CurrentOs, RuntimeInformation.OSArchitecture);
 
     /// <summary>将平台与架构解析为官方依赖包描述。纯函数，便于单元测试。</summary>
     /// <exception cref="PlatformNotSupportedException">官方没有对应架构的依赖包。</exception>
+    [AllowPlatformKind("按平台与处理器架构选择 EasyTier 依赖包。")]
     public static EasyTierPackage Resolve(PlatformKind os, Architecture architecture)
     {
         var osToken = os switch

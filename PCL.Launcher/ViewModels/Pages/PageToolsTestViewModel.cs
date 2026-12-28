@@ -217,27 +217,38 @@ public partial class PageToolsTestViewModel : ViewModelBase
             var startMenuPath = shortcuts.GetStartMenuPath(shortcutName);
             var desktopName = Lang.Text("Tools.Test.Shortcut.Desktop");
             var startName = Lang.Text("Tools.Test.Shortcut.StartMenu");
+            var hasStartMenu = !string.IsNullOrWhiteSpace(startMenuPath);
+
+            var content = Lang.Text(
+                "Tools.Test.Shortcut.ConfirmMessage",
+                desktopName,
+                desktopPath,
+                startName,
+                startMenuPath ?? string.Empty);
+            if (!hasStartMenu && content.LastIndexOf('\n') is var lastBreak and > 0)
+                content = content[..lastBreak].TrimEnd('\r');
 
             var choice = (await Dialog.ShowAsync(
                 new TextDialogRequest
                 {
-                    Title = Lang.Text("Tools.Test.Shortcut.SelectLocation"),
-                    Content = Lang.Text(
-                        "Tools.Test.Shortcut.ConfirmMessage",
-                        desktopName,
-                        desktopPath,
-                        startName,
-                        startMenuPath),
-                    Buttons = DialogButtons.From(
-                        DialogButton.Create(Lang.Text("Common.Action.Cancel")),
-                        DialogButton.Create(desktopName),
-                        DialogButton.Create(startName))
+                    Title = Lang.Text(hasStartMenu
+                        ? "Tools.Test.Shortcut.SelectLocation"
+                        : "Tools.Test.Shortcut.Title"),
+                    Content = content,
+                    Buttons = hasStartMenu
+                        ? DialogButtons.From(
+                            DialogButton.Create(desktopName),
+                            DialogButton.Create(startName),
+                            DialogButton.Create(Lang.Text("Common.Action.Cancel")))
+                        : DialogButtons.From(
+                            DialogButton.Create(desktopName),
+                            DialogButton.Create(Lang.Text("Common.Action.Cancel")))
                 })).Button;
-            if (choice == 1)
+            if (choice != 1 && !(hasStartMenu && choice == 2))
                 return;
 
-            var shortcutPath = choice == 2 ? desktopPath : startMenuPath;
-            var locationName = choice == 2 ? desktopName : startName;
+            var shortcutPath = choice == 1 ? desktopPath : startMenuPath!;
+            var locationName = choice == 1 ? desktopName : startName;
             shortcuts.Create(
                 shortcutPath,
                 target,

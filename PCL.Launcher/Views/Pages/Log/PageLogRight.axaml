@@ -33,9 +33,9 @@
                    VerticalAlignment="Bottom"
                    Margin="0,15,0,10"
                    IsVisible="{Binding HasLog}">
-            <StackPanel Margin="0,2,0,6">
+            <StackPanel Margin="0,6">
                 <StackPanel Orientation="Horizontal"
-                            Margin="10,4,10,4"
+                            Margin="10,8,10,8"
                             HorizontalAlignment="Center"
                             Spacing="10">
                     <ui:MyCheckBox x:Name="CheckAutoScroll"
@@ -75,6 +75,7 @@
                     <ui:MySlider x:Name="SliderMaxLog"
                                  Grid.Column="1"
                                  HorizontalAlignment="Stretch"
+                                 ToolTip.Tip="{loc:Loc LogPage.MaxLines.ToolTip}"
                                  MaxValue="29"
                                  Value="{Binding MaxLogLines, Mode=TwoWay}" />
                 </Grid>

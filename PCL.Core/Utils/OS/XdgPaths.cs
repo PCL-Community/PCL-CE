@@ -1,11 +1,16 @@
 using System;
 using System.IO;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Utils.OS;
 
 /// <summary>Linux XDG 基础目录解析。</summary>
 public static class XdgPaths
 {
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsLinux),
+        "仅在 Linux 上使用 XDG 目录约定。")]
     public static bool IsLinux => OperatingSystem.IsLinux();
 
     public static string Home => _GetHome();

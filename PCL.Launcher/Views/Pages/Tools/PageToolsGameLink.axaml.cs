@@ -62,7 +62,8 @@ public partial class PageToolsGameLink : MyPageRight
         _btnFinishExit = this.FindControl<MyIconTextButton>("BtnFinishExit")!;
 
         Current = this;
-        ViewModel.PlayerRows.CollectionChanged += (_, _) => RebuildPlayerList();
+        VirtualizedRows.Configure<GameLinkPlayerRow>(StackPlayerList, CreatePlayerItem);
+        StackPlayerList.ItemsSource = ViewModel.PlayerRows;
         _load.AutoRun = true;
         _load.State = _loadState;
         _hintAnnounce.Theme = (MyHint.Themes)ViewModel.AnnouncementThemeIndex;
@@ -112,7 +113,6 @@ public partial class PageToolsGameLink : MyPageRight
         Loaded += (_, _) =>
         {
             UpdateLoadState();
-            RebuildPlayerList();
             ViewModel.Reload();
         };
         Unloaded += (_, _) => ViewModel.Suspend();
@@ -122,29 +122,17 @@ public partial class PageToolsGameLink : MyPageRight
 
     public PageToolsGameLinkViewModel ViewModel { get; } = new();
 
-    private void RebuildPlayerList()
+    private static MyListItem CreatePlayerItem(GameLinkPlayerRow row)
     {
-        StackPlayerList.Children.Clear();
-        foreach (var row in ViewModel.PlayerRows)
+        var item = new MyListItem
         {
-            var placeholder = new MyVirtualizingElement<MyListItem>(() =>
-            {
-                var item = new MyListItem
-                {
-                    Title = row.Name,
-                    SvgIcon = "lucide/user",
-                    Type = MyListItem.CheckType.Clickable,
-                    Command = row.ShowInfoCommand
-                };
-                LocalizedText.Bind(item, MyListItem.InfoProperty, () => row.Info);
-                return item;
-            })
-            {
-                Height = 42d,
-                RecycleOffscreen = true
-            };
-            StackPlayerList.Children.Add(placeholder);
-        }
+            Title = row.Name,
+            SvgIcon = "lucide/user",
+            Type = MyListItem.CheckType.Clickable,
+            Command = row.ShowInfoCommand
+        };
+        LocalizedText.Bind(item, MyListItem.InfoProperty, () => row.Info);
+        return item;
     }
 
     public void Reload()

@@ -79,21 +79,6 @@ public static class InstallerArtifactPlanner
 
     private static void AddLabyModFiles(List<DownloadFile> result, MinecraftInstance instance)
     {
-        if (instance.WorkingDirectory == instance.Directory)
-        {
-            var link = Path.Combine(instance.Directory, "labymod-neo");
-            var target = Path.Combine(instance.GameDirectory, "labymod-neo");
-            try
-            {
-                if (Directory.Exists(link)) Directory.Delete(link, true);
-                Files.CreateSymbolicLink(link, target);
-            }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, "创建 LabyMod 符号链接失败");
-            }
-        }
-
         try
         {
             var channel = instance.Json["labymod_data"]?["channelType"]?.ToString() ?? "";

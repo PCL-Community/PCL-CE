@@ -211,6 +211,7 @@ public sealed partial class StartupService
             };
         }
 
+        [AllowPlatformKind("在启动日志中显示宿主平台的名称。")]
         static string GetPlatformName()
         {
             var name = ApplicationRuntime.Current.Platform.Kind.ToString();

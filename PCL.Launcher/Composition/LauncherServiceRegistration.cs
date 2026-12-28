@@ -45,17 +45,13 @@ public static class LauncherServiceRegistration
         services.AddLauncherUi();
         UiServiceRegistration.Validate(services);
         services.AddInstanceCategories();
+        services.AddDownloadLoaders();
+        services.AddInstallSelection();
 
         services.AddSingleton<IUpdatePolicy>(_ => kind switch
         {
             PlatformKind.Windows => new WindowsUpdatePolicy(),
             _ => new ManualUpdatePolicy()
-        });
-        services.AddSingleton<IPlatformFontProvider>(_ => kind switch
-        {
-            PlatformKind.Windows => new WindowsFontProvider(),
-            PlatformKind.MacOs => new MacOsFontProvider(),
-            _ => new LinuxFontProvider()
         });
         services.AddSingleton<ITaskbarProgressBackend>(_ => kind switch
         {

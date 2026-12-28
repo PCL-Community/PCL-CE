@@ -156,7 +156,10 @@ public class JavaManager(
         }
 
         var scannedEntries = new List<JavaEntry>();
-        foreach (var path in pathSet.Keys)
+        var paths = parser is PosixJavaParser
+            ? pathSet.Keys.DistinctBy(GetPosixExecutablePath, StringComparer.Ordinal)
+            : pathSet.Keys;
+        foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var parserResult = _ParseInstallation(path);
@@ -180,6 +183,15 @@ public class JavaManager(
             foreach (var entry in scannedEntries)
                 _javaEntries[entry.Installation.JavaExePath] = entry;
         }
+    }
+
+    internal static string GetPosixExecutablePath(string path)
+    {
+        var executable = PosixJavaParser.ResolveExecutable(path);
+        var directory = Path.GetDirectoryName(executable);
+        return string.IsNullOrEmpty(directory)
+            ? executable
+            : Path.Combine(_ResolveDirectoryPath(directory), Path.GetFileName(executable));
     }
 
     private Result<JavaInstallation, Exception> _ParseInstallation(string javaExePath)

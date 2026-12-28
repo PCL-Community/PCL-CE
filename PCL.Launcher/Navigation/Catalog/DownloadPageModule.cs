@@ -91,7 +91,8 @@ public sealed class DownloadPageModule : IPageModule
             "lucide/heart",
             "community",
             7,
-            (sp, _) => ActivatorUtilities.CreateInstance<PageDownloadCompFavorites>(sp)),
+            (sp, _) => ActivatorUtilities.CreateInstance<PageDownloadCompFavorites>(sp),
+            refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadClient,

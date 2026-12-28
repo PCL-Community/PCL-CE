@@ -63,6 +63,30 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: Import Developer ID certificate
+        if: runner.os == 'macOS' && inputs.include_apple_signing && inputs.include_secrets
+        shell: bash
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CERTIFICATE" ]; then
+            echo "Using the runner's existing signing identity"
+            exit 0
+          fi
+          umask 077
+          keychain="$RUNNER_TEMP/pcl-signing.keychain-db"
+          password="$(openssl rand -hex 32)"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          certificate="$RUNNER_TEMP/pcl-signing.p12"
+          trap 'rm -f "$certificate"' EXIT
+          printf '%s' "$CERTIFICATE" | base64 -D > "$certificate"
+          security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+
       - name: Publish
         shell: bash
         env:
@@ -75,6 +99,7 @@ jobs:
           PCL_LINK_SERVER_ROOT: ${{ inputs.include_secrets && secrets.LINK_SERVER_ROOTS || '' }}
           PCL_LOBBY_DEFAULT_SECRET: ${{ inputs.include_secrets && secrets.LOBBY_DEFAULT_SECRET || '' }}
           PCL_GITHUB_SHA: ${{ github.sha }}
+          PCL_REQUIRE_APPLE_SIGNING: ${{ inputs.include_apple_signing && '1' || '0' }}
           CODESIGN_IDENTITY: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_CODESIGN_IDENTITY || '' }}
           APPLE_ID: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
           APPLE_TEAM_ID: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
@@ -85,6 +110,13 @@ jobs:
           else
             scripts/publish.sh "$RID" "$CONFIGURATION" dist
           fi
+
+      - name: Remove signing keychain
+        if: always() && runner.os == 'macOS' && inputs.include_apple_signing
+        shell: bash
+        run: |
+          keychain="$RUNNER_TEMP/pcl-signing.keychain-db"
+          if [ -f "$keychain" ]; then security delete-keychain "$keychain"; fi
 
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
@@ -132,6 +164,24 @@ jobs:
             -ov -format UDZO "dist/${ASSET_NAME}.dmg"
           rm -rf "$DMG_ROOT"
 
+      - name: Hash published launcher files
+        if: inputs.configuration != 'CI'
+        shell: bash
+        run: |
+          set -euo pipefail
+          directory="dist/$RID"
+          host=PCL.Launcher
+          case "$RID" in
+            win-*) host=PCL.Launcher.exe ;;
+            osx-*) directory="dist/PCL CE.app/Contents/MacOS" ;;
+          esac
+          hash=(sha256sum)
+          if [[ "$RID" == osx-* ]]; then hash=(shasum -a 256); fi
+          for file in "$host" PCL.Launcher.dll PCL.Launcher.Core.dll PCL.Core.dll; do
+            digest="$("${hash[@]}" < "$directory/$file")"
+            printf '%s  %s/%s\n' "${digest%% *}" "$RID" "$file"
+          done > "dist/$RID.sha256"
+
       - name: Upload the Build Artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -142,4 +192,5 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.rpm
+            dist/*.sha256
           if-no-files-found: error

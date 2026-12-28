@@ -151,15 +151,15 @@ internal static class MotdTextRenderer
                         }
                     }
 
+                    Flush();
                     if (colors.TryGetValue(code, out var color))
                     {
-                        Flush();
                         state.Color = color;
                         state.ResetFormats();
                     }
-                    else if (ApplyFormat(state, code))
+                    else
                     {
-                        Flush();
+                        ApplyFormat(state, code);
                     }
 
                     continue;
@@ -201,11 +201,7 @@ internal static class MotdTextRenderer
                 Foreground = new SolidColorBrush(style.Color),
                 FontWeight = style.Bold ? FontWeight.Bold : FontWeight.Normal,
                 FontStyle = style.Italic ? FontStyle.Italic : FontStyle.Normal,
-                TextDecorations = style.Underline
-                    ? TextDecorations.Underline
-                    : style.Strikethrough
-                        ? TextDecorations.Strikethrough
-                        : null
+                TextDecorations = style.Decorations
             };
         }
 
@@ -222,11 +218,7 @@ internal static class MotdTextRenderer
                 FontStyle = state.Italic ? FontStyle.Italic : FontStyle.Normal,
                 FontStretch = target.FontStretch,
                 Foreground = new SolidColorBrush(state.Color),
-                TextDecorations = state.Underline
-                    ? TextDecorations.Underline
-                    : state.Strikethrough
-                        ? TextDecorations.Strikethrough
-                        : null
+                TextDecorations = state.Decorations
             };
             inlines.Add(
                 new InlineUIContainer
@@ -365,31 +357,29 @@ internal static class MotdTextRenderer
         return DarkBackgroundColors.TryGetValue(char.ToLowerInvariant(code), out color);
     }
 
-    private static bool ApplyFormat(StyleState state, char code)
+    private static void ApplyFormat(StyleState state, char code)
     {
         switch (code)
         {
             case 'l':
                 state.Bold = true;
-                return true;
+                break;
             case 'o':
                 state.Italic = true;
-                return true;
+                break;
             case 'n':
                 state.Underline = true;
-                return true;
+                break;
             case 'm':
                 state.Strikethrough = true;
-                return true;
+                break;
             case 'k':
                 state.Obfuscated = true;
-                return true;
+                break;
             case 'r':
                 state.ResetFormats();
                 state.Color = state.DefaultColor;
-                return true;
-            default:
-                return false;
+                break;
         }
     }
 
@@ -406,6 +396,23 @@ internal static class MotdTextRenderer
         public bool Underline { get; set; }
 
         public bool Strikethrough { get; set; }
+
+        public TextDecorationCollection? Decorations =>
+            (Underline, Strikethrough) switch
+            {
+                (true, true)
+                    =>
+                    [
+                        .. TextDecorations.Underline,
+                        .. TextDecorations.Strikethrough
+                    ],
+                (true, false)
+                    => TextDecorations.Underline,
+                (false, true)
+                    => TextDecorations.Strikethrough,
+                _
+                    => null
+            };
 
         public bool Obfuscated { get; set; }
 

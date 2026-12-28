@@ -16,6 +16,7 @@
         WindowDecorations="None"
         Background="Transparent"
         CanResize="True"
+        CanMaximize="False"
         TransparencyBackgroundFallback="{DynamicResource ColorBrushBackground}"
         Title="Plain Craft Launcher Community Edition ">
     <Grid x:Name="PanRoot"
@@ -46,9 +47,10 @@
                                    Grid.Row="1"
                                    Width="0"
                                    HorizontalAlignment="Left"
-                                   Background="{DynamicResource ColorBrushTransparentBackground}"
                                    IsHitTestVisible="False"
-                                   BoxShadow="4 0 6 0 #0A000000" />
+                                   BoxShadow="4 0 6 0 #0A000000">
+                        <ui:AnimatedBackgroundGrid BackgroundBrush="{DynamicResource ColorBrushTransparentBackground}" />
+                    </ui:BlurBorder>
                     <Grid x:Name="PanMain"
                           Grid.Row="1"
                           ColumnDefinitions="Auto,*">

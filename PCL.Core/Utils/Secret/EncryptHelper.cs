@@ -20,6 +20,10 @@ public static class EncryptHelper
     private static readonly byte[] _Key = [.. "PCL CE Encryption Key"u8];
 
     /// <summary>密钥文件的本地保护方案，由平台决定（Windows DPAPI / 其他平台机器绑定 AES-GCM）。</summary>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "在平台服务尚未初始化时选择密钥保护方式。")]
     private static readonly Lazy<IKeyProtector> _KeyProtectorFactory = new(() =>
         ApplicationRuntime.IsInitialized
             ? ApplicationRuntime.Current.Platform.CreateKeyProtector(_Key)
@@ -269,6 +273,10 @@ public static class EncryptHelper
     }
 
     /// <summary>生成并落盘一把新密钥。本机密钥保护不可用时抛出（不伪造密钥，避免每次启动换钥匙）。</summary>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "创建密钥时选择平台支持的存储方式。")]
     private static byte[] _CreateKey(string keyFile)
     {
         var key = new byte[32];
@@ -289,6 +297,10 @@ public static class EncryptHelper
     }
 
     /// <summary>原子写入密钥文件（同目录临时文件 + 覆盖式移动）。</summary>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "仅在 Unix 上设置密钥文件的访问权限。")]
     private static bool _WriteKeyFile(string keyFile, byte[] storeData)
     {
         var tmpFile = $"{keyFile}.tmp{RandomUtils.NextInt(10000, 99999)}";

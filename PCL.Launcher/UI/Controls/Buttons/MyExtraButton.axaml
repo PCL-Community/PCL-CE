@@ -33,7 +33,14 @@
                 ClipToBounds="True"
                 IsVisible="False"
                 Opacity="0.18"
-                Background="{DynamicResource ColorBrushWhite}" />
+                Background="{DynamicResource ColorBrushWhite}">
+            <Border.Transitions>
+                <Transitions>
+                    <BrushTransition Property="Background"
+                                     Duration="0:0:0.3" />
+                </Transitions>
+            </Border.Transitions>
+        </Border>
         <Grid x:Name="IconHost"
               Margin="12"
               RenderTransformOrigin="0.5,0.5">

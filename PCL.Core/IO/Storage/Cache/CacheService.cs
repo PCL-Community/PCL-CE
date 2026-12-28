@@ -1,6 +1,3 @@
-using Microsoft.Data.Sqlite;
-using PCL.Core.App;
-using PCL.Core.IO.Storage.Cache.Model;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,6 +7,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+using PCL.Core.App;
+using PCL.Core.IO.Storage.Cache.Model;
 
 namespace PCL.Core.IO.Storage.Cache;
 
@@ -40,23 +40,15 @@ public class CacheService : ICacheService, IAsyncDisposable
     };
 
 
-    public CacheService()
-    {
-        _options = new CacheOptions
+    public CacheService() : this(
+        new CacheOptions
         {
             DatabasePath = Path.Combine(Paths.Temp, "Cache", "pcl_ce_cache.db"),
             FileCacheRoot = Path.Combine(Paths.Temp, "Cache", "files")
-        };
-
-        _schemaManager = new SchemaManager($"Data Source={_options.DatabasePath}");
-        _db = new SqliteCacheStorage(_options.DatabasePath);
-        _files = new FileCacheStorage(_options.FileCacheRoot, _options.EnableCompression);
-        _eviction = new CacheEvictionService(_db, _files, _options);
+        })
+    {
     }
 
-    /// <summary>
-    /// Unit Test constructor. This constructor allows injecting custom options for testing purposes.
-    /// </summary>
     public CacheService(CacheOptions options)
     {
         _options = options;
@@ -135,7 +127,8 @@ public class CacheService : ICacheService, IAsyncDisposable
         if (entry is null) { Interlocked.Increment(ref _misses); return CacheResult<T>.Miss; }
 
         // 检查过期
-        if (entry.ExpiresAt is not null && (DateTime)entry.ExpiresAt < DateTime.UtcNow)
+        if (entry.ExpiresAt is not null
+            && (DateTime)entry.ExpiresAt < _options.TimeProvider.GetUtcNow().UtcDateTime)
         {
             await _db.DeleteAsync(key, ct).ConfigureAwait(false);
             if (entry.FileHash is not null)
@@ -184,7 +177,8 @@ public class CacheService : ICacheService, IAsyncDisposable
         _ThrowIfNotReady();
         var entry = await _db.LookupAsync(key, CancellationToken.None).ConfigureAwait(false);
         if (entry is null) return false;
-        return entry.ExpiresAt is null || (DateTime)entry.ExpiresAt >= DateTime.UtcNow;
+        return entry.ExpiresAt is null
+            || (DateTime)entry.ExpiresAt >= _options.TimeProvider.GetUtcNow().UtcDateTime;
     }
 
     /// <inheritdoc/>
@@ -279,7 +273,11 @@ public class CacheService : ICacheService, IAsyncDisposable
     public async Task<int> DeleteExpiredAsync()
     {
         _ThrowIfNotReady();
-        var count = await _db.DeleteExpiredAsync(DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
+        var count = await _db
+            .DeleteExpiredAsync(
+                _options.TimeProvider.GetUtcNow().UtcDateTime,
+                CancellationToken.None)
+            .ConfigureAwait(false);
         _eviction.CheckThreshold();
         return count;
     }
@@ -353,14 +351,12 @@ public class CacheService : ICacheService, IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
     }
 
-    private static DateTime? _ComputeExpiry(CachePolicy policy)
+    private DateTime? _ComputeExpiry(CachePolicy policy)
     {
-        if (policy.AbsoluteExpiration is null && policy.SlidingExpiration is null)
-            return null;  // 永不过期
-        if (policy.AbsoluteExpiration is not null)
-            return DateTime.UtcNow + policy.AbsoluteExpiration;
-        // 仅滑动过期——初始也设一个基于滑动过期的过期点
-        return DateTime.UtcNow + policy.SlidingExpiration;
+        var lifetime = policy.AbsoluteExpiration ?? policy.SlidingExpiration;
+        return lifetime is null
+            ? null
+            : _options.TimeProvider.GetUtcNow().UtcDateTime + lifetime.Value;
     }
 
     private static (byte[] bytes, bool isSmall) _Serialize<T>(T value)
@@ -431,7 +427,7 @@ public class CacheService : ICacheService, IAsyncDisposable
 
         _disposed = true;
 
-        _eviction.Stop();
+        await _eviction.StopAsync().ConfigureAwait(false);
 
         try
         {

@@ -121,6 +121,7 @@
                                 <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Filter.Loader.AnyShader}"
                                                    Tag="" />
                                 <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Filter.Loader.VanillaAvailable}"
+                                                   ToolTip.Tip="{loc:Loc Download.Comp.Filter.Loader.VanillaAvailable.ToolTip}"
                                                    Tag="/vanilla" />
                                 <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.Iris}"
                                                    Tag="/iris" />
@@ -136,23 +137,26 @@
                                Margin="0,0,0,15"
                                Theme="Yellow"
                                IsVisible="False" />
-                    <ui:MyCard>
+                    <ui:MyCard UseAnimation="False">
                         <StackPanel x:Name="PanProjects"
                                     Margin="12" />
                     </ui:MyCard>
                     <ui:MyCard x:Name="CardPages"
+                               Height="37"
                                Margin="0,15,0,0"
                                HorizontalAlignment="Center">
                         <StackPanel Orientation="Horizontal"
                                     Margin="10,7"
-                                    Spacing="5">
+                                    Height="23">
                             <ui:MyIconButton x:Name="BtnPageFirst"
-                                             Height="25"
-                                             Width="25"
+                                             Height="22"
+                                             Width="22"
+                                             Margin="0,0.5,5,0.5"
                                              SvgIcon="lucide/chevrons-left" />
                             <ui:MyIconButton x:Name="BtnPageLeft"
-                                             Height="25"
-                                             Width="25"
+                                             Height="23"
+                                             Width="23"
+                                             Margin="0,0,5,0"
                                              SvgIcon="lucide/chevron-left" />
                             <TextBlock x:Name="LabPage"
                                        Margin="8,0,13,0"
@@ -161,25 +165,25 @@
                                        Text="1"
                                        Foreground="{DynamicResource ColorBrush3}" />
                             <ui:MyIconButton x:Name="BtnPageRight"
-                                             Height="25"
-                                             Width="25"
-                                             Margin="0,0,25,0"
+                                             Height="23"
+                                             Width="23"
+                                             Margin="0,0,30,0"
                                              SvgIcon="lucide/chevron-right" />
                         </StackPanel>
                     </ui:MyCard>
                 </StackPanel>
+                <ui:MyCard x:Name="PanLoad"
+                           UseAnimation="False"
+                           Margin="40,30"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
+                    <ui:MyLoading x:Name="Load"
+                                  Margin="20,20,20,17"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  AutoRun="False" />
+                </ui:MyCard>
             </StackPanel>
         </ui:MyScrollViewer>
-
-        <ui:MyCard x:Name="PanLoad"
-                   Margin="40"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center">
-            <ui:MyLoading x:Name="Load"
-                          Margin="20,20,20,17"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center"
-                          AutoRun="False" />
-        </ui:MyCard>
     </Grid>
 </UserControl>

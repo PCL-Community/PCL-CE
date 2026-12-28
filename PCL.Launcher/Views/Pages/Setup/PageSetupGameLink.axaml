@@ -31,7 +31,6 @@
 
                         <TextBlock Grid.Row="2"
                                    VerticalAlignment="Center"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.GameLink.Protocol.Preference}" />
                         <ui:MyComboBox x:Name="ComboPreferProtocol"
                                        Grid.Row="2"

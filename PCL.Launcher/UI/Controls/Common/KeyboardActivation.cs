@@ -1,12 +1,22 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 
 namespace PCL.UI.Controls;
 
 /// <summary>为自定义可点击控件提供 Enter/Space 键盘激活。</summary>
 public static class KeyboardActivation
 {
+    internal static bool IsFromOpenComboBox(KeyEventArgs e)
+    {
+        return e.Source is Control source
+            && (source is ComboBox { IsDropDownOpen: true }
+                || source.FindLogicalAncestorOfType<ComboBox>() is { IsDropDownOpen: true }
+                || source.FindAncestorOfType<ComboBox>() is { IsDropDownOpen: true });
+    }
+
     public static void Attach(
         Control control,
         Action action,

@@ -15,6 +15,7 @@ internal interface IClockSampledAnimation
 public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSampledAnimation
 {
     private bool _clockArmed;
+    private double _clockSpanSeconds;
     private long _clockStartStamp;
     private int _currentFrame;
     private bool _hasPreviousValue;
@@ -154,24 +155,29 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         if (IsClockFinished)
             return Easing.Ease(1d);
 
-        var speed = AnimationService.Speed;
-        if (speed is <= 0d or >= 200d || Duration <= TimeSpan.Zero)
+        if (_clockSpanSeconds <= 0d)
         {
             IsClockFinished = true;
             return Easing.Ease(1d);
         }
 
-        var span = Duration.TotalSeconds * speed;
         var elapsed = (Stopwatch.GetTimestamp() - _clockStartStamp)
             / (double)Stopwatch.Frequency;
-        if (elapsed >= span)
+        if (elapsed >= _clockSpanSeconds)
         {
             IsClockFinished = true;
             return Easing.Ease(1d);
         }
 
-        return Easing.Ease(elapsed / span);
+        return Easing.Ease(elapsed / _clockSpanSeconds);
     }
+
+    /// <summary>
+    ///     按当前驱动方式判断本次动画是否已经走完整个时长。带过冲的缓动（如弹簧）在中途可能返回大于 1 的进度，
+    ///     因此需要判断“动画是否结束”时应使用本属性，而不是比较缓动采样值是否达到 1。
+    ///     时钟驱动时只认墙钟是否到站；逐帧手动驱动时到达最后一帧即视为结束。
+    /// </summary>
+    protected bool IsSampledProgressFinished => _clockArmed ? IsClockFinished : CurrentFrame >= TotalFrames - 1;
 
     private static async Task<IAnimation> RunDelayedAsync(
         FromToAnimationBase<T> animation,
@@ -228,6 +234,7 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         _previousValue = default;
         _clockArmed = false;
         IsClockFinished = false;
+        _clockSpanSeconds = 0d;
         _clockStartStamp = 0;
 
         ArgumentNullException.ThrowIfNull(target);
@@ -245,9 +252,13 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
                 ? ValueProcessorManager.DefaultValue<T>()
                 : _startValue;
 
+        // 动画速度是倍率：数值越大越快，实际时长与帧数都按 ScaleDuration 的倒数规则缩放。
+        // 在启动时保存快照，播放途中修改速度不会让进度倒退或突然加速。
+        var scaledDuration = AnimationService.ScaleDuration(Duration);
+        _clockSpanSeconds = scaledDuration.TotalSeconds;
         TotalFrames = Math.Max(
             1,
-            (int)Math.Round(Duration.TotalSeconds * AnimationService.Fps * AnimationService.Speed));
+            (int)Math.Round(_clockSpanSeconds * AnimationService.Fps));
 
         Status = AnimationStatus.Running;
     }

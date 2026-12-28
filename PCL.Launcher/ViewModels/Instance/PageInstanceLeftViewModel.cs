@@ -60,10 +60,11 @@ public partial class PageInstanceLeftViewModel : ViewModelBase
 
     public static MinecraftInstance? ResolveInstance()
     {
-        return PageRouter.Current.Page == PageIds.InstanceSetup
-            && PageRouter.Current.Parameter is MinecraftInstance routed
-                ? routed
-                : CurrentInstance ?? InstanceList.McMinecraftInstanceSelected;
+        return CurrentInstance
+            ?? (PageRouter.Current.Page == PageIds.InstanceSetup
+                && PageRouter.Current.Parameter is MinecraftInstance routed
+                    ? routed
+                    : InstanceList.McMinecraftInstanceSelected);
     }
 
     /// <summary>页面构造时登记当前视图模型。</summary>

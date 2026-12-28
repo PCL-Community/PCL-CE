@@ -8,7 +8,7 @@ using PCL.UI;
 
 namespace PCL.Services;
 
-/// <summary>统一处理启动策略、区域限制和启动页通知。</summary>
+/// <summary>统一处理启动策略和启动页通知。</summary>
 public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
 {
     public async Task<LaunchRequest?> PrepareAsync(
@@ -36,32 +36,9 @@ public sealed class LaunchGate(ILaunchPageHost pageHost) : ILaunchGate
                     }
                     : overrides);
 
-        if (!RestrictedFeatures.IsRestricted)
-            return request with
-            {
-                Overrides = overrides
-            };
-
-        var instance = new MinecraftInstance(
-            request.InstanceDirectory,
-            request.GameDirectory,
-            request.Isolation);
-
-        if (!GameFileProvisioner.IsRendererAvailableLocally(request.Settings)
-            || !GameDownload.McClientFilesAvailableLocally(
-                instance,
-                request.Settings.DisableFileVerification))
-        {
-            RestrictedFeatures.Check("minecraft-launch-missing-files");
-            return null;
-        }
-
         return request with
         {
-            Overrides = overrides with
-            {
-                SkipFileProvisioning = true
-            }
+            Overrides = overrides
         };
     }
 

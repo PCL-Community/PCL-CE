@@ -318,7 +318,7 @@ public sealed class BackgroundLayer
     {
         await _video.ResetAsync().ConfigureAwait(true);
         cancellationToken.ThrowIfCancellationRequested();
-        return _image.TryLoad(path);
+        return await _image.TryLoadAsync(path, cancellationToken);
     }
 
     /// <summary>立即清除当前背景。</summary>
@@ -378,9 +378,10 @@ public sealed class BackgroundLayer
         }
     }
 
-    public void RefreshColor()
+    /// <summary>刷新背景颜色；<paramref name="animate" /> 为 <see langword="true" /> 时彩色渐变从当前颜色平滑过渡到目标主题色。</summary>
+    public void RefreshColor(bool animate = false)
     {
-        BackgroundPalette.RefreshColor(_formPan);
+        BackgroundPalette.RefreshColor(_formPan, animate);
     }
 
     public void ApplyPresentation()
@@ -586,7 +587,8 @@ public sealed class BackgroundLayer
 
     private void _OnThemeChanged(bool _, ColorTheme __)
     {
-        RefreshColor();
+        // 深浅色模式切换：背景渐变的颜色从当前主题色平滑过渡到新主题色。
+        RefreshColor(true);
     }
 
     private void _OnThemeChanged(ColorTheme _)

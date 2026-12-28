@@ -16,7 +16,7 @@ public sealed class ResourceSwipeSelector
     private readonly Func<int> _count;
     private readonly Func<int, bool> _isSelected;
     private readonly Dictionary<int, bool> _originalStates = [];
-    private readonly Panel _panel;
+    private readonly ItemsControl _panel;
     private readonly Action _refreshBar;
     private readonly MyResourceSelectBar _selectBar;
     private readonly Action<int, bool, bool> _setSelected;
@@ -29,7 +29,7 @@ public sealed class ResourceSwipeSelector
     private bool _targetChecked;
 
     public ResourceSwipeSelector(
-        Panel panel,
+        ItemsControl panel,
         MyResourceSelectBar selectBar,
         Func<int> count,
         Func<int, bool> isSelected,
@@ -206,14 +206,12 @@ public sealed class ResourceSwipeSelector
 
     private int IndexAt(Point point)
     {
-        var count = Math.Min(_panel.Children.Count, _count());
-        for (var i = 0; i < count; i++)
+        foreach (var child in _panel.GetRealizedContainers())
         {
-            var child = _panel.Children[i];
             var origin = child.TranslatePoint(default, _panel);
             if (origin is not null
                 && new Rect(origin.Value, child.Bounds.Size).Contains(point))
-                return i;
+                return _panel.IndexFromContainer(child);
         }
 
         return -1;

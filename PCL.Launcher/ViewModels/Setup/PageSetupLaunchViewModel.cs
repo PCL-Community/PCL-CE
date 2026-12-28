@@ -3,16 +3,16 @@ using PCL.Core.App;
 using PCL.Core.App.Configuration;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.Utils.OS;
 using PCL.Core.ViewModel;
-using PCL.Services;
 
 namespace PCL;
 
 /// <summary>设置页面中「启动」页的视图模型。</summary>
-public partial class PageSetupLaunchViewModel : ViewModelBase
+public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
 {
     private double _ramGame = 2.5d;
     private double _ramGameActual = 2.5d;
@@ -243,13 +243,47 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
         }
     }
 
-    /// <summary>计算内存显示文本与 32 位 Java / 内存过高警告；返回供视图绘制宽度条的数据。</summary>
-    public RamVisualState? BuildRamVisual()
+    private int _ramRequest;
+    private readonly SemaphoreSlim _ramPreviewLock = new(1, 1);
+
+    internal void CancelRamPreview()
+    {
+        _ramRequest++;
+    }
+
+    public async Task<RamVisualState?> BuildRamVisualAsync()
     {
         try
         {
             var instance = InstanceList.McMinecraftInstanceSelected;
-            var ramGame = Math.Round(LaunchRequestFactory.GetRam(instance), 5);
+            var is32BitJava = !JavaPreferenceService.IsGameSet64BitJava(
+                JavaService.JavaManager,
+                instance);
+            var request = ++_ramRequest;
+            double ramGame;
+            if (MemoryAllocationMode == 0 && instance is not null)
+            {
+                await _ramPreviewLock.WaitAsync();
+                try
+                {
+                    if (request != _ramRequest) return null;
+                    ramGame = await Task.Run(() => MemoryAllocator.GetAutoRamPreview(instance));
+                    if (request != _ramRequest || instance != InstanceList.McMinecraftInstanceSelected)
+                        return null;
+                }
+                finally
+                {
+                    _ramPreviewLock.Release();
+                }
+            }
+            else
+            {
+                ramGame = MemoryAllocationMode == 0
+                    ? MemoryAllocator.GetAutoRamPreview(null)
+                    : GetRamFromTick(CustomMemorySize);
+            }
+
+            ramGame = Math.Round(is32BitJava ? Math.Min(ramGame, 1d) : ramGame, 5);
             var phyRam = LauncherCommon.GetMemoryInfo();
             var ramTotal = Math.Round(phyRam.TotalBytes / 1024d / 1024d / 1024d, 1);
             var ramAvailable = Math.Round(phyRam.AvailableBytes / 1024d / 1024d / 1024d, 1);
@@ -265,11 +299,12 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
                 _ => (int)Math.Round(Math.Floor((ramTotal - 16d) / 2d) + 33d)
             };
 
-            var ramInitial = LaunchRequestFactory.GetInitialRam(instance);
-
             _ramGame = ramGame;
             _ramGameActual = ramGameActual;
-            _ramInitial = ramInitial;
+            _ramInitial = MemoryAllocationMode == 1 && CustomInitialMemorySize > 0
+                && !LockMemory && !JvmArgsText.Contains("-Xms", StringComparison.OrdinalIgnoreCase)
+                    ? Math.Min(GetRamFromTick(CustomInitialMemorySize), ramGame)
+                    : null;
             _ramLimited = ramGame != ramGameActual;
             _ramTotal = ramTotal;
             _ramUsed = ramUsed;
@@ -277,7 +312,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase
             OnPropertyChanged(nameof(RamUsedText));
             OnPropertyChanged(nameof(RamTotalText));
             RamWarnVisible = ramGame == 1d
-                && !JavaPreferenceService.IsGameSet64BitJava(JavaService.JavaManager, instance)
+                && is32BitJava
                 && !SystemInfo.Is32BitSystem
                 && JavaService.JavaManager.ExistAnyJava();
             RamTooHighVisible = ramGame / ramTotal > 0.75d;

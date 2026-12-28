@@ -62,11 +62,9 @@ public partial class ServerCardViewModel : ViewModelBase
     {
         Name = name;
         Address = address;
-        NameText = !string.IsNullOrEmpty(name)
-            ? name
-            : !string.IsNullOrEmpty(address)
-                ? address
-                : "Unknown";
+        NameText = string.IsNullOrWhiteSpace(name)
+            ? Lang.Text("Instance.Server.DefaultName")
+            : name;
         IconBase64 = string.Empty;
         HasPinged = false;
         IsOnline = false;

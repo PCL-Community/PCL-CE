@@ -99,7 +99,7 @@ public static partial class LocalComp
 
             var localComp = new LocalCompFile(file);
             localComp.Load();
-            if (modIds.Any(modId => (localComp.ModId ?? "") == modId))
+            if (localComp.MatchesAnyModId(modIds))
                 return localComp;
         }
 

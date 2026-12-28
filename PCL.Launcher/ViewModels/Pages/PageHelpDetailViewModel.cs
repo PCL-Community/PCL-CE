@@ -13,6 +13,7 @@ using PCL.Core.UI.Hints;
 using PCL.Core.Utils.Secret;
 using PCL.Core.ViewModel;
 using PCL.Views.Pages;
+using PCL.Views.Pages.Homepage;
 
 namespace PCL;
 
@@ -197,7 +198,23 @@ public partial class PageHelpDetailViewModel : ViewModelBase
                 if (!ConfigService.TryGetConfigItemNoType(match.Groups[1].Value, out var item)
                     || item.Source == ConfigSource.SharedEncrypt)
                     return "";
-                return item.GetValueNoType(instance?.Directory)?.ToString() ?? "";
+                var home = Config.Preference.Homepage;
+                if (item == home.LegacyPresetConfig || item == home.SelectedPresetIdConfig)
+                {
+                    var id = home.SelectedPresetId;
+                    if (string.IsNullOrEmpty(id)) id = HomepagePresetCatalog.Current.DefaultId;
+                    return item == home.LegacyPresetConfig
+                        ? HomepagePresetMigration
+                            .ToLegacy(id)
+                            ?.ToString(CultureInfo.InvariantCulture)
+                        ?? ""
+                        : id;
+                }
+
+                var argument = item.Source == ConfigSource.GameInstance
+                    ? instance?.Directory
+                    : null;
+                return item.GetValueNoType(argument)?.ToString() ?? "";
             });
         text = Regex.Replace(
             text,

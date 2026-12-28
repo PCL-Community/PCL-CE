@@ -17,6 +17,7 @@ public partial class PageInstanceServer : MyPageRight, IRefreshable
         InitializeComponent();
         DataContext = ViewModel;
         PanScroll = PanBack;
+        VirtualizedRows.Configure<ServerCardViewModel>(PanServers, CreateCard);
 
         BtnRefreshAll.Click += (_, _) => RefreshAll();
         BtnRefreshEmpty.Click += (_, _) => RefreshAll();
@@ -68,16 +69,7 @@ public partial class PageInstanceServer : MyPageRight, IRefreshable
 
     private void BuildCards()
     {
-        PanServers.Children.Clear();
-        foreach (var item in ViewModel.Servers)
-        {
-            var placeholder = new MyVirtualizingElement<ServerCard>(() => CreateCard(item))
-            {
-                Height = 44d,
-                RecycleOffscreen = true
-            };
-            PanServers.Children.Add(placeholder);
-        }
+        PanServers.ItemsSource = ViewModel.Servers.ToArray();
     }
 
     private ServerCard CreateCard(ServerCardViewModel item)

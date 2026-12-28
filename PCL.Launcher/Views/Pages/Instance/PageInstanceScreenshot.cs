@@ -119,8 +119,11 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
         };
         _ = LoadScreenshotImageAsync(card, image, item);
 
-        image.PointerPressed += (_, _) =>
+        image.PointerPressed += (_, e) =>
         {
+            if (e.GetCurrentPoint(image).Properties.PointerUpdateKind
+                != PointerUpdateKind.LeftButtonPressed)
+                return;
             ViewModel.SelectedScreenshot = item;
             item.IsSelected = true;
             PageInstanceScreenshotViewModel.OpenScreenshot(item);

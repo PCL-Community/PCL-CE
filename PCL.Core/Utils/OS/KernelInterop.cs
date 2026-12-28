@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Utils.OS;
 
@@ -159,6 +160,12 @@ public static partial class KernelInterop
     /// <summary>
     ///     获取系统可用物理内存 (<c>ullAvailPhys</c>) 和总物理内存 (<c>ullTotalPhys</c>) 的字节数
     /// </summary>
+    [AllowPlatformApi(
+        typeof(OperatingSystem),
+        nameof(OperatingSystem.IsWindows),
+        "选择读取物理内存信息的系统接口。")]
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsLinux), "选择读取物理内存信息的系统接口。")]
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsMacOS), "选择读取物理内存信息的系统接口。")]
     public static (ulong Total, ulong Available) GetPhysicalMemoryBytes()
     {
         if (OperatingSystem.IsWindows())
@@ -180,6 +187,7 @@ public static partial class KernelInterop
     /// <summary>
     ///     获取以百分比表示的系统内存占用 (范围 0.0 ~ 100.0)
     /// </summary>
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsWindows), "选择读取内存负载的系统接口。")]
     public static double GetMemoryLoadPercent()
     {
         if (OperatingSystem.IsWindows())
@@ -330,18 +338,22 @@ public static partial class KernelInterop
     public sealed record ProcessorCore(byte EfficiencyClass, ulong Mask);
     // ReSharper disable InconsistentNaming, UnusedMember.Local
 
+    [AllowNativeImport("获取内核线程 ID 以关联系统线程。")]
     [LibraryImport("kernel32.dll", EntryPoint = "GetCurrentThreadId", SetLastError = true)]
     private static partial uint _GetCurrentThreadId();
 
+    [AllowNativeImport("通过 Windows 内核结束进程。")]
     [LibraryImport("kernel32.dll", EntryPoint = "ExitProcess", SetLastError = false)]
     private static partial void _ExitProcess(uint statusCode);
 
+    [AllowNativeImport("验证命名管道客户端的进程身份。")]
     [LibraryImport("kernel32.dll", EntryPoint = "GetNamedPipeClientProcessId", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool _GetNamedPipeClientProcessId(
         IntPtr pipeHandle,
         out uint clientProcessId);
 
+    [AllowNativeImport("查询 Windows 处理器拓扑。")]
     [LibraryImport(
         "kernel32.dll",
         EntryPoint = "GetLogicalProcessorInformationEx",
@@ -372,6 +384,7 @@ public static partial class KernelInterop
         };
     }
 
+    [AllowNativeImport("读取 Windows 物理内存状态。")]
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
@@ -392,6 +405,7 @@ public static partial class KernelInterop
 
     private const int ERROR_ACCESS_DENIED = 5;
 
+    [AllowNativeImport("查询 macOS 内核提供的系统参数。")]
     [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "sysctlbyname", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int _SysctlByName(
         string name,
@@ -400,12 +414,15 @@ public static partial class KernelInterop
         nint newValue,
         nuint newValueLength);
 
+    [AllowNativeImport("获取查询 macOS 主机统计所需的端口。")]
     [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_host_self")]
     private static partial uint _MachHostSelf();
 
+    [AllowNativeImport("获取释放 Mach 端口所需的任务句柄。")]
     [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_task_self")]
     private static partial uint _MachTaskSelf();
 
+    [AllowNativeImport("读取 macOS 虚拟内存统计。")]
     [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "host_statistics")]
     private static partial int _HostStatistics(
         uint host,
@@ -413,19 +430,24 @@ public static partial class KernelInterop
         ref MacVmStatistics statistics,
         ref uint count);
 
+    [AllowNativeImport("释放主机统计使用的 Mach 端口。")]
     [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "mach_port_deallocate")]
     private static partial int _MachPortDeallocate(uint task, uint name);
 
+    [AllowNativeImport("为 Windows 图形应用创建调试控制台。")]
     [LibraryImport("kernel32.dll", EntryPoint = "AllocConsole")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool _AllocConsole();
 
+    [AllowNativeImport("解除当前进程与调试控制台的关联。")]
     [LibraryImport("kernel32.dll", EntryPoint = "FreeConsole")]
     private static partial void _FreeConsole();
 
+    [AllowNativeImport("查询当前进程的控制台窗口句柄。")]
     [LibraryImport("kernel32.dll", EntryPoint = "GetConsoleWindow")]
     private static partial nint _GetConsoleWindow();
 
+    [AllowNativeImport("读取 Windows 系统 ANSI 代码页。")]
     [LibraryImport("kernel32.dll")]
     internal static partial uint GetACP();
 

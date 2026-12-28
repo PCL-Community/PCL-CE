@@ -110,15 +110,16 @@
                                    Margin="0,5"
                                    VerticalAlignment="Center"
                                    Opacity="0.5"
-                                   TextWrapping="Wrap"
+                                   MaxLines="1"
+                                   ToolTip.Tip="{loc:Loc Setup.GameManage.Download.TargetFolder.Hint}"
                                    Text="{loc:Loc Setup.GameManage.Download.TargetFolder.Hint}" />
 
                         <TextBlock Grid.Row="10"
-                                   Margin="0,5"
+                                   VerticalAlignment="Center"
                                    Text="{loc:Loc Setup.GameManage.Download.InstallBehavior}" />
                         <Grid Grid.Row="10"
                               Grid.Column="1"
-                              RowDefinitions="Auto"
+                              VerticalAlignment="Center"
                               ColumnDefinitions="*,*">
                             <ui:MyCheckBox x:Name="CheckDownloadAutoSelectVersion"
                                            Grid.Column="0"

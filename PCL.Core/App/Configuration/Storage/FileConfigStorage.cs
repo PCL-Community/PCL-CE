@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -19,7 +18,9 @@ public class FileConfigStorage : ConfigStorage
 {
     private const long SyncInterval = 10000;
 
-    private readonly ConcurrentDictionary<string, Action> _pendingWrites = new();
+    private sealed record PendingWrite(object? Value, Action Apply);
+
+    private readonly Dictionary<string, PendingWrite?> _pendingWrites = [];
     private readonly TimeSpan _stopTimeout;
     private readonly Lock _writeGate = new();
     private readonly Lock _ioGate = new();
@@ -70,7 +71,6 @@ public class FileConfigStorage : ConfigStorage
 
                 _Flush();
                 _lastSyncTick = Environment.TickCount64;
-                if (!_pendingWrites.IsEmpty) _writeSignal.Writer.TryWrite(0);
             }
         }
         catch (OperationCanceledException)
@@ -87,24 +87,22 @@ public class FileConfigStorage : ConfigStorage
         List<Exception>? failures = null;
         lock (_ioGate)
         {
-            var actions = new List<Action>();
             lock (_writeGate)
             {
-                foreach (var key in _pendingWrites.Keys)
-                    if (_pendingWrites.TryRemove(key, out var action))
-                        actions.Add(action);
+                if (_pendingWrites.Count == 0) return;
+                var writes = new List<KeyValuePair<string, PendingWrite?>>(_pendingWrites);
+                _pendingWrites.Clear();
+                foreach (var (key, write) in writes)
+                    try
+                    {
+                        if (write is null) File.Remove(key);
+                        else write.Apply();
+                    }
+                    catch (Exception ex)
+                    {
+                        (failures ??= []).Add(ex);
+                    }
             }
-            if (actions.Count == 0) return;
-
-            foreach (var action in actions)
-                try
-                {
-                    action();
-                }
-                catch (Exception ex)
-                {
-                    (failures ??= []).Add(ex);
-                }
 
             try
             {
@@ -144,11 +142,11 @@ public class FileConfigStorage : ConfigStorage
         }
     }
 
-    private void _QueueWrite(string key, Action action)
+    private void _QueueWrite(string key, PendingWrite? write)
     {
         lock (_writeGate)
         {
-            _pendingWrites[key] = action;
+            _pendingWrites[key] = write;
             _writeSignal.Writer.TryWrite(0);
         }
     }
@@ -172,11 +170,12 @@ public class FileConfigStorage : ConfigStorage
 
             lock (_writeGate)
             {
-                foreach (var key in keys) _pendingWrites.TryRemove(key, out _);
+                foreach (var key in keys)
+                {
+                    _pendingWrites.Remove(key);
+                    if (File.Exists(key)) File.Remove(key);
+                }
             }
-
-            foreach (var key in keys)
-                if (File.Exists(key)) File.Remove(key);
 
             File.Sync();
             return true;
@@ -214,39 +213,57 @@ public class FileConfigStorage : ConfigStorage
         switch (action)
         {
             case StorageAction.Get:
-                if (!File.Exists(strKey)) return false;
-                try
+                lock (_writeGate)
                 {
-                    value = File.Get<TValue>(strKey);
+                    if (_pendingWrites.TryGetValue(strKey, out var pending))
+                    {
+                        if (pending?.Value is not TValue current)
+                            return false;
+                        value = current;
+                        return true;
+                    }
+
+                    if (!File.Exists(strKey)) return false;
+                    try
+                    {
+                        value = File.Get<TValue>(strKey);
+                        return true;
+                    }
+                    catch (Exception ex) when (
+                        ex is JsonException
+                            or InvalidCastException
+                            or FormatException
+                            or OverflowException
+                            or ArgumentException
+                            or KeyNotFoundException
+                            or InvalidDataException)
+                    {
+                        _QueueWrite(strKey, null);
+                        LogWrapper.Warn(ex, "Config", $"配置项 {strKey} 读取失败（可能已损坏），重置为默认值");
+                        return false;
+                    }
                 }
-                catch (Exception ex) when (
-                    ex is JsonException
-                        or InvalidCastException
-                        or FormatException
-                        or OverflowException
-                        or ArgumentException
-                        or KeyNotFoundException
-                        or InvalidDataException)
+            case StorageAction.Exists:
+                if (typeof(TValue) != typeof(bool))
+                    throw new InvalidOperationException(
+                        $"Storage action '{StorageAction.Exists}' must have a boolean value");
+                lock (_writeGate)
                 {
-                    LogWrapper.Warn(ex, "Config", $"配置项 {strKey} 读取失败（可能已损坏），重置为默认值");
-                    _QueueWrite(strKey, () => File.Remove(strKey));
-                    return false;
+                    Unsafe.As<TValue, bool>(ref value) =
+                        _pendingWrites.TryGetValue(strKey, out var write)
+                            ? write is not null
+                            : File.Exists(strKey);
                 }
 
                 return true;
-            case StorageAction.Exists:
-                if (typeof(TValue) == typeof(bool))
-                    Unsafe.As<TValue, bool>(ref value) = File.Exists(strKey);
-                else
-                    throw new InvalidOperationException(
-                        $"Storage action '{StorageAction.Exists}' must have a boolean value");
-                return true;
             case StorageAction.Set:
                 var localValue = value;
-                _QueueWrite(strKey, () => File.Set(strKey, localValue));
+                _QueueWrite(
+                    strKey,
+                    new PendingWrite(localValue, () => File.Set(strKey, localValue)));
                 return false;
             case StorageAction.Delete:
-                _QueueWrite(strKey, () => File.Remove(strKey));
+                _QueueWrite(strKey, null);
                 return false;
             default: throw new InvalidOperationException($"Invalid storage action: {action}");
         }

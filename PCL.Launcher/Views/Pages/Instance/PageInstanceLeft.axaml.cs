@@ -19,7 +19,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
         ViewModel.Attach();
         Current = this;
         AnimatedControl = PanItem;
-        AttachedToVisualTree += (_, _) => RefreshOnNavigate();
+        AttachedToVisualTree += (_, _) => RefreshOnNavigate(PageRouter.Current.Parameter);
         DetachedFromVisualTree += (_, _) => ViewModel.InvalidateRefresh();
     }
 
@@ -42,13 +42,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
-        if (ViewModel.NavigateTo(parameter))
-            BuildItems();
-        RefreshChecked();
-    }
-
-    public override void OnNavigatedFrom()
-    {
+        RefreshOnNavigate(parameter);
     }
 
     /// <summary>实例分类或 Mod 可用性变化后重建左栏。</summary>
@@ -58,11 +52,10 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
         RefreshOnNavigate();
     }
 
-    private void RefreshOnNavigate()
+    private void RefreshOnNavigate(PageParameter? parameter = null)
     {
-        if (!ViewModel.TryBeginRefresh())
-            return;
-        BuildItems();
+        if (ViewModel.NavigateTo(parameter))
+            BuildItems();
         RefreshChecked();
     }
 
@@ -150,7 +143,6 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
 
     private static TextBlock CreateSectionTitle(string titleKey)
     {
-        // WPF 实例左栏使用 13,6,5,4；共享 SectionTitle 的 18 上边距用于其它页面，这里局部覆盖。
         var title = new TextBlock
         {
             Margin = new Thickness(13d, 6d, 5d, 4d)

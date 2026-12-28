@@ -51,9 +51,15 @@ public partial class PageInstanceSavesLeftViewModel : ViewModelBase
     [RelayCommand]
     public static void Refresh()
     {
-        PageRouter.Navigate(
-            new PageRoute(PageIds.VersionSaves, ResolveCurrentSubPage(), CurrentSave));
-        if (PageRouter.CurrentPage is IRefreshable refreshable)
+        RefreshPage(ResolveCurrentSubPage());
+    }
+
+    public static void RefreshPage(SubPageId subPage)
+    {
+        if (PageRouter.Current.Page != PageIds.VersionSaves
+            || PageRouter.Current.SubPage != subPage)
+            Navigate(subPage);
+        else if (PageRouter.CurrentPage is IRefreshable refreshable)
             refreshable.Refresh();
         HintService.Show(
             Hints.Info(Lang.Text("Instance.Saves.Left.Refreshing"), false));

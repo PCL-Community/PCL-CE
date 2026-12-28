@@ -23,13 +23,9 @@ internal static class FeedbackTheme
 
     private static bool _styleAttachFailed;
 
-    /// <summary>
-    ///     把反馈控件的公共样式（<c>UI/Styles/Controls/Feedback.axaml</c>）挂到控件自己的样式表上。
-    ///     App.axaml 目前只引入了 PageStyles，样式表改由控件自带，避免修改他人负责的 App.axaml。
-    /// </summary>
     public static void AttachStyles(StyledElement target)
     {
-        if (_styleAttachFailed)
+        if (Application.Current is App || _styleAttachFailed)
             return;
 
         try

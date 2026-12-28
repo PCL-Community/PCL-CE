@@ -25,6 +25,11 @@ internal sealed class LinuxPlatformStartup : IPlatformStartup
         var builder = AppBuilder
             .Configure<App>()
             .UsePlatformDetect()
+            .With(
+                new X11PlatformOptions
+                {
+                    UseRetainedFramebuffer = true
+                })
             .WithInterFont()
             .LogToTrace();
 

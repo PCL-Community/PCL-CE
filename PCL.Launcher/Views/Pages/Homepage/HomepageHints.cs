@@ -29,8 +29,9 @@ public static class HomepageHints
             }
 
         if (lines is not { Length: > 0 })
-            lines = LoadEmbeddedHints(LocalizationService.CurrentLanguage.Code)
-                ?? LoadEmbeddedHints(LocalizationService.DefaultLanguageCode);
+            lines = LocalizationService.GetResourceLookupOrder(LocalizationService.CurrentLanguage.Code)
+                .Select(LoadEmbeddedHints)
+                .FirstOrDefault(hints => hints is { Length: > 0 });
         if (lines is not { Length: > 0 })
             return Lang.Text("Launch.Status.Trivia.Placeholder");
 

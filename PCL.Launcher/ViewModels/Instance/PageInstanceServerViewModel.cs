@@ -74,10 +74,9 @@ public partial class PageInstanceServerViewModel : ViewModelBase
         Error = null;
         try
         {
-            var servers = await NbtFileHandler.ReadTagInNbtFileAsync<NbtList>(
-                path,
-                "servers",
-                token);
+            var servers = File.Exists(path)
+                ? await NbtFileHandler.ReadTagInNbtFileAsync<NbtList>(path, "servers", token)
+                : null;
             if (token.IsCancellationRequested
                 || !string.Equals(path, ServersPath, StringComparison.OrdinalIgnoreCase))
                 return false;

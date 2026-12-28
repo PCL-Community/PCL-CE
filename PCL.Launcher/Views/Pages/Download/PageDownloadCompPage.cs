@@ -19,7 +19,6 @@ internal sealed class PageDownloadCompPage : MyPageRight, IPageView, IRefreshabl
         _comp.CompDetailRequested += OnCompDetailRequested;
         Child = _comp;
         PanScroll = _comp.ScrollViewer;
-        ShowAlwaysWhileLoading = false;
 
         PageLoaderInit(
             _comp.LoadingIndicator,

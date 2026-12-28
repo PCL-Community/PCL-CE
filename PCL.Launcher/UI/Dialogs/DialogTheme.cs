@@ -13,7 +13,7 @@ internal static class DialogTheme
     public const double BodyFontSize = 15d;
 
     /// <summary>正文行高。</summary>
-    public const double BodyLineHeight = 20d;
+    public const double BodyLineHeight = 18d;
 
     /// <summary>卡片圆角。</summary>
     public const double CardCornerRadius = 7d;

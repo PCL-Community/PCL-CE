@@ -45,17 +45,14 @@ public static partial class LocalComp
                     loader,
                     currentTaskId));
 
-        while (endedThreadCount < 2)
+        while (Volatile.Read(ref endedThreadCount) < 2)
         {
             if (loader.IsAborted)
                 return;
             Thread.Sleep(10);
         }
 
-        if (!_SaveUpdateCache(cache, mods, mcInstance, modLoaders, isFailed))
-            return;
-
-        _RefreshUpdateList();
+        _SaveUpdateCache(cache, mods, mcInstance, modLoaders, isFailed);
         return;
 
         void StartUpdateProvider(string name, Func<bool> load)
@@ -67,6 +64,8 @@ public static partial class LocalComp
                     {
                         if (load())
                             isFailed = true;
+                        if (!loader.IsAbortedWithThread(currentTaskId))
+                            data.UpdatePage(page => page.RefreshUpdateInfo());
                     }
                     finally
                     {
@@ -77,12 +76,7 @@ public static partial class LocalComp
         }
     }
 
-    private static void _RefreshUpdateList()
-    {
-        CompLocalUi.Current?.RefreshModList();
-    }
-
-    private static bool _SaveUpdateCache(
+    private static void _SaveUpdateCache(
         JsonObject cache,
         List<LocalCompFile> mods,
         string mcInstance,
@@ -92,7 +86,7 @@ public static partial class LocalComp
         var cachedMods = mods.Where(m => m.Comp is not null).ToList();
         LauncherCommon.Log($"[Mod] 联网获取本地 Mod 信息完成，为 {cachedMods.Count} 个 Mod 更新缓存");
         if (cachedMods.Count == 0)
-            return false;
+            return;
 
         foreach (var entry in cachedMods)
         {
@@ -109,8 +103,6 @@ public static partial class LocalComp
                         WriteIndented = true
                     }
                     : null));
-
-        return true;
     }
 
     private static bool _LoadModrinthUpdates(

@@ -1,4 +1,5 @@
-﻿using System.IO.Compression;
+﻿using PCL.Core.Minecraft.ModParser;
+using CompLoaderType = PCL.Comp.CompLoaderType;
 
 namespace PCL;
 
@@ -9,7 +10,10 @@ public static partial class LocalComp
         private readonly Lock _loadLock = new();
 
         private Exception? _fileUnavailableReason;
+        private IReadOnlyList<string> _iconCandidates = [];
         private volatile bool _isLoaded;
+        private volatile bool _logoExtractionAttempted;
+        private int _logoExtractionQueued;
 
         public bool IsFileAvailable
         {
@@ -34,6 +38,8 @@ public static partial class LocalComp
             _ResetMetadata();
             _ResetDependencyState();
             _isLoaded = false;
+            _logoExtractionAttempted = false;
+            Volatile.Write(ref _logoExtractionQueued, 0);
             _fileUnavailableReason = null;
         }
 
@@ -43,12 +49,19 @@ public static partial class LocalComp
             _description = null;
             _version = null;
             _modId = null;
-            possibleModId = [];
+            _authors = null;
+            _url = null;
+            Logo = null;
+            JarTree = null;
+            _iconCandidates = [];
+            _detectedLoaders = [];
+            _embeddedJarCount = 0;
         }
 
         private void _ResetDependencyState()
         {
-            _dependencies = new Dictionary<string, string?>();
+            _dependencies = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            _dependencyLinks = [];
         }
 
         public void LoadBasicInfo()
@@ -63,7 +76,7 @@ public static partial class LocalComp
 
                 if (!File.Exists(path))
                 {
-                    _fileUnavailableReason = new FileNotFoundException($"未找到资源文件（{path})");
+                    _fileUnavailableReason = new FileNotFoundException($"未找到资源文件（{path}）");
                     _isLoaded = true;
                     return;
                 }
@@ -101,17 +114,95 @@ public static partial class LocalComp
 
         public void Load(bool forceReload = false)
         {
+            Load(preferredLoaders: null, forceReload);
+        }
+
+        public void Load(IReadOnlyList<CompLoaderType>? preferredLoaders, bool forceReload = false)
+        {
             if (_isLoaded && !forceReload)
                 return;
+
             lock (_loadLock)
             {
                 if (_isLoaded && !forceReload)
                     return;
-                LoadCore();
+                LoadCore(preferredLoaders);
             }
         }
 
-        private void LoadCore()
+        /// <summary>应用并发批量解析的结果，避免重复读取文件。</summary>
+        internal void ApplyParseResult(
+            JarParseResult result,
+            IReadOnlyList<CompLoaderType>? preferredLoaders = null)
+        {
+            if (result.Error is OperationCanceledException canceled)
+                throw canceled;
+
+            lock (_loadLock)
+            {
+                Init();
+
+                if (result.Succeeded)
+                    ApplyJarNode(result.Jar, preferredLoaders);
+                else
+                    SetUnavailableFromException(result.Error ?? new InvalidDataException($"无法解析资源文件（{path}）"));
+
+                _isLoaded = true;
+            }
+        }
+
+        /// <summary>在尚未获取在线图标时按需提取压缩包内的本地图标。</summary>
+        internal void EnsureLocalLogoExtracted()
+        {
+            if (_logoExtractionAttempted || Logo is not null || IsFolder || IsNbtLikeFile())
+                return;
+
+            lock (_loadLock)
+            {
+                if (_logoExtractionAttempted || Logo is not null || _fileUnavailableReason is not null)
+                    return;
+
+                _logoExtractionAttempted = true;
+                Logo = JarTree is not null
+                    ? LocalArchiveIconExtractor.TryExtractIcon(path, _iconCandidates)
+                    : LocalArchiveIconExtractor.TryExtractIcon(path, IsModFile(path));
+            }
+        }
+
+        /// <summary>将本地图标提取放到后台线程执行，避免阻塞 UI 渲染；提取成功后通知视图刷新。</summary>
+        internal void QueueLocalLogoExtraction()
+        {
+            if (_logoExtractionAttempted
+                || Logo is not null
+                || IsFolder
+                || IsNbtLikeFile()
+                || _fileUnavailableReason is not null)
+                return;
+
+            if (Interlocked.Exchange(ref _logoExtractionQueued, 1) != 0)
+                return;
+
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var hadLogo = Logo is not null;
+                    EnsureLocalLogoExtracted();
+                    if (!hadLogo && Logo is not null)
+                        OnCompUpdate?.Invoke(this);
+                }
+                catch (Exception ex)
+                {
+                    LauncherCommon.Log(ex, $"后台提取资源图标失败（{path}）", LauncherLogLevel.Developer);
+                }
+                finally
+                {
+                    Volatile.Write(ref _logoExtractionQueued, 0);
+                }
+            });
+        }
+
+        private void LoadCore(IReadOnlyList<CompLoaderType>? preferredLoaders)
         {
             Init();
 
@@ -142,7 +233,7 @@ public static partial class LocalComp
                 return;
             }
 
-            _LoadArchive();
+            _LoadArchive(preferredLoaders);
             _isLoaded = true;
         }
 
@@ -190,41 +281,54 @@ public static partial class LocalComp
             }
         }
 
-        private ZipArchive _OpenArchive()
+        private void _LoadArchive(IReadOnlyList<CompLoaderType>? preferredLoaders)
         {
-            return new ZipArchive(
-                new FileStream(
-                    path,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read | FileShare.Write | FileShare.Delete));
-        }
-
-        private void _LoadArchive()
-        {
-            ZipArchive? jar = null;
             try
             {
-                jar = _OpenArchive();
-                var loaderType = _DetectLoader(jar);
-                LookupMetadata(jar, loaderType);
+                var parser = IsModFile(path) ? LocalModParser.FullParser : LocalModParser.ShallowParser;
+                var jar = parser.Parse(path);
+                ApplyJarNode(jar, preferredLoaders);
             }
-            catch (UnauthorizedAccessException ex)
+            catch (Exception ex)
+            {
+                SetUnavailableFromException(ex);
+            }
+        }
+
+        private void ApplyJarNode(JarNode jar, IReadOnlyList<CompLoaderType>? preferredLoaders)
+        {
+            JarTree = jar;
+            _embeddedJarCount = jar.NestedJars.Count == 0 ? 0 : jar.Descendants().Count();
+
+            var summary = LocalModParser.Summarize(jar, preferredLoaders);
+            _modId = summary.ModId;
+            _name = summary.Name;
+            _version = summary.Version;
+            _description = summary.Description;
+            _authors = summary.Authors;
+            _url = summary.Url;
+            _detectedLoaders = summary.Loaders;
+            _dependencyLinks = summary.DependencyLinks;
+            _iconCandidates = LocalArchiveIconExtractor.CollectCandidates(jar.Mods, summary.PrimaryMod);
+
+            _dependencies = new Dictionary<string, string?>(
+                summary.ExternalDependencies,
+                StringComparer.OrdinalIgnoreCase);
+        }
+
+        private void SetUnavailableFromException(Exception ex)
+        {
+            if (ex is UnauthorizedAccessException)
             {
                 LauncherCommon.Log(ex, $"资源文件由于无权限无法打开（{path}）", LauncherLogLevel.Developer);
                 _fileUnavailableReason = new UnauthorizedAccessException(
                     "没有读取此文件的权限，请尝试右键以管理员身份运行 PCL CE",
                     ex);
+                return;
             }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, $"资源文件无法打开（{path}）", LauncherLogLevel.Developer);
-                _fileUnavailableReason = ex;
-            }
-            finally
-            {
-                jar?.Dispose();
-            }
+
+            LauncherCommon.Log(ex, $"资源文件无法打开（{path}）", LauncherLogLevel.Developer);
+            _fileUnavailableReason = ex;
         }
     }
 }

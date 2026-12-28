@@ -74,6 +74,12 @@
                         Margin="0,0,4,0"
                         Background="{DynamicResource ColorBrush8}"
                         CornerRadius="3">
+                    <Border.Transitions>
+                        <Transitions>
+                            <BrushTransition Property="Background"
+                                             Duration="0:0:0.3" />
+                        </Transitions>
+                    </Border.Transitions>
                     <TextBlock HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                FontSize="13"
@@ -235,6 +241,14 @@
                     BorderThickness="1"
                     CornerRadius="6"
                     IsVisible="False">
+                <Border.Transitions>
+                    <Transitions>
+                        <BrushTransition Property="Background"
+                                         Duration="0:0:0.3" />
+                        <BrushTransition Property="BorderBrush"
+                                         Duration="0:0:0.3" />
+                    </Transitions>
+                </Border.Transitions>
                 <TextBlock x:Name="ValueTipText"
                            FontSize="11.5"
                            Foreground="{DynamicResource ColorBrush1}" />

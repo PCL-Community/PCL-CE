@@ -17,7 +17,7 @@
             <Setter Property="CaretBrush"
                     Value="{DynamicResource ColorBrush1}" />
             <Setter Property="SelectionBrush"
-                    Value="{DynamicResource ColorBrushSelection}" />
+                    Value="{DynamicResource ColorBrushTextBoxSelection}" />
             <Setter Property="SelectionForegroundBrush"
                     Value="{DynamicResource ColorBrush1}" />
             <Setter Property="PlaceholderForeground"
@@ -116,10 +116,12 @@
                                        Opacity="0"
                                        IsVisible="False"
                                        IsHitTestVisible="False"
-                                       Padding="0,4,0,0"
+                                       TextWrapping="Wrap"
+                                       TextTrimming="None"
+                                       Padding="0,0,0,2"
                                        VerticalAlignment="Top"
                                        FontFamily="{TemplateBinding FontFamily}"
-                                       FontSize="{TemplateBinding FontSize}"
+                                       FontSize="13"
                                        Foreground="{TemplateBinding BorderBrush}"
                                        Text="{TemplateBinding ValidateResult}" />
                         </Grid>

@@ -91,7 +91,7 @@ public static class GameOptionsFile
 
             _ => NormalizeLanguageCode(
                 useLauncherLanguage
-                    ? LocalizationService.CurrentLanguage.Code
+                    ? LocalizationService.CurrentLanguage.CultureName
                     : current,
                 releaseTime >= new DateTime(2012, 1, 12)
                 && releaseTime <= new DateTime(2016, 6, 8))

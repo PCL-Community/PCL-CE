@@ -25,7 +25,6 @@ public partial class PageHomepageNewsView : UserControl
     private readonly NewsViewModel _viewModel;
     private bool _rebuildPending;
     private bool _reloaded;
-    private ScrollViewer? _scrollViewer;
 
     public PageHomepageNewsView()
     {
@@ -47,25 +46,11 @@ public partial class PageHomepageNewsView : UserControl
 
         AttachedToVisualTree += (_, _) =>
         {
-            _scrollViewer = this.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault();
-            if (_scrollViewer is not null)
-                _scrollViewer.ScrollChanged += OnScrollChanged;
             if (_reloaded) return;
             _reloaded = true;
             RefreshState();
             ScheduleRebuild();
         };
-        DetachedFromVisualTree += (_, _) =>
-        {
-            if (_scrollViewer is not null)
-                _scrollViewer.ScrollChanged -= OnScrollChanged;
-            _scrollViewer = null;
-        };
-    }
-
-    private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
-    {
-        _panNews.InvalidateMeasure();
     }
 
     public void Reload()
@@ -171,25 +156,27 @@ public partial class PageHomepageNewsView : UserControl
         Grid.SetRow(titleBorder, 1);
         grid.Children.Add(titleBorder);
 
-        var meta = new Grid
+        var meta = new WrapPanel
         {
             Margin = new Thickness(0, 5, 0, 0),
-            ColumnDefinitions = new ColumnDefinitions("*,Auto")
+            ItemSpacing = 12,
+            LineSpacing = 2
         };
         var author = new TextBlock
         {
             Text = item.Author ?? "",
+            TextWrapping = TextWrapping.Wrap,
             Foreground = FindBrush("ColorBrushGray2")
         };
         var date = new TextBlock
         {
+            TextWrapping = TextWrapping.Wrap,
             Foreground = FindBrush("ColorBrushGray2")
         };
         LocalizedText.Bind(
             date,
             TextBlock.TextProperty,
-            () => item.PublishDate.ToString("g", LocalizationService.CurrentFormatCulture));
-        Grid.SetColumn(date, 1);
+            () => Lang.Date(item.PublishDate, "g"));
         meta.Children.Add(author);
         meta.Children.Add(date);
         Grid.SetRow(meta, 2);

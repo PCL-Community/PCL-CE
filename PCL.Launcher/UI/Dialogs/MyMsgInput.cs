@@ -1,9 +1,7 @@
-using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using FluentValidation;
 using PCL.Core.UI.Dialogs;
 using PCL.UI.Controls;
 
@@ -23,7 +21,7 @@ public sealed class MyMsgInput : MyMsgDialogBase
             MaxLength = 1000,
             Margin = new Thickness(7d, 0d, 7d, 12d),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ValidateRules = new Collection<IValidator<string>>([.. dialog.ValidateRules])
+            ValidateRules = [.. dialog.ValidateRules]
         };
 
         if (string.IsNullOrEmpty(dialog.TextContent))
@@ -37,6 +35,7 @@ public sealed class MyMsgInput : MyMsgDialogBase
                 Text = dialog.TextContent,
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = DialogTheme.BodyFontSize,
+                Padding = new Thickness(1d),
                 LineHeight = DialogTheme.BodyLineHeight
             };
             DialogTheme.BindBrush(caption, TextBlock.ForegroundProperty, "ColorBrush1");

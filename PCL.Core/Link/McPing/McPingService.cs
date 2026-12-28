@@ -102,10 +102,15 @@ public class McPingService : IMcPingService
         }
         catch (OperationCanceledException)
         {
-            LogWrapper.Warn(
-                new TimeoutException(Lang.Text("Tools.ServerQuery.Error.Timeout.Connect")),
-                ModuleName,
-                $"Failed to connect to the {Endpoint}");
+            if (!cancellationToken.IsCancellationRequested)
+                LogWrapper.Debug(
+                    ModuleName,
+                    $"{Lang.Text("Tools.ServerQuery.Error.Timeout.Connect")} ({Endpoint})");
+            return null;
+        }
+        catch (SocketException e)
+        {
+            LogWrapper.Debug(e, ModuleName, $"Failed to connect to {Endpoint}");
             return null;
         }
         catch (Exception e)
@@ -142,10 +147,15 @@ public class McPingService : IMcPingService
         }
         catch (OperationCanceledException)
         {
-            LogWrapper.Warn(
-                new TimeoutException(Lang.Text("Tools.ServerQuery.Error.Timeout.ReadWrite")),
-                "McPing",
-                $"Operation timed out on {Endpoint}");
+            if (!cancellationToken.IsCancellationRequested)
+                LogWrapper.Debug(
+                    ModuleName,
+                    $"{Lang.Text("Tools.ServerQuery.Error.Timeout.ReadWrite")} ({Endpoint})");
+            return null;
+        }
+        catch (Exception e) when (e is SocketException or IOException)
+        {
+            LogWrapper.Debug(e, ModuleName, $"Failed to communicate with {Endpoint}");
             return null;
         }
         catch (Exception e)

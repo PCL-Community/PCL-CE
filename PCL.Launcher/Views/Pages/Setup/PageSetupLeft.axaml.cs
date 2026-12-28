@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PCL.Core.App.Localization;
-using PCL.Core.UI.Hints;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Navigation;
@@ -31,6 +30,7 @@ public partial class PageSetupLeft : MyPageLeft
 
         HiddenSettingChanged += OnHiddenStateChanged;
         HiddenFeatureState.Changed += OnHiddenStateChanged;
+        AttachedToVisualTree += (_, _) => EnsureItems();
         Loaded += (_, _) => ApplyHiddenState();
     }
 
@@ -41,8 +41,14 @@ public partial class PageSetupLeft : MyPageLeft
     public void AttachPageProvider(Func<SubPageId, Control?> provider)
     {
         _pageProvider = provider;
+        Dispatcher.UIThread.Post(EnsureItems, DispatcherPriority.Background);
+    }
+
+    private void EnsureItems()
+    {
+        if (_items.Count != 0) return;
         BuildItems();
-        ApplyHiddenState();
+        Select(_viewModel.PageId);
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)

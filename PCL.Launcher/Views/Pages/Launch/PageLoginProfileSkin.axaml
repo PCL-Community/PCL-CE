@@ -4,10 +4,12 @@
              xmlns:ui="using:PCL.UI.Controls"
              xmlns:launch="using:PCL.Views.Pages.Launch"
              xmlns:loc="using:PCL.Core.UI"
+             ClipToBounds="False"
              x:DataType="vm:PageLoginProfileSkinViewModel"
              x:CompileBindings="True"
              x:Class="PCL.Views.Pages.Launch.PageLoginProfileSkin">
-    <Grid ColumnDefinitions="34,*,34">
+    <Grid ColumnDefinitions="34,*,34"
+          Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="80" />
             <RowDefinition Height="Auto"
@@ -40,7 +42,8 @@
         <ui:MyCard x:Name="PanButtons"
                    Grid.Row="2"
                    Grid.Column="1"
-                   Margin="0,8,0,2"
+                   Height="30"
+                   Margin="0,8,0,0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Top"
                    CornerRadius="5"
@@ -48,6 +51,7 @@
             <StackPanel Margin="10,3,9,3"
                         Orientation="Horizontal">
                 <ui:MyIconButton x:Name="BtnSkin"
+                                 Classes="ProfileAction"
                                  Width="24"
                                  Height="24"
                                  Margin="0,0.5,9,0"
@@ -55,6 +59,7 @@
                                  SvgIcon="lucide/shirt"
                                  ToolTip.Tip="{loc:Loc Launch.Account.ProfileSkin.SkinsAndCapes}" />
                 <ui:MyIconButton x:Name="BtnEdit"
+                                 Classes="ProfileAction"
                                  Width="24"
                                  Height="24"
                                  Margin="0,0.5,9,0"
@@ -63,6 +68,7 @@
                                  SvgIcon="lucide/pencil"
                                  ToolTip.Tip="{loc:Loc Launch.Account.ProfileSkin.EditProfile}" />
                 <ui:MyIconButton x:Name="BtnSelect"
+                                 Classes="ProfileAction"
                                  Width="24"
                                  Height="24"
                                  Margin="0"

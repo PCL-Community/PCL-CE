@@ -11,13 +11,19 @@
       RenderTransformOrigin="0.5,0.5"
       RowDefinitions="*,20,18,*"
       ColumnDefinitions="6,34,7,Auto,*,4">
+    <Grid.Transitions>
+        <Transitions>
+            <BrushTransition Property="Background"
+                             Duration="0:0:0.3" />
+        </Transitions>
+    </Grid.Transitions>
 
     <Border x:Name="RectBack"
             Grid.RowSpan="99"
             Grid.ColumnSpan="99"
             Background="{DynamicResource ColorBrush7}"
             BorderBrush="{DynamicResource ColorBrush6}"
-            BorderThickness="1"
+            BorderThickness="{DynamicResource ListItemBorderThickness}"
             CornerRadius="3"
             IsHitTestVisible="False"
             Opacity="0"
@@ -26,6 +32,12 @@
             <ScaleTransform ScaleX="0.8"
                             ScaleY="0.8" />
         </Border.RenderTransform>
+        <Border.Transitions>
+            <Transitions>
+                <BrushTransition Property="BorderBrush"
+                                 Duration="0:0:0.3" />
+            </Transitions>
+        </Border.Transitions>
     </Border>
 
     <Border x:Name="RectCheck"
@@ -36,7 +48,14 @@
             HorizontalAlignment="Left"
             VerticalAlignment="Center"
             Background="{DynamicResource ColorBrush3}"
-            CornerRadius="2" />
+            CornerRadius="2">
+        <Border.Transitions>
+            <Transitions>
+                <BrushTransition Property="Background"
+                                 Duration="0:0:0.3" />
+            </Transitions>
+        </Border.Transitions>
+    </Border>
 
     <ui:MyImage x:Name="PathLogo"
                 Grid.Row="1"
@@ -68,34 +87,30 @@
           Grid.Column="3"
           Grid.ColumnSpan="2"
           Margin="0,1,0,0"
-          VerticalAlignment="Center">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+          HorizontalAlignment="Left"
+          VerticalAlignment="Center"
+          ColumnDefinitions="*,Auto">
+        <DockPanel VerticalAlignment="Center">
+            <TextBlock x:Name="LabTitle"
+                       FontSize="14"
+                       IsHitTestVisible="False"
+                       Text="{Binding ViewModel.TitleText, ElementName=PanBack}"
+                       TextTrimming="CharacterEllipsis" />
 
-        <TextBlock x:Name="LabTitle"
-                   FontSize="14"
-                   IsHitTestVisible="False"
-                   Text="{Binding ViewModel.TitleText, ElementName=PanBack}"
-                   TextTrimming="CharacterEllipsis" />
-
-        <TextBlock x:Name="LabSubtitle"
-                   Grid.Column="1"
-                   HorizontalAlignment="Left"
-                   VerticalAlignment="Center"
-                   FontSize="12"
-                   Foreground="{DynamicResource ColorBrushGray1}"
-                   IsHitTestVisible="False"
-                   IsVisible="{Binding ViewModel.IsSubTitleVisible, ElementName=PanBack}"
-                   Opacity="0.4"
-                   Text="{Binding ViewModel.SubTitleText, ElementName=PanBack}"
-                   TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="LabSubtitle"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="{DynamicResource ColorBrushGray1}"
+                       IsHitTestVisible="False"
+                       IsVisible="{Binding ViewModel.IsSubTitleVisible, ElementName=PanBack}"
+                       Opacity="0.4"
+                       Text="{Binding ViewModel.SubTitleText, ElementName=PanBack}"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
 
         <ui:MyIconButton x:Name="BtnUpdate"
-                         Grid.Column="2"
+                         Grid.Column="1"
                          Width="21"
                          Height="21"
                          Margin="-2,-1.6,0,0"
@@ -103,25 +118,28 @@
                          Opacity="0.4"
                          Theme="Black"
                          IsVisible="{Binding ViewModel.IsUpdateVisible, ElementName=PanBack}"
+                         ToolTip.ShowDelay="100"
+                         ToolTip.Placement="Right"
+                         ToolTip.VerticalOffset="-9"
                          ToolTip.Tip="{Binding ViewModel.UpdateToolTip, ElementName=PanBack}" />
     </Grid>
 
-    <StackPanel x:Name="PanTags"
-                Grid.Row="2"
-                Grid.Column="3"
-                Margin="-1,0,1,0"
-                VerticalAlignment="Center"
-                IsHitTestVisible="False"
-                Orientation="Horizontal" />
+    <DockPanel Grid.Row="2"
+               Grid.Column="3"
+               Grid.ColumnSpan="2">
+        <ui:TagPanel x:Name="PanTags"
+                     Margin="-1,0,1,0"
+                     VerticalAlignment="Center"
+                     IsHitTestVisible="False"
+                     Orientation="Horizontal" />
 
-    <TextBlock x:Name="LabInfo"
-               Grid.Row="2"
-               Grid.Column="4"
-               Margin="0,0,3,1"
-               VerticalAlignment="Center"
-               FontSize="12"
-               Foreground="{DynamicResource ColorBrushGray4}"
-               IsHitTestVisible="False"
-               Text="{Binding ViewModel.DescriptionText, ElementName=PanBack}"
-               TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="LabInfo"
+                   Margin="0,0,3,1"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   Foreground="{DynamicResource ColorBrushGray4}"
+                   IsHitTestVisible="False"
+                   Text="{Binding ViewModel.DescriptionText, ElementName=PanBack}"
+                   TextTrimming="CharacterEllipsis" />
+    </DockPanel>
 </Grid>

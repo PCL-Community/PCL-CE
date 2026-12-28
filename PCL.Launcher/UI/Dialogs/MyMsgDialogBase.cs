@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using PCL.Core.Logging;
 using PCL.Core.UI.Dialogs;
 using PCL.UI.Controls;
@@ -93,7 +92,7 @@ public abstract class MyMsgDialogBase : UserControl
         {
             var button = new MyButton
             {
-                Height = 32d,
+                Height = 31d,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12d, 0d, 0d, 0d),
                 TextPadding = new Thickness(7d, 0d),
@@ -210,6 +209,9 @@ public abstract class MyMsgDialogBase : UserControl
 
         if (!_CanAnimateDialog())
         {
+            Opacity = 0d;
+            _translate.Y = ExitOffsetY;
+            _rotate.Angle = ExitAngle;
             completed?.Invoke();
             return;
         }
@@ -237,7 +239,7 @@ public abstract class MyMsgDialogBase : UserControl
 
     private bool _CanAnimateDialog()
     {
-        return AnimationService.Speed > 0d
+        return AnimationService.IsEnabled
             && IsLoaded
             && TopLevel.GetTopLevel(this) is not null
             && !AnimationService.IsSuspended;
@@ -262,7 +264,7 @@ public abstract class MyMsgDialogBase : UserControl
         _bodyScroll.IsVisible = false;
     }
 
-    /// <summary>调整正文内边距。</summary>
+    /// <summary>调整正文内边距和滚动区外边距。</summary>
     protected void SetBodyPadding(Thickness padding)
     {
         _bodyScroll.Padding = new Thickness(
@@ -348,9 +350,7 @@ public abstract class MyMsgDialogBase : UserControl
         if (e.Handled || e.KeyModifiers != KeyModifiers.None) return;
 
         // 下拉列表展开时把按键交给下拉框自己处理（回车选中、Esc 收起）
-        if (e.Source is ComboBox { IsDropDownOpen: true }
-            || (e.Source is Visual source
-                && source.FindAncestorOfType<ComboBox>() is { IsDropDownOpen: true }))
+        if (KeyboardActivation.IsFromOpenComboBox(e))
             return;
 
         if (e.Key == Key.Enter)

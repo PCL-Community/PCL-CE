@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using PCL.Core.App;
+using PCL.Core.Platform;
 
 namespace PCL.Core.IO;
 
@@ -20,6 +21,11 @@ public static partial class Files
                     && part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
     }
 
+    [AllowPlatformApi(
+        typeof(RuntimeInformation),
+        nameof(RuntimeInformation.IsOSPlatform),
+        "按宿主系统的路径规则比较文件名。",
+        typeof(OSPlatform))]
     public static bool ArePathsEqual(string path1, string path2)
     {
         var fullPath1 = Path
@@ -41,6 +47,11 @@ public static partial class Files
     /// <param name="childPath">预检查路径</param>
     /// <param name="baseDirectory">应存在文件夹</param>
     /// <returns></returns>
+    [AllowPlatformApi(
+        typeof(RuntimeInformation),
+        nameof(RuntimeInformation.IsOSPlatform),
+        "按宿主系统的路径规则判断目录归属。",
+        typeof(OSPlatform))]
     public static bool IsPathWithinDirectory(string childPath, string baseDirectory)
     {
         var baseDir = Path.GetFullPath(baseDirectory);

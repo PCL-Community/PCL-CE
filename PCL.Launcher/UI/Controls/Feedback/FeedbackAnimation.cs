@@ -72,6 +72,43 @@ internal static class FeedbackAnimation
             ease: ease);
     }
 
+    /// <summary>
+    ///     把纯色画刷属性过渡到目标画刷；不可动画、动画关闭或颜色未变化时直接赋终值。
+    ///     过渡结束时写回调用方给出的目标画刷实例，保证终态与主题计算的颜色完全一致。
+    /// </summary>
+    internal static void ApplyBrush(
+        Control control,
+        AvaloniaProperty property,
+        IBrush targetBrush,
+        int time,
+        string name,
+        bool animate = true)
+    {
+        if (animate && CanAnimate(control)
+            && targetBrush is ISolidColorBrush target
+            && control.GetValue(property) is ISolidColorBrush current)
+        {
+            var delta = new NColor(target) - new NColor(current);
+            if (Math.Abs(delta.A) > 0.001d
+                || Math.Abs(delta.R) > 0.001d
+                || Math.Abs(delta.G) > 0.001d
+                || Math.Abs(delta.B) > 0.001d)
+            {
+                AnimationService.Run(
+                    new List<IAnimation>
+                    {
+                        new ColorAnimation(control, property, delta, time),
+                        new ActionAnimation(() => control.SetValue(property, targetBrush), true)
+                    },
+                    name);
+                return;
+            }
+        }
+
+        AnimationService.CancelAnimationByName(name);
+        control.SetValue(property, targetBrush);
+    }
+
     /// <summary>读取当前缩放比例（非 <see cref="ScaleTransform" /> 时按 1 处理）。</summary>
     internal static double CurrentScale(Visual visual)
     {

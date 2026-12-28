@@ -72,8 +72,12 @@ public static class MinecraftLoaderDetector
         if (lower.Contains("labymod_data"))
         {
             info.HasLabyMod = true;
-            info.LabyMod = json["labymod_data"]?["version"]?.ToString()
+            var data = json["labymod_data"];
+            info.LabyMod = data?["version"]?.ToString()
                 ?? MinecraftVersionHelper.Seek(raw, RegexPatterns.LabyModVersion);
+            if (data?["channelType"]?.ToString() is { Length: > 0 } channel)
+                info.LabyMod =
+                    $"{info.LabyMod} {char.ToUpperInvariant(channel[0])}{channel[1..]}".Trim();
         }
         else if (lower.Contains("net.legacyfabric:intermediary"))
         {

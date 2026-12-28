@@ -44,7 +44,7 @@
         <!-- 配置文件和数据库 -->
         <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
         <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
-        <PackageReference Include="YamlDotNet" Version="18.1.0" />
+        <PackageReference Include="YamlDotNet" Version="18.1.2" />
         <PackageReference Include="fNbt" Version="2.1.0" />
         <PackageReference Include="LiteDB" Version="5.0.21" />
         <!-- 网络 -->
@@ -80,6 +80,8 @@
     <!-- 项目自定义源生成器 -->
     <ItemGroup>
         <AdditionalFiles Include="App\IoC\LifecycleState.cs" />
-        <ProjectReference Include="..\PCL.Core.SourceGenerators\PCL.Core.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <AdditionalFiles Include="..\PCL.Localization\Languages\zh-CN.axaml" />
+        <ProjectReference Include="..\PCL.Analyzers\PCL.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\PCL.SourceGenerators\PCL.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 </Project>

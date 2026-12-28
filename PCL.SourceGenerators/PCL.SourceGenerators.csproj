@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <LangVersion>latest</LangVersion>
+        <Nullable>enable</Nullable>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+        <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+        <NoWarn>$(NoWarn);RS2008</NoWarn>
+        <Platforms>AnyCPU;x64;ARM64</Platforms>
+        <Configurations>Debug;CI;Release;Beta</Configurations>
+        <!-- 确保源代码生成器在所有平台架构下都能正常工作 -->
+        <PlatformTarget>AnyCPU</PlatformTarget>
+        <Prefer32Bit>false</Prefer32Bit>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="..\PCL.Analyzers\AttributeNames.cs" Link="AttributeNames.cs" />
+        <Compile Include="..\PCL.Analyzers\DiagnosticRules.cs" Link="DiagnosticRules.cs" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" PrivateAssets="all" />
+    </ItemGroup>
+
+</Project>

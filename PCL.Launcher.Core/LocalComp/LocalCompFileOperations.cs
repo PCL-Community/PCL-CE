@@ -33,13 +33,13 @@ public static class LocalCompFileOperations
         }
     }
 
-    public static DateTime GetSafeWriteTime(LocalComp.LocalCompFile entry)
+    public static DateTime GetSafeCreationTime(LocalComp.LocalCompFile entry)
     {
         try
         {
             return entry.IsFolder
-                ? Directory.GetLastWriteTime(GetEntryPath(entry))
-                : File.GetLastWriteTime(GetEntryPath(entry));
+                ? Directory.GetCreationTime(GetEntryPath(entry))
+                : File.GetCreationTime(GetEntryPath(entry));
         }
         catch
         {

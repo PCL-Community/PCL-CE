@@ -11,9 +11,9 @@
         <ui:MyScrollViewer x:Name="PanBack"
                            HorizontalScrollBarVisibility="Disabled"
                            VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="5">
+            <StackPanel>
                 <Grid x:Name="PanContent"
-                      Margin="25,20,25,25">
+                      Margin="25,10,25,25">
                     <StackPanel x:Name="PanSelectStage">
                         <minecraft:MinecraftVersionListView x:Name="VersionList"
                                                             Margin="0,15,0,0" />

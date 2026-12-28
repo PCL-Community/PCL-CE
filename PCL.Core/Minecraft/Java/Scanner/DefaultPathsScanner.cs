@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using PCL.Core.App;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Minecraft.Java.Scanner;
 
@@ -35,6 +36,11 @@ public class DefaultPathsScanner : IJavaScanner
         }
     }
 
+    [AllowPlatformApi(
+        typeof(RuntimeInformation),
+        nameof(RuntimeInformation.IsOSPlatform),
+        "按操作系统确定 Java 的默认安装目录。",
+        typeof(OSPlatform))]
     private static HashSet<string> _GetSearchRoots()
     {
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

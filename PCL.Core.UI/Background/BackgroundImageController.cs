@@ -27,12 +27,42 @@ public sealed class BackgroundImageController(
 
     public bool TryLoad(string path)
     {
-        if (_disposed || !File.Exists(path)) return false;
+        return !_disposed && Apply(path, Decode(path));
+    }
 
-        Bitmap? bitmap = null;
+    internal async Task<bool> TryLoadAsync(string path, CancellationToken cancellationToken)
+    {
+        if (_disposed) return false;
+        var bitmap = await Task.Run(() => Decode(path), cancellationToken);
+        if (_disposed || cancellationToken.IsCancellationRequested)
+        {
+            bitmap?.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+            return false;
+        }
+
+        return Apply(path, bitmap);
+    }
+
+    private static Bitmap? Decode(string path)
+    {
+        if (!File.Exists(path)) return null;
         try
         {
-            bitmap = new Bitmap(path);
+            return new Bitmap(path);
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Debug(ex, "UI", $"加载背景图片失败：{path}");
+            return null;
+        }
+    }
+
+    private bool Apply(string path, Bitmap? bitmap)
+    {
+        if (bitmap is null) return false;
+        try
+        {
             var brush = new ImageBrush(bitmap);
             DisposeContent();
             _bitmap = bitmap;
@@ -40,7 +70,7 @@ public sealed class BackgroundImageController(
         }
         catch (Exception ex)
         {
-            bitmap?.Dispose();
+            bitmap.Dispose();
             LogWrapper.Debug(ex, "UI", $"加载背景图片失败：{path}");
             return false;
         }

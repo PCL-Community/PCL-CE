@@ -15,6 +15,9 @@ namespace PCL.UI.Controls;
 /// </summary>
 internal static class ButtonAnimation
 {
+    /// <summary>主题切换时背景/边框颜色过渡的统一时长（毫秒），与 MyCard 等保持一致。</summary>
+    internal const int ThemeColorTime = 300;
+
     /// <summary>动画总开关，与 <see cref="AnimationService" /> 使用同一份配置。</summary>
     internal static bool IsEnabled => AnimationService.IsEnabled;
 
@@ -76,6 +79,7 @@ internal static class ButtonAnimation
         var target = literal ?? ThemeColor(control, key);
         if (target is null)
         {
+            AnimationService.CancelAnimationByName(name);
             control.ClearValue(property);
             return;
         }
@@ -83,12 +87,24 @@ internal static class ButtonAnimation
         if (animate && CanAnimate(control))
         {
             var delta = target.Value - ColorOf(control, property);
+            if (Math.Abs(delta.A) < 0.001d
+                && Math.Abs(delta.R) < 0.001d
+                && Math.Abs(delta.G) < 0.001d
+                && Math.Abs(delta.B) < 0.001d)
+            {
+                // 已经到位：停掉可能仍在进行的反向过渡并写入终值，避免颜色继续走向旧目标。
+                AnimationService.CancelAnimationByName(name);
+                control.SetValue(property, new SolidColorBrush((Color)target));
+                return;
+            }
+
             AnimationService.Run(
                 new ColorAnimation(control, property, delta, time, ease: ease),
                 name);
             return;
         }
 
+        AnimationService.CancelAnimationByName(name);
         control.SetValue(property, new SolidColorBrush((Color)target));
     }
 

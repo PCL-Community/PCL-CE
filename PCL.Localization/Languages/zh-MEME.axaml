@@ -1,0 +1,35 @@
+<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xml:space="preserve">
+
+    <!-- Meta -->
+
+    <sys:String x:Key="Meta.Code">zh-MEME</sys:String>
+    <sys:String x:Key="Meta.Name">梗体中文（天朝）</sys:String>
+
+    <!-- Setup -->
+
+    <sys:String x:Key="Setup.Left.Reset.Language.Message">确定把文A设置全部回炉重造？他将会永久消失！（真的很久！）</sys:String>
+
+    <!-- Setup.Language -->
+
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine1">在小区的共同助力下，这平原合成发射台社区版本也是好起来了。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine2">新鲜的未翻译字符串滞销，帮帮我们！去翻译站和交拉取请求都可以，孩子想说点外国话，帮帮孩子吧。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.DescriptionLine3">感谢每一位参与翻译、校对与改进的贡献者，让平原合成发射台社区版本因你们而更加完善。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.SubmitPullRequest">提交拉取请求</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitlePrefix">去给</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TitleSuffix">整整十八国语言。</sys:String>
+    <sys:String x:Key="Setup.Language.Banner.TranslateWebsite">去整十八国语言</sys:String>
+    <sys:String x:Key="Setup.Language.CardTitle">文A</sys:String>
+    <sys:String x:Key="Setup.Language.Changed">文A设置已拿捏</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture">你本地的啊？</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.Auto">跟着系统走</sys:String>
+    <sys:String x:Key="Setup.Language.FormatCulture.FollowLanguage">跟着界面语言走</sys:String>
+    <sys:String x:Key="Setup.Language.Reset.Success">文A设置已回炉重造</sys:String>
+    <sys:String x:Key="Setup.Language.Title">文A</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage">界面文A</sys:String>
+    <sys:String x:Key="Setup.Language.UiLanguage.Auto">自动挡（{0}）</sys:String>
+
+</ResourceDictionary>

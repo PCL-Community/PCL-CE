@@ -35,6 +35,8 @@ public partial class PageSpeedRight : MyPageRight, IRefreshable
     private readonly Dictionary<string, TaskCard> _cards = new(StringComparer.Ordinal);
     private readonly DispatcherTimer _timer;
     private bool _hadTasks;
+    private readonly HashSet<string> _alive = new(StringComparer.Ordinal);
+    private readonly List<string> _removed = [];
 
     public PageSpeedRight()
     {
@@ -96,14 +98,17 @@ public partial class PageSpeedRight : MyPageRight, IRefreshable
         try
         {
             var loaders = Loading.loaderTaskbar.ToList();
-            var alive = new HashSet<string>(StringComparer.Ordinal);
+            _alive.Clear();
             foreach (var loader in loaders.Where(loader => loader.show))
             {
-                alive.Add(loader.name);
+                _alive.Add(loader.name);
                 UpdateOrCreate(loader);
             }
 
-            foreach (var name in _cards.Keys.Where(name => !alive.Contains(name)).ToList())
+            _removed.Clear();
+            foreach (var name in _cards.Keys.Where(name => !_alive.Contains(name)))
+                _removed.Add(name);
+            foreach (var name in _removed)
                 RemoveCard(name);
 
             if (_cards.Count > 0)

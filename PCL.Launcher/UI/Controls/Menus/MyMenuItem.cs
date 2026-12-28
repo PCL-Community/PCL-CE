@@ -35,7 +35,8 @@ public class MyMenuItem : MenuItem
     static MyMenuItem()
     {
         SvgIconProperty.Changed.AddClassHandler<MyMenuItem>((item, _) => item.UpdateIcon());
-        IsEnabledProperty.Changed.AddClassHandler<MyMenuItem>((item, _) => item.RefreshColor());
+        IsEffectivelyEnabledProperty.Changed.AddClassHandler<MyMenuItem>((item, _) =>
+            item.RefreshColor());
     }
 
     public MyMenuItem()
@@ -45,6 +46,7 @@ public class MyMenuItem : MenuItem
         Click += (_, _) => CustomEventService.Raise(this);
         Loaded += _OnLoaded;
         ThemeRefreshWatcher.Watch(this, _OnColorThemeChanged);
+        ActualThemeVariantChanged += (_, _) => OnThemeModeChanged();
     }
 
     public int Uuid { get; } = Guid.NewGuid().GetHashCode();
@@ -123,16 +125,17 @@ public class MyMenuItem : MenuItem
         return path;
     }
 
-    private void RefreshColor(bool animateTheme = true)
+    private void RefreshColor(bool animateTheme = true, int? overrideTime = null)
     {
         var (backKey, foreKey, time) = GetVisualState();
         if (_colorKey == backKey) return;
         _colorKey = backKey;
+        time = overrideTime ?? time;
 
         var animate = animateTheme
             && IsLoaded
             && !AnimationService.IsSuspended
-            && AnimationService.Speed > 0d
+            && AnimationService.IsEnabled
             && ResourceExists(backKey)
             && ResourceExists(foreKey);
 
@@ -159,11 +162,21 @@ public class MyMenuItem : MenuItem
         RefreshColor(false);
     }
 
+    /// <summary>深浅色切换时让菜单项背景与前景从当前颜色平滑过渡到新主题色。</summary>
+    private void OnThemeModeChanged()
+    {
+        _colorKey = null;
+        RefreshColor(true, ThemeTransition.DurationMilliseconds);
+    }
+
     private (string Background, string Foreground, int Time) GetVisualState()
     {
-        return !IsEnabled ? ("ColorBrushTransparent", "ColorBrushGray5", AnimationTimeOut) :
-            IsPointerOver ? ("ColorBrush6", "ColorBrush2", AnimationTimeIn) :
-            ("ColorBrushTransparent", "ColorBrush1", AnimationTimeOut);
+        return (IsEffectivelyEnabled, IsPointerOver) switch
+        {
+            (false, _) => ("ColorBrushTransparent", "ColorBrushGray5", AnimationTimeOut),
+            (_, true) => ("ColorBrush6", "ColorBrush2", AnimationTimeIn),
+            _ => ("ColorBrushTransparent", "ColorBrush1", AnimationTimeOut)
+        };
     }
 
     private static bool ResourceExists(string key)

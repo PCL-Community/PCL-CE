@@ -16,6 +16,7 @@ public sealed class MyMsgText : MyMsgDialogBase
             Text = dialog.TextContent,
             TextWrapping = TextWrapping.Wrap,
             FontSize = DialogTheme.BodyFontSize,
+            LineHeight = DialogTheme.BodyLineHeight,
             Padding = new Thickness(1d),
             VerticalAlignment = VerticalAlignment.Top
         };

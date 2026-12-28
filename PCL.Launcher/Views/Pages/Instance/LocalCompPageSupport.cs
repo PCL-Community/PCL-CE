@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input.Platform;
 using PCL.Core.App.Localization;
 using PCL.Core.UI.Hints;
@@ -16,21 +17,37 @@ internal static class LocalCompPageSupport
         bool selected,
         bool animate,
         Action<TEntry, bool> setSelected,
-        IList<Control> children)
+        ItemsControl list)
     {
         if (index < 0 || index >= entries.Count)
             return;
 
         var entry = entries[index];
         setSelected(entry, selected);
-        if (index < children.Count && children[index] is MyLocalModItem item)
+        if (list.ContainerFromIndex(index) is ContentPresenter { Child: MyLocalModItem item })
             item.SetChecked(selected, animate);
     }
 
-    public static void RefreshSelection(Panel list, Func<LocalComp.LocalCompFile, bool> isSelected)
+    public static void RefreshSelection(
+        ItemsControl list,
+        Func<LocalComp.LocalCompFile, bool> isSelected)
     {
-        foreach (var item in list.Children.OfType<MyLocalModItem>())
-            item.SetChecked(isSelected(item.Entry), true);
+        foreach (var container in list.GetRealizedContainers())
+            if (container is ContentPresenter { Child: MyLocalModItem item })
+                item.SetChecked(isSelected(item.Entry), true);
+    }
+
+    public static void SyncFilter(Panel panel, int index)
+    {
+        foreach (var button in panel.Children.OfType<MyRadioButton>())
+            if (button.Tag is string tag
+                && int.TryParse(tag, out var value)
+                && value == index)
+            {
+                if (!button.Checked)
+                    button.SetChecked(true, false, false);
+                return;
+            }
     }
 
     public static void ShowSortMenu(
@@ -38,7 +55,11 @@ internal static class LocalCompPageSupport
         IReadOnlyList<string> names,
         Action<int> applySort)
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu
+        {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            PlacementTarget = anchor
+        };
         for (var i = 0; i < names.Count; i++)
         {
             var index = i;

@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 using PCL.Core.Utils.Exts;
 using PCL.Core.Utils.Hash;
 
@@ -23,6 +24,7 @@ public class Identify
         get => field ??= _getLauncherId();
     } = null!;
 
+    [AllowPlatformApi(typeof(OperatingSystem), nameof(OperatingSystem.IsWindows), "按宿主系统选择设备标识来源。")]
     private static byte[] _GetRawId()
     {
         var code = new StringBuilder();
