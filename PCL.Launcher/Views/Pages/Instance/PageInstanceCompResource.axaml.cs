@@ -34,6 +34,8 @@ public partial class PageInstanceCompResource
     private bool _refreshed;
     private Vector? _pendingScrollOffset;
     private bool _scrollRestoreHooked;
+    private int _scrollRestoreAttempts;
+    private double _lastRestoreExtentHeight = -1d;
 
     public PageInstanceCompResource() : this(Comp.CompType.Mod)
     {
@@ -391,6 +393,8 @@ public partial class PageInstanceCompResource
     {
         if (_pendingScrollOffset is null)
             return;
+        _scrollRestoreAttempts = 0;
+        _lastRestoreExtentHeight = -1d;
         if (!_scrollRestoreHooked)
         {
             _scrollRestoreHooked = true;
@@ -415,18 +419,31 @@ public partial class PageInstanceCompResource
 
         if (!PanBack.IsEffectivelyVisible || PanBack.Viewport.Height <= 0d)
             return;
+        var maxOffsetY = Math.Max(0d, PanBack.Extent.Height - PanBack.Viewport.Height);
+        // The rebuilt list may not be laid out yet: the extent can still be
+        // the stale pre-rebuild value. Keep the pending restore and retry
+        // while the extent is still changing instead of clamping to it.
+        if (scrollOffset.Y > maxOffsetY
+            && _scrollRestoreAttempts < 10
+            && Math.Abs(PanBack.Extent.Height - _lastRestoreExtentHeight) > 0.5d)
+        {
+            _lastRestoreExtentHeight = PanBack.Extent.Height;
+            _scrollRestoreAttempts++;
+            Dispatcher.UIThread.Post(TryRestorePendingScrollOffset, DispatcherPriority.Background);
+            return;
+        }
+
         ClearPendingScrollRestore();
         PanBack.Offset = new Vector(
             scrollOffset.X,
-            Math.Clamp(
-                scrollOffset.Y,
-                0d,
-                Math.Max(0d, PanBack.Extent.Height - PanBack.Viewport.Height)));
+            Math.Clamp(scrollOffset.Y, 0d, maxOffsetY));
     }
 
     private void ClearPendingScrollRestore()
     {
         _pendingScrollOffset = null;
+        _scrollRestoreAttempts = 0;
+        _lastRestoreExtentHeight = -1d;
         if (!_scrollRestoreHooked)
             return;
         _scrollRestoreHooked = false;
