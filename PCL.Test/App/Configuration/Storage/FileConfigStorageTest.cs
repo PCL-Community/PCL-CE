@@ -48,6 +48,29 @@ public class FileConfigStorageTest
     }
 
     [TestMethod]
+    public void FirstInvalidReadRemovesOnlyTheCorruptValueOnStop()
+    {
+        var provider = new TestFileProvider();
+        provider.Set("broken", "invalid");
+        provider.Set("good", 42);
+        var storage = new FileConfigStorage(provider);
+        try
+        {
+            Assert.IsTrue(storage.GetValue<int>("good", out var value));
+            Assert.AreEqual(42, value);
+            Assert.IsFalse(storage.GetValue<int>("broken", out _));
+            Assert.IsFalse(storage.Exists("broken"));
+        }
+        finally
+        {
+            storage.Stop();
+        }
+
+        Assert.IsFalse(provider.Exists("broken"));
+        Assert.AreEqual(42, provider.Get<int>("good"));
+    }
+
+    [TestMethod]
     public void Stop_ShouldPersistQueuedWrite()
     {
         var provider = new TestFileProvider();

@@ -1,12 +1,43 @@
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using System.Xml;
+using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Localization;
+using PCL.Core.UI;
 
 namespace PCL.Test;
 
 [TestClass]
 public class LocalizationTest
 {
+    [TestMethod]
+    public async Task DictionaryPreservesEscapesWhitespaceAndEmptyTranslations()
+    {
+        await Dispatcher.UIThread.InvokeAsync(VerifyDictionary);
+    }
+
+    private static void VerifyDictionary()
+    {
+        using var text = new StringReader(
+            /* language=AXAML */
+            """
+            <ResourceDictionary xmlns="https://github.com/avaloniaui"
+                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                xmlns:s="clr-namespace:System;assembly=System.Runtime"
+                                xml:space="preserve">
+                <s:String x:Key="test"> A &amp; B&#xA;{0} </s:String><s:String x:Key="empty" />
+            </ResourceDictionary>
+            """);
+        using var reader = XmlReader.Create(text);
+
+        var resources = LocalizationBackend.ReadDictionary(reader);
+
+        Assert.AreEqual(" A & B\n{0} ", resources["test"]);
+        Assert.AreEqual("", resources["empty"]);
+    }
+
     [TestMethod]
     public void LanguageFontProfilesShouldMatchGlyphStandard()
     {

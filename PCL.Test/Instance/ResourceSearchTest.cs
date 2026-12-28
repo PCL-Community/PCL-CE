@@ -1,7 +1,10 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PCL.Core.App;
 
 namespace PCL.Test.Instance;
 
@@ -28,6 +31,98 @@ public class ResourceSearchTest
     {
         if (Directory.Exists(_root))
             Directory.Delete(_root, true);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ArchiveIconCacheReusesUnchangedIconsAndRecoversFromReplacements()
+    {
+        var previousTemp = Paths.Temp;
+        var path = Path.Combine(_root, "Sodium.jar");
+        try
+        {
+            Paths.Temp = _root;
+            WriteArchive(1);
+            var icon = LoadIcon();
+            File.SetLastWriteTimeUtc(icon, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            var timestamp = File.GetLastWriteTimeUtc(icon);
+            Assert.AreEqual(icon, LoadIcon());
+            Assert.AreEqual(timestamp, File.GetLastWriteTimeUtc(icon));
+
+            WriteArchive(2);
+            var updated = LoadIcon();
+            Assert.AreSequenceEqual(
+                new byte[]
+                {
+                    2
+                },
+                File.ReadAllBytes(updated));
+            File.WriteAllBytes(updated, []);
+            Assert.AreSequenceEqual(
+                new byte[]
+                {
+                    2
+                },
+                File.ReadAllBytes(LoadIcon()));
+        }
+        finally
+        {
+            Paths.Temp = previousTemp;
+        }
+
+        return;
+
+        void WriteArchive(byte value)
+        {
+            using var stream = File.Create(path);
+            using var jar = new ZipArchive(stream, ZipArchiveMode.Create);
+            using (var metadata = jar.CreateEntry("fabric.mod.json").Open())
+            {
+                metadata.Write("""{"schemaVersion":1,"id":"sample","icon":"logo.png"}"""u8);
+            }
+
+            using var logo = jar.CreateEntry("logo.png", CompressionLevel.NoCompression).Open();
+            logo.WriteByte(value);
+        }
+
+        string LoadIcon()
+        {
+            var entry = new LocalComp.LocalCompFile(path);
+            entry.Load();
+            entry.EnsureLocalLogoExtracted();
+            Assert.IsNotNull(entry.Logo);
+            return entry.Logo;
+        }
+    }
+
+    [TestMethod]
+    public void SearchMatchesAcrossAliasesAndKeepsTheBestWeightedScore()
+    {
+        var aliases = new SearchService.SearchEntry<int>
+        {
+            searchSource =
+            [
+                new SearchService.SearchSource(["Unrelated", "Fab ric"]),
+                new SearchService.SearchSource("API", 0.25)
+            ]
+        };
+        var single = new SearchService.SearchEntry<int>
+        {
+            searchSource =
+            [
+                new SearchService.SearchSource("Fabric"),
+                new SearchService.SearchSource("Api", 0.25)
+            ]
+        };
+        var partial = new SearchService.SearchEntry<int>
+        {
+            searchSource = [new SearchService.SearchSource("Fabric")]
+        };
+
+        var results = SearchService.Search([partial, aliases, single], "FAB ric API", 0);
+        Assert.AreSequenceEqual([aliases, single], results);
+        Assert.AreEqual(single.similarity, aliases.similarity);
+        Assert.IsGreaterThan(0d, aliases.similarity);
     }
 
     [TestMethod]
@@ -95,6 +190,50 @@ public class ResourceSearchTest
 
         vm.SetCurrentFolder(_root + "-other");
         Assert.IsFalse(vm.IsFolderView);
+    }
+
+    [TestMethod]
+    public void DuplicateFilterTracksCurrentFolderAndKeepsOnlyVisibleSelection()
+    {
+        var first = new LocalComp.LocalCompFile(Path.Combine(_root, "Sodium.jar"));
+        var other = new LocalComp.LocalCompFile(Path.Combine(_root, "JEI.jar"));
+        var copy = new LocalComp.LocalCompFile(Path.Combine(_root, "copy.jar"));
+        var nested = new LocalComp.LocalCompFile(Path.Combine(_root, "sub", "nested.jar"));
+        var vm = new PageInstanceCompResourceViewModel
+        {
+            RootFolderPath = _root
+        };
+        first.Comp = new Comp.CompProject(
+            new JsonObject
+            {
+                ["Id"] = "AbC",
+                ["Tags"] = new JsonArray()
+            });
+        nested.Comp = first.Comp;
+        vm.SetEntries([first, other, copy, nested]);
+        Assert.IsFalse(vm.ShowFilterDuplicate);
+
+        copy.Comp = new Comp.CompProject(
+            new JsonObject
+            {
+                ["Id"] = "abc",
+                ["Tags"] = new JsonArray()
+            });
+        vm.RebuildVisibleEntries();
+        Assert.IsTrue(vm.ShowFilterDuplicate);
+        vm.SetAllSelected(true);
+        vm.ApplyFilter(5);
+
+        Assert.AreSequenceEqual([copy, first], vm.VisibleEntries);
+        Assert.HasCount(2, vm.SelectedPaths);
+        Assert.IsTrue(vm.IsSelected(first));
+        Assert.IsTrue(vm.IsSelected(copy));
+        Assert.IsFalse(vm.IsSelected(other));
+
+        copy.Comp = null;
+        vm.RebuildVisibleEntries();
+        Assert.IsEmpty(vm.VisibleEntries);
+        Assert.IsEmpty(vm.SelectedPaths);
     }
 
     [TestMethod]

@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Globalization;
 using System.Text;
 using PCL.Core.App;
@@ -87,13 +86,12 @@ public static class GameFolders
     {
         var cacheMcFolderList = new List<McFolder>();
 
-        foreach (string folder in (IEnumerable)((dynamic)States.Game.Folders).Split("|"))
+        foreach (var folder in States.Game.Folders.Split(
+                     '|',
+                     StringSplitOptions.RemoveEmptyEntries))
         {
-            if (string.IsNullOrEmpty(folder))
-                continue;
-
-            if (!folder.Contains('>')
-                || !folder.EndsWithF(Path.DirectorySeparatorChar.ToString()))
+            var separator = folder.IndexOf('>');
+            if (separator < 0 || !folder.EndsWith(Path.DirectorySeparatorChar))
             {
                 LauncherUi.Interaction?.ShowHint(
                     Lang.Text("Select.Folder.Invalid", folder),
@@ -101,8 +99,8 @@ public static class GameFolders
                 continue;
             }
 
-            var name = folder.Split(">")[0];
-            var path = folder.Split(">")[1];
+            var name = folder[..separator];
+            var path = folder[(separator + 1)..];
             try
             {
                 _EnsureLauncherOwnedFolder(path);
@@ -140,7 +138,6 @@ public static class GameFolders
 
     private static List<McFolder> _ScanOriginalFolders()
     {
-        var currentMcFolderList = new List<McFolder>();
         var originalMcFolderList = new List<McFolder>();
         try
         {
@@ -151,22 +148,16 @@ public static class GameFolders
                         "Select.Folder.CurrentFolder",
                         LauncherPaths.UserDataRoot,
                         McFolder.Types.Original));
-            foreach (var folder in new DirectoryInfo(LauncherPaths.UserDataRoot)
-                         .GetDirectories())
-            {
-                if (!Directory.Exists(Path.Combine(folder.FullName, "versions"))
-                    && folder.Name != ".minecraft")
-                    continue;
-
-                var newCurrentFolder = new McFolder
+            originalMcFolderList.AddRange(
+                from folder in new DirectoryInfo(LauncherPaths.UserDataRoot).EnumerateDirectories()
+                where Directory.Exists(Path.Combine(folder.FullName, "versions"))
+                    || folder.Name == ".minecraft"
+                select new McFolder
                 {
                     Name = folder.Name,
                     Location = folder.FullName + Path.DirectorySeparatorChar,
                     Type = McFolder.Types.Original
-                };
-                originalMcFolderList.Add(newCurrentFolder);
-                currentMcFolderList.Add(newCurrentFolder);
-            }
+                });
         }
         catch (Exception ex)
         {
@@ -174,9 +165,9 @@ public static class GameFolders
         }
 
         var mojangPath = LauncherPaths.OfficialMinecraftDirectory;
-        if ((currentMcFolderList.Count == 0
-                || mojangPath != currentMcFolderList[0].Location)
-            && Directory.Exists(Path.Combine(mojangPath, "versions")))
+        if (Directory.Exists(Path.Combine(mojangPath, "versions"))
+            && !originalMcFolderList.Exists(folder =>
+                Files.ArePathsEqual(folder.Location, mojangPath)))
             originalMcFolderList.Add(
                 McFolder.CreateBuiltin(
                     "Select.Folder.OfficialLauncherFolder",
@@ -225,10 +216,7 @@ public static class GameFolders
     {
         var config = cacheMcFolderList
             .Where(folder => !ReferenceEquals(folder, fallbackFolder))
-            .Select(folder => $"{folder.Name}>{folder.Location}")
-            .ToList();
-        if (config.Count == 0)
-            config.Add("");
+            .Select(folder => $"{folder.Name}>{folder.Location}");
         States.Game.Folders = string.Join("|", config);
     }
 

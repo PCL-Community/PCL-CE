@@ -121,9 +121,13 @@ public class MyDropShadow : Decorator
         var radius = Math.Min(
             Math.Min(CornerRadius.TopLeft, CornerRadius.TopRight) + ShadowRadius,
             Math.Min(size.Width, size.Height) * 0.5d);
-        Clip = radius > 0d
-            ? new RectangleGeometry(new Rect(size), radius, radius)
-            : null;
+        if (radius <= 0d)
+            Clip = null;
+        else if (Clip is not RectangleGeometry clip
+                 || clip.Rect != new Rect(size)
+                 || clip.RadiusX != radius
+                 || clip.RadiusY != radius)
+            Clip = new RectangleGeometry(new Rect(size), radius, radius);
         return size;
     }
 
@@ -148,11 +152,6 @@ public class MyDropShadow : Decorator
             Math.Min(cornerRadius.BottomLeft, maxRadius));
 
         var brushes = GetBrushes(color, cornerRadius);
-        if (CenterTransparent)
-        {
-            brushes = (IBrush[])brushes.Clone();
-            brushes[(int)Placement.Center] = new SolidColorBrush(Colors.Transparent);
-        }
 
         var centerTop = shadowBounds.Top + ShadowRadius;
         var centerLeft = shadowBounds.Left + ShadowRadius;
@@ -239,6 +238,8 @@ public class MyDropShadow : Decorator
             innerRadius.BottomRight,
             innerRadius.BottomRight);
         context.DrawRectangle(brushes[(int)Placement.BottomRight], null, bottomRight);
+
+        if (CenterTransparent) return;
 
         if (innerRadius.TopLeft == ShadowRadius
             && innerRadius.TopLeft == innerRadius.TopRight

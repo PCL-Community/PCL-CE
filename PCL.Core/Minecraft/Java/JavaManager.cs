@@ -94,8 +94,19 @@ public class JavaManager(
         }
     }
 
+    internal Task InitializeAsync()
+    {
+        ReadConfig();
+        return _ScanJavaAsync(false, true);
+    }
+
     /// <summary>扫描 Java 安装</summary>
-    public async Task ScanJavaAsync(bool force = false)
+    public Task ScanJavaAsync(bool force = false)
+    {
+        return _ScanJavaAsync(force, false);
+    }
+
+    private async Task _ScanJavaAsync(bool force, bool reuseRestored)
     {
         if (ShouldSkip()) return;
 
@@ -104,7 +115,7 @@ public class JavaManager(
         {
             if (ShouldSkip()) return;
 
-            await Task.Run(_ScanInternal);
+            await Task.Run(() => _ScanInternal(reuseRestored));
             _lastScanTime = DateTime.Now;
             SaveConfig();
         }
@@ -121,9 +132,11 @@ public class JavaManager(
         }
     }
 
-    private void _ScanInternal()
+    private void _ScanInternal(bool reuseRestored)
     {
-        var pathSet = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var isPosix = parser is PosixJavaParser;
+        var pathSet = new ConcurrentDictionary<string, bool>(
+            isPosix ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
 
         Parallel.ForEach(
             scanners,
@@ -144,11 +157,14 @@ public class JavaManager(
         }
 
         var scannedEntries = new List<JavaEntry>();
-        var paths = parser is PosixJavaParser
-            ? pathSet.Keys.DistinctBy(GetPosixExecutablePath, StringComparer.Ordinal)
+        var paths = isPosix
+            ? pathSet.Keys.Select(GetPosixExecutablePath).Distinct(StringComparer.Ordinal)
             : pathSet.Keys;
-        foreach (var parserResult in paths.Select(_ParseInstallation))
+        foreach (var path in paths)
         {
+            var parserResult = reuseRestored && existingEntries.TryGetValue(path, out var restored)
+                ? Result<JavaInstallation, Exception>.Ok(restored.Installation)
+                : _ParseInstallation(path);
             parserResult.IfSuccess(installation => scannedEntries.Add(
                 new JavaEntry
                 {
@@ -222,6 +238,18 @@ public class JavaManager(
         {
             return _javaEntries.Any(x => x.Value.Installation.Is64Bit);
         }
+    }
+
+    public bool? IsKnownJava64Bit(string javaExePath)
+    {
+        if (string.IsNullOrEmpty(javaExePath)) return null;
+        JavaEntry? entry;
+        lock (_javaEntries)
+        {
+            if (!_javaEntries.TryGetValue(javaExePath, out entry)) return null;
+        }
+
+        return entry.Installation.IsStillAvailable ? entry.Installation.Is64Bit : null;
     }
 
     public bool ExistAnyJava()

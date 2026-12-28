@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.VisualTree;
 using PCL.Navigation;
 using PCL.UI.Controls;
 
@@ -17,6 +16,8 @@ namespace PCL.Views.Pages.Instance;
 public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
 {
     private const int AppendCount = 20;
+    private readonly Stack<ScreenshotCard> _availableCards = [];
+    private CancellationTokenSource? _reload;
 
     public PageInstanceScreenshot()
     {
@@ -26,8 +27,14 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
 
         BtnOpenFolder.Click += (_, _) => ViewModel.OpenFolder();
         BtnOpenFolderTop.Click += (_, _) => ViewModel.OpenFolder();
-        BtnErrorRetry.Click += (_, _) => Reload();
+        BtnErrorRetry.Click += (_, _) => Refresh();
         PanBack.ScrollChanged += (_, _) => RequireAppend();
+        Unloaded += (_, _) =>
+        {
+            _reload?.Cancel();
+            ClearCards();
+            _availableCards.Clear();
+        };
     }
 
     public PageInstanceScreenshotViewModel ViewModel { get; } = new();
@@ -37,8 +44,7 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
         try
         {
             PanBack.ScrollToHome();
-            await Task.Yield();
-            Reload();
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -50,29 +56,57 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
     {
         ViewModel.SetInstance(InstancePageHelper.ResolveInstance(parameter));
         PanBack.ScrollToHome();
-        Reload();
+        PageEnterTask = ReloadAsync();
     }
 
-    public void Reload()
+    public override void OnNavigatedFrom()
     {
-        ViewModel.Reload();
-        RebuildList();
-        var failed = !string.IsNullOrEmpty(ViewModel.Error);
-        PanError.IsVisible = failed;
-        PanNoPic.IsVisible = !failed && !ViewModel.ShowContent;
-        PanContent.IsVisible = !failed && ViewModel.ShowContent;
+        _reload?.Cancel();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _reload?.Cancel();
+        using var reload = new CancellationTokenSource();
+        _reload = reload;
+        PanScreenshots.IsEnabled = false;
+        try
+        {
+            await ViewModel.ReloadAsync(reload.Token);
+            if (reload.IsCancellationRequested) return;
+            RebuildList();
+            var failed = !string.IsNullOrEmpty(ViewModel.Error);
+            PanError.IsVisible = failed;
+            PanNoPic.IsVisible = !failed && !ViewModel.ShowContent;
+            PanContent.IsVisible = !failed && ViewModel.ShowContent;
+        }
+        finally
+        {
+            if (ReferenceEquals(_reload, reload))
+            {
+                _reload = null;
+                PanScreenshots.IsEnabled = true;
+            }
+        }
+    }
+
+    private void ClearCards()
+    {
+        foreach (var card in PanScreenshots.Children.OfType<ScreenshotCard>())
+            UnloadScreenshotCard(card);
+        PanScreenshots.Children.Clear();
     }
 
     private void RebuildList()
     {
-        PanScreenshots.Children.Clear();
+        ClearCards();
         if (ViewModel.HasScreenshots)
             AppendBatch(AppendCount);
     }
 
     private void RequireAppend()
     {
-        if (!ViewModel.HasScreenshots)
+        if (!IsLoaded || _reload is not null || !ViewModel.CanAppend)
             return;
         if (PanBack.Offset.Y + PanBack.Viewport.Height < PanBack.Extent.Height - 40d)
             return;
@@ -83,45 +117,58 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
     {
         foreach (var item in ViewModel.AppendNext(count))
         {
-            var placeholder = new MyVirtualizingElement<MyCard>(() => CreateScreenshotCard(item))
+            var placeholder = new MyVirtualizingElement<MyCard>(() => PrepareCard(item))
             {
                 Width = 214d,
-                Height = 170d,
+                Height = 178d,
                 RecycleOffscreen = true
             };
-            placeholder.Recycled += control =>
-            {
-                if (control is MyCard card)
-                    UnloadScreenshotCard(card);
-            };
+            placeholder.Recycled += RecycleCard;
             PanScreenshots.Children.Add(placeholder);
         }
     }
 
-    private MyCard CreateScreenshotCard(ScreenshotItemViewModel item)
+    private sealed class ScreenshotCard : MyCard
     {
-        var card = new MyCard
-        {
-            Width = 200d,
-            Margin = new Thickness(7d),
-            Tag = item.FilePath
-        };
-        ToolTip.SetTip(card, item.DisplayName);
-        var grid = new Grid
-        {
-            RowDefinitions = new RowDefinitions("9,120,Auto")
-        };
-        var image = new Image
+        public Image Preview { get; } = new()
         {
             Stretch = Stretch.Uniform,
             Cursor = new Cursor(StandardCursorType.Hand),
             Margin = new Thickness(4d, 0d)
         };
-        _ = LoadScreenshotImageAsync(card, image, item);
 
+        public ScreenshotItemViewModel? Item { get; set; }
+        public int Revision;
+        public string AnimationKey => $"Screenshot {uuid}";
+    }
+
+    private ScreenshotCard PrepareCard(ScreenshotItemViewModel item)
+    {
+        var card = _availableCards.TryPop(out var available) ? available : CreateScreenshotCard();
+        card.Item = item;
+        ToolTip.SetTip(card, item.DisplayName);
+        _ = LoadScreenshotImageAsync(card, item);
+        card.Opacity = 0d;
+        AnimationService.Run(new OpacityAnimation(card, 1d, 200), card.AnimationKey);
+        return card;
+    }
+
+    private ScreenshotCard CreateScreenshotCard()
+    {
+        var card = new ScreenshotCard
+        {
+            Width = 200d,
+            Margin = new Thickness(7d)
+        };
+        var grid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("9,120,Auto")
+        };
+        var image = card.Preview;
         image.PointerPressed += (_, e) =>
         {
-            if (e.GetCurrentPoint(image).Properties.PointerUpdateKind
+            if (card.Item is not { } item
+                || e.GetCurrentPoint(image).Properties.PointerUpdateKind
                 != PointerUpdateKind.LeftButtonPressed)
                 return;
             ViewModel.SelectedScreenshot = item;
@@ -139,45 +186,50 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
         };
         Grid.SetRow(buttons, 2);
         var open = CreateActionButton("Common.Action.Open", "lucide/folder-open");
-        open.Click += (_, _) => PageInstanceScreenshotViewModel.OpenScreenshot(item);
+        open.Click += (_, _) =>
+        {
+            if (card.Item is { } item) PageInstanceScreenshotViewModel.OpenScreenshot(item);
+        };
         buttons.Children.Add(open);
         var delete = CreateActionButton("Common.Action.Delete", "lucide/trash-2");
-        delete.Click += (_, _) => _ = DeleteAsync(item, card);
+        delete.Click += (_, _) =>
+        {
+            if (card.Item is { } item) _ = DeleteAsync(item, card);
+        };
         buttons.Children.Add(delete);
         var copy = CreateActionButton("Common.Action.Copy", "lucide/copy");
-        copy.Click += (_, _) => _ = CopyAsync(item);
+        copy.Click += (_, _) =>
+        {
+            if (card.Item is { } item) _ = CopyAsync(item);
+        };
         buttons.Children.Add(copy);
         grid.Children.Add(buttons);
         card.BorderChild = grid;
-        card.Opacity = 0d;
-        AnimationService.Run(
-            new List<IAnimation>
-            {
-                new OpacityAnimation(card, 1d, 200)
-            });
         return card;
     }
 
     private static async Task LoadScreenshotImageAsync(
-        MyCard card,
-        Image image,
+        ScreenshotCard card,
         ScreenshotItemViewModel item)
     {
+        var revision = card.Revision;
         try
         {
             var bitmap = await Task.Run(() =>
             {
+                if (revision != Volatile.Read(ref card.Revision)) return null;
                 using var stream = File.OpenRead(item.FilePath);
                 return Bitmap.DecodeToWidth(stream, 400);
             });
 
-            if (card.Tag is not string path || path != item.FilePath)
+            if (bitmap is null) return;
+            if (revision != card.Revision)
             {
                 bitmap.Dispose();
                 return;
             }
 
-            image.Source = bitmap;
+            card.Preview.Source = bitmap;
         }
         catch (Exception ex)
         {
@@ -185,15 +237,22 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
         }
     }
 
-    private static void UnloadScreenshotCard(MyCard card)
+    private void RecycleCard(Control control)
     {
-        card.Tag = null;
-        foreach (var image in card.GetVisualDescendants().OfType<Image>())
-        {
-            if (image.Source is IDisposable disposable)
-                disposable.Dispose();
-            image.Source = null;
-        }
+        if (control is not ScreenshotCard card) return;
+        UnloadScreenshotCard(card);
+        _availableCards.Push(card);
+    }
+
+    private static void UnloadScreenshotCard(ScreenshotCard card)
+    {
+        Interlocked.Increment(ref card.Revision);
+        card.Item = null;
+        AnimationService.CancelAnimationByName(card.AnimationKey);
+        if (ToolTip.GetIsOpen(card)) ToolTip.SetIsOpen(card, false);
+        var source = card.Preview.Source;
+        card.Preview.Source = null;
+        (source as IDisposable)?.Dispose();
     }
 
     private static MyIconButton CreateActionButton(string textKey, string icon)
@@ -216,10 +275,11 @@ public partial class PageInstanceScreenshot : MyPageRight, IRefreshable
             TopLevel.GetTopLevel(this)?.Clipboard);
     }
 
-    private async Task DeleteAsync(ScreenshotItemViewModel item, MyCard card)
+    private async Task DeleteAsync(ScreenshotItemViewModel item, ScreenshotCard card)
     {
-        if (!await ViewModel.DeleteAsync(item))
+        if (!await ViewModel.DeleteAsync(item) || !ReferenceEquals(card.Item, item))
             return;
+        UnloadScreenshotCard(card);
         PanScreenshots.Children.Remove(card);
     }
 }

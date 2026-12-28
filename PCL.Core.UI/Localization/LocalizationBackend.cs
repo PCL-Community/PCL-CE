@@ -1,7 +1,7 @@
 using System.Diagnostics;
+using System.Xml;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml.Styling;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
@@ -9,25 +9,19 @@ using PCL.Core.Platform;
 
 namespace PCL.Core.UI;
 
-/// <summary>
-/// 基于 Avalonia 资源字典的本地化后端：语言资源由 WPF 语言字典按原结构转换而来， 以 <see cref="ResourceInclude" />
-/// 合并到应用资源，查找与语言切换均走 Avalonia 资源体系。 启动器 UI 字体由启动器层的 <c>LaunchFonts</c> 统一管理，本后端不重复设置字体。
-/// </summary>
 public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizationBackend
 {
     private const string ModuleName = "Localization";
-    private const string ResourcePathFormat = "Localization/Languages/{0}.axaml";
-
-    private static readonly string AssemblyName =
-        typeof(LocalizationBackend).Assembly.GetName().Name!;
 
     private readonly IUiDispatcher _dispatcher =
         dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
 
-    private readonly List<IResourceProvider> _languageProviders = [];
     private readonly Lock _stateLock = new();
     private string? _appliedBaseLanguage;
     private string? _appliedCurrentLanguage;
+
+    private ResourceDictionary? _baseResources;
+    private ResourceDictionary? _currentResources;
 
     public string? TryFindResource(string key)
     {
@@ -81,53 +75,72 @@ public sealed class LocalizationBackend(IUiDispatcher dispatcher) : ILocalizatio
                 StringComparison.OrdinalIgnoreCase);
             if (isSameBase && isSameCurrent) return;
 
-            foreach (var provider in _languageProviders)
-                app.Resources.MergedDictionaries.Remove(provider);
-            _languageProviders.Clear();
-
-            // 基础语言先合并、当前语言后合并；资源字典按逆序查找，保证当前语言覆盖基础语言
-            var isBaseLoaded = _TryAddLanguage(app, baseLanguageCode);
-            var isCurrentLoaded = !string.IsNullOrWhiteSpace(currentLanguageCode)
-                && !string.Equals(
+            var baseResources = isSameBase ? _baseResources : _LoadLanguage(baseLanguageCode);
+            var currentResources = string.IsNullOrWhiteSpace(currentLanguageCode)
+                || string.Equals(
                     baseLanguageCode,
                     currentLanguageCode,
                     StringComparison.OrdinalIgnoreCase)
-                && _TryAddLanguage(app, currentLanguageCode!);
+                    ? null
+                    : _LoadLanguage(currentLanguageCode);
 
-            if (!isBaseLoaded && !isCurrentLoaded)
+            if (baseResources is null && currentResources is null) return;
+
+            var merged = app.Resources.MergedDictionaries;
+            if (_currentResources is not null)
+                merged.Remove(_currentResources);
+            if (!isSameBase)
             {
-                LogWrapper.Warn(
-                    ModuleName,
-                    $"未能加载语言资源：base={baseLanguageCode}, current={currentLanguageCode}");
-                return;
+                if (_baseResources is not null)
+                    merged.Remove(_baseResources);
+                if (baseResources is not null)
+                    merged.Add(baseResources);
             }
 
-            _appliedBaseLanguage = baseLanguageCode;
-            _appliedCurrentLanguage = currentLanguageCode;
+            if (currentResources is not null)
+                merged.Add(currentResources);
+            _baseResources = baseResources;
+            _currentResources = currentResources;
+            _appliedBaseLanguage = baseResources is null ? null : baseLanguageCode;
+            _appliedCurrentLanguage = currentResources is null ? null : currentLanguageCode;
         }
 
         Trace.WriteLine(
             $"[PCL.Core.UI] 已应用语言资源：base={baseLanguageCode}, current={currentLanguageCode ?? "<null>"}");
     }
 
-    private bool _TryAddLanguage(Application app, string languageCode)
+    private static ResourceDictionary? _LoadLanguage(string languageCode)
     {
-        var baseUri = new Uri($"avares://{AssemblyName}/");
-        var source = new Uri(baseUri, string.Format(ResourcePathFormat, languageCode));
         try
         {
-            var include = new ResourceInclude(baseUri)
-            {
-                Source = source
-            };
-            app.Resources.MergedDictionaries.Add(include);
-            _languageProviders.Add(include);
-            return true;
+            var name = $"PCL.Localization.{languageCode}.axaml";
+            using var stream = typeof(LocalizationBackend).Assembly.GetManifestResourceStream(name)
+                ?? throw new FileNotFoundException(name);
+            using var reader = XmlReader.Create(stream);
+            return ReadDictionary(reader);
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, ModuleName, $"加载语言资源字典失败：{source}");
-            return false;
+            LogWrapper.Error(ex, ModuleName, $"加载语言资源字典失败：{languageCode}");
+            return null;
         }
+    }
+
+    internal static ResourceDictionary ReadDictionary(XmlReader reader)
+    {
+        var resources = new ResourceDictionary();
+        reader.ReadStartElement("ResourceDictionary", "https://github.com/avaloniaui");
+        while (reader.MoveToContent() == XmlNodeType.Element)
+        {
+            var key = reader.GetAttribute("Key", "http://schemas.microsoft.com/winfx/2006/xaml")
+                ?? throw new XmlException(reader.Name);
+            var value = reader.ReadElementContentAsString(
+                "String",
+                "clr-namespace:System;assembly=System.Runtime");
+            resources.Add(key, value);
+        }
+
+        reader.ReadEndElement();
+        return resources;
     }
 }

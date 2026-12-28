@@ -26,12 +26,15 @@ public partial class PageCompViewModel : ViewModelBase
         Comp.CompLoaderType.Quilt
     ];
 
-    private static readonly string[] ShaderLoaderTags =
+    internal static readonly CompCategoryFilterOption[] ShaderLoaders =
     [
-        "",
-        "/vanilla",
-        "/iris",
-        "/optifine"
+        new("Download.Comp.Filter.Loader.AnyShader", ""),
+        new(
+            "Download.Comp.Filter.Loader.VanillaAvailable",
+            "/vanilla",
+            toolTipKey: "Download.Comp.Filter.Loader.VanillaAvailable.ToolTip"),
+        new("Common.Installation.Iris", "/iris"),
+        new("Common.Installation.OptiFine", "/optifine")
     ];
 
     private readonly List<CompCategoryFilterTag> _categoryTags = [];
@@ -143,7 +146,6 @@ public partial class PageCompViewModel : ViewModelBase
             reloadTimeout = 60 * 1000
         };
         Loader.OnStateChangedUi += OnLoaderStateChanged;
-        ApplyPageIdsUi();
     }
 
     public void SetCategoryTags(IEnumerable<CompCategoryFilterTag> tags)
@@ -241,6 +243,16 @@ public partial class PageCompViewModel : ViewModelBase
         _page = newPage;
         CurrentPage = newPage;
         ScrollToTopRequested?.Invoke();
+        if (Loader.State == LoadState.Finished
+            && IsContentVisible
+            && _page < _storage.results.Count / PageSize)
+        {
+            RenderCurrentPage();
+            StateChanged?.Invoke();
+            ProjectsChanged?.Invoke();
+            return;
+        }
+
         StartLoad(true);
     }
 
@@ -378,19 +390,20 @@ public partial class PageCompViewModel : ViewModelBase
         {
             var results = _storage.results;
             var index = Math.Min(_page * PageSize, results.Count);
-            var pageResults = results.Skip(index).Take(PageSize).ToList();
+            var count = Math.Min(PageSize, results.Count - index);
             var showMcVersionDesc = GetGameVersionFilter() is null;
             var showLoaderDesc = GetSelectedModLoader() == Comp.CompLoaderType.Any
                 && PageIds is Comp.CompType.Mod or Comp.CompType.ModPack;
             var showQuickDownload =
                 PageIds is not (Comp.CompType.ModPack or Comp.CompType.DataPack);
-            var projects = new List<MyCompItemViewModel>(pageResults.Count);
-            projects.AddRange(
-                pageResults.Select(project => MyCompItemViewModel.Create(
-                    project,
+            var projects = new List<MyCompItemViewModel>(count);
+            for (var i = 0; i < count; i++)
+                projects.Add(
+                    MyCompItemViewModel.Create(
+                        results[index + i],
                     showMcVersionDesc,
                     showLoaderDesc,
-                    showQuickDownload)));
+                        showQuickDownload));
             Projects = [with(projects)];
             ApplyPagerState();
             ApplyErrorState();
@@ -444,8 +457,8 @@ public partial class PageCompViewModel : ViewModelBase
         if (PageIds == Comp.CompType.Shader)
         {
             var loaderTag = SearchShaderLoaderIndex >= 0
-                && SearchShaderLoaderIndex < ShaderLoaderTags.Length
-                    ? ShaderLoaderTags[SearchShaderLoaderIndex]
+                && SearchShaderLoaderIndex < ShaderLoaders.Length
+                    ? ShaderLoaders[SearchShaderLoaderIndex].Tag
                     : "";
             request.tag = string.IsNullOrEmpty(loaderTag) ? selectedTag : selectedTag + loaderTag;
             request.modLoader = Comp.CompLoaderType.Any;
@@ -549,6 +562,11 @@ public sealed class CompCategoryFilterOption(
     public string TextKey { get; } = textKey;
 
     public string Text => Lang.Text(TextKey);
+
+    public override string ToString()
+    {
+        return Text;
+    }
 
     public string Tag { get; } = tag;
 

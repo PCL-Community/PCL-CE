@@ -200,9 +200,9 @@ public sealed partial class ConfigService
                 return _CreateProvider(
                     () =>
                     {
-                        if (!File.Exists(dir))
+                        if (!File.Exists(configPath))
                             _TryMigrate(
-                                dir,
+                                configPath,
                                 [
                                     new ConfigMigration
                                     {

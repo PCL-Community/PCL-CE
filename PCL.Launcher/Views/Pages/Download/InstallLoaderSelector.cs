@@ -1,32 +1,18 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Install.Selection;
-using PCL.UI.Controls;
 
 namespace PCL.Views.Pages.Download;
 
 /// <summary>
-/// 安装加载器选择协调器：仅负责卡片宿主生命周期、静态加载器订阅与刷新编排，
-/// 所有具体加载器的适用性、报错、排序、渲染与选择行为均委托给注入的 <see cref="IInstallLoaderCardModule" />。
+/// 安装加载器选择协调器：仅负责卡片宿主生命周期、静态加载器订阅与刷新编排， 所有具体加载器的适用性、报错、排序、渲染与选择行为均委托给注入的
+/// <see cref="IInstallLoaderCardModule" />。
 /// </summary>
 internal sealed class InstallLoaderSelector : IDisposable
 {
-    private static readonly Loading.LoaderBase[] StaticListLoaders =
-    [
-        GameDownload.DlOptiFineListLoader,
-        GameDownload.DlLiteLoaderListLoader,
-        GameDownload.DlNeoForgeListLoader,
-        GameDownload.DlCleanroomListLoader,
-        GameDownload.DlFabricListLoader,
-        GameDownload.DlLegacyFabricListLoader,
-        GameDownload.DlLabyModListLoader,
-        CompDownloadLoaders.DlFabricApiLoader,
-        CompDownloadLoaders.DlLegacyFabricApiLoader,
-        CompDownloadLoaders.DlOptiFabricLoader
-    ];
-
     private readonly IAutoApiSelector _autoApiSelector;
     private readonly InstallLoaderAutoSelectFlags _autoFlags = new();
     private readonly List<CardState> _cards = [];
@@ -36,12 +22,15 @@ internal sealed class InstallLoaderSelector : IDisposable
     private readonly IForgeVersionLoaderController _forgeController;
     private readonly StackPanel _host;
     private readonly IExistingInstanceSelectionHydrator _hydrator;
-    private readonly List<(Loading.LoaderBase Loader, Loading.LoaderBase.OnStateChangedUiEventHandler Handler)>
+
+    private readonly List<(Loading.LoaderBase Loader,
+            Loading.LoaderBase.OnStateChangedUiEventHandler Handler)>
         _listSubscriptions = [];
+
     private readonly IReadOnlyList<IInstallLoaderCardModule> _modules;
+    private readonly HashSet<InstallLoaderKind> _pending = [];
 
     private bool _active;
-    private bool _built;
     private bool _isInstalling;
     private bool _updating;
 
@@ -71,10 +60,6 @@ internal sealed class InstallLoaderSelector : IDisposable
             () => _forgeController.CurrentLoader,
             SelectEntry,
             url => LauncherUi.Interaction?.OpenWebsite(url));
-
-        _active = true;
-        SubscribeStaticLoaders();
-        _forgeController.Activate(() => RefreshKind(InstallLoaderKind.Forge));
     }
 
     public string? MinecraftName { get; private set; }
@@ -97,6 +82,9 @@ internal sealed class InstallLoaderSelector : IDisposable
         if (_active)
             return;
         _active = true;
+        foreach (var card in _cards)
+            card.Host.Title = Lang.Text(card.Module.Metadata.TitleKey);
+        LocalizationService.LanguageChanged += RefreshLocalizedText;
         SubscribeStaticLoaders();
         _forgeController.Activate(() => RefreshKind(InstallLoaderKind.Forge));
     }
@@ -106,6 +94,8 @@ internal sealed class InstallLoaderSelector : IDisposable
         if (!_active)
             return;
         _active = false;
+        _pending.Clear();
+        LocalizationService.LanguageChanged -= RefreshLocalizedText;
         UnsubscribeStaticLoaders();
         _forgeController.Deactivate();
     }
@@ -114,7 +104,8 @@ internal sealed class InstallLoaderSelector : IDisposable
         string? minecraftName,
         string? minecraftJsonUrl,
         bool resetSelection = true,
-        bool forceRestartLoaders = true)
+        bool forceRestartLoaders = true,
+        bool restoreOptiFabric = false)
     {
         var versionChanged = !string.Equals(MinecraftName, minecraftName, StringComparison.Ordinal);
         MinecraftName = minecraftName;
@@ -125,9 +116,7 @@ internal sealed class InstallLoaderSelector : IDisposable
             _autoFlags.Reset();
         }
 
-        if (MinecraftName is not null)
-            EnsureBuilt();
-        StartListLoaders(forceRestartLoaders);
+        StartListLoaders(forceRestartLoaders, restoreOptiFabric);
         RefreshAll();
     }
 
@@ -135,23 +124,20 @@ internal sealed class InstallLoaderSelector : IDisposable
     {
         _isInstalling = installing;
         foreach (var card in _cards)
-            card.Card.IsEnabled = !installing;
+            card.Host.IsEnabled = !installing;
     }
 
     public void RefreshAll()
     {
-        if (!_built && MinecraftName is null)
+        _pending.Clear();
+        if (MinecraftName is not null)
         {
-            NotifyChanged();
-            return;
+            TryAutoSelectApis(out _);
+            EnsureBuilt();
         }
 
-        EnsureBuilt();
         foreach (var card in _cards)
             RefreshCard(card);
-        if (TryAutoSelectApis(out var autoSelected))
-            foreach (var kind in autoSelected)
-                RefreshKind(kind);
         NotifyChanged();
     }
 
@@ -159,7 +145,7 @@ internal sealed class InstallLoaderSelector : IDisposable
     public void CollapseAll()
     {
         foreach (var card in _cards)
-            card.Card.IsSwapped = true;
+            card.Host.IsSwapped = true;
     }
 
     public void ClearAll()
@@ -177,33 +163,36 @@ internal sealed class InstallLoaderSelector : IDisposable
         RefreshAll();
     }
 
-    public IReadOnlyList<string> GetWarnings() =>
-        _compatibility.FormatWarnings(GetWarningFlags());
+    public IReadOnlyList<string> GetWarnings()
+    {
+        return _compatibility.FormatWarnings(GetWarningFlags());
+    }
 
-    public InstallLoaderWarningState GetWarningFlags() =>
-        _compatibility.EvaluateWarnings(MinecraftName, Selection);
+    public InstallLoaderWarningState GetWarningFlags()
+    {
+        return _compatibility.EvaluateWarnings(MinecraftName, Selection);
+    }
 
     private void EnsureBuilt()
     {
-        if (_built)
-            return;
-        _built = true;
-
-        var existing = _host.Children.OfType<InstallLoaderCard>().ToList();
         var index = 0;
         foreach (var module in _modules)
         {
-            var meta = module.Metadata;
-            var host = index < existing.Count ? existing[index] : new InstallLoaderCard();
-            if (index >= existing.Count)
-                _host.Children.Add(host);
-            index++;
+            if (index < _cards.Count && _cards[index].Module == module)
+            {
+                index++;
+                continue;
+            }
 
-            host.SetLocalizedValue(InstallLoaderCard.TitleProperty, meta.TitleKey);
-            host.SetLogo(
-                $"{LauncherPaths.ImageRoot}{meta.LogoRelativePath}",
-                meta.LogoHeight,
-                meta.LogoMargin);
+            if (!module.IsApplicable(MinecraftName!, Selection))
+                continue;
+
+            var meta = module.Metadata;
+            var host = new InstallLoaderCard
+            {
+                IsEnabled = !_isInstalling,
+                Title = Lang.Text(meta.TitleKey)
+            };
             host.SetBodyMargin(meta.BodyMargin);
 
             var state = new CardState
@@ -216,12 +205,12 @@ internal sealed class InstallLoaderSelector : IDisposable
                 if (_isInstalling)
                     return;
                 module.Clear(Selection, _autoFlags);
-                host.Card.IsSwapped = true;
+                host.IsSwapped = true;
                 RefreshAll();
             };
-            host.Card.PreviewSwap += (_, args) =>
+            host.PreviewSwap += (_, args) =>
             {
-                if (!host.Card.IsSwapped)
+                if (!host.IsSwapped)
                     return;
                 if (GetCardError(state) is not null)
                 {
@@ -231,7 +220,8 @@ internal sealed class InstallLoaderSelector : IDisposable
 
                 BuildBody(state);
             };
-            _cards.Add(state);
+            _cards.Insert(index, state);
+            _host.Children.Insert(index++, host);
         }
     }
 
@@ -240,31 +230,23 @@ internal sealed class InstallLoaderSelector : IDisposable
         var applicable = MinecraftName is not null
             && card.Module.IsApplicable(MinecraftName, Selection);
         card.Host.IsVisible = applicable;
-        card.Card.IsVisible = applicable;
         if (!applicable)
         {
-            card.Card.IsSwapped = true;
+            card.Host.IsSwapped = true;
             return;
         }
 
         var selected = card.Module.GetSelectedText(Selection, MinecraftName);
-        var canExpand = GetCardError(card) is null;
-        if (!canExpand && !card.Card.IsSwapped)
-            card.Card.IsSwapped = true;
+        var error = GetCardError(card);
+        var canExpand = error is null;
+        if (!canExpand && !card.Host.IsSwapped)
+            card.Host.IsSwapped = true;
 
-        card.Card.MainSwap?.IsVisible = canExpand;
-        card.ClearButton.IsVisible = selected is not null;
-        card.Host.Logo.IsVisible = selected is not null;
-        LocalizedText.Bind(
-            card.Info,
-            TextBlock.TextProperty,
-            () => card.Module.GetSelectedText(Selection, MinecraftName)
-                ?? GetCardError(card)
-                ?? Lang.Text("Download.Install.State.CanAdd"));
-        card.Host.SetStatusSelected(selected is not null);
-        card.Host.SyncCollapsedHeader(card.Card.IsSwapped);
+        card.Host.MainSwap?.IsVisible = canExpand;
+        card.SetSelected(selected is not null);
+        card.Info.Text = selected ?? error ?? Lang.Text("Download.Install.State.CanAdd");
 
-        if (!card.Card.IsSwapped)
+        if (!card.Host.IsSwapped)
         {
             BuildBody(card);
         }
@@ -322,7 +304,11 @@ internal sealed class InstallLoaderSelector : IDisposable
         }
 
         if (card.Module.Metadata.AppendBottomSpacer)
-            body.Children.Add(new Border { Height = 18d });
+            body.Children.Add(
+                new Border
+                {
+                    Height = 18d
+                });
 
         card.BodyBuilt = true;
         card.BodySignature = signature;
@@ -335,15 +321,16 @@ internal sealed class InstallLoaderSelector : IDisposable
             return;
 
         card.Module.Select(entry, Selection, _autoFlags);
-        card.Card.IsSwapped = true;
+        card.Host.IsSwapped = true;
         RefreshAll();
-        NotifyChanged();
     }
 
     private bool TryAutoSelectApis(out IReadOnlyList<InstallLoaderKind> selected)
     {
         selected = [];
-        if (_updating || MinecraftName is null)
+        if (_updating
+            || MinecraftName is null
+            || (Selection.FabricVersion is null && Selection.LegacyFabricVersion is null))
             return false;
 
         _updating = true;
@@ -372,38 +359,105 @@ internal sealed class InstallLoaderSelector : IDisposable
             RefreshCard(card);
     }
 
-    private void StartListLoaders(bool forceRestart)
+    private void StartListLoaders(bool forceRestart, bool restoreOptiFabric)
     {
         if (MinecraftName is null)
             return;
 
-        _forgeController.Start(MinecraftName, forceRestart);
-        GameDownload.DlOptiFineListLoader.Start(null, forceRestart);
-        GameDownload.DlLiteLoaderListLoader.Start(null, forceRestart);
-        GameDownload.DlNeoForgeListLoader.Start(null, forceRestart);
-        GameDownload.DlCleanroomListLoader.Start(null, forceRestart);
-        GameDownload.DlFabricListLoader.Start(null, forceRestart);
-        GameDownload.DlLegacyFabricListLoader.Start(null, forceRestart);
-        GameDownload.DlLabyModListLoader.Start(null, forceRestart);
-        CompDownloadLoaders.DlFabricApiLoader.Start(0, forceRestart);
-        CompDownloadLoaders.DlLegacyFabricApiLoader.Start(0, forceRestart);
-        CompDownloadLoaders.DlOptiFabricLoader.Start(0, forceRestart);
+        var source = Config.Download.VersionListSource;
+        foreach (var module in _modules)
+        {
+            var kind = module.Metadata.Kind;
+            if (kind is InstallLoaderKind.FabricApi
+                or InstallLoaderKind.LegacyFabricApi
+                or InstallLoaderKind.OptiFabric)
+                continue;
+            if (!module.IsApplicable(MinecraftName, Selection))
+                continue;
+
+            if (kind == InstallLoaderKind.Forge)
+            {
+                _forgeController.Start(MinecraftName, forceRestart);
+                continue;
+            }
+
+            module.GetListLoader(_context)?.Start(source, forceRestart);
+            switch (kind)
+            {
+                case InstallLoaderKind.Fabric:
+                {
+                    CompDownloadLoaders.DlFabricApiLoader.Start(source, forceRestart);
+                    if (restoreOptiFabric
+                        || (!McVersionComparer.CompareVersionGe(MinecraftName, "1.20.5")
+                            && McInstanceInfo.VersionToDrop(MinecraftName, true) is not (>= 140
+                                and <= 150)))
+                        CompDownloadLoaders.DlOptiFabricLoader.Start(source, forceRestart);
+                    break;
+                }
+                case InstallLoaderKind.LegacyFabric:
+                {
+                    CompDownloadLoaders.DlLegacyFabricApiLoader.Start(source, forceRestart);
+                    break;
+                }
+            }
+        }
     }
 
     private void SubscribeStaticLoaders()
     {
-        if (_listSubscriptions.Count > 0)
-            return;
-
-        foreach (var loader in StaticListLoaders)
+        foreach (var module in _modules)
         {
+            var kind = module.Metadata.Kind;
+            if (kind == InstallLoaderKind.Forge || module.GetListLoader(_context) is not { } loader)
+                continue;
             Loading.LoaderBase.OnStateChangedUiEventHandler handler = (_, state, _) =>
             {
-                if (state is LoadState.Loading or LoadState.Finished or LoadState.Failed)
-                    Dispatcher.UIThread.Post(RefreshAll);
+                if (!_active
+                    || MinecraftName is null
+                    || state is not (LoadState.Loading or LoadState.Finished or LoadState.Failed))
+                    return;
+                if (_pending.Add(kind) && _pending.Count == 1)
+                    Dispatcher.UIThread.Post(RefreshPending);
             };
             loader.OnStateChangedUi += handler;
             _listSubscriptions.Add((loader, handler));
+        }
+    }
+
+    private void RefreshPending()
+    {
+        if (!_active || MinecraftName is null || _pending.Count == 0)
+            return;
+
+        IReadOnlyList<InstallLoaderKind> selected = [];
+        var changed = (_pending.Contains(InstallLoaderKind.FabricApi)
+                || _pending.Contains(InstallLoaderKind.LegacyFabricApi)
+                || _pending.Contains(InstallLoaderKind.OptiFabric))
+            && TryAutoSelectApis(out selected);
+        if (changed)
+            foreach (var kind in selected)
+                _pending.Add(kind);
+
+        foreach (var card in _cards.Where(card => _pending.Contains(card.Kind)))
+            RefreshCard(card);
+        _pending.Clear();
+        if (changed)
+            NotifyChanged();
+    }
+
+    private void RefreshLocalizedText()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(RefreshLocalizedText);
+            return;
+        }
+
+        foreach (var card in _cards)
+        {
+            card.Host.Title = Lang.Text(card.Module.Metadata.TitleKey);
+            if (card.Host.IsVisible)
+                RefreshCard(card);
         }
     }
 
@@ -427,14 +481,28 @@ internal sealed class InstallLoaderSelector : IDisposable
         public required InstallLoaderCard Host;
         public required IInstallLoaderCardModule Module;
 
-        public InstallLoaderKind Kind => Module.Metadata.Kind;
+        private bool _selected;
 
-        public MyCard Card => Host.Card;
+        public InstallLoaderKind Kind => Module.Metadata.Kind;
 
         public StackPanel Body => Host.Body;
 
-        public Control ClearButton => Host.ClearButton;
-
         public TextBlock Info => Host.Info;
+
+        public void SetSelected(bool selected)
+        {
+            if (_selected == selected) return;
+            _selected = selected;
+            var meta = Module.Metadata;
+            if (selected)
+                Host.SetLogo(
+                    $"{LauncherPaths.ImageRoot}{meta.LogoRelativePath}",
+                    meta.LogoHeight,
+                    meta.LogoMargin);
+            else
+                Host.Logo.IsVisible = false;
+            Host.ClearButton.IsVisible = selected;
+            Host.SetStatusSelected(selected);
+        }
     }
 }

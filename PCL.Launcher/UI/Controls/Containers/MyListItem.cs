@@ -3,15 +3,14 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Shapes;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.UI.Animation.Motion;
-using PCL.Core.UI.Animation;
 using PCL.UI.Animation;
 using PCL.UI.Controls.Common;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -46,6 +45,7 @@ public partial class MyListItem : Grid, IMyRadio
     private MyListItem? _checkedSource;
     private LeadingEdgeStretchVisiblePose? _checkedSourcePose;
     private bool _showButtonsOnKeyboardFocus;
+    private Func<IEnumerable<MyIconButton>>? _deferredButtons;
 
     private string? _stateLast;
 
@@ -58,13 +58,15 @@ public partial class MyListItem : Grid, IMyRadio
         _columnLogo = PanBackElement.ColumnDefinitions[2];
         _columnPaddingRight = PanBackElement.ColumnDefinitions[5];
 
-        ContainerTheme.BindDynamic(this, ForegroundProperty, "ColorBrush1");
-        LabTitleElement.Bind(TextBlock.ForegroundProperty, new Binding(nameof(Foreground)) { Source = this });
-        LabTitleElement.Bind(TextBlock.FontSizeProperty, new Binding(nameof(FontSize)) { Source = this });
-        // 副文本与 WPF 一致：沿用全局 TextBlock 样式的 ColorBrush1，仅靠 0.6 透明度弱化
+        ApplyCheckedForeground();
+        LabTitleElement.Foreground = Foreground;
+        LabTitleElement.FontSize = FontSize;
         FocusAdorner = null;
 
-        SizeChanged += (_, _) => OnSizeChanged();
+        SizeChanged += (_, e) =>
+        {
+            if (e.HeightChanged) OnSizeChanged();
+        };
         PointerReleased += Button_MouseUp;
         PointerPressed += Button_MouseDown;
         PointerExited += Button_MouseLeave;
@@ -183,7 +185,7 @@ public partial class MyListItem : Grid, IMyRadio
             item.OnMinPaddingRightChanged());
         TagsProperty.Changed.AddClassHandler<MyListItem>((item, e) => item.SetTags(e.NewValue));
         PlainTagsProperty.Changed.AddClassHandler<MyListItem>((item, e) =>
-            TagPanelHelper.FillPlain(item.PanTagsElement, e.NewValue as IEnumerable<string>));
+            TagPanelHelper.FillPlain(item.PanTags, e.NewValue as IEnumerable<string>));
     }
 
     /// <summary>标题；换行会被移除。</summary>
@@ -346,7 +348,7 @@ public partial class MyListItem : Grid, IMyRadio
             IEnumerable<string> strings => [.. strings],
             _ => new List<string>()
         };
-        TagPanelHelper.FillLocalized(PanTagsElement, list);
+        TagPanelHelper.FillLocalized(PanTags, list);
     }
 
     /// <summary>是否启用鼠标悬停动画；逐项进入动画期间由 MyPageLeft 临时关闭。</summary>
@@ -358,8 +360,7 @@ public partial class MyListItem : Grid, IMyRadio
             if (_isHoverAnimationEnabled == value)
                 return;
             _isHoverAnimationEnabled = value;
-            _stateLast = null;
-            RefreshColor(this, EventArgs.Empty);
+            if (IsPointerOver) RefreshColor(this, EventArgs.Empty);
         }
     }
 
@@ -375,9 +376,47 @@ public partial class MyListItem : Grid, IMyRadio
 
     public TextBlock LabTitle => LabTitleElement;
 
-    public StackPanel PanTags => PanTagsElement;
+    private (TagPanel Tags, TextBlock Info)? _details;
 
-    public TextBlock LabInfo => LabInfoElement;
+    public StackPanel PanTags => (_details ??= CreateDetails()).Tags;
+
+    public TextBlock LabInfo => (_details ??= CreateDetails()).Info;
+
+    private (TagPanel, TextBlock) CreateDetails()
+    {
+        var tags = new TagPanel
+        {
+            Margin = new Thickness(3.5d, 0d, -3d, 0d),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Orientation = Orientation.Horizontal,
+            IsHitTestVisible = false,
+            IsVisible = false
+        };
+        var info = new TextBlock
+        {
+            Margin = new Thickness(4d, 0d, 0d, 0d),
+            FontSize = 12d,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            IsHitTestVisible = false,
+            IsVisible = false,
+            Opacity = 0.6d,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        var row = new DockPanel
+        {
+            Children =
+            {
+                tags,
+                info
+            }
+        };
+        SetRow(row, 2);
+        SetColumn(row, 3);
+        SetColumnSpan(row, 2);
+        PanBackElement.Children.Add(row);
+        return (tags, info);
+    }
 
     /// <summary>标题内联集合；仅供初始化完成后的代码调用。</summary>
     public InlineCollection Inlines => LabTitleElement.Inlines!;
@@ -391,12 +430,7 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void MyListItem_Loaded()
     {
-        _stateLast = null;
         ApplyType(Type);
-        UpdateBackChrome();
-        UpdateInteractivity();
-        _columnPaddingRight.Width = new GridLength(MinPaddingRight);
-        ApplyCheckedForeground();
         RefreshColor(this, EventArgs.Empty);
     }
 
@@ -508,7 +542,19 @@ public partial class MyListItem : Grid, IMyRadio
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == CheckedProperty && !_isSettingChecked)
+        if (change.Property == ForegroundProperty)
+        {
+            LabTitleElement.Foreground = Foreground;
+            if (pathLogo is SvgIconControl icon)
+                icon.IconBrush = Foreground;
+            else if (pathLogo is Path path)
+                path.Fill = Foreground;
+        }
+        else if (change.Property == FontSizeProperty)
+        {
+            LabTitleElement.FontSize = FontSize;
+        }
+        else if (change.Property == CheckedProperty && !_isSettingChecked)
         {
             EnsureSingleChecked();
             RefreshCheckedVisual(change.NewValue is true, true);
@@ -565,7 +611,6 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>悬停/按下/离开时的颜色、背景缩放与右侧按钮过渡。</summary>
     public void RefreshColor(object? sender, EventArgs e)
     {
-        FinishThemeTransitionIfRunning();
         string stateNew;
         int time;
         if (_isMouseDown && !(Type == CheckType.RadioBox && Checked))
@@ -589,12 +634,20 @@ public partial class MyListItem : Grid, IMyRadio
             time = AnimationTimeOut;
         }
 
+        if (_deferredButtons is { } create && ShouldShowButtons(stateNew))
+        {
+            _deferredButtons = null;
+            Buttons = create();
+        }
+
         if ((_stateLast ?? string.Empty) == stateNew)
             return;
+        FinishThemeTransitionIfRunning();
         _stateLast = stateNew;
 
-        if (!ContainerAnimation.CanAnimate(this))
+        if (!IsEffectivelyVisible || !ContainerAnimation.CanAnimate(this))
         {
+            if (IsLoaded) AnimationService.CancelAnimationByName("ListItem Color " + Uuid);
             ApplyColorStateInstant(stateNew);
             return;
         }
@@ -630,12 +683,13 @@ public partial class MyListItem : Grid, IMyRadio
                         1d - backScale.ScaleX,
                         (int)Math.Round(time * 1.6d),
                         ease: new FluentEaseOut()));
-                if (!(Type == CheckType.RadioBox && stateNew == "MouseDown"))
+                var scaleDelta = (_isMouseDown ? 0.98d : 1d) - selfScale.ScaleX;
+                if (scaleDelta != 0d && !(Type == CheckType.RadioBox && stateNew == "MouseDown"))
                 {
                     animations.Add(
                         new ScaleTransformAnimation(
                             PanBackElement,
-                            (_isMouseDown ? 0.98d : 1d) - selfScale.ScaleX,
+                            scaleDelta,
                             _isMouseDown
                                 ? Math.Min(AnimationTimeIn, 80)
                                 : (int)Math.Round(time * 1.2d),
@@ -675,7 +729,6 @@ public partial class MyListItem : Grid, IMyRadio
     /// <summary>无动画路径：直接写入悬停/按下/离开的终态。</summary>
     private void ApplyColorStateInstant(string stateNew)
     {
-        FinishThemeTransitionIfRunning();
         var showButtons = ShouldShowButtons(stateNew);
         if (buttonStack is not null)
         {
@@ -706,14 +759,16 @@ public partial class MyListItem : Grid, IMyRadio
 
         if (IsScaleAnimationEnabled)
         {
-            back.RenderTransformOrigin = RelativePoint.Center;
-            back.RenderTransform = new ScaleTransform(
-                stateNew == "Idle" ? 0.75d : 1d,
-                stateNew == "Idle" ? 0.75d : 1d);
-            PanBackElement.RenderTransformOrigin = RelativePoint.Center;
-            PanBackElement.RenderTransform = new ScaleTransform(
-                stateNew == "MouseDown" ? 0.98d : 1d,
-                stateNew == "MouseDown" ? 0.98d : 1d);
+            SetScale(back, stateNew == "Idle" ? 0.75d : 1d);
+            SetScale(PanBackElement, stateNew == "MouseDown" ? 0.98d : 1d);
+
+            static void SetScale(Visual element, double value)
+            {
+                element.RenderTransformOrigin = RelativePoint.Center;
+                var scale = ContainerAnimation.EnsureScale(element, value, value);
+                scale.ScaleX = value;
+                scale.ScaleY = value;
+            }
         }
         else
         {
@@ -735,12 +790,14 @@ public partial class MyListItem : Grid, IMyRadio
 
         buttonStack.IsHitTestVisible = show;
         SetButtonTabStops(show);
-        animations.Add(
-            new OpacityAnimation(
-                buttonStack,
-                (show ? 1d : 0d) - buttonStack.Opacity,
-                (int)Math.Round(time * (show ? 0.7d : 0.4d)),
-                show ? (int)Math.Round(time * 0.3d) : 0));
+        var opacityDelta = (show ? 1d : 0d) - buttonStack.Opacity;
+        if (opacityDelta != 0d)
+            animations.Add(
+                new OpacityAnimation(
+                    buttonStack,
+                    opacityDelta,
+                    (int)Math.Round(time * (show ? 0.7d : 0.4d)),
+                    show ? (int)Math.Round(time * 0.3d) : 0));
         // 与 WPF 一致：列宽变化会让整个 Grid 重新测量，因此不逐帧动画，状态切换时一次性设为终值
         _columnPaddingRight.Width = new GridLength(
             show
@@ -750,14 +807,16 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void OnFocusChanged(NavigationMethod navigationMethod)
     {
-        _showButtonsOnKeyboardFocus =
-            navigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+        var keyboard = navigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+        if (!keyboard && !_showButtonsOnKeyboardFocus) return;
+        _showButtonsOnKeyboardFocus = keyboard;
         _stateLast = null;
         RefreshColor(this, EventArgs.Empty);
     }
 
     private void OnFocusLost()
     {
+        if (!_showButtonsOnKeyboardFocus) return;
         _stateLast = null;
         RefreshColor(this, EventArgs.Empty);
     }
@@ -827,8 +886,8 @@ public partial class MyListItem : Grid, IMyRadio
     private void OnInfoChanged(AvaloniaPropertyChangedEventArgs e)
     {
         var value = e.NewValue as string;
-        LabInfoElement.Text = value ?? string.Empty;
-        LabInfoElement.IsVisible = !string.IsNullOrEmpty(value);
+        LabInfo.Text = value ?? string.Empty;
+        LabInfo.IsVisible = !string.IsNullOrEmpty(value);
     }
 
     private void ApplyPaddingLeft(int value)
@@ -840,11 +899,17 @@ public partial class MyListItem : Grid, IMyRadio
     {
         UpdateBackChrome();
         _stateLast = null;
-        RefreshColor(this, EventArgs.Empty);
+        if (this.IsAttachedToVisualTree()) RefreshColor(this, EventArgs.Empty);
     }
 
     private void OnMinPaddingRightChanged()
     {
+        if (buttonStack is null)
+        {
+            _columnPaddingRight.Width = new GridLength(MinPaddingRight);
+            return;
+        }
+
         _stateLast = null;
         RefreshColor(this, EventArgs.Empty);
     }
@@ -857,6 +922,18 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void UpdateLogo(string? logo)
     {
+        if (pathLogo is ListItemLogoImage image
+            && !IsUsingSvgIcon
+            && !string.IsNullOrEmpty(logo)
+            && !logo.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            && IsBitmapPath(logo))
+        {
+            image.Unload();
+            image.UseNearestNeighbor = IsAvatarCachePath(logo);
+            image.Source = logo;
+            return;
+        }
+
         if (pathLogo is not null)
             PanBackElement.Children.Remove(pathLogo);
         pathLogo = null;
@@ -868,17 +945,10 @@ public partial class MyListItem : Grid, IMyRadio
                 IsHitTestVisible = false,
                 Icon = SvgIcon,
                 Stretch = Stretch.Uniform,
-                RenderTransformOrigin = RelativePoint.Center,
-                RenderTransform = new ScaleTransform(1d, 1d),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Stretch
             };
-            icon.Bind(
-                SvgIconControl.IconBrushProperty,
-                new Binding(nameof(Foreground))
-                {
-                    Source = this
-                });
+            icon.IconBrush = Foreground;
             pathLogo = icon;
         }
         else if (!string.IsNullOrEmpty(logo))
@@ -890,8 +960,6 @@ public partial class MyListItem : Grid, IMyRadio
                     Source = logo,
                     CornerRadius = LogoCornerRadius,
                     Stretch = Stretch.Uniform,
-                    RenderTransformOrigin = RelativePoint.Center,
-                    RenderTransform = new ScaleTransform(LogoScale, LogoScale),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch
                 };
@@ -902,8 +970,6 @@ public partial class MyListItem : Grid, IMyRadio
                     Source = logo,
                     CornerRadius = LogoCornerRadius,
                     UseNearestNeighbor = IsAvatarCachePath(logo),
-                    RenderTransformOrigin = RelativePoint.Center,
-                    RenderTransform = new ScaleTransform(LogoScale, LogoScale),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch
                 };
@@ -916,16 +982,9 @@ public partial class MyListItem : Grid, IMyRadio
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
                         Stretch = Stretch.Uniform,
-                        Data = Geometry.Parse(logo),
-                        RenderTransformOrigin = RelativePoint.Center,
-                        RenderTransform = new ScaleTransform(LogoScale, LogoScale)
+                        Data = Geometry.Parse(logo)
                     };
-                    path.Bind(
-                        Shape.FillProperty,
-                        new Binding(nameof(Foreground))
-                        {
-                            Source = this
-                        });
+                    path.Fill = Foreground;
                     pathLogo = path;
                 }
                 catch (Exception ex)
@@ -937,6 +996,7 @@ public partial class MyListItem : Grid, IMyRadio
 
         if (pathLogo is not null)
         {
+            ApplyLogoScale();
             SetColumn(pathLogo, 2);
             SetRowSpan(pathLogo, 4);
             OnSizeChanged();
@@ -971,10 +1031,17 @@ public partial class MyListItem : Grid, IMyRadio
 
     private void ApplyLogoScale()
     {
-        if (pathLogo is null) return;
-        var scale = IsUsingSvgIcon ? 1d : LogoScale;
-        pathLogo.RenderTransform = new ScaleTransform(scale, scale);
+        if (pathLogo is null or SvgIconControl) return;
+        var scale = LogoScale;
+        if (scale == 1d)
+        {
+            if (pathLogo.RenderTransform is not null)
+                pathLogo.RenderTransform = null;
+            return;
+        }
+
         pathLogo.RenderTransformOrigin = RelativePoint.Center;
+        pathLogo.RenderTransform = new ScaleTransform(scale, scale);
     }
 
     private bool IsLogoCornerRadiusEnabled()
@@ -1373,14 +1440,23 @@ public partial class MyListItem : Grid, IMyRadio
 
     private string CheckedForegroundKey => IsCompact ? "ColorBrush3" : "ColorBrush2";
 
+    private string? _foregroundKey;
+    private BindingExpressionBase? _foregroundBinding;
+
     private void ApplyCheckedForeground()
     {
-        ContainerTheme.BindDynamic(
-            this,
-            ForegroundProperty,
-            Checked && Type is CheckType.RadioBox or CheckType.CheckBox
-                ? CheckedForegroundKey
-                : "ColorBrush1");
+        var key = Checked && Type is CheckType.RadioBox or CheckType.CheckBox
+            ? CheckedForegroundKey
+            : "ColorBrush1";
+        if (_foregroundKey == key
+            && _foregroundBinding is not null
+            && ReferenceEquals(
+                BindingOperations.GetBindingExpressionBase(this, ForegroundProperty),
+                _foregroundBinding))
+            return;
+
+        _foregroundBinding = Bind(ForegroundProperty, new DynamicResourceExtension(key));
+        _foregroundKey = key;
     }
 
     private void ExecuteCheckCommand()
@@ -1436,6 +1512,11 @@ public partial class MyListItem : Grid, IMyRadio
         }
 
         UpdateInteractivity();
+    }
+
+    internal void SetDeferredButtons(Func<IEnumerable<MyIconButton>> create)
+    {
+        _deferredButtons = create;
     }
 
     private void SetButtons(IEnumerable<MyIconButton>? value)

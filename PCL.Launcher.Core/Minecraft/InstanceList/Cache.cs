@@ -4,26 +4,23 @@ namespace PCL;
 
 public static partial class InstanceList
 {
-    /// <summary>任一实例缓存无效时返回 null 以完整重载。</summary>
-    private static List<McInstance>? LoadMcInstancesFromCache(string path)
+    private static List<McInstance>? LoadMcInstancesFromCache(DirectoryInfo[] folders)
     {
-        var instances = new List<McInstance>();
-        foreach (var instanceFolder in EnumerateInstanceFolders(path))
+        var instances = new List<McInstance>(folders.Length);
+        foreach (var instanceFolder in EnumerateInstanceFolders(folders))
         {
             McInstance? instance;
             try
             {
                 instance = RestoreFromCache(instanceFolder);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not ThreadInterruptedException)
             {
                 LauncherCommon.Log(ex, $"读取实例加载缓存失败（{instanceFolder}）");
-                return null;
+                instance = null;
             }
 
-            if (instance is null)
-                return null;
-            instances.Add(instance);
+            instances.Add(instance ?? new McInstance(instanceFolder).Load());
         }
 
         return instances.Count == 0 ? null : instances;
@@ -33,6 +30,10 @@ public static partial class InstanceList
     {
         var instance = new McInstance(instanceFolder);
         var instanceCfg = States.Instance;
+        if (instanceCfg.StateConfig.IsDefault(instance.PathInstance))
+            return null;
+
+        instance.state = (McInstanceState)instanceCfg.State[instance.PathInstance];
         instance.CustomDesc = instanceCfg.CustomInfo[instance.PathInstance];
         var hasCachedInfo = false;
 
@@ -42,10 +43,6 @@ public static partial class InstanceList
         if (!instanceCfg.ReleaseTimeConfig.IsDefault(instance.PathInstance))
             instance.releaseTime = DateTime.Parse(
                 instanceCfg.ReleaseTime[instance.PathInstance]);
-
-        if (!instanceCfg.StateConfig.IsDefault(instance.PathInstance))
-            instance.state = (McInstanceState)instanceCfg
-                .State[instance.PathInstance];
 
         if (instance.state != McInstanceState.Error
             && !instanceCfg.VanillaVersionNameConfig
@@ -74,6 +71,7 @@ public static partial class InstanceList
                 !string.IsNullOrEmpty(instanceInfo.LegacyFabric);
             instanceInfo.HasQuilt = !string.IsNullOrEmpty(instanceInfo.Quilt);
             instanceInfo.HasForge = !string.IsNullOrEmpty(instanceInfo.Forge);
+            instanceInfo.HasLabyMod = !string.IsNullOrEmpty(instanceInfo.LabyMod);
             instanceInfo.HasNeoForge = !string.IsNullOrEmpty(instanceInfo.NeoForge);
             instanceInfo.HasCleanroom =
                 !string.IsNullOrEmpty(instanceInfo.Cleanroom);

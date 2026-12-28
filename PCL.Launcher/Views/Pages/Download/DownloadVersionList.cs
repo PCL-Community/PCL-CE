@@ -30,8 +30,8 @@ internal static class DownloadVersionList
         StackPanel panMain,
         JsonArray versions,
         Action<JsonObject>? onSelect,
-        DownloadVersionListMode mode = DownloadVersionListMode.Install,
-        IDictionary<string, MyListItem>? itemMap = null)
+        DownloadVersionListMode mode,
+        Action<MyListItem> trackItem)
     {
         var dictionary = CategoryOrder.ToDictionary(
             category => category,
@@ -52,7 +52,6 @@ internal static class DownloadVersionList
                     .OrderByDescending(McVersionClassifier.GetReleaseTime)
             ];
 
-        var installed = GetInstalledVersionNames();
         panMain.Children.Clear();
 
         var latestVersions = GetLatestVersions(dictionary);
@@ -79,7 +78,7 @@ internal static class DownloadVersionList
                         return;
                     foreach (var version in list)
                     {
-                        var item = CreateItem(version, onSelect, installed, mode, itemMap);
+                        var item = CreateItem(version, onSelect, mode, trackItem);
                         if (item is not null)
                             stack.Children.Add(item);
                     }
@@ -118,7 +117,7 @@ internal static class DownloadVersionList
                     return;
                 target.Children.Clear();
                 target.Children.Add(
-                    CreateVersionList(list, onSelect, installed, mode, itemMap));
+                    CreateVersionList(list, onSelect, mode, trackItem));
             };
             card.IsSwapped = true;
             panMain.Children.Add(card);
@@ -129,39 +128,40 @@ internal static class DownloadVersionList
     private static ItemsControl CreateVersionList(
         IReadOnlyList<JsonObject> versions,
         Action<JsonObject>? onSelect,
-        IReadOnlySet<string> installed,
         DownloadVersionListMode mode,
-        IDictionary<string, MyListItem>? itemMap)
+        Action<MyListItem> trackItem)
     {
         var list = new ItemsControl
         {
             ItemsSource = versions,
             ItemTemplate = new FuncDataTemplate<JsonObject>((version, _) =>
-                CreateItem(version, onSelect, installed, mode, itemMap)),
+                CreateItem(version, onSelect, mode, trackItem)),
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel())
         };
         return list;
     }
 
-    public static HashSet<string> GetInstalledVersionNames()
+    public static HashSet<string> GetInstalledVersionNames(
+        string? folder,
+        CancellationToken cancellationToken)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var folder = GameFolders.mcFolderSelected;
             if (string.IsNullOrEmpty(folder))
                 return result;
             var versionsFolder = Path.Combine(folder, "versions");
             if (!Directory.Exists(versionsFolder))
                 return result;
-            foreach (var instanceFolder in Directory.GetDirectories(versionsFolder))
+            foreach (var instanceFolder in Directory.EnumerateDirectories(versionsFolder))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var name = Path.GetFileName(instanceFolder);
                 if (File.Exists(Path.Combine(instanceFolder, $"{name}.json")))
                     result.Add(name);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LauncherCommon.Log(ex, "读取已安装版本列表失败");
         }
@@ -202,9 +202,8 @@ internal static class DownloadVersionList
     private static MyListItem? CreateItem(
         JsonObject? version,
         Action<JsonObject>? onSelect,
-        IReadOnlySet<string> installed,
         DownloadVersionListMode mode,
-        IDictionary<string, MyListItem>? itemMap)
+        Action<MyListItem> trackItem)
     {
         // Avalonia 在回收虚拟化容器时可能用 null 重新调用模板；直接返回空容器，
         // 避免在 ContentPresenter 清理阶段抛出 NullReferenceException。
@@ -229,8 +228,23 @@ internal static class DownloadVersionList
             () => version["lore"] is { } loreNode
                 ? FormatLore(version, loreNode.ToString(), formattedVersion, versionId)
                 : $"{Lang.Date(releaseTime, "g")}{(formattedVersion != versionId ? $" | {versionId}" : "")}");
-        ApplyVersionTags(item, version, installed.Contains(versionId));
 
+        if (mode == DownloadVersionListMode.SaveOnly)
+            item.Click += (_, _) =>
+                _ = DownloadVersionActions.SaveVersionAsync(version, formattedVersion);
+        else if (onSelect is not null)
+            item.Click += (_, _) => onSelect(version);
+
+        item.SetDeferredButtons(() => CreateVersionButtons(version, formattedVersion, mode));
+        trackItem(item);
+        return item;
+    }
+
+    private static MyIconButton[] CreateVersionButtons(
+        JsonObject version,
+        string formattedVersion,
+        DownloadVersionListMode mode)
+    {
         var changelogButton = new MyIconButton
         {
             SvgIcon = "lucide/info",
@@ -249,28 +263,17 @@ internal static class DownloadVersionList
             (_, _) => _ = DownloadVersionActions.SaveServerAsync(version, formattedVersion);
 
         if (mode == DownloadVersionListMode.SaveOnly)
-        {
-            item.Buttons = [serverButton, changelogButton];
-            item.Click += (_, _) =>
-                _ = DownloadVersionActions.SaveVersionAsync(version, formattedVersion);
-        }
-        else
-        {
-            var saveButton = new MyIconButton
-            {
-                SvgIcon = "lucide/save",
-                LogoScale = 1d
-            };
-            ConfigureVersionButtonTooltip(saveButton, "Download.Version.SaveAs");
-            saveButton.Click += (_, _) =>
-                _ = DownloadVersionActions.SaveVersionAsync(version, formattedVersion);
-            item.Buttons = [saveButton, changelogButton, serverButton];
-            if (onSelect is not null)
-                item.Click += (_, _) => onSelect(version);
-        }
+            return [serverButton, changelogButton];
 
-        itemMap?[versionId] = item;
-        return item;
+        var saveButton = new MyIconButton
+        {
+            SvgIcon = "lucide/save",
+            LogoScale = 1d
+        };
+        ConfigureVersionButtonTooltip(saveButton, "Download.Version.SaveAs");
+        saveButton.Click += (_, _) =>
+            _ = DownloadVersionActions.SaveVersionAsync(version, formattedVersion);
+        return [saveButton, changelogButton, serverButton];
     }
 
     private static string FormatLore(

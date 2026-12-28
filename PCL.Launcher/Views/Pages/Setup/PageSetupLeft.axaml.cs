@@ -31,7 +31,6 @@ public partial class PageSetupLeft : MyPageLeft
         HiddenSettingChanged += OnHiddenStateChanged;
         HiddenFeatureState.Changed += OnHiddenStateChanged;
         AttachedToVisualTree += (_, _) => EnsureItems();
-        Loaded += (_, _) => ApplyHiddenState();
     }
 
     public event Action<SubPageId>? PageSelected;
@@ -51,18 +50,10 @@ public partial class PageSetupLeft : MyPageLeft
         Select(_viewModel.PageId);
     }
 
-    public override void OnNavigatedTo(PageParameter? parameter)
-    {
-        ApplyHiddenState();
-    }
-
-    public override void OnNavigatedFrom()
-    {
-    }
-
     public void Select(SubPageId subPage)
     {
         _viewModel.PageId = subPage;
+        if (_items.Count == 0) return;
         _isSynchronizing = true;
         try
         {
@@ -80,14 +71,21 @@ public partial class PageSetupLeft : MyPageLeft
     {
         try
         {
+            var count = 0;
             foreach (var (sub, item) in _items)
+            {
                 item.IsVisible = !IsSubPageHidden(sub);
+                if (item.IsVisible) count++;
+            }
+
             foreach (var (title, groupKey) in _groups)
                 title.IsVisible = _items.Any(pair =>
-                    string.Equals(Page.FindSubPage(pair.Sub)?.GroupKey, groupKey, StringComparison.Ordinal)
+                    string.Equals(
+                        Page.FindSubPage(pair.Sub)?.GroupKey,
+                        groupKey,
+                        StringComparison.Ordinal)
                     && pair.Item.IsVisible);
-            PanItem.IsVisible = HiddenFeatureState.ForceShow
-                || Page.VisibleSubPageCount() >= 2;
+            PanItem.IsVisible = HiddenFeatureState.ForceShow || count >= 2;
         }
         catch (Exception)
         {
@@ -141,8 +139,6 @@ public partial class PageSetupLeft : MyPageLeft
             Dispatcher.UIThread.Post(OnHiddenStateChanged);
             return;
         }
-
-        ApplyHiddenState();
 
         var normalized = Page.NormalizeSubPage(_viewModel.PageId, HiddenFeatureState.ForceShow);
         if (normalized != _viewModel.PageId && PageRouter.Current.Page == PageIds.Setup)

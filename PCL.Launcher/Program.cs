@@ -1,5 +1,8 @@
+using System.Diagnostics;
+using System.Runtime;
 using Avalonia;
 using Microsoft.Extensions.DependencyInjection;
+using PCL.Core.App;
 using PCL.Core.App.Essentials;
 using PCL.Core.App.IoC;
 using PCL.Core.Platform;
@@ -22,10 +25,21 @@ internal static class Program
         PlatformStartup.Initialize(platform, args);
 
         var applicationServices = PlatformRegistration.Register(platform);
+        var dataPath = GpuPreferenceCommand.IsRequested(args)
+            ? null
+            : Task.Run(static () => Paths.Data);
         var serviceProvider = LauncherServiceRegistration.Build(applicationServices);
+        if (dataPath is not null) StartupService.PrepareDeviceInfo(dataPath);
 
         if (StartupCommandHandler.TryHandle(args, serviceProvider))
             return;
+
+        var useJitProfiles = Environment.ProcessorCount > 1 && !Debugger.IsAttached;
+        if (useJitProfiles)
+        {
+            ProfileOptimization.SetProfileRoot(Paths.SharedLocalData);
+            ProfileOptimization.StartProfile("Startup.jitprofile");
+        }
 
         var builder = PlatformStartup.Configure(platform);
         PageRegistry.Initialize(serviceProvider.GetRequiredService<PageHostFactory>());
@@ -39,6 +53,8 @@ internal static class Program
         MainWindowService.Loading = () =>
         {
             var window = new MainWindow();
+            if (useJitProfiles)
+                ProfileOptimization.StartProfile("Window.jitprofile");
             PlatformStartup.Shell.OnWindowCreating(window);
             var context = new WindowContext(window);
             window.InitializeContext(context);

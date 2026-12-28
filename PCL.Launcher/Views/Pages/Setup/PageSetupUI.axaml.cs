@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
@@ -48,6 +50,8 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
     private bool _backgroundStateSubscribed;
     private bool _clearingBackground;
     private bool _loaded;
+
+    private bool _navigated;
     private bool _reloading;
     private bool _selectingLogo;
 
@@ -91,26 +95,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 ViewModel.RefreshVisibleMode();
             });
         };
-
-        PickerLightColor.ColorPicked += (_, color) =>
-            WriteIfReady(() => ViewModel.ApplyLightCustomColor(color));
-        PickerDarkColor.ColorPicked += (_, color) =>
-            WriteIfReady(() => ViewModel.ApplyDarkCustomColor(color));
-        PickerLightColor.HueSpreadPicked += (_, hueSpread) =>
-            WriteIfReady(() => ViewModel.ApplyLightHueSpread(hueSpread));
-        PickerDarkColor.HueSpreadPicked += (_, hueSpread) =>
-            WriteIfReady(() => ViewModel.ApplyDarkHueSpread(hueSpread));
-
-        TextCustomNet.ValidateRules.Add(
-            new HttpValidator
-            {
-                AllowsNullOrEmpty = true
-            });
-        TextCustomNet.ValidatedTextChanged += (_, _) => WriteIfReady(() =>
-        {
-            Config.Preference.Homepage.CustomUrl = TextCustomNet.Text ?? string.Empty;
-            ViewModel.CustomNetText = TextCustomNet.Text ?? string.Empty;
-        });
 
         var supportsTitleBarStyle = ApplicationRuntime.Current.Platform.Capabilities
             .SupportsTitleBarStyleSelection;
@@ -177,7 +161,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             });
 
         foreach (var (type, radio) in _homepageRadios.Index())
-        {
             radio.Check += (_, _) => WriteIfReady(() =>
             {
                 if (!radio.Checked) return;
@@ -189,7 +172,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 home.Type = type;
                 RefreshHomepagePanels();
             });
-        }
 
         ComboUiFont.SelectionChanged += (_, _) =>
             WriteIfReady(() => Config.Preference.Font = ComboUiFont.SelectedFontTag);
@@ -225,7 +207,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             Basics.OpenPath("https://docs.pclc.cc/ce/customization/xaml-format");
         BtnCustomFolder.Click += (_, _) => OpenFolder(Paths.Data);
 
-        BuildHideGrid();
         BuildThemeColorItems();
         DataContext = ViewModel;
 
@@ -237,6 +218,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             ThemeService.ColorModeChanged += OnThemeColorModeChanged;
             if (_loaded) return;
             _loaded = true;
+            QueueHideGroups();
             if (!_navigated) Reload();
             ViewModel.ShowLauncherHint();
         };
@@ -293,8 +275,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         _ = RefreshBackgroundStateAsync();
     }
 
-    private bool _navigated;
-
     public override void OnNavigatedTo(PageParameter? parameter)
     {
         PanBack.ScrollToHome();
@@ -304,6 +284,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
     public void Reload()
     {
+        using var controlScope = AnimationService.SuspendControl();
         _reloading = true;
         try
         {
@@ -354,6 +335,26 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
         _ = RefreshBackgroundStateAsync();
         RefreshMusicState();
+    }
+
+    private void OnLightColorPicked(ThemeColorPicker sender, Color color)
+    {
+        WriteIfReady(() => ViewModel.ApplyLightCustomColor(color));
+    }
+
+    private void OnLightHueSpreadPicked(ThemeColorPicker sender, int hueSpread)
+    {
+        WriteIfReady(() => ViewModel.ApplyLightHueSpread(hueSpread));
+    }
+
+    private void OnDarkColorPicked(ThemeColorPicker sender, Color color)
+    {
+        WriteIfReady(() => ViewModel.ApplyDarkCustomColor(color));
+    }
+
+    private void OnDarkHueSpreadPicked(ThemeColorPicker sender, int hueSpread)
+    {
+        WriteIfReady(() => ViewModel.ApplyDarkHueSpread(hueSpread));
     }
 
     private void WriteIfReady(Action action)
@@ -450,6 +451,17 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
     private void RefreshHomepagePanels()
     {
         var type = Config.Preference.Homepage.Type;
+        if (type == 2 && TextCustomNet.TextValidator is null)
+        {
+            TextCustomNet.TextValidator = static text => HttpValidator.GetFirstError(text, true);
+            TextCustomNet.Validate();
+            TextCustomNet.ValidatedTextChanged += (_, _) => WriteIfReady(() =>
+            {
+                Config.Preference.Homepage.CustomUrl = TextCustomNet.Text ?? string.Empty;
+                ViewModel.CustomNetText = TextCustomNet.Text ?? string.Empty;
+            });
+        }
+
         PanCustomLocal.IsVisible = type == 1;
         PanCustomNet.IsVisible = type == 2;
         PanCustomPreset.IsVisible = type == 3;
@@ -824,20 +836,20 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
     private void ReloadHideChecks()
     {
         foreach (var check in _hideChecks)
-        {
-            if (check.Tag is not string tag) continue;
-            if (ConfigService.TryGetConfigItemNoType(tag, out var item)
-                && item.GetValueNoType() is bool value)
-                check.Checked = value;
-        }
+            LoadHideCheck(check);
     }
 
-    private void BuildHideGrid()
+    private static void LoadHideCheck(MyCheckBox check)
     {
-        PanHidePanel.Children.Clear();
-        _hideChecks.Clear();
+        if (check.Tag is string tag
+            && ConfigService.TryGetConfigItemNoType(tag, out var item)
+            && item.GetValueNoType() is bool value)
+            check.Checked = value;
+    }
 
-        AddHideGroup(
+    private void QueueHideGroups()
+    {
+        QueueHideGroup(
             "Setup.Ui.FeatureHide.MainPage",
             true,
             [
@@ -848,7 +860,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 new HideCheckDefinition("UiHiddenPageTools", "Setup.Ui.FeatureHide.Item.Tools")
             ]);
 
-        AddHideGroup(
+        QueueHideGroup(
             "Setup.Ui.FeatureHide.SubSetup",
             false,
             [
@@ -873,7 +885,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 new HideCheckDefinition("UiHiddenSetupLog", "Setup.Ui.FeatureHide.Item.Log")
             ]);
 
-        AddHideGroup(
+        QueueHideGroup(
             "Setup.Ui.FeatureHide.SubTools",
             false,
             [
@@ -881,7 +893,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 new HideCheckDefinition("UiHiddenToolsTest", "Setup.Ui.FeatureHide.Item.Toolbox")
             ]);
 
-        AddHideGroup(
+        QueueHideGroup(
             "Setup.Ui.FeatureHide.SubInstance",
             false,
             [
@@ -906,11 +918,16 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 new HideCheckDefinition("UiHiddenVersionServer", "Setup.Ui.FeatureHide.Item.Server")
             ]);
 
-        AddHideGroup(
-            "Setup.Ui.FeatureHide.SubDownload", false,
-            [new HideCheckDefinition("UiHiddenDownloadInstall", "Setup.Ui.FeatureHide.Item.Installation")]);
+        QueueHideGroup(
+            "Setup.Ui.FeatureHide.SubDownload",
+            false,
+            [
+                new HideCheckDefinition(
+                    "UiHiddenDownloadInstall",
+                    "Setup.Ui.FeatureHide.Item.Installation")
+            ]);
 
-        AddHideGroup(
+        QueueHideGroup(
             "Setup.Ui.FeatureHide.SpecificFeature",
             false,
             [
@@ -927,17 +944,16 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                     "Setup.Ui.FeatureHide.Item.FeatureHide",
                     TooltipKey: "Setup.Ui.FeatureHide.Item.FeatureHide.ToolTip")
             ]);
+    }
 
-        var previous = _reloading;
-        _reloading = true;
-        try
-        {
-            ReloadHideChecks();
-        }
-        finally
-        {
-            _reloading = previous;
-        }
+    private void QueueHideGroup(
+        string titleKey,
+        bool isFirst,
+        IReadOnlyList<HideCheckDefinition> items)
+    {
+        Dispatcher.UIThread.Post(
+            () => AddHideGroup(titleKey, isFirst, items),
+            DispatcherPriority.ApplicationIdle);
     }
 
     private void AddHideGroup(
@@ -975,6 +991,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             check.SetLocalizedValue(MyCheckBox.TextProperty, definition.LangKey!);
         if (definition.TooltipKey is not null)
             check.SetLocalizedValue(ToolTip.TipProperty, definition.TooltipKey);
+        LoadHideCheck(check);
         check.Change += (_, _) =>
         {
             if (_reloading || check.Tag is not string tag) return;

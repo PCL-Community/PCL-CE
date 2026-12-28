@@ -51,7 +51,19 @@ public class HomepagePresetCatalogTest
     {
         Assert.ThrowsExactly<JsonException>(() => Load(
             Tips,
-            /* language=JSON */ """{"id":"new","nameKey":"New","kind":"other","url":"https://example.org"}"""));
+            /* language=JSON */
+            """{"id":"new","nameKey":"New","kind":"other","url":"https://example.org"}"""));
+    }
+
+    [TestMethod]
+    [DataRow("""{"id":"new","nameKey":"New","kind":"newsFeed","kind":"trivia"}""")]
+    [DataRow("""{"id":"new","nameKey":"New","kind":"newsFeed","extra":false}""")]
+    [DataRow("""{"id":"new","nameKey":"New","kind":2}""")]
+    [DataRow("""{"id":"new","nameKey":null,"kind":"newsFeed"}""")]
+    [DataRow("""{"id":"new","kind":"trivia","url":null}""")]
+    public void CatalogRejectsMalformedPreset(string preset)
+    {
+        Assert.ThrowsExactly<JsonException>(() => Load(Tips, preset));
     }
 
     [TestMethod]

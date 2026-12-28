@@ -4,7 +4,7 @@ public sealed class ClrAnimatable<TOwner, T>(
     TOwner owner,
     Func<TOwner, T> getter,
     Action<TOwner, T> setter)
-    : IAnimatable
+    : ITypedAnimatable<T>
 {
     private readonly Func<TOwner, T> _getter =
         getter ?? throw new ArgumentNullException(nameof(getter));

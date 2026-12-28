@@ -22,8 +22,10 @@ internal sealed class FabricCardModule(
         new Thickness(20d, 40d, 18d, 0d),
         true);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        GameDownload.DlFabricListLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return GameDownload.DlFabricListLoader;
+    }
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
     {
@@ -32,8 +34,10 @@ internal sealed class FabricCardModule(
             && (drop > 130 || McVersionComparer.CompareVersionGe(minecraftName, "18w43b"));
     }
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.FabricVersion?.Replace("+build", "");
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.FabricVersion?.Replace("+build", "");
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -70,33 +74,24 @@ internal sealed class FabricCardModule(
 
     public bool PopulateBody(StackPanel body, InstallLoaderCardContext context)
     {
-        var loaders = (GameDownload.DlFabricListLoader.output.Value?["loader"] as JsonArray ?? [])
-            .OfType<JsonObject>()
-            .ToList();
-        foreach (var entry in loaders)
-        {
-            var captured = entry;
-            body.Children.Add(
-                itemFactory.WrapVirtualRow(() =>
-                {
-                    var version = (captured["version"]?.ToString() ?? "").Replace("+build", "");
-                    var stable = captured["stable"]?.GetValue<bool>() == true;
-                    return itemFactory.CreateItem(
-                        captured,
-                        version,
-                        () => stable
-                            ? Lang.Text("Download.Version.Type.Stable")
-                            : Lang.Text("Download.Version.Type.Preview"),
-                        Metadata.LogoRelativePath,
-                        () => context.SelectEntry(InstallLoaderKind.Fabric, captured),
-                        [
-                            itemFactory.CreateChangelogButton(
-                                () => context.OpenWebsite(FabricInstallerSpecProvider.ChangelogUrl))
-                        ]);
-                }));
-        }
+        if (GameDownload.DlFabricListLoader.output.Value?["loader"] is not JsonArray loaders)
+            return false;
 
-        return body.Children.Count > 0;
+        var versions = loaders.OfType<JsonObject>().ToList();
+        if (versions.Count == 0)
+            return false;
+
+        body.Children.Add(
+            itemFactory.CreateVersionList(
+                versions,
+                entry => (entry["version"]?.ToString() ?? "").Replace("+build", ""),
+                entry => entry["stable"]?.GetValue<bool>() == true
+                    ? Lang.Text("Download.Version.Type.Stable")
+                    : Lang.Text("Download.Version.Type.Preview"),
+                Metadata.LogoRelativePath,
+                entry => context.SelectEntry(InstallLoaderKind.Fabric, entry),
+                () => context.OpenWebsite(FabricInstallerSpecProvider.ChangelogUrl)));
+        return true;
     }
 
     public void Select(

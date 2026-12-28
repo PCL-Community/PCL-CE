@@ -122,7 +122,6 @@ public partial class MyLocalModItemViewModel : ViewModelBase
         if (entry is { CanUpdate: true, UpdateFile: not null })
         {
             IsUpdateVisible = true;
-            _ = GetUpdateCompareDescription();
             UpdateToolTip =
                 $"{GetUpdateCompareDescription()}\r\n{Lang.Text("Instance.Resource.Item.UpdateToolTip")}";
         }
@@ -133,12 +132,13 @@ public partial class MyLocalModItemViewModel : ViewModelBase
             UpdateToolTip = string.Empty;
         }
 
+        var state = entry.State;
         var displayVersion = _displayVersion ?? entry.Version;
         string descFileName;
         if (entry.IsFolder)
             descFileName = entry.Name;
         else
-            descFileName = entry.State switch
+            descFileName = state switch
             {
                 LocalComp.LocalCompFile.LocalFileStatus.Fine => Path.GetFileNameWithoutExtension(
                     entry.path),
@@ -206,10 +206,10 @@ public partial class MyLocalModItemViewModel : ViewModelBase
         else if (!entry.IsFileAvailable)
             description += $": {Lang.Text(CustomInfoUnavailable)}";
 
-        TitleText = entry.State == LocalComp.LocalCompFile.LocalFileStatus.Unavailable
+        TitleText = state == LocalComp.LocalCompFile.LocalFileStatus.Unavailable
             ? title + Lang.Text("Instance.Resource.Item.ErrorSuffix")
             : title;
-        IsTitleStrikethrough = entry.State is LocalComp.LocalCompFile.LocalFileStatus.Disabled
+        IsTitleStrikethrough = state is LocalComp.LocalCompFile.LocalFileStatus.Disabled
             or LocalComp.LocalCompFile.LocalFileStatus.Unavailable;
         SubTitleText = subTitle;
         IsSubTitleVisible = !string.IsNullOrEmpty(subTitle);
@@ -217,16 +217,16 @@ public partial class MyLocalModItemViewModel : ViewModelBase
 
         IsFolder = entry.IsFolder;
         Logo = entry.GetLogo();
-        StateImage = entry.State == LocalComp.LocalCompFile.LocalFileStatus.Fine
+        StateImage = state == LocalComp.LocalCompFile.LocalFileStatus.Fine
             ? null
-            : $"{LauncherPaths.ImageRoot}Icons/{entry.State}.png";
-        IsStateImageVisible = entry.State != LocalComp.LocalCompFile.LocalFileStatus.Fine;
+            : $"{LauncherPaths.ImageRoot}Icons/{state}.png";
+        IsStateImageVisible = state != LocalComp.LocalCompFile.LocalFileStatus.Fine;
 
         IsEnabledButtonVisible = Host is not null
             && Host.CompType == Comp.CompType.Mod
             && !entry.IsFolder
-            && entry.State != LocalComp.LocalCompFile.LocalFileStatus.Unavailable;
-        EnabledButtonIcon = entry.State == LocalComp.LocalCompFile.LocalFileStatus.Fine
+            && state != LocalComp.LocalCompFile.LocalFileStatus.Unavailable;
+        EnabledButtonIcon = state == LocalComp.LocalCompFile.LocalFileStatus.Fine
             ? "lucide/circle-minus"
             : "lucide/circle-check";
 
@@ -246,33 +246,28 @@ public partial class MyLocalModItemViewModel : ViewModelBase
                 $"{Lang.Text("Minecraft.Update.UpdateTime")}{Lang.Date(compFile.ReleaseDate, "g")}");
         if (!string.IsNullOrWhiteSpace(entry.Description))
             lines.Add(entry.Description);
-        var dependencies = entry
-            .Dependencies
-            .Where(pair => !DependencyIds.IsPlatform(pair.Key))
-            .ToList();
-        if (dependencies.Count > 0)
+        var hasDependencies = false;
+        foreach (var (id, version) in entry.Dependencies)
         {
-            lines.Add(Lang.Text("Instance.Resource.Item.Info.Dependency"));
-            lines.AddRange(
-                dependencies.Select(dependency => $" - {(dependency.Value is null
-                    ? dependency.Key
-                    : Lang.Text(
-                        "Instance.Resource.Item.Info.DependencyVersion",
-                        dependency.Key,
-                        dependency.Value))}"));
+            if (DependencyIds.IsPlatform(id))
+                continue;
+            if (!hasDependencies)
+            {
+                lines.Add(Lang.Text("Instance.Resource.Item.Info.Dependency"));
+                hasDependencies = true;
+            }
+
+            var label = version is null
+                ? id
+                : Lang.Text("Instance.Resource.Item.Info.DependencyVersion", id, version);
+            lines.Add($" - {label}");
         }
 
-        if (entry.EmbeddedJarCount > 0)
-            lines.Add(Lang.Text("Instance.Resource.Item.Info.EmbeddedJarsCount", entry.EmbeddedJarCount));
+        var embedded = entry.EmbeddedJarCount;
+        if (embedded > 0)
+            lines.Add(Lang.Text("Instance.Resource.Item.Info.EmbeddedJarsCount", embedded));
 
         return lines.Count == 0 ? string.Empty : string.Join("\r\n", lines);
-    }
-
-    private string BuildUpdateToolTip()
-    {
-        return Entry is { CanUpdate: true, UpdateFile: not null }
-            ? $"{GetUpdateCompareDescription()}\r\n{Lang.Text("Instance.Resource.Item.UpdateToolTip")}"
-            : string.Empty;
     }
 
     /// <summary>构造更新对比说明；同时记录解析出的当前版本号。</summary>
@@ -314,10 +309,12 @@ public partial class MyLocalModItemViewModel : ViewModelBase
     {
         if (entry.IsFolder)
             TagKeys = ["Instance.Resource.Item.FolderTag"];
+        else if (entry.Comp?.Tags is not { Count: > 0 } tags)
+            TagKeys = [];
         else
             TagKeys =
             [
-                .. (entry.Comp?.Tags ?? [])
+                .. tags
                 .Where(tag => !string.IsNullOrWhiteSpace(tag))
                 .Distinct()
                 .Where(tag => !string.IsNullOrEmpty(Lang.Text(tag)))

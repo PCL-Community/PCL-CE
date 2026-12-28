@@ -33,8 +33,9 @@ public static partial class Loading
         /// </summary>
         public bool IsAbortedWithThread(int compareTaskId)
         {
-            return lastRunningTask is null
-                || compareTaskId != lastRunningTask.Id
+            var running = Volatile.Read(ref lastRunningTask);
+            return running is null
+                || compareTaskId != running.Id
                 || State == LoadState.Aborted;
         }
 
@@ -48,33 +49,15 @@ public static partial class Loading
             Func<object>? inputDelegate = null);
     }
 
-    /// <summary>
-    ///     用于异步执行并监控单一函数的加载器。
-    /// </summary>
-    public class LoaderTask<InputType, OutputType> : LoaderTask
+    public abstract class LoaderTask<InputType> : LoaderTask
     {
         private CancellationTokenSource? _cancelToken;
 
         public InputType? input;
         protected internal Func<InputType?>? inputDelegate;
 
-        protected internal Action<LoaderTask<InputType, OutputType>> loadDelegate;
-        public OutputType? output = default;
-
-        protected internal ThreadPriority threadPriority;
-
-        public LoaderTask(
-            string name,
-            Action<LoaderTask<InputType, OutputType>> loadDelegate,
-            InputType? input = default,
-            Func<InputType?>? inputDelegate = null,
-            ThreadPriority priority = ThreadPriority.Normal)
-        {
-            this.name = name;
-            this.loadDelegate = loadDelegate;
-            this.input = input;
-            this.inputDelegate = inputDelegate;
-        }
+        private protected abstract void RunLoader();
+        private protected Func<InputType?, CancellationToken, Task>? asyncLoader;
 
         public CancellationToken AbortedToken =>
             _cancelToken?.Token
@@ -85,9 +68,9 @@ public static partial class Loading
             Func<InputType?>? inputDelegate = null)
         {
             inputDelegate ??= this.inputDelegate;
+            if (inputDelegate is null) return input;
             // 该逻辑未考虑值类型恰好传入 default 值（如 double 传了 0.0）的情况，可能产生未定义行为
-            if (EqualityComparer<InputType>.Default.Equals(input, default)
-                && inputDelegate is not null)
+            if (EqualityComparer<InputType>.Default.Equals(input, default))
                 LauncherCommon.RunInUiWait(() => input = inputDelegate());
             return input;
         }
@@ -137,7 +120,10 @@ public static partial class Loading
             if (input is not null && !input.Equals(this.input))
                 return true;
 
-            if (State is not (LoadState.Loading or LoadState.Finished))
+            var state = State;
+            if (state == LoadState.Loading)
+                return false;
+            if (state != LoadState.Finished)
                 return true;
 
             return !ignoreReloadTimeout
@@ -157,6 +143,16 @@ public static partial class Loading
                 {
                     State = LoadState.Loading;
                     Progress = -1;
+                    if (asyncLoader is not null)
+                    {
+                        if (State != LoadState.Loading) return;
+                        isForceRestarting = isForceRestart;
+                        _cancelToken = new CancellationTokenSource();
+                        Volatile.Write(
+                            ref lastRunningTask,
+                            StartAsync(this.input, _cancelToken.Token));
+                        return;
+                    }
                 }
             }
             else
@@ -165,16 +161,17 @@ public static partial class Loading
             }
 
             // 因 IsAborted 提前中止说明已有新线程重启，此时不应改为 Aborted；手动取消才改为 Aborted
-            lastRunningTask = Task.Run(
+            var task = new Task(
                 () =>
                 {
                     try
                     {
+                        if (IsAborted) return;
                         isForceRestarting = isForceRestart;
                         if (LauncherCommon.ModeDebug)
                             LauncherCommon.Log(
                                 $"[Loader] 加载线程 {name} ({Task.CurrentId}) 已{(isForceRestarting ? "强制" : "")}启动");
-                        loadDelegate(this);
+                        RunLoader();
                         if (IsAborted)
                         {
                             LauncherCommon.Log(
@@ -208,20 +205,37 @@ public static partial class Loading
                     catch (Exception ex)
                     {
                         if (IsAborted) return;
-                        if (_IsAlreadyNotified(ex))
-                            LauncherCommon.Log(
-                                $"[Loader] 加载线程 {name} ({Task.CurrentId}) 的失败已提示用户，不重复记录",
-                                LauncherLogLevel.Developer);
-                        else
-                            LauncherCommon.Log(
-                                ex,
-                                $"加载线程 {name} ({Task.CurrentId}) 出错，已完成 {Math.Round(Progress * 100d)}%",
-                                LauncherLogLevel.Developer);
-                        Error = ex;
-                        State = LoadState.Failed;
+                        Fail(ex);
                     }
                 },
-                (_cancelToken ??= new CancellationTokenSource()).Token);
+                TaskCreationOptions.DenyChildAttach);
+            lock (lockState)
+            {
+                if (State != LoadState.Loading) return;
+                _cancelToken ??= new CancellationTokenSource();
+                Volatile.Write(ref lastRunningTask, task);
+                task.Start(TaskScheduler.Default);
+            }
+        }
+
+        private Task StartAsync(InputType? value, CancellationToken token)
+        {
+            return Task.Run(() => asyncLoader!(value, token));
+        }
+
+        private protected void Fail(Exception ex)
+        {
+            if (_IsAlreadyNotified(ex))
+                LauncherCommon.Log(
+                    $"[Loader] 加载线程 {name} ({Task.CurrentId}) 的失败已提示用户，不重复记录",
+                    LauncherLogLevel.Developer);
+            else
+                LauncherCommon.Log(
+                    ex,
+                    $"加载线程 {name} ({Task.CurrentId}) 出错，已完成 {Math.Round(Progress * 100d)}%",
+                    LauncherLogLevel.Developer);
+            Error = ex;
+            State = LoadState.Failed;
         }
 
         public override void Abort()
@@ -238,17 +252,98 @@ public static partial class Loading
 
         private void TriggerThreadAbort()
         {
-            if (lastRunningTask is null) return;
+            Task running;
+            CancellationTokenSource? cancellation;
+            lock (lockState)
+            {
+                if (lastRunningTask is null) return;
+                running = lastRunningTask;
+                cancellation = _cancelToken;
+                Volatile.Write(ref lastRunningTask, null);
+                _cancelToken = null;
+            }
+
             if (LauncherCommon.ModeDebug)
-                LauncherCommon.Log($"[Loader] 加载线程 {name} ({lastRunningTask.Id}) 已中断");
-            if (!lastRunningTask.IsCompleted) _cancelToken?.Cancel();
-            lastRunningTask = null;
-            _cancelToken = null;
+                LauncherCommon.Log($"[Loader] 加载线程 {name} ({running.Id}) 已中断");
+            if (!running.IsCompleted) cancellation?.Cancel();
         }
 
         /// <summary>复合加载器会用普通异常包装子加载器的错误，因此需要检查整个内部异常链。</summary>
         private static bool _IsAlreadyNotified(Exception exception) =>
             exception is UserAlreadyNotifiedException
             || (exception.InnerException is not null && _IsAlreadyNotified(exception.InnerException));
+    }
+
+    /// <summary>用于异步执行并监控单一函数的加载器。</summary>
+    public class LoaderTask<InputType, OutputType> : LoaderTask<InputType>
+    {
+        protected internal Action<LoaderTask<InputType, OutputType>>? loadDelegate;
+        public OutputType? output;
+
+        protected internal ThreadPriority threadPriority;
+
+        public LoaderTask(
+            string name,
+            Action<LoaderTask<InputType, OutputType>> loadDelegate,
+            InputType? input = default,
+            Func<InputType?>? inputDelegate = null,
+            ThreadPriority priority = ThreadPriority.Normal)
+        {
+            this.name = name;
+            this.loadDelegate = loadDelegate;
+            this.input = input;
+            this.inputDelegate = inputDelegate;
+        }
+
+        private LoaderTask(string name, Func<InputType?, CancellationToken, Task<OutputType>> load)
+        {
+            this.name = name;
+            asyncLoader = async (value, token) =>
+            {
+                bool Current()
+                {
+                    return State == LoadState.Loading && token == AbortedToken;
+                }
+
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    var result = await load(value, token).ConfigureAwait(false);
+                    lock (lockState)
+                    {
+                        if (!Current()) return;
+                        output = result;
+                        RaisePreviewFinish();
+                        if (!Current()) return;
+                        lastFinishedTime = TimeUtils.GetTimeTick();
+                        State = LoadState.Finished;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    lock (lockState)
+                    {
+                        if (!Current()) return;
+                        if (ex is CancelledException or ThreadInterruptedException
+                            || (ex is OperationCanceledException && token.IsCancellationRequested))
+                            State = LoadState.Aborted;
+                        else
+                            Fail(ex);
+                    }
+                }
+            };
+        }
+
+        internal static LoaderTask<InputType, OutputType> CreateAsync(
+            string name,
+            Func<InputType?, CancellationToken, Task<OutputType>> load)
+        {
+            return new LoaderTask<InputType, OutputType>(name, load);
+        }
+
+        private protected override void RunLoader()
+        {
+            loadDelegate!(this);
+        }
     }
 }

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace PCL.UI.Controls;
 
@@ -11,6 +13,31 @@ namespace PCL.UI.Controls;
 /// </summary>
 internal static class ContainerAnimation
 {
+    internal static readonly IEasing LeftEntrance = new EntranceEasing(
+        5d / 25d,
+        300d / 200d,
+        EasePower.Weak);
+
+    internal static readonly IEasing RightEntrance = new EntranceEasing(
+        5d / 16d,
+        350d / 250d,
+        EasePower.Middle);
+
+    private sealed class EntranceEasing(
+        double initialShare,
+        double speed,
+        EasePower power) : Easing
+    {
+        private readonly FluentEaseOut _initial = new();
+        private readonly BackEaseWithPowerOut _overshoot = new(power);
+
+        protected override double EaseCore(double progress)
+        {
+            return initialShare * _initial.Ease(progress * speed)
+                + (1d - initialShare) * _overshoot.Ease(progress);
+        }
+    }
+
     /// <summary>动画总开关。</summary>
     internal static bool IsEnabled => AnimationService.IsEnabled;
 
@@ -27,6 +54,27 @@ internal static class ContainerAnimation
         return IsEnabled
             && control.IsLoaded
             && TopLevel.GetTopLevel(control) is not null;
+    }
+
+    internal static bool IsOutsideViewport(
+        Control control,
+        ScrollViewer? scroll,
+        bool includeAbove = true)
+    {
+        if (scroll is not { IsArrangeValid: true, Bounds.Height: > 0 }
+            || !control.IsArrangeValid
+            || control.Bounds.Height <= 0)
+            return false;
+
+        for (var parent = control.GetVisualParent();
+             parent != scroll;
+             parent = parent.GetVisualParent())
+            if (parent is null or Layoutable { IsArrangeValid: false })
+                return false;
+
+        if (control.TranslatePoint(default, scroll) is not { } origin) return false;
+        return origin.Y > scroll.Bounds.Height + 16
+            || (includeAbove && origin.Y + control.Bounds.Height < -16);
     }
 
     /// <summary>把画刷转成可插值的颜色；非纯色画刷按透明处理。</summary>

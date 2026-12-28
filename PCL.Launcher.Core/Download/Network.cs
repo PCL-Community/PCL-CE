@@ -34,15 +34,22 @@ public static partial class GameDownload
     /// <summary>对可能涉及 Mod 镜像源的请求进行处理，返回字符串或 JSON 对象。</summary>
     public static Task<T> DlModRequestAsync<T>(string url)
     {
+        return DlModRequestAsync<T>(url, CancellationToken.None);
+    }
+
+    internal static Task<T> DlModRequestAsync<T>(string url, CancellationToken cancellationToken)
+    {
         return RequestModAsync<T>(
             DlModSourceUrls(url, true),
-            (source, timeout) => Requester.FetchStringAsync(
+            (source, timeout) => Requester.FetchAsync<T>(
                 source,
                 new RequestParam
                 {
                     Timeout = timeout * 1000,
                     UseBrowserUserAgent = true
-                }));
+                },
+                cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>
@@ -83,7 +90,7 @@ public static partial class GameDownload
     {
         return RequestModAsync<T>(
             DlModSourceUrls(url, allowMirror),
-            (source, timeout) => Requester.FetchAsync(
+            (source, timeout) => Requester.FetchAsync<T>(
                 source,
                 new FetchParam
                 {
@@ -91,26 +98,31 @@ public static partial class GameDownload
                     Content = data,
                     ContentType = contentType,
                     Timeout = timeout * 1000
-                }));
+                },
+                3,
+                CancellationToken.None));
     }
 
-    private static async Task<T> RequestModAsync<T>(
+    internal static async Task<T> RequestModAsync<T>(
         List<(string Url, int Timeout)> urls,
-        Func<string, int, Task<string>> fetch)
+        Func<string, int, Task<T>> fetch,
+        CancellationToken cancellationToken = default)
     {
         var exs = "";
         foreach (var (source, timeout) in urls)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var json = await fetch(source, timeout).ConfigureAwait(false);
-                return typeof(T) == typeof(string)
-                    ? (T)(object)json
-                    : (T)(object)LauncherCommon.GetJson(json);
+                var result = await fetch(source, timeout).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return result;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 if (!ex.Message.ContainsF("mcimirror")) exs += $"{ex.Message}\r\n";
             }
+        }
 
         throw new Exception(exs);
     }

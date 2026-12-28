@@ -33,9 +33,13 @@ public partial class PageDownloadCompDetail : MyPageRight
     {
         InitializeComponent();
         _instanceFilterIndicator = new RadioButtonSelectionIndicator(
-            PanInstanceFilter, InstanceFilterIndicator, PanInstanceFilterSelect);
+            PanInstanceFilter,
+            InstanceFilterIndicator,
+            PanInstanceFilterSelect);
         _modLoaderFilterIndicator = new RadioButtonSelectionIndicator(
-            PanModLoaderFilter, ModLoaderFilterIndicator, PanModLoaderFilterSelect);
+            PanModLoaderFilter,
+            ModLoaderFilterIndicator,
+            PanModLoaderFilterSelect);
         PanScroll = PanBack;
         PageLoaderInit(
             Load,
@@ -401,25 +405,31 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
     }
 
-    /// <summary>
-    ///     在版本列表上方补充必需与可选前置折叠栏，以及“版本列表”标题。
-    ///     模组包与世界没有前置概念，直接跳过。
-    /// </summary>
+    /// <summary>在版本列表上方补充必需与可选前置折叠栏，以及“版本列表”标题。 模组包与世界没有前置概念，直接跳过。</summary>
     private void AddDependencyBars(Panel target, IReadOnlyList<Comp.CompFile> files)
     {
         if (ViewModel.Project?.Type is Comp.CompType.ModPack or Comp.CompType.World)
             return;
 
         var required = files.SelectMany(file => file.Dependencies).Distinct().ToList();
-        var optional = files.SelectMany(file => file.OptionalDependencies)
+        var optional = files
+            .SelectMany(file => file.OptionalDependencies)
             .Distinct()
             .Except(required)
             .ToList();
         if (required.Count == 0 && optional.Count == 0)
             return;
 
-        AddDependencyBar(target, required, "Download.Comp.Detail.FileList.RequiredDependencies", false);
-        AddDependencyBar(target, optional, "Download.Comp.Detail.FileList.OptionalDependencies", true);
+        AddDependencyBar(
+            target,
+            required,
+            "Download.Comp.Detail.FileList.RequiredDependencies",
+            false);
+        AddDependencyBar(
+            target,
+            optional,
+            "Download.Comp.Detail.FileList.OptionalDependencies",
+            true);
 
         var versionListTitle = new TextBlock
         {
@@ -461,7 +471,6 @@ public partial class PageDownloadCompDetail : MyPageRight
             MyCollapseBar.TitleProperty,
             () => $"{Lang.Text(titleKey)} ({count})");
         foreach (var dependency in projects)
-        {
             bar.ContentPanel.Children.Add(
                 new MyVirtualizingElement<MyCompItem>(() =>
                 {
@@ -479,7 +488,6 @@ public partial class PageDownloadCompDetail : MyPageRight
                 {
                     Height = MyCompItem.RowHeight
                 });
-        }
 
         target.Children.Add(bar);
     }
@@ -587,9 +595,13 @@ public partial class PageDownloadCompDetail : MyPageRight
             var desc = Comp.GetCompTypeName(file.Type);
             var subFolder = GetSubFolder(file.Type);
             var isModpack = file.Type == Comp.CompType.ModPack;
+            var gameFolder = GameFolders.mcFolderSelected;
             var defaultFolder = isModpack
                 ? null
-                : GetDefaultSaveFolder(file, project, subFolder);
+                : await GetDefaultSaveFolderAsync(file, project, subFolder, gameFolder);
+            if (gameFolder != GameFolders.mcFolderSelected
+                || !ReferenceEquals(project, ViewModel.Project))
+                return;
             var target = await SystemDialogs.SelectSaveFileAsync(
                 Lang.Text("Download.Comp.Detail.SelectSaveLocation"),
                 Comp.CompFileNameGet(project, file),
@@ -605,9 +617,6 @@ public partial class PageDownloadCompDetail : MyPageRight
                 || !PathsEqual(targetDir, defaultFolder))
                 CachedFolder[file.Type] = targetDir;
 
-            var targetInstance = FindInstanceByIndiePath(targetDir);
-            if (targetInstance is { IsLoaded: false })
-                targetInstance.Load();
             if (file.Type == Comp.CompType.Mod
                 && Config.Download.Comp.AutoInstallDependencies
                 && file.Dependencies.Count > 0)
@@ -616,7 +625,7 @@ public partial class PageDownloadCompDetail : MyPageRight
                     file,
                     project,
                     targetDir,
-                    targetInstance,
+                    null,
                     GetAllowedLoaders(file, project));
                 if (!proceed)
                     return;
@@ -671,91 +680,90 @@ public partial class PageDownloadCompDetail : MyPageRight
         };
     }
 
-    private static McInstance? FindApplicableInstance(
-        Comp.CompFile file,
-        Comp.CompProject project)
+    private static async Task<bool> EnsureInstanceListAsync(string? folder)
     {
-        var allowedLoaders = GetAllowedLoaders(file, project);
-        var current = InstanceList.McMcInstanceSelected;
-        if (IsFileSuitableForInstance(current, file, allowedLoaders))
-            return current;
+        var loader = InstanceList.mcInstanceListLoader;
+        if (string.IsNullOrEmpty(folder)
+            || (loader.State == LoadState.Finished && loader.input == folder))
+            return false;
 
-        var needLoad = InstanceList.mcInstanceListLoader.State != LoadState.Finished;
-        if (needLoad && !string.IsNullOrEmpty(GameFolders.mcFolderSelected))
+        HintService.Show(Hints.Info(Lang.Text("Download.Comp.Detail.FindingApplicableInstance")));
+        await loader.WaitForExitAsync(folder);
+        return true;
+    }
+
+    private static async Task<McInstance?> FindApplicableInstanceAsync(
+        Comp.CompFile file,
+        List<Comp.CompLoaderType> allowedLoaders,
+        string? folder)
+    {
+        var current = InstanceList.McMcInstanceSelected;
+        if (current is not null)
         {
-            HintService.Show(
-                Hints.Info(Lang.Text("Download.Comp.Detail.FindingApplicableInstance")));
-            Loading.LoaderFolderRun(
-                InstanceList.mcInstanceListLoader,
-                GameFolders.mcFolderSelected,
-                Loading.LoaderFolderRunType.ForceRun,
-                1,
-                $"versions{Path.DirectorySeparatorChar}",
-                true);
+            var preferred =
+                await Task.Run(() => GetSuitableInstance(current, file, allowedLoaders));
+            if (folder != GameFolders.mcFolderSelected) return null;
+            if (preferred is not null) return preferred;
         }
 
-        return InstanceList
-            .Instances
-            .FirstOrDefault(instance => IsFileSuitableForInstance(instance, file, allowedLoaders));
+        await EnsureInstanceListAsync(folder);
+        if (folder != GameFolders.mcFolderSelected) return null;
+        var instances = InstanceList.Instances;
+        return await Task.Run(() => instances
+            .Select(instance => GetSuitableInstance(instance, file, allowedLoaders))
+            .FirstOrDefault(instance => instance is not null));
     }
 
     /// <summary>获取另存为的默认目录：上次目录 → 当前实例 → 其他适合的实例 → 当前 MC 文件夹。</summary>
-    private static string? GetDefaultSaveFolder(
+    private static async Task<string?> GetDefaultSaveFolderAsync(
         Comp.CompFile file,
         Comp.CompProject project,
-        string subFolder)
+        string subFolder,
+        string? folder)
     {
         if (CachedFolder.TryGetValue(file.Type, out var cached)
             && !string.IsNullOrWhiteSpace(cached))
         {
-            Directory.CreateDirectory(cached);
+            await Task.Run(() => Directory.CreateDirectory(cached));
             return cached;
         }
 
-        var allowedLoaders = GetAllowedLoaders(file, project);
         var current = InstanceList.McMcInstanceSelected;
-        if (IsFileSuitableForInstance(current, file, allowedLoaders))
+        var loaders = GetAllowedLoaders(file, project);
+        if (current is not null)
         {
-            var folder = Path.Combine(current!.PathIndie, subFolder);
-            Directory.CreateDirectory(folder);
-            return folder;
+            var preferred = await Task.Run(() =>
+            {
+                var path = GetSuitableInstance(current, file, loaders)?.PathIndie;
+                if (path is null || folder != GameFolders.mcFolderSelected) return null;
+                return Directory.CreateDirectory(Path.Combine(path, subFolder)).FullName;
+            });
+            if (preferred is not null) return preferred;
         }
 
-        var needLoad = InstanceList.mcInstanceListLoader.State != LoadState.Finished;
-        if (needLoad && !string.IsNullOrEmpty(GameFolders.mcFolderSelected))
+        if (folder != GameFolders.mcFolderSelected) return null;
+        var loaded = await EnsureInstanceListAsync(folder);
+        if (folder != GameFolders.mcFolderSelected) return null;
+        var instances = InstanceList.Instances;
+        var selected = await Task.Run(() =>
         {
-            HintService.Show(
-                Hints.Info(Lang.Text("Download.Comp.Detail.FindingApplicableInstance")));
-            Loading.LoaderFolderRun(
-                InstanceList.mcInstanceListLoader,
-                GameFolders.mcFolderSelected,
-                Loading.LoaderFolderRunType.ForceRun,
-                1,
-                $"versions{Path.DirectorySeparatorChar}",
-                true);
-        }
+            var best = instances
+                .Select(instance => GetSuitableInstance(instance, file, loaders))
+                .OfType<McInstance>()
+                .Select(instance => new DirectoryInfo(Path.Combine(instance.PathIndie, subFolder)))
+                .OrderByDescending(dir => dir.Exists ? dir.LastWriteTimeUtc : DateTime.MinValue)
+                .ThenByDescending(dir => dir.Exists ? dir.EnumerateFiles().Count() : -1)
+                .FirstOrDefault();
+            if (best is null || folder != GameFolders.mcFolderSelected) return null;
+            best.Create();
+            return best.FullName;
+        });
+        if (folder != GameFolders.mcFolderSelected) return null;
+        if (selected is not null) return selected;
 
-        var suitableFolders = InstanceList
-            .Instances
-            .Where(instance => IsFileSuitableForInstance(instance, file, allowedLoaders))
-            .Select(instance => new DirectoryInfo(Path.Combine(instance.PathIndie, subFolder)))
-            .ToList();
-        if (suitableFolders.Count > 0)
-        {
-            var selected = suitableFolders
-                .OrderByDescending(folder =>
-                    folder.Exists ? folder.LastWriteTimeUtc : DateTime.MinValue)
-                .ThenByDescending(folder => folder.Exists ? folder.GetFiles().Length : -1)
-                .First();
-            Directory.CreateDirectory(selected.FullName);
-            return selected.FullName;
-        }
-
-        if (needLoad)
+        if (loaded)
             HintService.Show(Hints.Info(Lang.Text("Download.Comp.Detail.NoApplicableInstance")));
-        return string.IsNullOrEmpty(GameFolders.mcFolderSelected)
-            ? null
-            : GameFolders.mcFolderSelected;
+        return string.IsNullOrEmpty(folder) ? null : folder;
     }
 
     private static List<Comp.CompLoaderType> GetAllowedLoaders(
@@ -766,17 +774,20 @@ public partial class PageDownloadCompDetail : MyPageRight
         return [.. loaders.Where(loader => loader != Comp.CompLoaderType.Any).Distinct()];
     }
 
-    private static bool IsFileSuitableForInstance(
-        McInstance? instance,
+    private static McInstance EnsureLoaded(McInstance instance)
+    {
+        return instance.IsLoaded ? instance : new McInstance(instance.PathInstance).Load();
+    }
+
+    private static McInstance? GetSuitableInstance(
+        McInstance instance,
         Comp.CompFile file,
         List<Comp.CompLoaderType> allowedLoaders)
     {
-        if (instance is null)
-            return false;
-        if (!instance.IsLoaded)
-            instance.Load();
-        return file.Type is not (Comp.CompType.Mod or Comp.CompType.DataPack)
-            || Comp.IsInstanceSuitableForFile(instance, file, allowedLoaders);
+        var loaded = EnsureLoaded(instance);
+        if (file.Type is not (Comp.CompType.Mod or Comp.CompType.DataPack))
+            return loaded;
+        return Comp.IsInstanceSuitableForFile(loaded, file, allowedLoaders) ? loaded : null;
     }
 
     private static bool PathsEqual(string left, string right)
@@ -805,13 +816,17 @@ public partial class PageDownloadCompDetail : MyPageRight
             var normalizedTarget = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir));
             foreach (var instance in instances.Distinct())
             {
-                var pathIndie = Path.TrimEndingDirectorySeparator(
-                    Path.GetFullPath(instance.PathIndie));
+                var candidate = !instance.IsLoaded
+                    && Config.Instance.IndieV2Config.IsDefault(instance.PathInstance)
+                        ? EnsureLoaded(instance)
+                        : instance;
+                var pathIndie =
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate.PathIndie));
                 if (string.Equals(normalizedTarget, pathIndie, StringComparison.OrdinalIgnoreCase)
                     || normalizedTarget.StartsWith(
                         pathIndie + Path.DirectorySeparatorChar,
                         StringComparison.OrdinalIgnoreCase))
-                    return instance;
+                    return EnsureLoaded(candidate);
             }
         }
         catch (Exception ex)
@@ -980,23 +995,22 @@ public partial class PageDownloadCompDetail : MyPageRight
     {
         try
         {
-            var mcVersion = targetInstance?.Info.VanillaName
-                ?? file.GameVersions.FirstOrDefault(version => version.Contains('.'))
-                ?? string.Empty;
-            var loaders = targetInstance is null
-                ? fallbackLoaders
-                : GetInstanceLoaders(targetInstance);
-            if (loaders.Count == 0)
-                loaders = fallbackLoaders;
-
             LauncherCommon.Log($"[CompDeps] 开始解析必需前置: {file.Dependencies.Count} 个依赖");
-            var request = CompDependency.BuildRequest(
-                file,
-                project,
-                mcVersion,
-                loaders,
-                targetDir);
-            var result = await Task.Run(() => new ModDependencyResolver().Resolve(request));
+            var result = await Task.Run(() =>
+            {
+                var instance = targetInstance ?? FindInstanceByIndiePath(targetDir);
+                var mcVersion = instance?.Info.VanillaName
+                    ?? file.GameVersions.FirstOrDefault(version => version.Contains('.'))
+                    ?? string.Empty;
+                var loaders = instance is null ? fallbackLoaders : GetInstanceLoaders(instance);
+                var request = CompDependency.BuildRequest(
+                    file,
+                    project,
+                    mcVersion,
+                    loaders.Count == 0 ? fallbackLoaders : loaders,
+                    targetDir);
+                return new ModDependencyResolver().Resolve(request);
+            });
 
             if (result.Unresolved.Count == 0 && result.ToInstall.Count == 0)
             {
@@ -1093,19 +1107,24 @@ public partial class PageDownloadCompDetail : MyPageRight
     {
         if (ViewModel.Project is not { } project)
             return;
-        var instance = FindApplicableInstance(file, project);
-        if (instance is null)
-        {
-            HintService.Show(
-                Hints.Error(Lang.Text("Download.Comp.Detail.NoApplicableInstance")));
+        if (!_installingFiles.Add(file.FileName))
             return;
-        }
 
+        var started = false;
         try
         {
-            if (!instance.IsLoaded)
-                instance.Load();
             var allowedLoaders = GetAllowedLoaders(file, project);
+            var gameFolder = GameFolders.mcFolderSelected;
+            var instance = await FindApplicableInstanceAsync(file, allowedLoaders, gameFolder);
+            if (gameFolder != GameFolders.mcFolderSelected
+                || !ReferenceEquals(project, ViewModel.Project))
+                return;
+            if (instance is null)
+            {
+                HintService.Show(
+                    Hints.Error(Lang.Text("Download.Comp.Detail.NoApplicableInstance")));
+                return;
+            }
 
             var subFolder = LocalComp.GetPathNameByCompType(file.Type);
             if (string.IsNullOrEmpty(subFolder) || subFolder == "Nothing")
@@ -1114,58 +1133,57 @@ public partial class PageDownloadCompDetail : MyPageRight
                 return;
             }
 
-            var baseFolder = instance.PathIndie;
-            if (instance.Info.HasLabyMod && file.Type == Comp.CompType.Mod)
-                baseFolder = Path.Combine(
-                    baseFolder,
-                    "labymod-neo",
-                    "fabric",
-                    instance.Info.VanillaName);
-            var folder = Path.Combine(baseFolder, subFolder);
-            Directory.CreateDirectory(folder);
-            var targetPath = Path.Combine(folder, Comp.CompFileNameGet(project, file));
-            if (!_installingFiles.Add(file.FileName))
+            var folder = await Task.Run(() =>
+            {
+                var baseFolder = instance.PathIndie;
+                if (gameFolder != GameFolders.mcFolderSelected) return null;
+                if (instance.Info.HasLabyMod && file.Type == Comp.CompType.Mod)
+                    baseFolder = Path.Combine(
+                        baseFolder,
+                        "labymod-neo",
+                        "fabric",
+                        instance.Info.VanillaName);
+                return Directory.CreateDirectory(Path.Combine(baseFolder, subFolder)).FullName;
+            });
+            if (folder is null
+                || gameFolder != GameFolders.mcFolderSelected
+                || !ReferenceEquals(project, ViewModel.Project))
                 return;
-
-            var started = false;
-            try
+            var targetPath = Path.Combine(folder, Comp.CompFileNameGet(project, file));
+            if (file.Type == Comp.CompType.Mod
+                && Config.Download.Comp.AutoInstallDependencies
+                && file.Dependencies.Count > 0)
             {
-                if (file.Type == Comp.CompType.Mod
-                    && Config.Download.Comp.AutoInstallDependencies
-                    && file.Dependencies.Count > 0)
-                {
-                    var proceed = await ResolveAndStartDependenciesAsync(
-                        file,
-                        project,
-                        folder,
-                        instance,
-                        allowedLoaders);
-                    if (!proceed)
-                        return;
-                }
-
-                StartDownloadTask(
+                var proceed = await ResolveAndStartDependenciesAsync(
                     file,
-                    targetPath,
-                    Comp.GetCompTypeName(file.Type),
-                    $"CompDetail:Install:{targetPath}",
-                    onTerminal: () => _installingFiles.Remove(file.FileName));
-                started = true;
+                    project,
+                    folder,
+                    instance,
+                    allowedLoaders);
+                if (!proceed)
+                    return;
             }
-            finally
-            {
-                if (!started)
-                    _installingFiles.Remove(file.FileName);
-            }
+
+            StartDownloadTask(
+                file,
+                targetPath,
+                Comp.GetCompTypeName(file.Type),
+                $"CompDetail:Install:{targetPath}",
+                onTerminal: () => _installingFiles.Remove(file.FileName));
+            started = true;
         }
         catch (Exception ex)
         {
-            _installingFiles.Remove(file.FileName);
             LauncherCommon.Log(
                 ex,
                 "安装资源到实例失败",
                 LauncherLogLevel.Feedback,
                 userSummary: Lang.Text("Download.Comp.Error.OperationFailed"));
+        }
+        finally
+        {
+            if (!started)
+                _installingFiles.Remove(file.FileName);
         }
     }
 

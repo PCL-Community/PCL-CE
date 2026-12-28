@@ -1,64 +1,76 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FluentValidation;
-using FluentValidation.Results;
 using PCL.Core.App.Localization;
 using PCL.Core.Utils.Exts;
 
 namespace PCL.Core.Utils.Validate;
 
-public class FolderPathValidator(bool useMinecraftCharCheck) : FileSystemValidator
+public class FolderPathValidator : FileSystemValidator
 {
     public FolderPathValidator() : this(true)
     {
     }
 
-    public bool UseMinecraftCharCheck { get; set; } = useMinecraftCharCheck;
-
-    private void _BuildRules()
+    public FolderPathValidator(bool useMinecraftCharCheck)
     {
+        UseMinecraftCharCheck = useMinecraftCharCheck;
+
         RuleFor(x => x)
-            .NotEmpty()
-            .WithMessage(_ => Lang.Text("Common.Validate.Empty"))
-            .Must(x => !x.EndsWith(' '))
-            .WithMessage(_ => Lang.Text("Common.Validate.FolderName.EndsWithSpace"))
-            .Must(x => !x.EndsWith('.'))
-            .WithMessage(_ => Lang.Text("Common.Validate.FolderName.EndsWithDot"));
+            .Custom((path, context) =>
+            {
+                foreach (var error in _GetPathErrors(path))
+                    context.AddFailure(error);
+            });
 
         RuleForEach(x => _GetSubPaths(x))
-            .Must(x => !string.IsNullOrWhiteSpace(x))
-            .WithMessage(_ => Lang.Text("Common.Validate.FolderPath.Malformed"))
-            .Must(x => !x.StartsWith(' '))
-            .WithMessage(_ => Lang.Text("Common.Validate.FolderName.StartsWithSpace"))
-            .Must(x => !x.EndsWith(' '))
-            .WithMessage(_ => Lang.Text("Common.Validate.FolderName.EndsWithSpace"))
-            .Must(x => !x.EndsWith('.'))
-            .WithMessage(_ => Lang.Text("Common.Validate.FolderName.EndsWithDot"))
-            .Custom((fileName, context) =>
+            .Configure(rule => rule.PropertyName = "PathSegments")
+            .Custom((segment, context) =>
             {
-                var invalidChar = CheckInvalidStrings(
-                    fileName,
-                    UseMinecraftCharCheck ? ["!;"] : []);
-                if (invalidChar is not null)
-                    context.AddFailure(
-                        Lang.Text("Common.Validate.FolderName.InvalidChar", invalidChar));
-            })
-            .Custom((fileName, context) =>
-            {
-                var reservedWord = CheckReservedWord(fileName, []);
-                if (reservedWord is not null)
-                    context.AddFailure(
-                        Lang.Text("Common.Validate.FolderName.ReservedWord", reservedWord));
-            })
-            .Must(x => !x.IsMatch(RegexPatterns.Ntfs83FileName))
-            .WithMessage(_ => Lang.Text("Common.Validate.FolderName.SpecialFormat"))
-            .OverridePropertyName("PathSegments");
+                foreach (var error in _GetSegmentErrors(segment, UseMinecraftCharCheck))
+                    context.AddFailure(error);
+            });
     }
 
-    protected override bool PreValidate(ValidationContext<string> context, ValidationResult result)
+    public bool UseMinecraftCharCheck { get; set; }
+
+    public static string? GetFirstError(string path)
     {
-        _BuildRules();
-        return base.PreValidate(context, result);
+        if (_GetPathErrors(path).FirstOrDefault() is { } error) return error;
+        foreach (var segment in _GetSubPaths(path))
+            if (_GetSegmentErrors(segment, true).FirstOrDefault() is { } invalid)
+                return invalid;
+        return null;
+    }
+
+    private static IEnumerable<string> _GetPathErrors(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            yield return Lang.Text("Common.Validate.Empty");
+        if (path.EndsWith(' '))
+            yield return Lang.Text("Common.Validate.FolderName.EndsWithSpace");
+        if (path.EndsWith('.'))
+            yield return Lang.Text("Common.Validate.FolderName.EndsWithDot");
+    }
+
+    private static IEnumerable<string> _GetSegmentErrors(string name, bool useMinecraftCharCheck)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            yield return Lang.Text("Common.Validate.FolderPath.Malformed");
+        if (name.StartsWith(' '))
+            yield return Lang.Text("Common.Validate.FolderName.StartsWithSpace");
+        if (name.EndsWith(' '))
+            yield return Lang.Text("Common.Validate.FolderName.EndsWithSpace");
+        if (name.EndsWith('.'))
+            yield return Lang.Text("Common.Validate.FolderName.EndsWithDot");
+        if (CheckInvalidStrings(name, useMinecraftCharCheck ? ["!;"] : []) is { } invalid)
+            yield return Lang.Text("Common.Validate.FolderName.InvalidChar", invalid);
+        if (CheckReservedWord(name, []) is { } reserved)
+            yield return Lang.Text("Common.Validate.FolderName.ReservedWord", reserved);
+        if (name.IsMatch(RegexPatterns.Ntfs83FileName))
+            yield return Lang.Text("Common.Validate.FolderName.SpecialFormat");
     }
 
     private static string[] _GetSubPaths(string path)

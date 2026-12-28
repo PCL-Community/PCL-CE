@@ -213,7 +213,6 @@ public static partial class Comp
 
         var rawFilter = request.searchText.Trim();
         request.searchText = rawFilter;
-        _ = rawFilter.ToLower();
         LogWrapper.Info($"[Comp] 工程列表搜索原始文本：{rawFilter}");
 
         var isChineseSearch = Lang.IsChineseMainland
@@ -546,12 +545,12 @@ public static partial class Comp
         Loading.LoaderTask<CompProjectRequest, int> task)
     {
         var loaderTaskId = Task.CurrentId ?? -1;
+        var cancellationToken = task.AbortedToken;
         var realResults = new List<CompProject>();
 
         while (true)
         {
             var rawResults = new List<CompProject>();
-            Exception? lastError = null;
             var resultsLock = new object();
 
             // 1.14- 的 Forge 老 Mod 常常没有声明自己支持的加载器，因此查询时不带加载器条件，
@@ -575,7 +574,8 @@ public static partial class Comp
                         request,
                         storage,
                         rawResults,
-                        resultsLock));
+                        resultsLock,
+                        cancellationToken));
 
             if (modrinthUrl is not null)
                 tasks.Add(
@@ -583,12 +583,13 @@ public static partial class Comp
                         modrinthUrl,
                         storage,
                         rawResults,
-                        resultsLock));
+                        resultsLock,
+                        cancellationToken));
 
             var errors = await Task.WhenAll(tasks).ConfigureAwait(false);
-            lastError = errors.FirstOrDefault(error => error is not null);
-            task.Progress += 0.4;
             if (task.IsAbortedWithThread(loaderTaskId)) return null;
+            var lastError = errors.FirstOrDefault(error => error is not null);
+            task.Progress += 0.4;
 
             if (isOldForgeRequest)
                 rawResults =
@@ -631,12 +632,14 @@ public static partial class Comp
         CompProjectRequest request,
         CompProjectStorage storage,
         List<CompProject> rawResults,
-        object resultsLock)
+        object resultsLock,
+        CancellationToken cancellationToken)
     {
         try
         {
             LogWrapper.Info($"[Comp] 开始从 CurseForge 获取列表：{curseForgeUrl}");
-            var json = await GameDownload.DlModRequestAsync<JsonObject>(curseForgeUrl)
+            var json = await GameDownload
+                .DlModRequestAsync<JsonObject>(curseForgeUrl, cancellationToken)
                 .ConfigureAwait(false);
             var projects = (json["data"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
@@ -657,7 +660,8 @@ public static partial class Comp
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, "CurseForge 获取失败");
+            cancellationToken.ThrowIfCancellationRequested();
+            LogWrapper.Warn(ex, "CurseForge 获取失败");
             return ex;
         }
     }
@@ -666,12 +670,14 @@ public static partial class Comp
         string modrinthUrl,
         CompProjectStorage storage,
         List<CompProject> rawResults,
-        object resultsLock)
+        object resultsLock,
+        CancellationToken cancellationToken)
     {
         try
         {
             LogWrapper.Info($"[Comp] 开始从 Modrinth 获取列表：{modrinthUrl}");
-            var json = await GameDownload.DlModRequestAsync<JsonObject>(modrinthUrl)
+            var json = await GameDownload
+                .DlModRequestAsync<JsonObject>(modrinthUrl, cancellationToken)
                 .ConfigureAwait(false);
             var projects = (json["hits"]?.AsArray() ?? [])
                 .OfType<JsonObject>()
@@ -688,7 +694,8 @@ public static partial class Comp
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, "Modrinth 获取失败");
+            cancellationToken.ThrowIfCancellationRequested();
+            LogWrapper.Warn(ex, "Modrinth 获取失败");
             return ex;
         }
     }

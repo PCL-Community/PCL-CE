@@ -7,13 +7,9 @@ namespace PCL.Core.Utils.Validate;
 
 public abstract class FileSystemValidator : AbstractValidator<string>
 {
-    private static readonly string[] _InvalidStrings =
+    private static readonly char[] _InvalidChars =
     [
-        .. Path
-            .GetInvalidFileNameChars()
-            .Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|', '\0'])
-            .Distinct()
-            .Select(c => c.ToString())
+        .. Path.GetInvalidFileNameChars(), '/', '\\', ':', '*', '?', '"', '<', '>', '|', '\0'
     ];
 
     private static readonly string[] _ReservedWords =
@@ -29,13 +25,20 @@ public abstract class FileSystemValidator : AbstractValidator<string>
     {
         if (string.IsNullOrEmpty(input)) return null;
 
-        var found = _InvalidStrings
-            .Concat(extraInvalidStrings)
-            .Where(input.Contains)
-            .Distinct()
-            .ToArray();
+        List<string>? found = null;
+        foreach (var c in _InvalidChars)
+        {
+            if (!input.Contains(c)) continue;
+            var text = c.ToString();
+            if (found is null || !found.Contains(text))
+                (found ??= []).Add(text);
+        }
 
-        return found.Length != 0 ? string.Join("  ", found) : null;
+        foreach (var text in extraInvalidStrings)
+            if (input.Contains(text) && (found is null || !found.Contains(text)))
+                (found ??= []).Add(text);
+
+        return found is null ? null : string.Join("  ", found);
     }
 
     protected static string? CheckReservedWord(string input, string[] extraReservedWords)
@@ -44,8 +47,9 @@ public abstract class FileSystemValidator : AbstractValidator<string>
 
         var nameWithoutExtension = Path.GetFileNameWithoutExtension(input);
 
-        return _ReservedWords
-            .Concat(extraReservedWords)
-            .FirstOrDefault(r => r.Equals(nameWithoutExtension));
+        foreach (var word in _ReservedWords)
+            if (word == nameWithoutExtension)
+                return word;
+        return extraReservedWords.FirstOrDefault(word => word == nameWithoutExtension);
     }
 }

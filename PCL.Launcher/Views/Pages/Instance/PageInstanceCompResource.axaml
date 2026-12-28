@@ -3,6 +3,7 @@
                 xmlns:vm="using:PCL"
                 xmlns:ui="using:PCL.UI.Controls"
                 xmlns:loc="using:PCL.Core.UI"
+                xmlns:instance="using:PCL.Views.Pages.Instance"
                 x:Class="PCL.Views.Pages.Instance.PageInstanceCompResource"
                 x:DataType="vm:PageInstanceCompResourceViewModel">
     <Grid>
@@ -170,10 +171,10 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <ItemsControl x:Name="PanList"
-                                              Grid.Row="1"
-                                              Margin="20,10,18,22"
-                                              VerticalAlignment="Top" />
+                                <instance:LocalCompList x:Name="PanList"
+                                                        Grid.Row="1"
+                                                        Margin="20,10,18,22"
+                                                        VerticalAlignment="Top" />
                             </Grid>
                         </ui:MyCard>
                     </StackPanel>

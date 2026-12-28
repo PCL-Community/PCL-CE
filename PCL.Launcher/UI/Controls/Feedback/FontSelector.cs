@@ -22,7 +22,7 @@ public class FontSelector : ContentControl
 {
     public delegate void SelectionChangedEventHandler(object sender, SelectionChangedEventArgs e);
 
-    private const string LoadingFontTag = "\0loading";
+    private static readonly ConditionalWeakTable<FontManager, List<string>> AvailableFonts = new();
 
     public static readonly StyledProperty<string?> TooltipProperty =
         AvaloniaProperty.Register<FontSelector, string?>(nameof(Tooltip));
@@ -39,8 +39,8 @@ public class FontSelector : ContentControl
         {
             Name = "ComboFont",
             ItemTemplate = BuildItemTemplate(),
+            ItemsPanel = new FuncTemplate<Panel?>(static () => new VirtualizingStackPanel()),
             MaxDropDownHeight = 300d,
-            ItemsSource = CustomFontCollection,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center
         };
@@ -72,8 +72,7 @@ public class FontSelector : ContentControl
         set
         {
             var tag = value ?? string.Empty;
-            if (CustomFontCollection.Count == 0
-                || CustomFontCollection is [{ Tag: LoadingFontTag }])
+            if (CustomFontCollection.Count == 0)
             {
                 _pendingFontTag = tag;
                 return;
@@ -118,7 +117,8 @@ public class FontSelector : ContentControl
             text.Bind(TextBlock.TextProperty, new Binding(nameof(CustomFontProperties.Name)));
             text.Bind(TextBlock.FontFamilyProperty, new Binding(nameof(CustomFontProperties.Font)));
             return text;
-        });
+        },
+        true);
     }
 
     private void FontSelector_Loaded()
@@ -180,6 +180,8 @@ public class FontSelector : ContentControl
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (!IsLoaded || CustomFontCollection.Count != 0) return;
+            _isInitializing = true;
             try
             {
                 LoadFontsCore();
@@ -187,27 +189,22 @@ public class FontSelector : ContentControl
             catch (Exception ex)
             {
                 LogWrapper.Warn(ex, "FontSelector", "加载系统字体失败，回退到默认字体");
-                _comboFont.IsEnabled = IsEnabled;
+                _comboFont.ItemsSource = CustomFontCollection;
+                _comboFont.SelectedIndex = 0;
+            }
+            finally
+            {
                 _isInitializing = false;
             }
-        });
+        },
+        DispatcherPriority.Background);
     }
 
-    private void LoadFontsCore()
+    private static List<string> GetFontNames(FontManager manager)
     {
-        _isInitializing = true;
-        CustomFontCollection.Add(
-            new CustomFontProperties
-            {
-                NameKey = "Common.State.Loading",
-                Tag = LoadingFontTag
-            });
-        _comboFont.SelectedIndex = 0;
-
-        _previewProfile = LocalizationService.CurrentLanguage.FontProfile;
         var availableFonts = new List<string>();
 
-        foreach (var font in FontManager.Current.SystemFonts)
+        foreach (var font in manager.SystemFonts)
             try
             {
                 var name = font.Name;
@@ -224,8 +221,12 @@ public class FontSelector : ContentControl
             }
 
         availableFonts.Sort(StringComparer.Ordinal);
+        return availableFonts;
+    }
 
-        CustomFontCollection.Clear();
+    private void LoadFontsCore()
+    {
+        _previewProfile = LocalizationService.CurrentLanguage.FontProfile;
         CustomFontCollection.Add(
             new CustomFontProperties
             {
@@ -234,7 +235,7 @@ public class FontSelector : ContentControl
                 Tag = string.Empty
             });
 
-        foreach (var font in availableFonts)
+        foreach (var font in AvailableFonts.GetValue(FontManager.Current, GetFontNames))
             CustomFontCollection.Add(
                 new CustomFontProperties
                 {
@@ -242,14 +243,9 @@ public class FontSelector : ContentControl
                     Tag = font
                 });
 
-        if (_pendingFontTag is not null)
-        {
-            var pendingTag = _pendingFontTag;
-            _pendingFontTag = null;
-            SelectedFontTag = pendingTag;
-        }
-
-        _isInitializing = false;
+        _comboFont.ItemsSource = CustomFontCollection;
+        SelectedFontTag = _pendingFontTag ?? string.Empty;
+        _pendingFontTag = null;
     }
 
     private void ComboFont_SelectionChanged(object? sender, SelectionChangedEventArgs e)

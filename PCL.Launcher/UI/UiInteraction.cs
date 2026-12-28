@@ -248,9 +248,7 @@ internal static class UiInteraction
 
     internal static void Shutdown()
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
-            desktop)
-            desktop.Shutdown();
+        Lifecycle.CurrentApplication?.Shutdown();
     }
 
     /// <summary>更新完成后重启：交给生命周期在服务停止（含单实例锁释放）后以相同参数重新拉起当前可执行文件。</summary>

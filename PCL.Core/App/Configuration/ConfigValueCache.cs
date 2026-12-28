@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 
 namespace PCL.Core.App.Configuration;
 
@@ -8,7 +9,7 @@ public struct ConfigValueCache<TValue>()
     private TValue? _cachedValue;
     private bool _hasCachedValue = false;
 
-    private readonly ConcurrentDictionary<object, TValue> _cacheWithContext = [];
+    private ConcurrentDictionary<object, TValue>? _cacheWithContext;
 
     /// <summary>
     /// 检查指定上下文参数的缓存是否存在。
@@ -16,7 +17,9 @@ public struct ConfigValueCache<TValue>()
     /// <param name="argument">上下文参数</param>
     public bool Exists(object? argument = null)
     {
-        return (argument is null) ? _hasCachedValue : _cacheWithContext.ContainsKey(argument);
+        return argument is null
+            ? _hasCachedValue
+            : Volatile.Read(ref _cacheWithContext)?.ContainsKey(argument) == true;
     }
 
     /// <summary>
@@ -29,22 +32,22 @@ public struct ConfigValueCache<TValue>()
         [NotNullWhen(true)] out TValue? value,
         object? argument = null)
     {
-        bool result;
-        if (argument is not null) result = _cacheWithContext.TryGetValue(argument, out value);
-        else
+        if (argument is null && _hasCachedValue)
         {
-            if (_hasCachedValue)
-            {
-                value = _cachedValue!;
-                result = true;
-            }
-            else
-            {
-                value = default;
-                result = false;
-            }
+            value = _cachedValue!;
+            return true;
         }
-        return result;
+
+        if (argument is not null
+            && Volatile.Read(ref _cacheWithContext) is { } cache
+            && cache.TryGetValue(argument, out var cached))
+        {
+            value = cached!;
+            return true;
+        }
+
+        value = default;
+        return false;
     }
 
     /// <summary>
@@ -56,11 +59,12 @@ public struct ConfigValueCache<TValue>()
     {
         if (argument is not null)
         {
-            _cacheWithContext[argument] = value;
+            LazyInitializer.EnsureInitialized(ref _cacheWithContext)[argument] = value;
             return;
         }
-        _hasCachedValue = true;
+
         _cachedValue = value;
+        _hasCachedValue = true;
     }
 
     /// <summary>
@@ -70,7 +74,8 @@ public struct ConfigValueCache<TValue>()
     /// <param name="argument">上下文参数</param>
     public bool Invalidate(object? argument)
     {
-        if (argument is not null) return _cacheWithContext.TryRemove(argument, out _);
+        if (argument is not null)
+            return Volatile.Read(ref _cacheWithContext)?.TryRemove(argument, out _) == true;
         if (!_hasCachedValue) return false;
         _cachedValue = default;
         _hasCachedValue = false;
@@ -79,7 +84,7 @@ public struct ConfigValueCache<TValue>()
 
     public void InvalidateAll()
     {
-        _cacheWithContext.Clear();
+        Volatile.Read(ref _cacheWithContext)?.Clear();
         _cachedValue = default;
         _hasCachedValue = false;
     }

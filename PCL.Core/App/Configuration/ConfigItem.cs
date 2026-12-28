@@ -67,7 +67,7 @@ public class ConfigItem<TValue>(
         get;
         set
         {
-            if (!field) _valueCache.InvalidateAll();
+            if (field && !value) _valueCache.InvalidateAll();
             field = value;
         }
     } = true;
@@ -111,7 +111,10 @@ public class ConfigItem<TValue>(
             newValue = true;
             exists = _Provider.GetValue(Key, out value, argument);
         }
-        var e = _TriggerEvent(ConfigEvent.Get, argument, value, true);
+
+        var e = _HasGetObserver(_previewObservers) || _HasGetObserver(_observers)
+            ? _TriggerEvent(ConfigEvent.Get, argument, value, true)
+            : null;
         if (e is not null)
         {
             if (e.Cancelled) return DefaultValue;
@@ -194,6 +197,12 @@ public class ConfigItem<TValue>(
     private readonly HashSet<ConfigObserver> _observers = [];
     private readonly HashSet<ConfigObserver> _previewObservers = [];
 
+    private static bool _HasGetObserver(HashSet<ConfigObserver> observers)
+    {
+        return observers.Count != 0
+            && observers.Any(observer => (observer.Event & ConfigEvent.Get) != 0);
+    }
+
     public void Observe(ConfigObserver observer)
     {
         if (observer.IsPreview) _previewObservers.Add(observer);
@@ -223,32 +232,47 @@ public class ConfigItem<TValue>(
         ConfigEventArgs? e = null, bool? isPreview = null)
     {
         var replaceNewValue = false;
-        foreach (var observer in (
-            from observer in (isPreview is { } p ? (p ? _previewObservers : _observers) : _previewObservers.Concat(_observers))
-            let logic = (int)observer.Event & (int)trigger
-            where logic > 0
-            select observer
-        )) {
-            if (e is null)
-            {
-                if (isPreview == false && !bypassOldValue) bypassOldValue = true;
-                var currentValue = (fillNewValue || !bypassOldValue) ? _GetValueOrNull(argument) : null;
-                if (newValue is null && fillNewValue) newValue = currentValue ?? DefaultValue;
-                e = new ConfigEventArgs(this, trigger, argument, bypassOldValue ? null : currentValue, newValue);
-            }
-            observer.Handler(e);
-            // 对 preview 的特殊处理
-            if (observer.IsPreview)
-            {
-                if (e.NewValueReplacement is not null) replaceNewValue = true; // 记录替换操作
-                if (e.Cancelled) return e;
-            }
-            // 防止非 preview 事件传递替换值
-            else if (!replaceNewValue && e.NewValueReplacement is not null) e.NewValueReplacement = null;
+        if (isPreview != false)
+        {
+            Notify(_previewObservers);
+            if (e is { Cancelled: true }) return e;
         }
-        // 防止非 preview 事件传递取消状态
+
+        if (isPreview != true) Notify(_observers);
         if (e is { Cancelled: true }) e.Cancelled = false;
         return e;
+
+        void Notify(HashSet<ConfigObserver> observers)
+        {
+            foreach (var observer in observers.Where(observer => (observer.Event & trigger) != 0))
+            {
+                if (e is null)
+                {
+                    if (isPreview == false) bypassOldValue = true;
+                    var currentValue = fillNewValue || !bypassOldValue
+                        ? _GetValueOrNull(argument)
+                        : null;
+                    if (newValue is null && fillNewValue) newValue = currentValue ?? DefaultValue;
+                    e = new ConfigEventArgs(
+                        this,
+                        trigger,
+                        argument,
+                        bypassOldValue ? null : currentValue,
+                        newValue);
+                }
+
+                observer.Handler(e);
+                if (observer.IsPreview)
+                {
+                    if (e.NewValueReplacement is not null) replaceNewValue = true;
+                    if (e.Cancelled) return;
+                }
+                else if (!replaceNewValue)
+                {
+                    e.NewValueReplacement = null;
+                }
+            }
+        }
     }
 
     #endregion

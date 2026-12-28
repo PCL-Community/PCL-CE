@@ -9,13 +9,13 @@ namespace PCL.Views.Pages.Setup;
 
 public partial class PageSetupGameManage : MyPageRight, ISetupResetPage
 {
-    private bool _loaded;
     private bool _reloading;
 
     public PageSetupGameManage()
     {
         InitializeComponent();
         PanScroll = PanBack;
+        InitializeOptions();
         DataContext = ViewModel;
 
         SliderDownloadThread.getHintText = new Func<object, object>(value => (int)value + 1);
@@ -53,13 +53,6 @@ public partial class PageSetupGameManage : MyPageRight, ISetupResetPage
             Config.Tool.SnapshotNotification = CheckUpdateSnapshot.Checked == true);
         CheckHelpLauncherLanguage.Change += (_, _) => WriteIfReady(() =>
             Config.Tool.AutoChangeLanguage = CheckHelpLauncherLanguage.Checked == true);
-
-        Loaded += (_, _) =>
-        {
-            if (_loaded) return;
-            _loaded = true;
-            Reload();
-        };
     }
 
     public PageSetupGameManageViewModel ViewModel { get; } = new();
@@ -84,10 +77,57 @@ public partial class PageSetupGameManage : MyPageRight, ISetupResetPage
         Reload();
     }
 
+    private void InitializeOptions()
+    {
+        SetupOption.SetItems(
+            ComboDownloadSource,
+            new SetupOption("Setup.GameManage.Source.UseMirror"),
+            new SetupOption("Setup.GameManage.Source.PreferOfficialThenMirror"),
+            new SetupOption("Setup.GameManage.Source.UseOfficial"));
+        SetupOption.SetItems(
+            ComboDownloadVersion,
+            new SetupOption("Setup.GameManage.Source.Version.Mirror"),
+            new SetupOption("Setup.GameManage.Source.PreferOfficialThenMirror"),
+            new SetupOption("Setup.GameManage.Source.UseOfficial"));
+        SetupOption.SetItems(
+            ComboDownloadHttpMode,
+            new SetupOption(
+                "Setup.GameManage.Download.HttpProtocol.Auto",
+                "Setup.GameManage.Download.HttpProtocol.Auto.ToolTip"),
+            new SetupOption(
+                "Setup.GameManage.Download.HttpProtocol.Http11",
+                "Setup.GameManage.Download.HttpProtocol.Http11.ToolTip"),
+            new SetupOption(
+                "Setup.GameManage.Download.HttpProtocol.Http2",
+                "Setup.GameManage.Download.HttpProtocol.Http2.ToolTip"));
+        SetupOption.SetItems(
+            ComboDownloadMod,
+            new SetupOption("Setup.GameManage.Source.UseMirror"),
+            new SetupOption("Setup.GameManage.Community.Source.PreferOfficialWithFallback"),
+            new SetupOption("Setup.GameManage.Source.UseOfficial"));
+        SetupOption.SetItems(
+            ComboDownloadTranslateV2,
+            new SetupOption("Setup.GameManage.Community.FilenameFormat.Style0"),
+            new SetupOption("Setup.GameManage.Community.FilenameFormat.Style1"),
+            new SetupOption("Setup.GameManage.Community.FilenameFormat.Style2"),
+            new SetupOption("Setup.GameManage.Community.FilenameFormat.Style3"),
+            new SetupOption("Setup.GameManage.Community.FilenameFormat.Style4"));
+        SetupOption.SetItems(
+            ComboModLocalNameStyle,
+            new SetupOption("Setup.GameManage.Community.ModManageStyle.TitleTranslation"),
+            new SetupOption("Setup.GameManage.Community.ModManageStyle.TitleFilename"));
+        SetupOption.SetItems(
+            ComboDownloadQuickBehavior,
+            new SetupOption("Setup.GameManage.Community.QuickDownload.AlwaysAsk"),
+            new SetupOption("Setup.GameManage.Community.QuickDownload.CurrentInstance"),
+            new SetupOption("Setup.GameManage.Community.QuickDownload.AskInstance"),
+            new SetupOption("Setup.GameManage.Community.QuickDownload.AskPath"));
+    }
+
     public override void OnNavigatedTo(PageParameter? parameter)
     {
         PanBack.ScrollToHome();
-        if (_loaded) Reload();
+        Reload();
     }
 
     public override void OnNavigatedFrom()

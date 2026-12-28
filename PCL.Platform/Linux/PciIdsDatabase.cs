@@ -1,7 +1,7 @@
 namespace PCL.Platform;
 
 /// <summary>读取系统 pci.ids 数据库，把 PCI 厂商/设备 ID 转换成可读名称与核心代号。</summary>
-internal static class PciIdsDatabase
+internal sealed class PciIdsDatabase
 {
     private static readonly string[] CandidatePaths =
     [
@@ -11,10 +11,23 @@ internal static class PciIdsDatabase
         "/usr/local/share/pci.ids"
     ];
 
-    private static readonly Lazy<IReadOnlyDictionary<string, string>>
-        LazyEntries = new(LoadEntries);
+    private readonly Dictionary<string, Dictionary<string, string?>> _vendors =
+        new(StringComparer.OrdinalIgnoreCase);
 
-    public static bool TryGetDevice(
+    private int _missing;
+
+    public void Add(string vendorId, string deviceId)
+    {
+        var vendor = Normalize(vendorId);
+        if (!_vendors.TryGetValue(vendor, out var devices))
+            _vendors.Add(
+                vendor,
+                devices = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase));
+        if (devices.TryAdd(Normalize(deviceId), null))
+            _missing++;
+    }
+
+    public bool TryGetDevice(
         string vendorId,
         string deviceId,
         out string? codename,
@@ -22,8 +35,9 @@ internal static class PciIdsDatabase
     {
         codename = null;
         model = null;
-        var key = $"{Normalize(vendorId)}:{Normalize(deviceId)}";
-        if (!LazyEntries.Value.TryGetValue(key, out var name))
+        if (!_vendors.TryGetValue(Normalize(vendorId), out var devices)
+            || !devices.TryGetValue(Normalize(deviceId), out var name)
+            || name is null)
             return false;
 
         var text = name.Trim();
@@ -41,61 +55,79 @@ internal static class PciIdsDatabase
         return !string.IsNullOrWhiteSpace(model);
     }
 
-    private static Dictionary<string, string> LoadEntries()
+    public void Load()
     {
-        var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (_missing == 0) return;
         foreach (var path in CandidatePaths)
             try
             {
-                if (!File.Exists(path))
-                    continue;
-
-                ParseFile(path, entries);
-                if (entries.Count != 0)
-                    return entries;
+                if (!File.Exists(path)) continue;
+                using var reader = File.OpenText(path);
+                if (Parse(reader)) return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
             }
-
-        return entries;
     }
 
-    private static void ParseFile(string path, Dictionary<string, string> entries)
+    internal bool Parse(TextReader reader)
     {
-        string? vendor = null;
-        foreach (var line in File.ReadLines(path))
+        Span<char> buffer = stackalloc char[4096];
+        var vendors = _vendors.GetAlternateLookup<ReadOnlySpan<char>>();
+        Dictionary<string, string?>? devices = null;
+        var hasVendor = false;
+        var hasEntries = false;
+        int length;
+        while ((length = reader.ReadBlock(buffer)) > 0)
         {
-            if (line.Length == 0 || line[0] == '#')
-                continue;
-
-            if (line.StartsWith("C ", StringComparison.Ordinal))
-                break;
-
-            if (line[0] != '\t')
+            var remaining = buffer[..length];
+            while (!remaining.IsEmpty)
             {
-                var separator = line.IndexOfAny([' ', '\t']);
-                vendor = separator <= 0
-                    ? null
-                    : line[..separator].Trim();
-                continue;
+                var end = remaining.IndexOfAny('\r', '\n');
+                scoped ReadOnlySpan<char> line;
+                if (end < 0)
+                {
+                    line = string.Concat(remaining, reader.ReadLine());
+                    remaining = [];
+                }
+                else
+                {
+                    line = remaining[..end];
+                    remaining = remaining[(end + 1)..];
+                }
+
+                if (line.IsEmpty || line[0] == '#') continue;
+                if (line.StartsWith("C ", StringComparison.Ordinal)) return hasEntries;
+                if (line[0] != '\t')
+                {
+                    var separator = line.IndexOfAny(' ', '\t');
+                    hasVendor = separator > 0;
+                    devices = null;
+                    if (hasVendor) vendors.TryGetValue(line[..separator], out devices);
+                    continue;
+                }
+
+                if (!hasVendor
+                    || (devices is null && hasEntries)
+                    || line.Length < 7
+                    || line[1..6].IndexOfAny(' ', '\t') != 4)
+                    continue;
+
+                var name = line[6..].Trim();
+                if (name.IsEmpty) continue;
+                hasEntries = true;
+                if (devices is null) continue;
+
+                var lookup = devices.GetAlternateLookup<ReadOnlySpan<char>>();
+                if (!lookup.TryGetValue(line[1..5], out var key, out var existing)
+                    || existing is not null)
+                    continue;
+                devices[key] = name.ToString();
+                if (--_missing == 0) return true;
             }
-
-            if (vendor is null || (line.Length > 1 && line[1] == '\t'))
-                continue;
-
-            var text = line[1..];
-            var nameSeparator = text.IndexOfAny([' ', '\t']);
-            if (nameSeparator <= 0)
-                continue;
-
-            var device = text[..nameSeparator].Trim();
-            var name = text[(nameSeparator + 1)..].Trim();
-            if (device.Length != 4 || name.Length == 0)
-                continue;
-
-            entries.TryAdd($"{vendor}:{device}", name);
         }
+
+        return hasEntries;
     }
 
     private static string Normalize(string id)
@@ -103,6 +135,6 @@ internal static class PciIdsDatabase
         var value = id.Trim();
         if (value.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             value = value[2..];
-        return value.ToLowerInvariant();
+        return value;
     }
 }

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
 using Avalonia.Platform;
-using PCL.Core.Logging;
 
 namespace PCL.UI.Controls.SvgIcon;
 
@@ -17,6 +16,11 @@ public static class SvgIconLoader
 
     internal static SvgIconModel? Load(string? icon, string? defaultPack = null)
     {
+        if (icon is not null
+            && !icon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+            && Cache.TryGetValue(icon, out var cached))
+            return cached.Value;
+
         var key = SvgIconKey.TryParse(icon, defaultPack ?? DefaultIconPack);
         if (key is null)
         {
@@ -26,7 +30,10 @@ public static class SvgIconLoader
         }
 
         var cacheKey = key.Value.ToString();
-        return Cache.GetOrAdd(cacheKey, _ => new Lazy<SvgIconModel?>(() => _LoadCore(key.Value)))
+        return Cache.GetOrAdd(
+                cacheKey,
+                static (_, iconKey) => new Lazy<SvgIconModel?>(() => _LoadCore(iconKey)),
+                key.Value)
             .Value;
     }
 

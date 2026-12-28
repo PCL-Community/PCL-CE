@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
@@ -17,8 +19,10 @@ namespace PCL;
 /// <summary>存档列表页的视图模型。</summary>
 public partial class PageInstanceSavesViewModel : ViewModelBase
 {
-    private readonly List<SaveEntry> _allSaves = [];
-    private readonly List<string> _saveFolders = [];
+    private readonly SaveCollection _saves = [];
+    private List<SaveEntry> _allSaves = [];
+    private Task? _pendingLoad;
+    private bool _reloadRequested;
 
     private FileSystemWatcher? _watcher;
 
@@ -40,14 +44,14 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
 
     public McInstance? Instance { get; private set; }
 
-    public ObservableCollection<SaveEntry> Saves { get; } = [];
+    public ObservableCollection<SaveEntry> Saves => _saves;
 
     public IReadOnlyList<SaveEntry> VisibleSaves => Saves;
 
     public string WorldPath =>
-        string.IsNullOrEmpty(Instance?.PathIndie)
-            ? string.Empty
-            : Path.Combine(Instance.PathIndie, "saves");
+        Instance?.PathIndie is { Length: > 0 } path
+            ? Path.Combine(path, "saves")
+            : string.Empty;
 
     public SaveSortMethod SortMethod { get; private set; } = SaveSortMethod.FileName;
 
@@ -56,12 +60,19 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
     public string ListTitle =>
         IsSearching
             ? Lang.Text("Instance.Saves.SearchResultTitle", Saves.Count)
-            : Lang.Text("Instance.Saves.SaveListTitle", _saveFolders.Count);
+            : Lang.Text("Instance.Saves.SaveListTitle", _allSaves.Count);
 
     /// <summary>由页面注入的文件拖放剪贴板写入器，避免 ViewModel 引用具体窗口。</summary>
     public Func<string, Task>? FileClipboardWriter { get; set; }
 
     public event Action? Updated;
+
+    protected override void OnLanguageChanged()
+    {
+        base.OnLanguageChanged();
+        foreach (var entry in _allSaves)
+            entry.RefreshInfo();
+    }
 
     public void SetInstance(McInstance? instance)
     {
@@ -91,13 +102,36 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public async Task LoadAsync()
+    public Task LoadAsync()
     {
-        if (string.IsNullOrEmpty(WorldPath))
+        if (_pendingLoad is { IsCompleted: false })
+        {
+            _reloadRequested = true;
+            return _pendingLoad;
+        }
+
+        return _pendingLoad = ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        do
+        {
+            _reloadRequested = false;
+            await LoadCurrentAsync();
+        }
+        while (_reloadRequested);
+    }
+
+    private async Task LoadCurrentAsync()
+    {
+        var path = WorldPath;
+        var instance = Instance;
+        if (string.IsNullOrEmpty(path))
         {
             _allSaves.Clear();
-            Saves.Clear();
-            UpdateEmptyState();
+            IsLoading = false;
+            ApplySearchAndSort();
             return;
         }
 
@@ -106,31 +140,32 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasError));
         try
         {
-            InstancePageHelper.EnsureDirectory(WorldPath);
             var loaded = await RunAsync(ct => Task.Run(
                 () =>
                 {
-                    var folders = Directory
-                        .EnumerateDirectories(WorldPath)
-                        .ToList();
-                    return (Folders: folders, Saves: folders.Select(BuildEntry).ToList());
+                    InstancePageHelper.EnsureDirectory(path);
+                    var fallback = $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
+                    var entries = new List<SaveEntry>();
+                    foreach (var folder in new DirectoryInfo(path).EnumerateDirectories())
+                        entries.Add(BuildEntry(folder, fallback));
+                    return entries;
                 },
                 ct));
-            if (loaded.Folders is null)
+            if (loaded is null || _reloadRequested || !ReferenceEquals(instance, Instance))
                 return;
 
-            _saveFolders.Clear();
-            _saveFolders.AddRange(loaded.Folders);
-            _allSaves.Clear();
-            _allSaves.AddRange(loaded.Saves);
+            _allSaves = loaded;
             ApplySearchAndSort();
         }
         finally
         {
-            IsLoading = false;
-            HasError = !string.IsNullOrEmpty(Error);
-            OnPropertyChanged(nameof(HasError));
-            UpdateEmptyState();
+            if (!_reloadRequested)
+            {
+                IsLoading = false;
+                HasError = !string.IsNullOrEmpty(Error);
+                OnPropertyChanged(nameof(HasError));
+                UpdateEmptyState();
+            }
         }
     }
 
@@ -140,11 +175,14 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
         return LoadAsync();
     }
 
-    public void SetSortMethod(SaveSortMethod method)
+    public async Task SetSortMethodAsync(SaveSortMethod method)
     {
         SortMethod = method;
         OnPropertyChanged(nameof(SortText));
-        ApplySearchAndSort();
+        if (method == SaveSortMethod.FileName)
+            ApplySearchAndSort();
+        else
+            await LoadAsync();
     }
 
     public static string GetSortName(SaveSortMethod method)
@@ -197,9 +235,7 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
 
         filtered.Sort(CompareEntries);
 
-        Saves.Clear();
-        foreach (var entry in filtered)
-            Saves.Add(entry);
+        _saves.Replace(filtered);
 
         OnPropertyChanged(nameof(ListTitle));
         UpdateEmptyState();
@@ -210,10 +246,8 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
     {
         return SortMethod switch
         {
-            SaveSortMethod.CreateTime => SafeCreationTime(right.FolderPath)
-                .CompareTo(SafeCreationTime(left.FolderPath)),
-            SaveSortMethod.ModifyTime => SafeWriteTime(right.FolderPath)
-                .CompareTo(SafeWriteTime(left.FolderPath)),
+            SaveSortMethod.CreateTime => right.CreationTime.CompareTo(left.CreationTime),
+            SaveSortMethod.ModifyTime => right.WriteTime.CompareTo(left.WriteTime),
             _ => string.Compare(
                 left.Title,
                 right.Title,
@@ -223,43 +257,19 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
 
     private void UpdateEmptyState()
     {
-        ShowNoWorld = _saveFolders.Count == 0;
-        ShowContent = _saveFolders.Count != 0;
+        ShowNoWorld = _allSaves.Count == 0;
+        ShowContent = _allSaves.Count != 0;
     }
 
-    private SaveEntry BuildEntry(string folder)
+    private static SaveEntry BuildEntry(DirectoryInfo folder, string fallback)
     {
-        var logo = GetSaveLogo(folder);
+        var icon = Path.Combine(folder.FullName, "icon.png");
         return new SaveEntry(
-            folder,
-            Path.GetFileName(folder),
+            folder.FullName,
+            folder.Name,
             SafeCreationTime(folder),
             SafeWriteTime(folder),
-            logo);
-    }
-
-    private string GetSaveLogo(string folder)
-    {
-        var iconPath = Path.Combine(folder, "icon.png");
-        if (!File.Exists(iconPath))
-            return $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
-        try
-        {
-            var instancePath = Instance?.PathInstance;
-            if (string.IsNullOrEmpty(instancePath))
-                return $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
-            var cacheFolder = Path.Combine(instancePath, "PCL", "ImgCache");
-            Directory.CreateDirectory(cacheFolder);
-            var target = Path.Combine(cacheFolder, $"{Files.GetFileMd5(iconPath)}.png");
-            if (!File.Exists(target))
-                File.Copy(iconPath, target, true);
-            return target;
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "缓存存档图标失败", LauncherLogLevel.Developer);
-            return $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
-        }
+            File.Exists(icon) ? icon : fallback);
     }
 
     [RelayCommand]
@@ -481,11 +491,12 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
     public void StartWatcher(Action onChanged)
     {
         StopWatcher();
-        if (string.IsNullOrEmpty(WorldPath) || !Directory.Exists(WorldPath))
+        var path = WorldPath;
+        if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
             return;
         _watcher = new FileSystemWatcher
         {
-            Path = WorldPath,
+            Path = path,
             IncludeSubdirectories = false,
             NotifyFilter = NotifyFilters.DirectoryName | NotifyFilters.LastWrite
         };
@@ -504,11 +515,11 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
         _watcher = null;
     }
 
-    private static DateTime SafeCreationTime(string path)
+    private static DateTime SafeCreationTime(DirectoryInfo folder)
     {
         try
         {
-            return Directory.GetCreationTime(path);
+            return folder.CreationTime;
         }
         catch
         {
@@ -516,11 +527,11 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
         }
     }
 
-    private static DateTime SafeWriteTime(string path)
+    private static DateTime SafeWriteTime(DirectoryInfo folder)
     {
         try
         {
-            return Directory.GetLastWriteTime(path);
+            return folder.LastWriteTime;
         }
         catch
         {
@@ -537,6 +548,21 @@ public partial class PageInstanceSavesViewModel : ViewModelBase
             userSummary: Lang.Text(titleKey));
         HintService.Show(Hints.Error(Lang.Text(titleKey)));
     }
+
+    private sealed class SaveCollection : ObservableCollection<SaveEntry>
+    {
+        internal void Replace(List<SaveEntry> entries)
+        {
+            CheckReentrancy();
+            Items.Clear();
+            foreach (var entry in entries)
+                Items.Add(entry);
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(
+                new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        }
+    }
 }
 
 /// <summary>存档列表中的一条存档。</summary>
@@ -546,25 +572,34 @@ public partial class SaveEntry(
     DateTime creationTime,
     DateTime writeTime,
     string logo)
-    : LocalizedObservableObject
+    : ObservableObject
 {
     public string FolderPath { get; } = folderPath;
 
     public string Title { get; } = title;
+
+    internal DateTime CreationTime { get; } = creationTime;
+
+    internal DateTime WriteTime { get; } = writeTime;
 
     public string Info =>
         IsDeleting
             ? Lang.Text("Instance.Saves.Deleting")
             : Lang.Text(
                 "Instance.Saves.CreationTime",
-                Lang.Date(creationTime, "d"),
-                Lang.Date(writeTime, "d"));
+                Lang.Date(CreationTime, "d"),
+                Lang.Date(WriteTime, "d"));
 
     public string Logo { get; } = logo;
 
     [ObservableProperty] public partial bool IsDeleting { get; set; }
 
     partial void OnIsDeletingChanged(bool value)
+    {
+        RefreshInfo();
+    }
+
+    internal void RefreshInfo()
     {
         OnPropertyChanged(nameof(Info));
     }

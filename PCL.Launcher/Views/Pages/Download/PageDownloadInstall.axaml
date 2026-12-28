@@ -14,10 +14,8 @@
             <StackPanel>
                 <Grid x:Name="PanContent"
                       Margin="25,10,25,25">
-                    <StackPanel x:Name="PanSelectStage">
-                        <minecraft:MinecraftVersionListView x:Name="VersionList"
-                                                            Margin="0,15,0,0" />
-                    </StackPanel>
+                    <StackPanel x:Name="PanSelectStage"
+                                Margin="0,15,0,0" />
 
                     <StackPanel x:Name="PanConfigStage"
                                 Margin="0,0,0,45"
@@ -50,8 +48,7 @@
                                               VerticalAlignment="Center"
                                               FontSize="15"
                                               MaxLength="70"
-                                              HasBackground="False"
-                                              Text="{Binding InstanceName, Mode=TwoWay}" />
+                                              HasBackground="False" />
                             </Grid>
                         </ui:MyCard>
 

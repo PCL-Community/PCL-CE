@@ -10,9 +10,9 @@ internal sealed class PageDownloadCompPage : MyPageRight, IPageView, IRefreshabl
 
     public PageDownloadCompPage(Comp.CompType type)
     {
-        _comp = new PageComp
+        ShowAlwaysDuringLoaderWait = true;
+        _comp = new PageComp(type)
         {
-            PageIds = type,
             SupportModrinth = type != Comp.CompType.World
         };
         _comp.SetCategoryTags(CompCategoryTags.For(type));
@@ -34,10 +34,14 @@ internal sealed class PageDownloadCompPage : MyPageRight, IPageView, IRefreshabl
     {
         _comp.ScrollViewer.ScrollToHome();
         _comp.RefreshFavoriteStatuses();
+        if (_comp.PageLoader.State == LoadState.Aborted)
+            _comp.ViewModel.StartNewSearch();
     }
 
     public override void OnNavigatedFrom()
     {
+        if (_comp.ViewModel.CurrentPage == 0 && _comp.PageLoader.State == LoadState.Loading)
+            _comp.PageLoader.Abort();
     }
 
     public void Refresh()

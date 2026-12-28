@@ -20,38 +20,52 @@ internal sealed class OptiFabricCardModule(
         new Thickness(20d, 40d, 18d, 15d),
         false);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        CompDownloadLoaders.DlOptiFabricLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return CompDownloadLoaders.DlOptiFabricLoader;
+    }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        selection.FabricVersion is not null && selection.OptiFine is not null;
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
+    {
+        return selection.FabricVersion is not null && selection.OptiFine is not null;
+    }
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.OptiFabric is { } file
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.OptiFabric is { } file
             ? compFilter.FormatOptiFabricTitle(file)
             : null;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
         var drop = McInstanceInfo.VersionToDrop(context.MinecraftName, true);
-        if (drop is >= 140 and <= 150)
-            return Lang.Text("Download.Install.Compat.OptiFabricOriginsRequired");
-        if (context.Selection.FabricVersion is null && context.Selection.OptiFine is null)
-            return Lang.Text("Download.Install.Compat.RequiresOptiFineAndFabric");
-        if (context.Selection.FabricVersion is null)
-            return Lang.Text("Download.Install.Compat.RequiresFabric");
-        if (context.Selection.OptiFine is null)
-            return Lang.Text("Download.Install.Compat.RequiresOptiFine");
+
+        var selectionError =
+            (drop, context.Selection.FabricVersion, context.Selection.OptiFine) switch
+            {
+                (>= 140 and <= 150, _, _)
+                    => Lang.Text("Download.Install.Compat.OptiFabricOriginsRequired"),
+                (_, null, null)
+                    => Lang.Text("Download.Install.Compat.RequiresOptiFineAndFabric"),
+                (_, null, _)
+                    => Lang.Text("Download.Install.Compat.RequiresFabric"),
+                (_, _, null)
+                    => Lang.Text("Download.Install.Compat.RequiresOptiFine"),
+                _
+                    => null
+            };
+
+        if (selectionError is not null)
+            return selectionError;
 
         var loaderError = itemFactory.GetLoaderStatusError(CompDownloadLoaders.DlOptiFabricLoader);
-        if (loaderError is not null)
-            return loaderError;
-
-        return compFilter
-            .FilterCompatible(CompDownloadLoaders.DlOptiFabricLoader.output, context.MinecraftName)
-            .Count > 0
-            ? null
-            : Lang.Text("Download.Install.State.NoVersion");
+        return loaderError
+            ?? (compFilter.HasCompatible(
+                CompDownloadLoaders.DlOptiFabricLoader.output,
+                context.MinecraftName)
+                ? null
+                : Lang.Text("Download.Install.State.NoVersion"));
     }
 
     public object ComputeBodySignature(InstallLoaderCardContext context)

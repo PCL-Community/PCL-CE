@@ -36,15 +36,11 @@
                     Value="{x:Null}" />
             <Setter Property="ScrollViewer.IsScrollChainingEnabled"
                     Value="True" />
-            <Setter Property="ContextFlyout"
-                    Value="{DynamicResource DefaultTextBoxContextFlyout}" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <DataValidationErrors>
-                        <Grid RowDefinitions="*,Auto">
-                            <Panel Grid.Row="0"
-                                   MinHeight="28">
+                        <Grid RowDefinitions="*,Auto,Auto">
                                 <Border x:Name="PART_BorderElement"
+                                        MinHeight="28"
                                         Background="{TemplateBinding Background}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}"
@@ -59,73 +55,58 @@
                                                    IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
                                                    AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
                                                    BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}">
-                                    <Panel>
-                                        <TextPresenter Name="PART_TextPresenter"
-                                                       Margin="{TemplateBinding Padding}"
-                                                       Text="{TemplateBinding Text, Mode=TwoWay}"
-                                                       CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
-                                                       CaretIndex="{TemplateBinding CaretIndex}"
-                                                       SelectionStart="{TemplateBinding SelectionStart}"
-                                                       SelectionEnd="{TemplateBinding SelectionEnd}"
-                                                       TextAlignment="{TemplateBinding TextAlignment}"
-                                                       TextWrapping="{TemplateBinding TextWrapping}"
-                                                       TextElement.FontFamily="{TemplateBinding FontFamily}"
-                                                       LineHeight="{TemplateBinding LineHeight}"
-                                                       LetterSpacing="{TemplateBinding LetterSpacing}"
-                                                       PasswordChar="{TemplateBinding PasswordChar}"
-                                                       RevealPassword="{TemplateBinding RevealPassword}"
-                                                       SelectionBrush="{TemplateBinding SelectionBrush}"
-                                                       SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
-                                                       CaretBrush="{TemplateBinding CaretBrush}"
-                                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                                    </Panel>
+                                        <Panel>
+                                                <TextPresenter Name="PART_TextPresenter"
+                                                               Margin="{TemplateBinding Padding}"
+                                                               Text="{TemplateBinding Text, Mode=TwoWay}"
+                                                               CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                                               CaretIndex="{TemplateBinding CaretIndex}"
+                                                               SelectionStart="{TemplateBinding SelectionStart}"
+                                                               SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                               PasswordChar="{TemplateBinding PasswordChar}"
+                                                               RevealPassword="{TemplateBinding RevealPassword}"
+                                                               SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                               SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                               CaretBrush="{TemplateBinding CaretBrush}"
+                                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                        </Panel>
                                 </ui:MyScrollViewer>
 
                                 <Border Margin="{TemplateBinding Padding}"
+                                        IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                         IsHitTestVisible="False"
                                         HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                         BorderThickness="0">
-                                    <TextBlock Name="PART_Placeholder"
-                                               Margin="8.5,0"
-                                               FontFamily="{TemplateBinding FontFamily}"
-                                               FontSize="{TemplateBinding FontSize}"
-                                               Foreground="{TemplateBinding PlaceholderForeground}"
-                                               Text="{TemplateBinding PlaceholderText}"
-                                               TextAlignment="{TemplateBinding TextAlignment}"
-                                               TextWrapping="{TemplateBinding TextWrapping}">
-                                        <TextBlock.IsVisible>
-                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                <Binding ElementName="PART_TextPresenter"
-                                                         Path="PreeditText"
-                                                         Converter="{x:Static StringConverters.IsNullOrEmpty}" />
-                                                <Binding RelativeSource="{RelativeSource TemplatedParent}"
-                                                         Path="Text"
-                                                         Converter="{x:Static StringConverters.IsNullOrEmpty}" />
-                                            </MultiBinding>
-                                        </TextBlock.IsVisible>
-                                    </TextBlock>
+                                        <TextBlock Name="PART_Placeholder"
+                                                   Margin="8.5,0"
+                                                   FontFamily="{TemplateBinding FontFamily}"
+                                                   FontSize="{TemplateBinding FontSize}"
+                                                   Foreground="{TemplateBinding PlaceholderForeground}"
+                                                   Text="{TemplateBinding PlaceholderText}"
+                                                   IsVisible="{CompiledBinding #PART_TextPresenter.PreeditText, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                                 </Border>
-                            </Panel>
 
-                            <TextBlock Name="PART_Error"
-                                       Grid.Row="1"
-                                       Height="0"
-                                       Margin="0,0,0,-3"
-                                       Opacity="0"
-                                       IsVisible="False"
-                                       IsHitTestVisible="False"
-                                       TextWrapping="Wrap"
-                                       TextTrimming="None"
-                                       Padding="0,0,0,2"
-                                       VerticalAlignment="Top"
-                                       FontFamily="{TemplateBinding FontFamily}"
-                                       FontSize="13"
-                                       Foreground="{TemplateBinding BorderBrush}"
-                                       Text="{TemplateBinding ValidateResult}" />
+                                <TextBlock Name="PART_Error"
+                                           Grid.Row="1"
+                                           Height="0"
+                                           Margin="0,0,0,-3"
+                                           Opacity="0"
+                                           IsVisible="False"
+                                           IsHitTestVisible="False"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="None"
+                                           Padding="0,0,0,2"
+                                           VerticalAlignment="Top"
+                                           FontFamily="{TemplateBinding FontFamily}"
+                                           FontSize="13"
+                                           Foreground="{TemplateBinding BorderBrush}"
+                                           Text="{TemplateBinding ValidateResult}" />
+
+                                <DataValidationErrors Grid.Row="2"
+                                                      IsVisible="{TemplateBinding (DataValidationErrors.HasErrors)}" />
                         </Grid>
-                    </DataValidationErrors>
                 </ControlTemplate>
             </Setter>
         </ControlTheme>

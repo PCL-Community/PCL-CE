@@ -119,10 +119,11 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
     /// <summary>后台实例检查完成或需要刷新登录子视图时触发，由页面转发到自身刷新逻辑。</summary>
     public event Action? RefreshPageRequested;
 
-    partial void OnShowProgressChanged(double value)
+    partial void OnShowProgressChanged(double oldValue, double newValue)
     {
         OnPropertyChanged(nameof(LaunchingProgressText));
-        RefreshLaunchingTitle();
+        if (oldValue >= 1d != newValue >= 1d)
+            RefreshLaunchingTitle();
     }
 
     /// <summary>首次进入启动页时加载实例与账号信息；重复调用只刷新按钮状态。</summary>
@@ -143,17 +144,15 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         try
         {
             ProfileService.Load();
-            if (ProfileService.LastUsedProfile >= 0
-                && ProfileService.LastUsedProfile < ProfileService.Profiles.Count)
-                ProfileService.SelectAt(ProfileService.LastUsedProfile);
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(ex, "加载登录档案失败", LauncherLogLevel.Feedback);
         }
 
+        var initialProfile = ProfileService.Current;
         RefreshPageRequested?.Invoke();
-        _ = Task.Run(LoadInstanceAsync);
+        _ = Task.Run(() => LoadInstanceAsync(initialProfile));
     }
 
     /// <summary>在 UI 线程重新计算启动按钮与实例按钮的文案、可用性和可见性。</summary>
@@ -276,12 +275,11 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
                 isLaunched = false;
 
             var actualProgress = launchLoader.Progress;
-            if (actualProgress >= ShowProgress)
-                ShowProgress += (actualProgress - ShowProgress) * 0.2d + 0.005d;
-            if (actualProgress <= ShowProgress)
-                ShowProgress = actualProgress;
-            if (isLaunched)
-                ShowProgress = 1d;
+            ShowProgress = isLaunched
+                ? 1d
+                : Math.Min(
+                    actualProgress,
+                    ShowProgress + ((actualProgress - ShowProgress) * 0.2d + 0.005d));
 
             IsLaunched = isLaunched;
             IsLaunchingProgressVisible = !isLaunched;
@@ -289,18 +287,18 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             var hasLaunchDownloader = false;
             try
             {
-                foreach (var task in NetFacade.NetManager.Tasks)
-                    if (task.RealParent?.Identifier == GameLaunch.LaunchStageRootId
-                        && task.State == LoadState.Loading)
-                        hasLaunchDownloader = true;
+                if (NetFacade.NetManager.Tasks.Any(task =>
+                        task.RealParent?.Identifier == GameLaunch.LaunchStageRootId
+                        && task.State == LoadState.Loading)) hasLaunchDownloader = true;
             }
             catch (Exception ex)
             {
                 LauncherCommon.Log(ex, "获取 Minecraft 启动下载器失败，可能是因为启动被取消");
             }
 
+            if (hasLaunchDownloader || HasLaunchDownloader)
+                OnPropertyChanged(nameof(LaunchingDownloadText));
             HasLaunchDownloader = hasLaunchDownloader;
-            OnPropertyChanged(nameof(LaunchingDownloadText));
 
             var shouldShowHint = isLaunched && Config.Preference.ShowLaunchingHint;
             if (shouldShowHint && !ShouldShowHint)
@@ -418,7 +416,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
     #region 实例加载
 
-    private async Task LoadInstanceAsync()
+    private async Task LoadInstanceAsync(McProfile? initialProfile)
     {
         McInstance? instance = null;
         try
@@ -443,7 +441,7 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
 
             if (instance is null)
             {
-                LoadInstanceList(folderPath);
+                await LoadInstanceListAsync(folderPath).ConfigureAwait(false);
                 instance = PickFirstUsableInstance();
             }
         }
@@ -458,7 +456,9 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
             States.Game.SelectedInstance = instance?.Name ?? "";
             _isLoadFinished = true;
             RefreshButtonState();
-            RefreshPageRequested?.Invoke();
+            if (!ProfileService.IsLoaded
+                || !ReferenceEquals(initialProfile, ProfileService.Current))
+                RefreshPageRequested?.Invoke();
         });
     }
 
@@ -557,10 +557,14 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
                 ? "[Launch] 没有已储存的 Minecraft 文件夹"
                 : "[Launch] Minecraft 文件夹无效，该文件夹已不存在：" + folderPath,
             LauncherLogLevel.Debug);
-        GameFolders.McFolderListLoader.Start(null, true);
-        await GameFolders.McFolderListLoader.WaitForExitAsync().ConfigureAwait(false);
-        if (GameFolders.mcFolderList.Count == 0)
-            return "";
+        if (GameFolders.mcFolderList.Count == 0
+            || !Directory.Exists(GameFolders.mcFolderList[0].Location))
+        {
+            GameFolders.McFolderListLoader.Start(null, true);
+            await GameFolders.McFolderListLoader.WaitForExitAsync().ConfigureAwait(false);
+            if (GameFolders.mcFolderList.Count == 0)
+                return "";
+        }
 
         folderPath = GameFolders.mcFolderList[0].Location;
         States.Game.SelectedFolder = folderPath.Replace(LauncherPaths.UserDataRoot, "$");
@@ -568,17 +572,19 @@ public partial class PageLaunchLeftViewModel : ViewModelBase
         return folderPath;
     }
 
-    private static void LoadInstanceList(string folderPath)
+    private static Task LoadInstanceListAsync(string folderPath)
     {
         if (string.IsNullOrEmpty(folderPath))
-            return;
+            return Task.CompletedTask;
+
+        var loader = InstanceList.mcInstanceListLoader;
         Loading.LoaderFolderRun(
-            InstanceList.mcInstanceListLoader,
+            loader,
             folderPath,
-            Loading.LoaderFolderRunType.ForceRun,
+            Loading.LoaderFolderRunType.UpdateOnly,
             1,
-            "versions" + Path.DirectorySeparatorChar,
-            true);
+            "versions" + Path.DirectorySeparatorChar);
+        return loader.WaitForExitAsync(folderPath, isForceRestart: true);
     }
 
     private static McInstance? PickFirstUsableInstance()

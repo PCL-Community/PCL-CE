@@ -82,6 +82,7 @@ public class MyCard : Grid
         AvaloniaProperty.Register<MyCard, ICommand?>(nameof(PreviewSwapCommand));
 
     private static int _uuidSeed;
+    private static Geometry? _swapGeometry;
 
     private readonly BlurBorder _mainBorder;
     private bool _hovered;
@@ -145,7 +146,7 @@ public class MyCard : Grid
         {
             // 父级的 Loaded 先于本卡片触发时标题字块还没创建，这里先补一次初始化。
             Init();
-            return _mainTextBlock!;
+            return EnsureTitle();
         }
         set => _mainTextBlock = value;
     }
@@ -187,14 +188,8 @@ public class MyCard : Grid
     /// <summary>是否启用内容高度改变动画。折叠栏开合期间会被临时关闭，避免与父卡片的高度动画互相干扰。</summary>
     public bool UseAnimation { get; set; } = true;
 
-    private void Init()
+    private TextBlock EnsureTitle()
     {
-        if (_isLoad)
-            return;
-        _isLoad = true;
-
-        using var controlScope = AnimationService.SuspendControl();
-
         if (_mainTextBlock is null)
         {
             _mainTextBlock = new TextBlock
@@ -210,6 +205,20 @@ public class MyCard : Grid
             };
             _mainGrid.Children.Add(_mainTextBlock);
         }
+
+        return _mainTextBlock;
+    }
+
+    private void Init()
+    {
+        if (_isLoad)
+            return;
+        _isLoad = true;
+
+        using var controlScope = AnimationService.SuspendControl();
+
+        if (!string.IsNullOrEmpty(Title))
+            EnsureTitle();
 
         if (CanSwap || SwapControl is not null)
         {
@@ -231,7 +240,8 @@ public class MyCard : Grid
                     Height = 6d,
                     Width = 10d,
                     Margin = new Thickness(0d, 0d, 16d, 0d),
-                    Data = Geometry.Parse("M2,4 l-2,2 10,10 10,-10 -2,-2 -8,8 -8,-8 z"),
+                    Data = _swapGeometry ??=
+                        Geometry.Parse("M2,4 l-2,2 10,10 10,-10 -2,-2 -8,8 -8,-8 z"),
                     RenderTransform = new RotateTransform(180d),
                     RenderTransformOrigin = new RelativePoint(0.5d, 0.5d, RelativeUnit.Relative),
                     Fill = _ResolveTextBrush()
@@ -336,7 +346,11 @@ public class MyCard : Grid
         if (e.PreviousSize.Height == 0d
             || _isHeightAnimating
             || Math.Abs(deltaHeight) <= 1d
-            || Bounds.Height == 0d)
+            || Bounds.Height == 0d
+            || ContainerAnimation.IsOutsideViewport(
+                this,
+                this.FindAncestorOfType<ScrollViewer>(),
+                false))
             return;
 
         StartHeightAnimation(deltaHeight, e.PreviousSize.Height);
@@ -534,8 +548,8 @@ public class MyCard : Grid
 
     private void _ApplyTitle(string? value)
     {
-        if (_mainTextBlock is not null)
-            MainTextBlock.Text = value ?? string.Empty;
+        if (_mainTextBlock is not null || (_isLoad && !string.IsNullOrEmpty(value)))
+            EnsureTitle().Text = value ?? string.Empty;
     }
 
     private void _ApplyCornerRadius(CornerRadius value)
@@ -881,11 +895,8 @@ public class MyCard : Grid
     /// <summary>标题与折叠箭头的颜色：悬停时为强调色，其余情况跟随主题文本色。 悬停与主题切换调用同一段逻辑，后发起的过渡会接管正在进行的过渡。</summary>
     private void AnimateTitleColors(bool animate)
     {
-        var hover = _hovered && HasMouseAnimation;
-        var brush = ContainerTheme.Brush(
-            this,
-            hover ? "ColorBrush2" : "ColorBrush1",
-            hover ? Brushes.DodgerBlue : Brushes.Black);
+        if (_mainTextBlock is null && _mainSwap is null) return;
+        var brush = _ResolveTextBrush();
 
         AnimateBrush(
             _mainTextBlock,
@@ -954,10 +965,11 @@ public class MyCard : Grid
 
     private IBrush _ResolveTextBrush()
     {
-        if (this.TryFindResource("ColorBrush1", out var resource) && resource is IBrush brush)
-            return brush;
-
-        return Brushes.Black;
+        var hover = _hovered && HasMouseAnimation;
+        return ContainerTheme.Brush(
+            this,
+            hover ? "ColorBrush2" : "ColorBrush1",
+            hover ? Brushes.DodgerBlue : Brushes.Black);
     }
 
     private IBrush _ResolveCardBrush()

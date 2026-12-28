@@ -22,14 +22,17 @@ public sealed class InstanceCategoryService(IInstanceCategoryStore store) : IIns
     public string GetPlacement(McInstance instance)
     {
         var placement = store.GetPlacement(instance.PathInstance);
-        return placement == InstancePlacement.Hidden
+        return placement is InstancePlacement.Auto or InstancePlacement.Hidden
             || BuiltInInstanceGroup.Find(placement)?.IsAssignable == true
-            || Categories.Any(category => category.Id == placement)
+            || store.ContainsCategory(placement)
                 ? placement
                 : InstancePlacement.Auto;
     }
 
-    public bool IsFavorite(McInstance instance) => store.IsFavorite(instance.PathInstance);
+    public bool IsFavorite(McInstance instance)
+    {
+        return store.IsFavorite(instance.PathInstance);
+    }
 
     public void Execute(params ReadOnlySpan<IInstanceCategoryCommand> commands)
     {

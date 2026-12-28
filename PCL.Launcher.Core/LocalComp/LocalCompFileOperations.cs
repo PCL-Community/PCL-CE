@@ -96,4 +96,69 @@ public static class LocalCompFileOperations
                 .Select(entry => entry.Comp!)
         ];
     }
+
+    public sealed class ReplacementBatch(
+        IReadOnlyList<(LocalComp.LocalCompFile Entry, string DownloadPath, string TargetPath)>
+            replacements)
+    {
+        private int _claimed;
+
+        public int Apply(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Exchange(ref _claimed, 1) != 0) return 0;
+            var replaced = 0;
+            try
+            {
+                foreach (var (entry, downloadPath, targetPath) in replacements)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!File.Exists(downloadPath))
+                        throw new FileNotFoundException(null, downloadPath);
+                    var folder = Path.GetDirectoryName(targetPath)!;
+                    CompLocalUpdateRegistry.Begin(folder);
+                    try
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (File.Exists(targetPath))
+                            DeleteFileToRecycleBin(targetPath);
+                        Directory.CreateDirectory(folder);
+                        File.Move(downloadPath, targetPath, true);
+                        replaced++;
+                        DeletePrevious(entry.path, targetPath);
+                        DeletePrevious($"{entry.path}.disabled", targetPath);
+                        DeletePrevious($"{entry.path}.old", targetPath);
+                    }
+                    finally
+                    {
+                        CompLocalUpdateRegistry.End(folder);
+                    }
+                }
+
+                return replaced;
+            }
+            catch
+            {
+                RemoveDownloads();
+                throw;
+            }
+        }
+
+        public void Discard()
+        {
+            if (Interlocked.Exchange(ref _claimed, 1) == 0)
+                _ = Task.Run(RemoveDownloads);
+        }
+
+        private void RemoveDownloads()
+        {
+            foreach (var replacement in replacements)
+                TryDeleteFile(replacement.DownloadPath);
+        }
+
+        private static void DeletePrevious(string path, string target)
+        {
+            if (!string.Equals(path, target, StringComparison.OrdinalIgnoreCase))
+                DeleteFileToRecycleBin(path);
+        }
+    }
 }

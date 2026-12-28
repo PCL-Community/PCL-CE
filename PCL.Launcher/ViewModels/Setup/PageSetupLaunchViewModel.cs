@@ -34,9 +34,8 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
 
     [ObservableProperty] private string _gameArgsText = Config.Launch.GameArgs;
 
-    [ObservableProperty] private int _indieSolutionIndex = Math.Max(
-        0,
-        Config.Launch.IndieSolutionV2);
+    [ObservableProperty]
+    private int _indieSolutionIndex = Math.Clamp(Config.Launch.IndieSolutionV2, 0, 4);
 
     [ObservableProperty] private string _jvmArgsText = Config.Launch.JvmArgs;
 
@@ -49,7 +48,10 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
         0,
         1);
 
-    [ObservableProperty] private int _msAuthTypeIndex = Math.Max(0, (int)Config.Launch.MsLoginMethod);
+    [ObservableProperty] private int _msAuthTypeIndex = Math.Clamp(
+        (int)Config.Launch.MsLoginMethod,
+        0,
+        1);
 
     [ObservableProperty] private bool _noJavaw = Config.Launch.NoJavaw;
 
@@ -57,9 +59,10 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
 
     [ObservableProperty] private string _preLaunchText = Config.Launch.PreLaunchCommand;
 
-    [ObservableProperty] private int _preferredIpStackIndex = Math.Max(
+    [ObservableProperty] private int _preferredIpStackIndex = Math.Clamp(
+        (int)Config.Launch.PreferredIpStack,
         0,
-        (int)Config.Launch.PreferredIpStack);
+        2);
 
     [ObservableProperty]
     private int _priorityIndex = PriorityToIndex((int)Config.Launch.ProcessPriority);
@@ -90,7 +93,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
     public bool SupportsRenderer =>
         ApplicationRuntime.Current.Platform.Capabilities.SupportedRenderers.Count > 0;
 
-    [ObservableProperty] private int _rendererIndex = Math.Max(0, Config.Launch.Renderer);
+    [ObservableProperty] private int _rendererIndex = Math.Clamp(Config.Launch.Renderer, 0, 3);
 
     [ObservableProperty] private bool _setGpuPreference = GpuPreferenceSettings.IsEnabled;
 
@@ -100,18 +103,20 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
 
     [ObservableProperty] private string _typeInfoText = Config.Launch.TypeInfo;
 
-    [ObservableProperty] private int _visibilityIndex = Math.Max(
+    [ObservableProperty] private int _visibilityIndex = Math.Clamp(
+        (int)Config.Launch.LauncherVisibility,
         0,
-        (int)Config.Launch.LauncherVisibility);
+        5);
 
     [ObservableProperty]
     private string _windowHeightText = Config.Launch.GameWindowHeight.ToString();
 
     [ObservableProperty] private string _windowTitleText = Config.Launch.Title;
 
-    [ObservableProperty] private int _windowTypeIndex = Math.Max(
+    [ObservableProperty] private int _windowTypeIndex = Math.Clamp(
+        (int)Config.Launch.GameWindowMode,
         0,
-        (int)Config.Launch.GameWindowMode);
+        4);
 
     [ObservableProperty] private string _windowWidthText = Config.Launch.GameWindowWidth.ToString();
 
@@ -181,11 +186,7 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
             NoJavaw = Config.Launch.NoJavaw;
             DisableLwjglUnsafeAgent = Config.Launch.DisableLwjglUnsafeAgent;
             DisableCrashAnalysis = Config.Launch.DisableCrashAnalysis;
-            ShowWindowSize = (int)Config.Launch.GameWindowMode == 3;
-            CheckAdvanceRunWaitVisible = !string.IsNullOrEmpty(PreLaunchText);
-            RamType(MemoryAllocationMode);
-            RefreshJvmResetVisibility();
-            RefreshInstanceState();
+            RefreshDisplayState();
             // 强制重发索引属性变更，确保下拉在重新进入页面时按配置重新选中
             OnPropertyChanged(nameof(IndieSolutionIndex));
             OnPropertyChanged(nameof(VisibilityIndex));
@@ -200,11 +201,20 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
         }
     }
 
+    internal void RefreshDisplayState()
+    {
+        ShowWindowSize = WindowTypeIndex == 3;
+        CheckAdvanceRunWaitVisible = !string.IsNullOrEmpty(PreLaunchText);
+        RamType(MemoryAllocationMode);
+        RefreshJvmResetVisibility();
+        RefreshInstanceState();
+    }
+
     /// <summary>按内存分配模式刷新内存滑块与初始内存滑块的可用状态。</summary>
     public void RamType(int type)
     {
         RamCustomEnabled = type == 1;
-        RamInitialCustomEnabled = type == 1 && !Config.Launch.LockMemory;
+        RamInitialCustomEnabled = type == 1 && !LockMemory;
     }
 
     public void RefreshInstanceState()
@@ -238,33 +248,31 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
         try
         {
             var instance = InstanceList.McMcInstanceSelected;
-            var is32BitJava = !JavaRuntime.IsGameSet64BitJava();
             var request = ++_ramRequest;
             var settings = MemorySettings.Current;
+            bool is32BitJava;
+            SystemMemoryInfo phyRam;
             (double Maximum, double? Initial)? preview;
-            if (instance is not null && Config.Launch.MemoryAllocationMode == 0)
+            await _ramPreviewLock.WaitAsync();
+            try
             {
-                await _ramPreviewLock.WaitAsync();
-                try
+                if (request != _ramRequest) return null;
+                (is32BitJava, preview, phyRam) = await Task.Run(() =>
                 {
-                    if (request != _ramRequest) return null;
-                    preview =
-                        await Task.Run(() => settings?.GetGlobalPreview(instance, is32BitJava));
-                    if (request != _ramRequest || instance != InstanceList.McMcInstanceSelected)
-                        return null;
-                }
-                finally
-                {
-                    _ramPreviewLock.Release();
-                }
+                    var is32Bit = !(JavaRuntime.Javas.IsKnownJava64Bit(Config.Launch.SelectedJava)
+                        ?? JavaRuntime.IsGameSet64BitJava());
+                    return (is32Bit, settings?.GetGlobalPreview(instance, is32Bit),
+                        LauncherCommon.GetMemoryInfo());
+                });
+                if (request != _ramRequest || instance != InstanceList.McMcInstanceSelected)
+                    return null;
             }
-            else
+            finally
             {
-                preview = settings?.GetGlobalPreview(instance, is32BitJava);
+                _ramPreviewLock.Release();
             }
 
             var ramGame = Math.Round(preview?.Maximum ?? 0d, 5);
-            var phyRam = LauncherCommon.GetMemoryInfo();
             var ramTotal = Math.Round(phyRam.TotalBytes / 1024d / 1024d / 1024d, 1);
             var ramAvailable = Math.Round(phyRam.AvailableBytes / 1024d / 1024d / 1024d, 1);
             var ramGameActual = Math.Round(Math.Min(ramGame, ramAvailable), 5);
@@ -279,15 +287,20 @@ public partial class PageSetupLaunchViewModel : ViewModelBase, IRamDisplay
                 _ => (int)Math.Round(Math.Floor((ramTotal - 16d) / 2d) + 33d)
             };
 
+            var gameChanged = _ramGame != ramGame
+                || _ramInitial != preview?.Initial
+                || _ramGameActual != ramGameActual;
+            var totalChanged = _ramTotal != ramTotal;
+            var usedChanged = _ramUsed != ramUsed;
             _ramGame = ramGame;
             _ramGameActual = ramGameActual;
             _ramInitial = preview?.Initial;
             _ramLimited = ramGame != ramGameActual;
             _ramTotal = ramTotal;
             _ramUsed = ramUsed;
-            OnPropertyChanged(nameof(RamGameText));
-            OnPropertyChanged(nameof(RamUsedText));
-            OnPropertyChanged(nameof(RamTotalText));
+            if (gameChanged) OnPropertyChanged(nameof(RamGameText));
+            if (usedChanged) OnPropertyChanged(nameof(RamUsedText));
+            if (totalChanged) OnPropertyChanged(nameof(RamTotalText));
             RamWarnVisible = ramGame == 1d
                 && is32BitJava
                 && !SystemInfo.Is32BitSystem

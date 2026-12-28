@@ -3,8 +3,8 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using PCL.Core.Logging;
 
@@ -62,16 +62,25 @@ public partial class MyButton : Border
         using var controlScope = AnimationService.SuspendControl();
 
         InitializeComponent();
+        if (Application.Current is not App)
+        {
+            var uri = new Uri("avares://PCL.Launcher/UI/Styles/Controls/MyButton.axaml");
+            Styles.Add(
+                new StyleInclude(uri)
+                {
+                    Source = uri
+                });
+        }
 
         PanFore.Padding = Padding;
         LabText.Text = Text;
         LabText.Padding = TextPadding;
-        LabText.Bind(
-            TextBlock.ForegroundProperty,
-            new Binding(nameof(BorderBrush))
-            {
-                Source = PanFore
-            });
+        LabText.Foreground = PanFore.BorderBrush;
+        PanFore.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == BorderBrushProperty)
+                LabText.Foreground = PanFore.BorderBrush;
+        };
         _ApplyColorClasses();
 
         PointerPressed += _OnPointerPressed;

@@ -75,6 +75,8 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
     /// </summary>
     public bool ShowAlwaysWhileLoading { get; set; } = true;
 
+    protected bool ShowAlwaysDuringLoaderWait { get; init; }
+
     /// <summary>本次导航需要在入场前完成的内容初始化任务，不用于普通刷新。</summary>
     protected Task? PageEnterTask { get; set; }
 
@@ -254,6 +256,10 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
                 else if (_pageLoader.State == LoadState.Loading)
                 {
                     PageState = PageStates.LoaderWait;
+                    if (ShowAlwaysDuringLoaderWait
+                        && ShowAlwaysWhileLoading
+                        && _panAlways is not null)
+                        RunEnterAnimation(AlwaysAnimationKey, null, [_panAlways]);
                     ScheduleLoaderWaitFinished();
                 }
                 else // PageLoader.State = LoadState.Failed
@@ -337,6 +343,8 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         PageEnterTask = null;
         if (LauncherCommon.ModeDebug)
             LauncherCommon.Log("[UI] 已触发 PageOnExit");
+        if (ShowAlwaysDuringLoaderWait)
+            AnimationService.CancelAnimationByName(AlwaysAnimationKey);
         PageExit?.Invoke();
         switch (PageState)
         {
@@ -399,6 +407,8 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         PageState = PageStates.Empty;
         // 由于动画会被强制中止，所以需要手动进行隐藏
         AnimationService.CancelAnimationByName(PageChangeAnimationKey);
+        if (ShowAlwaysDuringLoaderWait)
+            AnimationService.CancelAnimationByName(AlwaysAnimationKey);
         if (_pageLoader is null && Child is not null)
         {
             Child.IsVisible = false;
@@ -804,15 +814,23 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
 
     private string PageChangeAnimationKey => "PageRight PageChange " + pageUuid;
 
+    private string AlwaysAnimationKey => "PageRight Always " + pageUuid;
+
     public void TriggerEnterAnimation(params Control?[] elements)
+    {
+        RunEnterAnimation(PageChangeAnimationKey, PageOnEnterAnimationFinished, elements);
+    }
+
+    private void RunEnterAnimation(string key, Action? completed, Control?[] elements)
     {
         var realElements = elements.Where(e => e is not null).Cast<Control>().ToList();
         foreach (var element in realElements)
             element.IsVisible = true;
 
         var animate = ContainerAnimation.CanAnimatePage(this);
-        if (!animate) AnimationService.CancelAnimationByName(PageChangeAnimationKey);
-        ResetScrollTransform(GetFirstScrollViewer(realElements));
+        if (!animate) AnimationService.CancelAnimationByName(key);
+        var scroll = GetFirstScrollViewer(realElements);
+        ResetScrollTransform(scroll);
         var aniList = new List<IAnimation>();
         var delay = 0;
         var visible = new List<Control>();
@@ -828,7 +846,7 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
                     continue;
                 }
 
-                if (!animate)
+                if (!animate || ContainerAnimation.IsOutsideViewport(control, scroll))
                 {
                     control.RenderTransform = null;
                     continue;
@@ -843,26 +861,27 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
                         100,
                         delay,
                         new FluentEaseOut(EasePower.Weak)));
-                aniList.Add(new TranslateYAnimation(control, 5d, 250, delay, new FluentEaseOut()));
                 aniList.Add(
                     new TranslateYAnimation(
                         control,
-                        11d,
+                        16d,
                         350,
                         delay,
-                        new BackEaseWithPowerOut()));
+                        ContainerAnimation.RightEntrance));
                 delay = Math.Min(delay + 25, MaxStaggerDelay);
             }
         }
 
         if (!animate)
         {
-            PageOnEnterAnimationFinished();
+            completed?.Invoke();
             return;
         }
 
-        aniList.Add(new ActionAnimation(PageOnEnterAnimationFinished, true));
-        AnimationService.Run(aniList, PageChangeAnimationKey, true);
+        if (completed is not null)
+            aniList.Add(new ActionAnimation(completed, true));
+        if (aniList.Count > 0)
+            AnimationService.Run(aniList, key, true);
     }
 
     public void TriggerExitAnimation(params Control?[] elements)
@@ -872,7 +891,7 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         if (!ContainerAnimation.CanAnimatePage(this))
         {
             AnimationService.CancelAnimationByName(PageChangeAnimationKey);
-            foreach (var control in realElements.SelectMany(element => GetAllAnimControls(element)))
+            foreach (var control in realElements.SelectMany(GetAllAnimControls))
                 if (control is MyExtraTextButton extraTextButton)
                 {
                     extraTextButton.Show = false;
@@ -892,9 +911,10 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
             return;
         }
 
+        var scroll = GetFirstScrollViewer(realElements);
         var aniList = new List<IAnimation>();
         var delay = 0;
-        foreach (var control in realElements.SelectMany(element => GetAllAnimControls(element)))
+        foreach (var control in realElements.SelectMany(GetAllAnimControls))
             if (control is MyExtraTextButton extraTextButton)
             {
                 extraTextButton.Show = false;
@@ -903,6 +923,8 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
             {
                 if (control is not MyListItem)
                     control.IsHitTestVisible = false;
+                if (ContainerAnimation.IsOutsideViewport(control, scroll))
+                    continue;
                 aniList.Add(new OpacityAnimation(control, -control.Opacity, 70, delay));
                 aniList.Add(new TranslateYAnimation(control, -6d, 70, delay));
                 delay += 15;

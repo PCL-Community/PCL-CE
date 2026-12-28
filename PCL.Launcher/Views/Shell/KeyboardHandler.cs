@@ -43,10 +43,10 @@ public static class HiddenFeatureState
 public sealed class KeyboardHandler
 {
     private readonly HashSet<Key> _pressedKeys = [];
-    private readonly ContentControl? _leftHost;
+    private readonly PageViewport? _leftHost;
     private readonly Window _window;
 
-    public KeyboardHandler(Window window, ContentControl? leftHost)
+    internal KeyboardHandler(Window window, PageViewport? leftHost)
     {
         _window = window;
         _leftHost = leftHost;
@@ -56,10 +56,7 @@ public sealed class KeyboardHandler
         window.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
     }
 
-    private Control? LeftPage =>
-        _leftHost?.Content is PageViewport viewport
-            ? viewport.Content
-            : _leftHost?.Content as Control;
+    private Control? LeftPage => _leftHost?.Content;
 
     private bool IsDialogLayerVisible =>
         _window.FindControl<Panel>("PanDialogLayer") is { IsVisible: true };

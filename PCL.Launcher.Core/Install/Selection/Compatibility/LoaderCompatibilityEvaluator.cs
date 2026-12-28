@@ -7,20 +7,25 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
 {
     public string? GetMainLoaderConflict(InstallLoaderKind kind, InstallLoaderSelection selection)
     {
-        var self = GetMainLoaderName(kind);
-        if (self is null)
-            return null;
-
-        var others = new (string Name, bool Selected)[]
-        {
-            ("Forge", selection.Forge is not null),
-            ("NeoForge", selection.NeoForge is not null),
-            ("Cleanroom", selection.Cleanroom is not null),
-            ("Fabric", selection.FabricVersion is not null),
-            ("Legacy Fabric", selection.LegacyFabricVersion is not null),
-            ("LabyMod", selection.LabyModCommitRef is not null)
-        };
-        return others.FirstOrDefault(loader => loader.Selected && loader.Name != self).Name;
+        return GetMainLoaderName(kind) is null
+            ? null
+            : (kind, selection) switch
+            {
+                (not InstallLoaderKind.Forge, { Forge: not null })
+                    => "Forge",
+                (not InstallLoaderKind.NeoForge, { NeoForge: not null })
+                    => "NeoForge",
+                (not InstallLoaderKind.Cleanroom, { Cleanroom: not null })
+                    => "Cleanroom",
+                (not InstallLoaderKind.Fabric, { FabricVersion: not null })
+                    => "Fabric",
+                (not InstallLoaderKind.LegacyFabric, { LegacyFabricVersion: not null })
+                    => "Legacy Fabric",
+                (not InstallLoaderKind.LabyMod, { LabyModCommitRef: not null })
+                    => "LabyMod",
+                _
+                    => null
+            };
     }
 
     public bool IsOptiFineCompatibleWithForge(
@@ -46,7 +51,10 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
         GameDownload.DlOptiFineListEntry optiFine,
         GameDownload.DlNeoForgeListEntry neoForge)
     {
-        if (!string.Equals(neoForge.Inherit ?? "", optiFine.Inherit ?? "", StringComparison.Ordinal))
+        if (!string.Equals(
+                neoForge.Inherit ?? "",
+                optiFine.Inherit ?? "",
+                StringComparison.Ordinal))
             return false;
         var neoVersion = optiFine.RequiredNeoForgeVersion;
         if (neoVersion is null)
@@ -84,13 +92,13 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
             && (selection.Forge is not null || selection.FabricVersion is not null);
 
         return new InstallLoaderWarningState(
-            FabricApi: selection.FabricVersion is not null && selection.FabricApi is null,
-            LegacyFabricApi: selection.LegacyFabricVersion is not null
-                && selection.LegacyFabricApi is null,
-            LegacyOptiFabric: legacyOptiFabric,
-            ModOptiFine: modOptiFine,
-            OptiFabric: optiFabric,
-            OptiFabricOld: optiFabricOld);
+            selection.FabricVersion is not null && selection.FabricApi is null,
+            selection.LegacyFabricVersion is not null
+            && selection.LegacyFabricApi is null,
+            legacyOptiFabric,
+            modOptiFine,
+            optiFabric,
+            optiFabricOld);
     }
 
     public IReadOnlyList<string> FormatWarnings(InstallLoaderWarningState flags)

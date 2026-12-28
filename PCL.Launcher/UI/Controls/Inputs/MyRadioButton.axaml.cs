@@ -8,6 +8,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using PCL.UI.Controls.Common;
 using SvgIconControl = PCL.UI.Controls.SvgIcon.SvgIcon;
 
@@ -96,7 +97,6 @@ public partial class MyRadioButton : UserControl
             LabTextElement.Text = Text;
             UnregisterGroup(GroupName);
             RegisterGroup(GroupName);
-            RefreshColor(false);
         };
 
         Unloaded += (_, _) =>
@@ -160,6 +160,8 @@ public partial class MyRadioButton : UserControl
         get;
         set
         {
+            if (field == value)
+                return;
             field = value;
             ApplyLogoScale();
         }
@@ -220,6 +222,8 @@ public partial class MyRadioButton : UserControl
         get;
         set
         {
+            if (field == value)
+                return;
             field = value;
             RefreshColor();
         }
@@ -480,11 +484,19 @@ public partial class MyRadioButton : UserControl
 
     private void ApplyLogoScale()
     {
-        LogoHostElement?.RenderTransform = new ScaleTransform
+        if (LogoHostElement is not { } host)
+            return;
+
+        var scale = EffectiveLogoScale;
+        if (host.RenderTransform is ScaleTransform transform)
         {
-            ScaleX = EffectiveLogoScale,
-            ScaleY = EffectiveLogoScale
-        };
+            if (transform.ScaleX != scale) transform.ScaleX = scale;
+            if (transform.ScaleY != scale) transform.ScaleY = scale;
+        }
+        else
+        {
+            host.RenderTransform = new ScaleTransform(scale, scale);
+        }
     }
 
     private void UpdateIconVisibility()
@@ -532,7 +544,7 @@ public partial class MyRadioButton : UserControl
     {
         try
         {
-            if (PanBackElement is null || LabTextElement is null)
+            if (PanBackElement is null || LabTextElement is null || !this.IsAttachedToVisualTree())
                 return;
 
             var accent = InputTheme.ColorOf(

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.UI.Hints;
 using PCL.Navigation;
@@ -18,15 +19,17 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
 {
     private readonly MyCard? _cardVersions;
     private readonly StackPanel _contentHost;
-    private readonly ILoaderPageModule _module;
+    private readonly Loading.LoaderBase _loader;
     private readonly MyScrollViewer _panBack;
     private readonly ILoaderListPresenter _presenter;
+    private Task? _presentedLoad;
 
     public PageDownloadLoaderPage(DownloadLoaderKind kind, ILoaderPageRegistry registry)
     {
-        _module = registry.Get(kind);
-        _presenter = _module.CreatePresenter();
-        var metadata = _module.Metadata;
+        var module = registry.Get(kind);
+        _loader = module.GetListLoader();
+        _presenter = module.CreatePresenter();
+        var metadata = module.Metadata;
 
         var cardTip = BuildIntroCard(metadata);
         var (panLoad, load) = BuildLoadingCard(metadata);
@@ -80,13 +83,17 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
             panLoad,
             content,
             cardTip,
-            _module.GetListLoader(),
-            _ => OnLoadFinished());
+            _loader,
+            inputInvoke: static () => Config.Download.VersionListSource);
+        content.PropertyChanged += OnContentVisibilityChanged;
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
         _panBack.Offset = default;
+        if (_loader is Loading.LoaderTask<int> task
+            && task.input != Config.Download.VersionListSource)
+            PageLoaderRestart(isForceRestart: false);
     }
 
     public override void OnNavigatedFrom()
@@ -95,14 +102,23 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
 
     public void Refresh()
     {
-        _module.GetListLoader().Start(null, true);
+        PageLoaderRestart();
     }
 
-    private void OnLoadFinished()
+    private void OnContentVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs args)
     {
+        if (args.Property != IsVisibleProperty
+            || args.NewValue is not true
+            || _loader.State != LoadState.Finished)
+            return;
+        var load = (_loader as Loading.LoaderTask)?.lastRunningTask;
+        if (load is not null && load == _presentedLoad)
+            return;
+
         try
         {
             _presenter.Populate(_contentHost, _cardVersions);
+            _presentedLoad = load;
         }
         catch (Exception ex)
         {

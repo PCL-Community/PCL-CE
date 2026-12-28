@@ -19,6 +19,8 @@ public sealed class LocalizedText : INotifyPropertyChanged
     private static readonly List<WeakReference<LocalizedText>> All = [];
     private static int _bindCount;
 
+    private static readonly PropertyChangedEventArgs ValueChanged = new(nameof(Value));
+    private BindingExpressionBase? _expression;
     private Func<string> _factory = () => string.Empty;
 
     static LocalizedText()
@@ -53,14 +55,22 @@ public sealed class LocalizedText : INotifyPropertyChanged
         }
 
         source._factory = factory;
-        target.Bind(
+        if (source._expression is { } expression
+            && ReferenceEquals(
+                BindingOperations.GetBindingExpressionBase(target, property),
+                expression))
+        {
+            source._RaiseChanged();
+            return;
+        }
+
+        source._expression = target.Bind(
             property,
             new Binding(nameof(Value))
             {
                 Source = source,
                 Mode = BindingMode.OneWay
             });
-        source._RaiseChanged();
     }
 
     public static bool TryBind(
@@ -78,28 +88,25 @@ public sealed class LocalizedText : INotifyPropertyChanged
 
     private static void PruneDeadSources()
     {
-        for (var i = All.Count - 1; i >= 0; i--)
-            if (!All[i].TryGetTarget(out _))
-                All.RemoveAt(i);
+        All.RemoveAll(static reference => !reference.TryGetTarget(out _));
     }
 
     private static void _OnLanguageChanged()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(_OnLanguageChanged);
+            return;
+        }
+
         PruneDeadSources();
         for (var i = All.Count - 1; i >= 0; i--)
-        {
-            if (!All[i].TryGetTarget(out var source))
-                continue;
-
-            if (Dispatcher.UIThread.CheckAccess())
+            if (All[i].TryGetTarget(out var source))
                 source._RaiseChanged();
-            else
-                Dispatcher.UIThread.Post(source._RaiseChanged);
-        }
     }
 
     private void _RaiseChanged()
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+        PropertyChanged?.Invoke(this, ValueChanged);
     }
 }

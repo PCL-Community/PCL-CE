@@ -18,6 +18,7 @@ public class MinecraftServerQuery : Grid
     private const string BackgroundUri =
         "avares://PCL.Launcher/Assets/Images/Backgrounds/server_bg.png";
 
+    private static readonly string[] InvalidAddressCharacters = ["/"];
     private static readonly Bitmap? ServerBackground = LoadServerBackground();
     private readonly MyButton _btnServerQuery;
 
@@ -39,7 +40,8 @@ public class MinecraftServerQuery : Grid
         _labServerIp.SetLocalizedValue(
             MyTextBox.HintTextProperty,
             "Tools.ServerQuery.Address.Hint");
-        _labServerIp.ValidateRules.Add(new BlacklistValidator(["/"]));
+        _labServerIp.TextValidator = static text =>
+            BlacklistValidator.GetFirstError(text, InvalidAddressCharacters);
 
         _btnServerQuery = new MyButton
         {

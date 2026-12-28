@@ -77,22 +77,11 @@ public class ActionAnimation : AnimationBase
             if (clone.Status == AnimationStatus.Completed)
                 return clone;
 
-            var delay = AnimationService.ScaleDuration(clone.Delay);
-            if (delay <= TimeSpan.Zero)
-            {
-                AnimationService.PushAnimationFireAndForget(clone, actualTarget);
-                return clone;
-            }
-
-            AnimationTaskObserver.Observe(
-                Task.Run(async () =>
-                {
-                    await Task.Delay(delay);
-                    if (clone.Status != AnimationStatus.Canceled)
-                        AnimationService.PushAnimationFireAndForget(clone, actualTarget);
-                }),
-                "延迟启动动画失败");
-
+            AnimationService.PushAnimationFireAndForget(
+                clone,
+                actualTarget,
+                AnimationService.ScaleDuration(clone.Delay),
+                clone._cts!.Token);
             return clone;
         }
         catch (Exception ex)

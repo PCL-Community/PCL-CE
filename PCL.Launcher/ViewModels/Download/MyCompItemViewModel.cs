@@ -51,7 +51,11 @@ public partial class MyCompItemViewModel : ViewModelBase
                 ? "CurseForge"
                 : "Modrinth";
 
-    public string SubTitleText => Project?.GetControlTitle(true).Value ?? string.Empty;
+    internal KeyValuePair<string, string> Titles =>
+        Project?.GetControlTitle(true)
+        ?? new KeyValuePair<string, string>(string.Empty, string.Empty);
+
+    public string SubTitleText => Titles.Value;
 
     public bool SubTitleVisible => !string.IsNullOrEmpty(SubTitleText);
 
@@ -60,12 +64,12 @@ public partial class MyCompItemViewModel : ViewModelBase
             ? Lang.TimeSpan(lastUpdate - DateTime.Now, 1)
             : string.Empty;
 
-    public string TitleText => Project?.GetControlTitle(true).Key ?? string.Empty;
+    public string TitleText => Titles.Key;
 
     [ObservableProperty] public partial bool UseSharedSizeGroups { get; set; } = true;
 
     public string VersionText =>
-        Project is null
+        Project is null || (!_showMcVersionDesc && !_showLoaderDesc)
             ? string.Empty
             : Project.BuildVersionDescription(_showMcVersionDesc, _showLoaderDesc);
 
@@ -111,25 +115,22 @@ public partial class MyCompItemViewModel : ViewModelBase
         Tags = [.. project.Tags];
         ShowVersion = showMcVersionDesc || showLoaderDesc;
         ShowTime = project.LastUpdate is not null;
-        ShowDownload = !string.IsNullOrEmpty(DownloadText);
+        ShowDownload = true;
         ShowSource = true;
         ShowFavoriteButton = showFavoriteButton;
         ShowDownloadButton = showQuickDownload;
         IsVirtualized = false;
-        NotifyTextProperties();
+        TextRevision++;
+        OnPropertyChanged(string.Empty);
         RefreshFavoriteStatus();
     }
 
-    private void NotifyTextProperties()
+    internal int TextRevision { get; private set; }
+
+    protected override void OnLanguageChanged()
     {
-        OnPropertyChanged(nameof(TitleText));
-        OnPropertyChanged(nameof(SubTitleText));
-        OnPropertyChanged(nameof(SubTitleVisible));
-        OnPropertyChanged(nameof(DescriptionText));
-        OnPropertyChanged(nameof(VersionText));
-        OnPropertyChanged(nameof(TimeText));
-        OnPropertyChanged(nameof(DownloadText));
-        OnPropertyChanged(nameof(SourceText));
+        TextRevision++;
+        base.OnLanguageChanged();
     }
 
     [RelayCommand]

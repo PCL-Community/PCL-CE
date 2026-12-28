@@ -11,13 +11,13 @@ internal sealed class SvgIconElement
     public bool PreferStrokeByDefault =>
         Kind is SvgIconElementKind.Line or SvgIconElementKind.Polyline;
 
-    public void Draw(DrawingContext context, SvgIconPaintOptions options)
+    public void Draw(DrawingContext context, SvgIconPaintOptions options, ref Pen? lastPen)
     {
         if (Style.Opacity <= 0D)
             return;
 
         var fill = _ResolveFill(options);
-        var pen = _ResolvePen(options);
+        var pen = _ResolvePen(options, ref lastPen);
 
         if (fill is null && pen is null)
             return;
@@ -58,7 +58,7 @@ internal sealed class SvgIconElement
         return _ApplyOpacity(brush, Style.Opacity * Style.FillOpacity);
     }
 
-    private Pen? _ResolvePen(SvgIconPaintOptions options)
+    private Pen? _ResolvePen(SvgIconPaintOptions options, ref Pen? lastPen)
     {
         var hasStroke = _HasPaint(Style.Stroke);
         var explicitlyNoStroke = _IsNone(Style.Stroke);
@@ -87,21 +87,21 @@ internal sealed class SvgIconElement
                 return null;
         }
 
-        return _CreatePen(
-            _ApplyOpacity(brush, Style.Opacity * Style.StrokeOpacity),
-            Style.StrokeWidth ?? options.StrokeThickness);
-    }
-
-    private Pen? _CreatePen(IBrush? brush, double thickness)
-    {
+        brush = _ApplyOpacity(brush, Style.Opacity * Style.StrokeOpacity);
+        var thickness = Style.StrokeWidth ?? options.StrokeThickness;
         if (brush is null || thickness <= 0D)
             return null;
 
-        return new Pen(
-            brush,
-            thickness,
-            lineCap: _ParseLineCap(Style.StrokeLineCap),
-            lineJoin: _ParseLineJoin(Style.StrokeLineJoin));
+        var cap = _ParseLineCap(Style.StrokeLineCap);
+        var join = _ParseLineJoin(Style.StrokeLineJoin);
+        if (lastPen is not null
+            && ReferenceEquals(lastPen.Brush, brush)
+            && lastPen.Thickness == thickness
+            && lastPen.LineCap == cap
+            && lastPen.LineJoin == join)
+            return lastPen;
+
+        return lastPen = new Pen(brush, thickness, lineCap: cap, lineJoin: join);
     }
 
     private static IBrush? _ApplyOpacity(IBrush? brush, double opacity)

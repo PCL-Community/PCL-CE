@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using PCL.Core.Logging;
-using PCL.UI.Controls;
 
 namespace PCL.UI.Controls.SvgIcon;
 
@@ -194,8 +193,9 @@ public class SvgIcon : Control
         using (context.PushTransform(Matrix.CreateScale(scaleX, scaleY)))
         using (context.PushTransform(Matrix.CreateTranslation(-model.MinX, -model.MinY)))
         {
-            foreach (var element in model.Elements)
-                element.Draw(context, options);
+            Pen? lastPen = null;
+            foreach (var t in model.Elements)
+                t.Draw(context, options, ref lastPen);
         }
     }
 
@@ -246,10 +246,6 @@ public class SvgIcon : Control
     {
         if (this.TryFindResource("ColorBrush1", out var resource) && resource is IBrush brush)
             return brush;
-
-        if (this.TryFindResource("ColorBrush1", out var fallback)
-            && fallback is IBrush fallbackBrush)
-            return fallbackBrush;
 
         return Brushes.Black;
     }

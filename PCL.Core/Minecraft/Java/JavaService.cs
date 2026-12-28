@@ -6,27 +6,29 @@ using PCL.Core.Platform;
 
 namespace PCL.Core.Minecraft;
 
-[LifecycleService(LifecycleState.Loaded)]
+[LifecycleService(LifecycleState.Loaded, Priority = int.MaxValue)]
 [LifecycleScope("java", "Java 管理")]
 public sealed partial class JavaService
 {
+    private readonly Task<JavaManager> _discovery = Task.Run(_DiscoverAsync);
     private static JavaManager? _javaManager;
     public static JavaManager JavaManager => _javaManager!;
 
-    [LifecycleStart]
-    private static async Task _StartAsync()
+    private static async Task<JavaManager> _DiscoverAsync()
     {
-        if (_javaManager is not null) return;
-
-        Context.Info("Initializing Java Manager...");
-
-        _javaManager = new JavaManager(
+        var manager = new JavaManager(
             ApplicationRuntime.Current.Platform.Java.CreateParser(),
             _CreateScanners());
-        _javaManager.ReadConfig();
+        await manager.InitializeAsync().ConfigureAwait(false);
+        return manager;
+    }
 
-        Context.Info("Lookup for local Java...");
-        await _javaManager.ScanJavaAsync();
+    [LifecycleStart]
+    private async Task _StartAsync()
+    {
+        if (_javaManager is not null) return;
+        Context.Info("Initializing Java Manager...");
+        _javaManager = await _discovery.ConfigureAwait(false);
 
         var logInfo = string.Join("\n\t", _javaManager.GetSortedJavaList());
         Context.Info($"Finished to scan java: \n\t{logInfo}");

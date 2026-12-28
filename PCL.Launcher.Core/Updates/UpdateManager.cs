@@ -31,10 +31,9 @@ public static class UpdateManager
     public static Loading.LoaderCombo<JsonObject>? updateLoader;
 
     public static Loading.LoaderTask<int, int> serverLoader =
-        new(
+        Loading.LoaderTask<int, int>.CreateAsync(
             Lang.Text("Update.Service.PclCe"),
-            _ => LoadOnlineInfo(),
-            priority: ThreadPriority.BelowNormal);
+            LoadOnlineInfoAsync);
 
     public static bool SupportsInAppUpdate => UpdatePolicies.Current.SupportsInAppUpdate;
 
@@ -325,10 +324,11 @@ public static class UpdateManager
         loader.WaitForExit();
     }
 
-    private static void LoadOnlineInfo()
+    private static async Task<int> LoadOnlineInfoAsync(int _, CancellationToken cancellationToken)
     {
         ScheduleBasedOnConfig();
-        AnnouncementService.Load();
+        await AnnouncementService.LoadAsync(cancellationToken).ConfigureAwait(false);
+        return 0;
     }
 
     private static void ScheduleBasedOnConfig()

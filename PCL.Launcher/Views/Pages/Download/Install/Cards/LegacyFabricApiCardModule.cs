@@ -20,16 +20,22 @@ internal sealed class LegacyFabricApiCardModule(
         new Thickness(20d, 40d, 18d, 15d),
         false);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        CompDownloadLoaders.DlLegacyFabricApiLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return CompDownloadLoaders.DlLegacyFabricApiLoader;
+    }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        selection.LegacyFabricVersion is not null;
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
+    {
+        return selection.LegacyFabricVersion is not null;
+    }
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.LegacyFabricApi is { } file
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.LegacyFabricApi is { } file
             ? compFilter.FormatLegacyFabricApiTitle(file)
             : null;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -41,11 +47,9 @@ internal sealed class LegacyFabricApiCardModule(
         if (loaderError is not null)
             return loaderError;
 
-        return compFilter
-            .FilterCompatible(
-                CompDownloadLoaders.DlLegacyFabricApiLoader.output,
-                context.MinecraftName)
-            .Count > 0
+        return compFilter.HasCompatible(
+            CompDownloadLoaders.DlLegacyFabricApiLoader.output,
+            context.MinecraftName)
             ? null
             : Lang.Text("Download.Install.State.NoVersion");
     }

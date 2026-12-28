@@ -15,18 +15,31 @@ public sealed class CompFileCompatibilityFilter(IGameVersionNormalizer normalize
         return
         [
             .. files
-                .Where(file => file.GameVersions.Any(version =>
-                        string.Equals(
-                            normalizer.Normalize(version),
-                            target,
-                            StringComparison.OrdinalIgnoreCase))
-                    || file.RawGameVersions.Any(version =>
-                        string.Equals(
-                            normalizer.Normalize(version),
-                            target,
-                            StringComparison.OrdinalIgnoreCase)))
+                .Where(file => Matches(file, target))
                 .OrderByDescending(file => file.ReleaseDate)
         ];
+    }
+
+    public bool HasCompatible(IEnumerable<Comp.CompFile>? files, string? minecraftName)
+    {
+        if (files is null || string.IsNullOrEmpty(minecraftName))
+            return false;
+
+        var target = normalizer.Normalize(minecraftName);
+        return files.Any(file => Matches(file, target));
+    }
+
+    public Comp.CompFile? FindLatest(IEnumerable<Comp.CompFile>? files, string? minecraftName)
+    {
+        if (files is null || string.IsNullOrEmpty(minecraftName))
+            return null;
+
+        var target = normalizer.Normalize(minecraftName);
+        Comp.CompFile? latest = null;
+        foreach (var file in files)
+            if ((latest is null || file.ReleaseDate > latest.ReleaseDate) && Matches(file, target))
+                latest = file;
+        return latest;
     }
 
     public string FormatFabricApiTitle(Comp.CompFile file, string? minecraftName)
@@ -59,5 +72,18 @@ public sealed class CompFileCompatibilityFilter(IGameVersionNormalizer normalize
             .Replace(".jar", "")
             .Trim()
             .TrimStart('v');
+    }
+
+    private bool Matches(Comp.CompFile file, string target)
+    {
+        return Matches(file.GameVersions, target) || Matches(file.RawGameVersions, target);
+    }
+
+    private bool Matches(List<string> versions, string target)
+    {
+        return versions.Any(t => string.Equals(
+            normalizer.Normalize(t),
+            target,
+            StringComparison.OrdinalIgnoreCase));
     }
 }

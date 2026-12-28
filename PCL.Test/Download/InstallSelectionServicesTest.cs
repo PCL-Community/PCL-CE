@@ -23,6 +23,23 @@ public sealed class InstallSelectionServicesTest
     }
 
     [TestMethod]
+    public void LatestApiUsesRawVersionsAndKeepsFirstMatchOnTies()
+    {
+        var filter = new CompFileCompatibilityFilter(new GameVersionNormalizer());
+        var date = new DateTime(2026, 1, 1);
+        var first = CreateCompFile("first", "First", date, "1.16");
+        first.RawGameVersions.Add("Combat Test 7c");
+        var second = CreateCompFile("second", "Second", date, "1.16_combat-3");
+        var other = CreateCompFile("other", "Other", date.AddDays(1), "1.20");
+        Comp.CompFile[] files = [first, other, second];
+
+        Assert.IsTrue(filter.HasCompatible(files, "1.16_combat-3"));
+        Assert.AreSame(first, filter.FindLatest(files, "1.16_combat-3"));
+        Assert.IsFalse(filter.HasCompatible(files, "1.21"));
+        Assert.IsNull(filter.FindLatest(files, "1.21"));
+    }
+
+    [TestMethod]
     public void CompFileCompatibilityFilter_FiltersSortsAndFormatsTitles()
     {
         ICompFileCompatibilityFilter filter =
@@ -66,7 +83,10 @@ public sealed class InstallSelectionServicesTest
             "Fabric API 0.92.2",
             new DateTime(2024, 6, 1),
             "1.20.1");
-        var selection = new InstallLoaderSelection { FabricVersion = "0.16.10" };
+        var selection = new InstallLoaderSelection
+        {
+            FabricVersion = "0.16.10"
+        };
         var flags = new InstallLoaderAutoSelectFlags();
 
         var first = selector.TryAutoSelect("1.20.1", selection, flags, [apiFile], null, null);

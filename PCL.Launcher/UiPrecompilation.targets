@@ -1,0 +1,62 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project>
+    <PropertyGroup>
+        <_UiTargetRid>$(RuntimeIdentifier)</_UiTargetRid>
+        <_UiTargetRid Condition="'$(_UiTargetRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</_UiTargetRid>
+    </PropertyGroup>
+    <ItemGroup>
+        <_UiAssembly Include="Avalonia.Base.dll;Avalonia.Controls.dll;Avalonia.Markup.Xaml.dll;Avalonia.Skia.dll;Avalonia.Themes.Fluent.dll" />
+        <_UiAssembly Include="Avalonia.HarfBuzz.dll;HarfBuzzSharp.dll;SkiaSharp.dll;Wacton.Unicolour.dll;Microsoft.Extensions.DependencyInjection.dll;Humanizer.dll" />
+        <_UiAssembly Include="Avalonia.Win32.dll" Condition="$(_UiTargetRid.StartsWith('win-'))" />
+        <_UiAssembly Include="Avalonia.Native.dll" Condition="$(_UiTargetRid.StartsWith('osx-'))" />
+        <_UiAssembly Include="Avalonia.X11.dll;Avalonia.Wayland.dll;Avalonia.FreeDesktop.dll;Avalonia.FreeDesktop.AtSpi.dll;Tmds.DBus.Protocol.dll"
+                Condition="$(_UiTargetRid.StartsWith('linux-'))" />
+    </ItemGroup>
+
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' == '' and '$(PlatformTarget)' == 'AnyCPU' and '$(Configuration)' == 'Debug' and '$(_IsPublishing)' != 'true' and '$(PrecompileUiDependencies)' != 'false'">
+        <_UiRid Condition="$([System.String]::Copy(';win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64;').Contains(';$(NETCoreSdkPortableRuntimeIdentifier);'))">$(NETCoreSdkPortableRuntimeIdentifier)</_UiRid>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_UiRid)' != ''">
+        <_UiPack Include="@(KnownCrossgen2Pack->WithMetadataValue('TargetFramework', '$(TargetFramework)'))" />
+        <PackageDownload Include="Microsoft.NETCore.App.Crossgen2.$(_UiRid);Microsoft.NETCore.App.Runtime.$(_UiRid)"
+                Version="[@(_UiPack->'%(Crossgen2PackVersion)')]" />
+    </ItemGroup>
+
+    <Target Name="SelectLocalUiAssemblies">
+        <PropertyGroup>
+            <_UiVersion>@(_UiPack->'%(Crossgen2PackVersion)')</_UiVersion>
+            <_UiOutput>$(IntermediateOutputPath)R2R/$(_UiRid)/$(_UiVersion)/</_UiOutput>
+            <_UiTool>$(NuGetPackageRoot)microsoft.netcore.app.crossgen2.$(_UiRid)/$(_UiVersion)/tools/crossgen2</_UiTool>
+            <_UiTool Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(_UiTool).exe</_UiTool>
+            <_UiNames>;@(_UiAssembly);</_UiNames>
+        </PropertyGroup>
+        <ItemGroup>
+            <_UiCompiler Include="$(_UiTool)" TargetOS="$(_UiRid.Split('-').GetValue(0))" TargetArch="$(_UiRid.Split('-').GetValue(1))">
+                <TargetOS Condition="$([MSBuild]::IsOSPlatform('Windows'))">windows</TargetOS>
+            </_UiCompiler>
+            <_UiRuntime Include="$(NuGetPackageRoot)microsoft.netcore.app.runtime.$(_UiRid)/$(_UiVersion)/runtimes/$(_UiRid)/lib/$(TargetFramework)/*.dll" />
+            <_UiLibrary Include="@(ReferenceCopyLocalPaths)"
+                    Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' and '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == '' and '%(ReferenceCopyLocalPaths.NuGetPackageId)' != ''" />
+            <_UiRuntime Remove="@(_UiLibrary)" MatchOnMetadata="Filename" />
+            <_UiToCompile Include="@(_UiLibrary)" Condition="$(_UiNames.Contains(';%(_UiLibrary.Filename).dll;'))">
+                <OutputR2RImage>$(_UiOutput)%(_UiLibrary.NuGetPackageId)/%(_UiLibrary.NuGetPackageVersion)/%(_UiLibrary.Filename).dll</OutputR2RImage>
+            </_UiToCompile>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="CompileLocalUiAssemblies" DependsOnTargets="SelectLocalUiAssemblies"
+            Inputs="@(_UiToCompile);$(_UiTool);$(MSBuildThisFileFullPath);$(MSBuildProjectFullPath)" Outputs="%(_UiToCompile.OutputR2RImage)">
+        <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('%(_UiToCompile.OutputR2RImage)'))" />
+        <RunReadyToRunCompiler Crossgen2Tool="@(_UiCompiler)" UseCrossgen2="true" CompilationEntry="@(_UiToCompile)"
+                ShowCompilerWarnings="false" ImplementationAssemblyReferences="@(_UiRuntime);@(_UiLibrary)" />
+    </Target>
+
+    <Target Name="UseLocalUiAssemblies" BeforeTargets="_CopyFilesMarkedCopyLocal" DependsOnTargets="CompileLocalUiAssemblies"
+            Condition="'$(_UiRid)' != '' and '$(DesignTimeBuild)' != 'true'">
+        <ItemGroup>
+            <ReferenceCopyLocalPaths Remove="@(_UiToCompile)" />
+            <ReferenceCopyLocalPaths Include="@(_UiToCompile->'%(OutputR2RImage)')" />
+            <FileWrites Include="@(_UiToCompile->'%(OutputR2RImage)')" />
+        </ItemGroup>
+    </Target>
+</Project>

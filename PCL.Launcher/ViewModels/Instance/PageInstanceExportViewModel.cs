@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO.Compression;
+using System.IO.Enumeration;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -902,16 +903,24 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 foreach (var subFolder in pathInfo.EnumerateDirectories().Where(IsValidDirectory))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    allEntries.Add($"{subFolder.Name}\\");
-                    allEntries.UnionWith(
-                        subFolder
-                            .EnumerateFiles()
-                            .Select(f => $"{subFolder.Name}\\{f.Name}"));
-                    allEntries.UnionWith(
-                        subFolder
-                            .EnumerateDirectories()
-                            .Where(IsValidDirectory)
-                            .Select(d => $@"{subFolder.Name}\{d.Name}\"));
+                    var prefix = subFolder.Name + "\\";
+                    allEntries.Add(prefix);
+                    var children = new FileSystemEnumerable<string>(
+                        subFolder.FullName,
+                        (ref entry) => entry.IsDirectory
+                            ? string.Concat(prefix, entry.FileName, "\\")
+                            : string.Concat(prefix, entry.FileName),
+                        new EnumerationOptions
+                        {
+                            AttributesToSkip = 0,
+                            IgnoreInaccessible = false
+                        })
+                    {
+                        ShouldIncludePredicate = static (ref entry) =>
+                            !entry.IsDirectory
+                            || IsValidDirectory((DirectoryInfo)entry.ToFileSystemInfo())
+                    };
+                    allEntries.UnionWith(children);
                 }
             }
         }
@@ -967,7 +976,11 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                     return false;
                 try
                 {
-                    if (!rule.AsSpan().ContainsAny('*', '?', '#') && allEntries.Contains(rule))
+                    var path = rule.EndsWith(@"\**", StringComparison.Ordinal)
+                        ? rule.AsSpan(0, rule.Length - 2)
+                        : rule.AsSpan();
+                    if (!path.ContainsAny('*', '?', '#')
+                        && allEntries.GetAlternateLookup<ReadOnlySpan<char>>().Contains(path))
                         return true;
                     var matcher = CreateMatcher(rule);
                     if (allEntries.Any(entry => matcher.IsMatch(entry.Replace('/', '\\'))))
