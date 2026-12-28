@@ -593,11 +593,13 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             .ToList();
         if (targets.Count == 0)
             return;
-        var toggledCount = 0;
+        var needsReload = false;
         foreach (var entry in targets)
-            if (ToggleEntry(entry, false))
-                toggledCount++;
-        if (toggledCount == 0)
+        {
+            var toggled = ToggleEntry(entry, false, out var filesystemChanged);
+            needsReload |= toggled || filesystemChanged;
+        }
+        if (!needsReload)
             return;
         _selection.Clear();
         UpdateSelectionState();
@@ -607,12 +609,16 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     [RelayCommand]
     public void ToggleEntry(LocalComp.LocalCompFile entry)
     {
-        ToggleEntry(entry, true);
+        ToggleEntry(entry, true, out _);
     }
 
-    public bool ToggleEntry(LocalComp.LocalCompFile entry, bool requestReload)
+    public bool ToggleEntry(
+        LocalComp.LocalCompFile entry,
+        bool requestReload,
+        out bool filesystemChanged)
     {
         var toggled = false;
+        filesystemChanged = false;
         try
         {
             var path = entry.path;
@@ -623,7 +629,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     var disabledPath = File.Exists($"{path}.old")
                         ? $"{path}.old"
                         : $"{path}.disabled";
-                    toggled = TryMoveWithConflict(path, disabledPath);
+                    toggled = TryMoveWithConflict(path, disabledPath, out filesystemChanged);
                     break;
                 }
 
@@ -632,7 +638,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     var enabledPath = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
                         ? path[..^".disabled".Length]
                         : path[..^".old".Length];
-                    toggled = TryMoveWithConflict(path, enabledPath);
+                    toggled = TryMoveWithConflict(path, enabledPath, out filesystemChanged);
                     break;
                 }
 
@@ -652,19 +658,21 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
         }
 
-        if (!requestReload || !toggled)
+        if (!requestReload || (!toggled && !filesystemChanged))
             return toggled;
         if (_selection.Remove(entry.RawPath))
             UpdateSelectionState();
         PreserveViewReloadRequested?.Invoke();
-        return true;
+        return toggled;
     }
 
     /// <summary>移动资源文件；若目标已存在则按 WPF 规则处理同名文件冲突。</summary>
-    private bool TryMoveWithConflict(string source, string target)
+    private bool TryMoveWithConflict(string source, string target, out bool filesystemChanged)
     {
+        filesystemChanged = false;
         if (!PathExists(target))
         {
+            filesystemChanged = true;
             MoveWithRegistry(source, target);
             return true;
         }
@@ -690,6 +698,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             return false;
         }
 
+        filesystemChanged = true;
         if (Directory.Exists(target))
             Directories.DeleteDirectory(target);
         else
