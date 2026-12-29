@@ -258,7 +258,7 @@ public sealed class LocalCompFileOperationsTest
 
                 var custom = Directory.CreateDirectory(Path.Combine(folder.FullName, ".pcl-mods"));
                 var nested = Path.Combine(custom.FullName, "nested.jar");
-                await File.WriteAllTextAsync(nested, "nested", cancellation.Token);
+                await File.WriteAllTextAsync(nested, "nested", CancellationToken.None);
                 var entries = LocalComp.LoadResourceListFiles(
                     new LocalComp.CompLocalLoaderData
                     {
