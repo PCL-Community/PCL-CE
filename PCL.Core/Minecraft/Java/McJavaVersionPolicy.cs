@@ -82,7 +82,7 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (McVersionNormalizer.IsUnknown(minecraftVersion))
+        if (_IsUnversioned(minecraftVersion))
             return JavaVersionRange.Unrestricted;
 
         var effective = timeline ?? McVersionTimelineStore.Default.Current;
@@ -108,7 +108,7 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (McVersionNormalizer.IsUnknown(minecraftVersion))
+        if (_IsUnversioned(minecraftVersion))
             return range;
 
         var effective = timeline ?? McVersionTimelineStore.Default.Current;
@@ -132,6 +132,8 @@ public static class McJavaVersionPolicy
     {
         if (McVersionNormalizer.IsUnknown(minecraftVersion))
             return range.WithMax(Java8Max);
+        if (_IsPendingPlaceholder(minecraftVersion))
+            return range;
 
         var effective = timeline ?? McVersionTimelineStore.Default.Current;
         if (effective.IsInRange(minecraftVersion, "1.6.1", "1.7.2"))
@@ -180,7 +182,7 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (McVersionNormalizer.IsUnknown(minecraftVersion))
+        if (_IsUnversioned(minecraftVersion))
             return range;
 
         var effective = timeline ?? McVersionTimelineStore.Default.Current;
@@ -198,7 +200,7 @@ public static class McJavaVersionPolicy
         JavaVersionRange range,
         string? minecraftVersion)
     {
-        return McVersionNormalizer.IsUnknown(minecraftVersion)
+        return _IsUnversioned(minecraftVersion)
             ? range
             : range.WithMax(Java8Max);
     }
@@ -226,7 +228,7 @@ public static class McJavaVersionPolicy
             return Java21Min;
         }
 
-        if (McVersionNormalizer.IsUnknown(minecraftVersion))
+        if (_IsUnversioned(minecraftVersion))
             return Java8U60;
 
         var effective = timeline ?? McVersionTimelineStore.Default.Current;
@@ -247,10 +249,22 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (McVersionNormalizer.IsUnknown(minecraftVersion))
+        if (_IsUnversioned(minecraftVersion))
             return Java8Min;
 
         var effective = timeline ?? McVersionTimelineStore.Default.Current;
         return effective.CompareGe(minecraftVersion, "26.1.2") ? Java21Min : Java8Min;
+    }
+
+    private static bool _IsUnversioned(string? minecraftVersion)
+    {
+        return McVersionNormalizer.IsUnknown(minecraftVersion)
+            || _IsPendingPlaceholder(minecraftVersion);
+    }
+
+    private static bool _IsPendingPlaceholder(string? minecraftVersion)
+    {
+        return !string.IsNullOrWhiteSpace(minecraftVersion)
+            && string.Equals(minecraftVersion.Trim(), "pending", StringComparison.OrdinalIgnoreCase);
     }
 }

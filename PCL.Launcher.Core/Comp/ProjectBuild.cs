@@ -203,12 +203,25 @@ public static partial class Comp
                 result.LogoUrl = (string?)url;
 
             if (data.TryGetPropertyValue("VersionFamilies", out var families))
+            {
                 result.VersionFamilies =
                 [
                     .. (families as JsonArray ?? [])
                     .Select(t => t?.ToString() ?? "")
                     .Where(v => !string.IsNullOrWhiteSpace(v))
                 ];
+            }
+            else if (data.TryGetPropertyValue("Drops", out var legacyDrops))
+            {
+                result.VersionFamilies =
+                [
+                    .. (legacyDrops as JsonArray ?? [])
+                    .Select(t => t?.ToObject<int?>())
+                    .Where(d => d is >= 0)
+                    .Select(d => d!.Value >= 250 ? $"{d.Value / 10}.{d.Value % 10}" : $"1.{d.Value / 10}")
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                ];
+            }
 
             return result;
         }

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: Apache-2.0
-
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Versioning;
 

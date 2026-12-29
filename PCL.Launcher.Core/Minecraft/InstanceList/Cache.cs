@@ -52,8 +52,9 @@ public static partial class InstanceList
                 .IsDefault(instance.PathInstance))
         {
             var cachedVanillaName = instanceCfg.VanillaVersionName[instance.PathInstance];
-            // 旧版缓存曾把 2013 年之前的实例统一写为占位符 "Old"，需要重新扫描以还原真实版本号
-            if (string.Equals(cachedVanillaName, "Old", StringComparison.Ordinal))
+            // 旧版缓存曾把 2013 年之前的实例统一写为 "Old"、把实验性快照写为 "pending"，需要重扫还原真实版本号
+            if (string.Equals(cachedVanillaName, "Old", StringComparison.Ordinal)
+                || string.Equals(cachedVanillaName, "pending", StringComparison.OrdinalIgnoreCase))
                 return null;
 
             var instanceInfo = new McInstanceInfo

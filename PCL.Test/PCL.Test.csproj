@@ -62,7 +62,4 @@
             <LogicalName>PCL.Resources.mc-versions.txt</LogicalName>
         </EmbeddedResource>
     </ItemGroup>
-    <ItemGroup>
-      <None Remove="AGENTS.md" />
-    </ItemGroup>
 </Project>

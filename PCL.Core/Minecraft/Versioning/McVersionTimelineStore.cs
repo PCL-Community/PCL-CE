@@ -18,7 +18,7 @@ namespace PCL.Core.Minecraft.Versioning;
 /// <list type="bullet">
 /// <item>启动时立即加载本地缓存；若缓存不存在或行数少于内嵌兜底列表，则使用内嵌列表。</item>
 /// <item>刷新时必须同时获取主源（官方/镜像站）和 UVMC，任一失败视为整次获取失败，继续沿用当前缓存/内嵌列表。</item>
-/// <item>获取成功且结果行数大于本地缓存行数时更新本地缓存；内存中的活跃时间线永远不会退化为更短的列表。</item>
+/// <item>获取成功且结果行数与本地缓存不一致时更新本地缓存；若新列表行数少于内嵌兜底列表，活跃时间线回退使用内嵌列表。</item>
 /// </list>
 /// </summary>
 public sealed class McVersionTimelineStore
@@ -109,7 +109,7 @@ public sealed class McVersionTimelineStore
 
     /// <summary>
     /// 应用一次完整拉取生成的版本列表：
-    /// 若行数比本地缓存多则更新缓存；若不短于内嵌与当前时间线则更新活跃时间线。
+    /// 若行数与本地缓存不一致则更新缓存；并按缓存与内嵌兜底规则更新活跃时间线。
     /// </summary>
     public bool ApplyFetchedVersions(IReadOnlyList<string> fetchedVersions)
     {
@@ -119,17 +119,19 @@ public sealed class McVersionTimelineStore
         McVersionTimeline? updatedTimeline = null;
         lock (_syncLock)
         {
-            if (fetchedVersions.Count > _cacheLineCount)
+            if (fetchedVersions.Count != _cacheLineCount)
             {
                 _WriteCacheLocked(fetchedVersions);
                 _cacheLineCount = fetchedVersions.Count;
             }
 
-            var effectiveFloor = Math.Max(_embeddedVersions.Count, _current.Count);
-            if (fetchedVersions.Count > effectiveFloor
-                || (fetchedVersions.Count == effectiveFloor && !_SequenceEquals(_current.Versions, fetchedVersions)))
+            var targetVersions = fetchedVersions.Count >= _embeddedVersions.Count
+                ? fetchedVersions
+                : _embeddedVersions;
+
+            if (!_SequenceEquals(_current.Versions, targetVersions))
             {
-                updatedTimeline = new McVersionTimeline(fetchedVersions);
+                updatedTimeline = new McVersionTimeline(targetVersions);
                 _current = updatedTimeline;
             }
         }
