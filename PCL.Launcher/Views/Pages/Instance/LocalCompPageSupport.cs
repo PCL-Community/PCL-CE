@@ -11,6 +11,13 @@ namespace PCL.Views.Pages.Instance;
 /// <summary>本地资源页与数据包页共用的菜单、分享等页面操作。</summary>
 internal static class LocalCompPageSupport
 {
+    private static MyLocalModItem? GetRow(Control? container)
+    {
+        return container is ContentPresenter presenter
+            ? presenter.Child as MyLocalModItem
+            : container as MyLocalModItem;
+    }
+
     public static void SetSwipeSelected<TEntry>(
         IReadOnlyList<TEntry> entries,
         int index,
@@ -24,8 +31,7 @@ internal static class LocalCompPageSupport
 
         var entry = entries[index];
         setSelected(entry, selected);
-        if (list.ContainerFromIndex(index) is ContentPresenter { Child: MyLocalModItem item })
-            item.SetChecked(selected, animate);
+        GetRow(list.ContainerFromIndex(index))?.SetChecked(selected, animate);
     }
 
     public static void RefreshSelection(
@@ -33,7 +39,7 @@ internal static class LocalCompPageSupport
         Func<LocalComp.LocalCompFile, bool> isSelected)
     {
         foreach (var container in list.GetRealizedContainers())
-            if (container is ContentPresenter { Child: MyLocalModItem item })
+            if (GetRow(container) is { } item)
                 item.SetChecked(isSelected(item.Entry), true);
     }
 

@@ -67,42 +67,33 @@ public static class PageNavigationListBuilder
 
         var items = new List<(SubPageId, MyListItem)>();
         var groups = new List<(TextBlock, string)>();
-        var visible = includeHidden ? page.SubPages : page.VisibleSubPages(forceShow);
-        var orderedGroups = page
-            .Groups
-            .OrderBy(group => group.Order)
-            .Select(group => (group, subPages: visible
-                .Where(sub => string.Equals(sub.GroupKey, group.Key, StringComparison.Ordinal))
-                .OrderBy(sub => sub.Order)
-                .ToArray()))
-            .Where(pair => pair.subPages.Length > 0)
-            .ToArray();
+        var visible = page.VisibleSubPages(forceShow || includeHidden);
+        foreach (var group in page.Groups.OrderBy(group => group.Order))
+            AddGroup(group);
+        if (items.Count == 0)
+            AddGroup(null);
 
-        if (orderedGroups.Length == 0)
-            orderedGroups =
-            [
-                (
-                    new PageGroupDescriptor(string.Empty, string.Empty, 0),
-                    [.. visible]
-                )
-            ];
+        return new PageNavigationListResult(items, groups);
 
-        foreach (var (group, subPages) in orderedGroups)
+        void AddGroup(PageGroupDescriptor? group)
         {
-            if (!string.IsNullOrEmpty(group.TitleKey))
+            var showTitle = !string.IsNullOrEmpty(group?.TitleKey);
+            foreach (var sub in visible)
             {
-                var title = new TextBlock
+                if (group is not null && sub.GroupKey != group.Key) continue;
+                if (showTitle && group is not null)
                 {
-                    Margin = categoryMargin ?? new Thickness(13d, 5d, 5d, 3d)
-                };
-                title.SetLocalizedValue(TextBlock.TextProperty, group.TitleKey);
-                title.Classes.Add("SectionTitle");
-                panel.Children.Add(title);
-                groups.Add((title, group.Key));
-            }
+                    var title = new TextBlock
+                    {
+                        Margin = categoryMargin ?? new Thickness(13d, 5d, 5d, 3d)
+                    };
+                    title.SetLocalizedValue(TextBlock.TextProperty, group.TitleKey);
+                    title.Classes.Add("SectionTitle");
+                    panel.Children.Add(title);
+                    groups.Add((title, group.Key));
+                    showTitle = false;
+                }
 
-            foreach (var sub in subPages)
-            {
                 var item = new MyListItem
                 {
                     Type = MyListItem.CheckType.RadioBox,
@@ -113,7 +104,7 @@ public static class PageNavigationListBuilder
                     SvgIcon = sub.IconKey ?? "",
                     LogoScale = sub.LogoScale,
                     Tag = sub.Id,
-                    IsVisible = forceShow || PageDescriptor.IsVisible(sub)
+                    IsVisible = !includeHidden || forceShow || PageDescriptor.IsVisible(sub)
                 };
                 item.SetLocalizedValue(MyListItem.TitleProperty, sub.TitleKey);
                 item.Check += (sender, _) =>
@@ -122,40 +113,43 @@ public static class PageNavigationListBuilder
                         onSelected(target);
                 };
 
-                var buttons = new List<MyIconButton>();
-                if (sub.ResetMessageKey is not null
+                var canReset = sub.ResetMessageKey is not null
                     && pageProvider is not null
-                    && onReset is not null)
-                {
-                    var reset = new MyIconButton
+                    && onReset is not null;
+                if (canReset || (sub.CanRefresh && onRefresh is not null))
+                    item.SetDeferredButtons(() =>
                     {
-                        SvgIcon = "lucide/rotate-ccw",
-                        LogoScale = 0.9d
-                    };
-                    SetActionTip(reset, "Common.Action.Initialize");
-                    reset.Click += (_, _) => onReset(sub.Id);
-                    buttons.Add(reset);
-                }
+                        var buttons = new List<MyIconButton>();
+                        if (canReset && onReset is not null)
+                        {
+                            var reset = new MyIconButton
+                            {
+                                SvgIcon = "lucide/rotate-ccw",
+                                LogoScale = 0.9d
+                            };
+                            SetActionTip(reset, "Common.Action.Initialize");
+                            reset.Click += (_, _) => onReset(sub.Id);
+                            buttons.Add(reset);
+                        }
 
-                if (sub.CanRefresh && onRefresh is not null)
-                {
-                    var refresh = new MyIconButton
-                    {
-                        SvgIcon = "lucide/refresh-cw",
-                        LogoScale = 0.85d
-                    };
-                    SetActionTip(refresh, "Common.Action.Refresh");
-                    refresh.Click += (_, _) => onRefresh(sub.Id);
-                    buttons.Add(refresh);
-                }
+                        if (sub.CanRefresh && onRefresh is not null)
+                        {
+                            var refresh = new MyIconButton
+                            {
+                                SvgIcon = "lucide/refresh-cw",
+                                LogoScale = 0.85d
+                            };
+                            SetActionTip(refresh, "Common.Action.Refresh");
+                            refresh.Click += (_, _) => onRefresh(sub.Id);
+                            buttons.Add(refresh);
+                        }
 
-                if (buttons.Count > 0)
-                    item.Buttons = buttons;
+                        return buttons;
+                    });
+
                 panel.Children.Add(item);
                 items.Add((sub.Id, item));
             }
         }
-
-        return new PageNavigationListResult(items, groups);
     }
 }

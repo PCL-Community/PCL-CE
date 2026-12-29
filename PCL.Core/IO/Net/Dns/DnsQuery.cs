@@ -45,8 +45,10 @@ public class DnsQuery : IDisposable
             }
         ];
         _resolver = new DnsCachingClient(
-            new WeightedDnsRacerClient(2, _httpClients.Select(static x => new DnsHttpClient(x)).ToArray<IDnsClient>()),
-            new MemoryCache("DoH Query Cache"));
+            new WeightedDnsRacerClient(
+                2,
+                [.. _httpClients.Select(static x => new DnsHttpClient(x))]),
+            new MemoryCache("DoH Query Cache", null, true));
     }
 
     public async Task<DnsMessage?> QueryAsync(string host, DnsQueryType qType, CancellationToken cts = default)

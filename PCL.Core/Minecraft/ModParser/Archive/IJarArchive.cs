@@ -6,7 +6,13 @@ using System.IO;
 namespace PCL.Core.Minecraft.ModParser.Archive;
 
 /// <summary>Location and sizes of an archive entry.</summary>
-internal readonly record struct ArchiveEntry(long LocalHeaderOffset, long CompressedSize, long UncompressedSize, ushort Method, ushort Flags);
+internal readonly record struct ArchiveEntry(
+    long LocalHeaderOffset,
+    long CompressedSize,
+    long UncompressedSize,
+    ushort Method,
+    ushort Flags,
+    uint Crc32);
 
 /// <summary>Read access to the entries of an open jar archive.</summary>
 /// <remarks>Corrupt archive structures surface as <see cref="InvalidDataException"/>.</remarks>

@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using FluentValidation;
+using FluentValidation.Results;
 using PCL.Core.Utils.Validate;
 using PCL.UI.Controls.Behaviors;
 
@@ -54,6 +55,7 @@ public class MyTextBox : TextBox
 
     public int Uuid = InputTheme.NewUuid();
     private TextBlock? _errorText;
+    private string? _validatedBeforeTextChanged;
     private bool _isErrorVisible;
     private bool _isValidated = true;
     private TextChangedEventArgs? _pendingTextChanged;
@@ -91,6 +93,7 @@ public class MyTextBox : TextBox
         }
 
         TextChanged += OnTextChanged;
+        ContextRequested += OnContextRequested;
 
         KeyDown += (_, e) =>
         {
@@ -113,9 +116,7 @@ public class MyTextBox : TextBox
         Loaded += (_, _) =>
         {
             UpdateHintText();
-            Validate();
-            RefreshColor(false);
-            RefreshTextColor(false);
+            Validate(false);
         };
         ThemeRefreshWatcher.Watch(
             this,
@@ -134,6 +135,18 @@ public class MyTextBox : TextBox
 
     internal bool IsComposing => !string.IsNullOrEmpty(_textPresenter?.PreeditText);
     internal bool ShowErrorsOnSubmitOnly { get; init; }
+
+    private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.Handled || ContextMenu is not null || IsSet(ContextFlyoutProperty)) return;
+
+        ContainerTheme.BindDynamic(this, ContextFlyoutProperty, "DefaultTextBoxContextFlyout");
+        if (ContextFlyout is PopupFlyoutBase flyout)
+            flyout.ShowAt(this, e.TryGetPosition(null, out _));
+        else
+            ContextFlyout?.ShowAt(this);
+        e.Handled = ContextFlyout?.IsOpen == true;
+    }
 
     private string BorderColorKey => InputAnimation.Key("MyTextBox BorderColor", Uuid);
     private string BackgroundColorKey => InputAnimation.Key("MyTextBox BackgroundColor", Uuid);
@@ -255,12 +268,32 @@ public class MyTextBox : TextBox
     /// <summary>进行输入验证。</summary>
     public void Validate()
     {
+        Validate(true);
+    }
+
+    internal Func<string, string?>? TextValidator { get; set; }
+
+    internal void ApplyValidation(string text, IValidator<string> rule, ValidationResult result)
+    {
+        if (Text != text || ValidateRules.Count != 1 || !ReferenceEquals(ValidateRules[0], rule))
+        {
+            Validate();
+            return;
+        }
+
+        _validatedBeforeTextChanged = text;
+        _showValidationErrors = IsLoaded && !ShowErrorsOnSubmitOnly;
+        Validate(true, result.IsValid ? string.Empty : result.Errors[0].ErrorMessage);
+    }
+
+    private void Validate(bool animate, string? preparedResult = null)
+    {
         _validateTimer.Stop();
         var pendingTextChanged = _pendingTextChanged;
         _pendingTextChanged = null;
 
         // 先刷新原始结果，再计算显示状态，避免 IsValidated 的防抖判断干扰
-        var stringResult = GetValidateResult();
+        var stringResult = GetValidateResult(preparedResult);
         ValidateResult = stringResult;
         _isValidated = string.IsNullOrEmpty(stringResult);
 
@@ -274,10 +307,10 @@ public class MyTextBox : TextBox
         _shownValidateResult = newState;
 
         if (stateChanged)
-            UpdateErrorLayer(true);
+            UpdateErrorLayer(animate);
 
-        RefreshColor();
-        RefreshTextColor();
+        RefreshColor(animate);
+        RefreshTextColor(animate);
 
         if (stateChanged)
             ValidateChanged?.Invoke(this, EventArgs.Empty);
@@ -305,6 +338,11 @@ public class MyTextBox : TextBox
     private void OnTextChanged(object? sender, TextChangedEventArgs e)
     {
         UpdateHintText();
+        if (_validatedBeforeTextChanged is { } validated)
+        {
+            _validatedBeforeTextChanged = null;
+            if (Text == validated) return;
+        }
 
         _showValidationErrors = IsLoaded && !ShowErrorsOnSubmitOnly;
         _pendingTextChanged = e;
@@ -322,6 +360,10 @@ public class MyTextBox : TextBox
 
     private bool NeedsDeferredValidation()
     {
+        if (TextValidator is { } validate
+            && (validate == FileNameValidator.GetFirstError
+                || validate == FolderPathValidator.GetFirstError))
+            return true;
         foreach (var rule in ValidateRules)
             if (rule is FileSystemValidator)
                 return true;
@@ -333,18 +375,19 @@ public class MyTextBox : TextBox
         PlaceholderText = HintText;
     }
 
-    private string GetValidateResult()
+    private string GetValidateResult(string? preparedResult)
     {
-        var stringResult = string.Empty;
-
-        // 执行输入验证
+        var text = Text ?? string.Empty;
+        if (TextValidator?.Invoke(text) is { Length: > 0 } error) return error;
+        if (preparedResult is not null) return preparedResult;
+        if (ValidateRules.Count == 0) return string.Empty;
         foreach (var rule in ValidateRules)
         {
-            var result = rule.Validate(Text ?? string.Empty);
-            stringResult = result.IsValid ? "" : result.Errors[0].ErrorMessage;
+            var result = rule.Validate(text);
+            if (!result.IsValid) return result.Errors[0].ErrorMessage;
         }
 
-        return stringResult;
+        return string.Empty;
     }
 
     private void UpdateErrorLayer(bool animate)
@@ -547,8 +590,6 @@ public class MyTextBox : TextBox
                     time,
                     BackgroundColorKey,
                     animate);
-
-            ContainerTheme.BindDynamic(this, SelectionBrushProperty, "ColorBrushTextBoxSelection");
         }
         catch (Exception ex)
         {
@@ -602,7 +643,11 @@ public class MyTextBox : TextBox
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == ValidateResultProperty)
+        if (change.Property == TextProperty)
+        {
+            _validatedBeforeTextChanged = null;
+        }
+        else if (change.Property == ValidateResultProperty)
         {
             SetAndRaise(
                 IsValidatedProperty,

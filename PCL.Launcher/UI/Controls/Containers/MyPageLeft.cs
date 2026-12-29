@@ -116,14 +116,13 @@ public class MyPageLeft : Grid, IPageView, IPageLeftContainer
                         100,
                         delay,
                         new FluentEaseOut(EasePower.Weak)));
-                aniList.Add(new TranslateXAnimation(element, 5d, 200, delay, new FluentEaseOut()));
                 aniList.Add(
                     new TranslateXAnimation(
                         element,
-                        20d,
+                        25d,
                         300,
                         delay,
-                        new BackEaseWithPowerOut(EasePower.Weak)));
+                        ContainerAnimation.LeftEntrance));
                 if (element is MyListItem item)
                     aniList.Add(
                         new ActionAnimation(

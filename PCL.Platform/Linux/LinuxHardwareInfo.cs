@@ -30,7 +30,8 @@ public sealed class LinuxHardwareInfo : IHardwareInfo
     public IReadOnlyList<HardwareInfo.GpuInfo> GetGpus()
     {
         var gpuList = new List<HardwareInfo.GpuInfo>();
-        var nvidiaGpus = QueryNvidiaSmi();
+        var cards = new List<DrmCard>();
+        var database = new PciIdsDatabase();
         try
         {
             if (!Directory.Exists(DrmRoot))
@@ -72,11 +73,25 @@ public sealed class LinuxHardwareInfo : IHardwareInfo
                 if (!seenDevices.Add(identity))
                     continue;
 
-                var nvidia = string.IsNullOrWhiteSpace(slot)
-                    ? null
-                    : nvidiaGpus.GetValueOrDefault(NormalizeBusId(slot));
+                cards.Add(new DrmCard(vendorId, deviceId, slot, driver, deviceDir));
+                database.Add(vendorId, deviceId);
+            }
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "读取 /sys/class/drm 失败");
+        }
 
-                var hasPciName = PciIdsDatabase.TryGetDevice(
+        database.Load();
+        Dictionary<string, NvidiaGpu>? nvidiaGpus = null;
+        foreach (var (vendorId, deviceId, slot, driver, deviceDir) in cards)
+            try
+            {
+                var nvidia = IsNvidia(vendorId) && !string.IsNullOrWhiteSpace(slot)
+                    ? (nvidiaGpus ??= QueryNvidiaSmi()).GetValueOrDefault(NormalizeBusId(slot))
+                    : null;
+
+                var hasPciName = database.TryGetDevice(
                     vendorId,
                     deviceId,
                     out var codename,
@@ -110,11 +125,10 @@ public sealed class LinuxHardwareInfo : IHardwareInfo
                         memory,
                         string.IsNullOrWhiteSpace(codename) ? null : codename.Trim()));
             }
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Warn(ex, "读取 /sys/class/drm 失败");
-        }
+            catch (Exception ex)
+            {
+                LogWrapper.Warn(ex, "读取 /sys/class/drm 失败");
+            }
 
         return gpuList;
     }
@@ -317,7 +331,8 @@ public sealed class LinuxHardwareInfo : IHardwareInfo
 
     private static bool IsNvidia(string vendorId)
     {
-        return string.Equals(vendorId, "10de", StringComparison.OrdinalIgnoreCase);
+        return vendorId.Equals("10de", StringComparison.OrdinalIgnoreCase)
+            || vendorId.Equals("0x10de", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NormalizeBusId(string busId)
@@ -402,6 +417,13 @@ public sealed class LinuxHardwareInfo : IHardwareInfo
             return string.Empty;
         }
     }
+
+    private sealed record DrmCard(
+        string VendorId,
+        string DeviceId,
+        string? Slot,
+        string? Driver,
+        string DeviceDir);
 
     private sealed record NvidiaGpu(
         string Name,

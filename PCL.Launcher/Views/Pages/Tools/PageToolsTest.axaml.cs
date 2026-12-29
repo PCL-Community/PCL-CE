@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -27,6 +28,14 @@ namespace PCL.Views.Pages.Tools;
 /// </summary>
 public partial class PageToolsTest : MyPageRight
 {
+    [GeneratedRegex("^[a-z0-9_]+$")]
+    private static partial Regex AchievementIdPattern();
+
+    private static string? ValidateRequired(string text)
+    {
+        return string.IsNullOrEmpty(text) ? Lang.Text("Common.Validate.Empty") : null;
+    }
+
     public PageToolsTest()
     {
         InitializeComponent();
@@ -35,16 +44,15 @@ public partial class PageToolsTest : MyPageRight
         DataContext = ViewModel;
         RenderOptions.SetBitmapInterpolationMode(ImgHead, BitmapInterpolationMode.None);
 
-        TextDownloadUrl.ValidateRules.Add(new HttpAndUncValidator());
-        TextDownloadFolder.ValidateRules.Add(new FolderPathValidator());
-        TextDownloadName.ValidateRules.Add(new FileNameValidator());
-        TextAchievementItem.ValidateRules.Add(
-            new RegexValidator("^[a-z0-9_]+$")
-            {
-                ErrorKey = "Tools.Test.Achievement.InvalidId"
-            });
-        TextAchievementTitle.ValidateRules.Add(new NullOrEmptyValidator());
-        TextAchievementLine1.ValidateRules.Add(new NullOrEmptyValidator());
+        TextDownloadUrl.TextValidator = HttpAndUncValidator.GetFirstError;
+        TextDownloadFolder.TextValidator = FolderPathValidator.GetFirstError;
+        TextDownloadName.TextValidator = FileNameValidator.GetFirstError;
+        TextAchievementItem.TextValidator = static text =>
+            AchievementIdPattern().IsMatch(text)
+                ? null
+                : Lang.Text("Tools.Test.Achievement.InvalidId");
+        TextAchievementTitle.TextValidator = ValidateRequired;
+        TextAchievementLine1.TextValidator = ValidateRequired;
 
         TextDownloadUrl.TextChanged += (_, _) =>
         {
@@ -54,7 +62,6 @@ public partial class PageToolsTest : MyPageRight
         TextDownloadFolder.TextChanged += (_, _) =>
         {
             ViewModel.DownloadFolder = TextDownloadFolder.Text ?? string.Empty;
-            TextDownloadName.Validate();
             RefreshDownloadButtons();
         };
         TextDownloadFolder.ValidatedTextChanged += (_, _) =>
@@ -62,12 +69,14 @@ public partial class PageToolsTest : MyPageRight
             if (TextDownloadFolder.IsValidated
                 && !string.IsNullOrWhiteSpace(ViewModel.DownloadFolder))
                 States.Tool.DownloadFolder = ViewModel.DownloadFolder;
+            RefreshDownloadButtons();
         };
         TextDownloadName.TextChanged += (_, _) =>
         {
             ViewModel.DownloadName = TextDownloadName.Text ?? string.Empty;
             RefreshDownloadButtons();
         };
+        TextDownloadName.ValidatedTextChanged += (_, _) => RefreshDownloadButtons();
         TextDownloadUrl.Validate();
         TextDownloadFolder.Validate();
         TextDownloadName.Validate();
@@ -76,7 +85,6 @@ public partial class PageToolsTest : MyPageRight
         TextAchievementItem.TextChanged += (_, _) => RefreshAchievementButtons();
         TextAchievementTitle.TextChanged += (_, _) => RefreshAchievementButtons();
         TextAchievementLine1.TextChanged += (_, _) => RefreshAchievementButtons();
-        TextAchievementLine2.TextChanged += (_, _) => RefreshAchievementButtons();
         TextAchievementItem.Validate();
         TextAchievementTitle.Validate();
         TextAchievementLine1.Validate();
@@ -447,7 +455,7 @@ public partial class PageToolsTest : MyPageRight
             var uuid = LauncherCommon.GetUuid();
             var savePath = Path.Combine(folder, fileName);
             Loading.LoaderBase loader;
-            if ((await new HttpValidator().ValidateAsync(url)).IsValid)
+            if (HttpValidator.GetFirstError(url) is null)
                 loader = new LoaderDownload(
                     Lang.Text("Tools.Test.CustomDownload.LoaderName", fileName),
                     [new DownloadFile([url], savePath, null, true, userAgent)]);

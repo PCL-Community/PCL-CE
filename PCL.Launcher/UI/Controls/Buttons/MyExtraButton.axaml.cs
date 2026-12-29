@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.Logging;
@@ -57,6 +58,7 @@ public partial class MyExtraButton : Grid
     public readonly int Uuid = Interlocked.Increment(ref _uuidSeed);
 
     private readonly RectangleGeometry _rectProgress = new(new Rect(0d, 5d, 40d, 35d));
+    private bool _showOnLoad;
     private bool _isCommandRunning;
     private bool _isLeftMouseHeld;
     private bool _isRightClickCommandRunning;
@@ -64,9 +66,15 @@ public partial class MyExtraButton : Grid
 
     public ShowCheckDelegate? showCheck;
 
-    public MyExtraButton()
+    public MyExtraButton() : this(false)
+    {
+    }
+
+    internal MyExtraButton(bool useParentStyles)
     {
         InitializeComponent();
+        if (!useParentStyles) AttachStyles(this);
+        _showOnLoad = useParentStyles;
 
         IsTabStop = false;
         Tooltip.Enable();
@@ -77,11 +85,26 @@ public partial class MyExtraButton : Grid
         PanClick.PointerEntered += (_, _) => RefreshColor();
         PanClick.PointerExited += _OnPointerExited;
         KeyboardActivation.Attach(this, PerformClick);
-        Loaded += (_, _) => RefreshColor();
+        Loaded += (_, _) =>
+        {
+            RefreshColor();
+            if (!_showOnLoad) return;
+            _showOnLoad = false;
+            if (Show) _ApplyShow(true);
+        };
         ActualThemeVariantChanged += (_, _) => RefreshColor(true, ThemeTransition.DurationMilliseconds);
         ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
         Unloaded += (_, _) => _StopAnimations();
-        ApplyLogoScale();
+    }
+
+    internal static void AttachStyles(StyledElement target)
+    {
+        var uri = new Uri("avares://PCL.Launcher/UI/Styles/Controls/MyExtraButton.axaml");
+        target.Styles.Add(
+            new StyleInclude(uri)
+            {
+                Source = uri
+            });
     }
 
     /// <summary>是否允许右键点击。</summary>
@@ -298,7 +321,7 @@ public partial class MyExtraButton : Grid
 
     private void ApplyLogoScale()
     {
-        IconHost.RenderTransform = new ScaleTransform(EffectiveLogoScale, EffectiveLogoScale);
+        ButtonAnimation.SetScale(IconHost, EffectiveLogoScale);
     }
 
     private double CurrentHeight()
@@ -315,6 +338,7 @@ public partial class MyExtraButton : Grid
             return;
         }
 
+        if (_showOnLoad) return;
         IsHitTestVisible = value;
         IsTabStop = value;
 

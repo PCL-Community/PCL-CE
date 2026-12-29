@@ -137,9 +137,17 @@
                                 <TextBlock FontSize="12"
                                            FontWeight="Bold"
                                            Text="{loc:Loc Setup.Ui.Theme.Custom.Title}" />
-                                <ui:ThemeColorPicker x:Name="PickerLightColor"
-                                                     Color="{Binding LightCustomColor, Mode=OneWay}"
-                                                     HueSpread="{Binding LightHueSpread, Mode=OneWay}" />
+                                <ContentControl Content="{Binding}"
+                                                HorizontalContentAlignment="Stretch">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate x:DataType="vm:PageSetupUIViewModel">
+                                            <ui:ThemeColorPicker Color="{Binding LightCustomColor, Mode=OneWay}"
+                                                                 HueSpread="{Binding LightHueSpread, Mode=OneWay}"
+                                                                 ColorPicked="OnLightColorPicked"
+                                                                 HueSpreadPicked="OnLightHueSpreadPicked" />
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
                             </StackPanel>
                         </Border>
 
@@ -203,9 +211,17 @@
                                 <TextBlock FontSize="12"
                                            FontWeight="Bold"
                                            Text="{loc:Loc Setup.Ui.Theme.Custom.Title}" />
-                                <ui:ThemeColorPicker x:Name="PickerDarkColor"
-                                                     Color="{Binding DarkCustomColor, Mode=OneWay}"
-                                                     HueSpread="{Binding DarkHueSpread, Mode=OneWay}" />
+                                <ContentControl Content="{Binding}"
+                                                HorizontalContentAlignment="Stretch">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate x:DataType="vm:PageSetupUIViewModel">
+                                            <ui:ThemeColorPicker Color="{Binding DarkCustomColor, Mode=OneWay}"
+                                                                 HueSpread="{Binding DarkHueSpread, Mode=OneWay}"
+                                                                 ColorPicked="OnDarkColorPicked"
+                                                                 HueSpreadPicked="OnDarkHueSpreadPicked" />
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
                             </StackPanel>
                         </Border>
 

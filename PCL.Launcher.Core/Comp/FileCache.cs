@@ -10,22 +10,16 @@ public static partial class Comp
     public static readonly BoundedLruCache<string, List<CompFile>> compFilesCache =
         new(64, TimeSpan.FromMinutes(15));
 
-    /// <summary>
-    ///     获取某个工程下的全部文件列表。
-    ///     必须在工作线程执行，失败会抛出异常。
-    /// </summary>
+    /// <summary>获取某个工程下的全部文件列表。 必须在工作线程执行，失败会抛出异常。</summary>
     public static List<CompFile> CompFilesGet(string projectId, bool fromCurseForge)
     {
         if (!compProjectCache.TryGetValue(projectId, out var targetProject))
             targetProject = _FetchCompProject(projectId, fromCurseForge);
 
-        if (!compFilesCache.TryGetValue(projectId, out var currentFiles))
-        {
-            LauncherCommon.Log($"[Comp] 开始获取文件列表：{projectId}");
-            currentFiles = _FetchCompFiles(projectId, fromCurseForge, targetProject.Type);
-            compFilesCache[projectId] = currentFiles;
-        }
-
+        var currentFiles = GetFilesWithoutDependencyResolution(
+            projectId,
+            fromCurseForge,
+            targetProject.Type);
         var allRawDeps = currentFiles
             .SelectMany(f => f.RawDependencies.Concat(f.RawOptionalDependencies))
             .Distinct()
@@ -34,13 +28,9 @@ public static partial class Comp
         _LoadMissingDependencyProjects(projectId, allRawDeps, fromCurseForge);
 
         var availableDeps = new List<CompProject>();
-        foreach (var id in allRawDeps)
-        {
-            if (string.IsNullOrEmpty(id) || id == projectId)
-                continue;
+        foreach (var id in allRawDeps.Where(id => !string.IsNullOrEmpty(id) && id != projectId))
             if (compProjectCache.TryGetValue(id, out var dependency))
                 availableDeps.Add(dependency);
-        }
 
         foreach (var file in currentFiles)
         foreach (var dep in availableDeps)
@@ -51,6 +41,21 @@ public static partial class Comp
             if (file.RawOptionalDependencies.Contains(dep.Id)
                 && !file.OptionalDependencies.Contains(dep.Id))
                 file.OptionalDependencies.Add(dep.Id);
+        }
+
+        return currentFiles;
+    }
+
+    internal static List<CompFile> GetFilesWithoutDependencyResolution(
+        string projectId,
+        bool fromCurseForge,
+        CompType projectType)
+    {
+        if (!compFilesCache.TryGetValue(projectId, out var currentFiles))
+        {
+            LauncherCommon.Log($"[Comp] 开始获取文件列表：{projectId}");
+            currentFiles = _FetchCompFiles(projectId, fromCurseForge, projectType);
+            compFilesCache[projectId] = currentFiles;
         }
 
         return currentFiles;
@@ -122,7 +127,7 @@ public static partial class Comp
             var response = GameDownload.DlModRequest<JsonObject>(
                 "https://api.curseforge.com/v1/mods",
                 "POST",
-                "{\"modIds\": [" + string.Join(",", undoneDeps) + "]}",
+                $"{{\"modIds\": [{string.Join(",", undoneDeps)}]}}",
                 "application/json");
             projects = response["data"] as JsonArray
                 ?? throw new InvalidOperationException("CurseForge 依赖工程数据无效。");

@@ -43,12 +43,9 @@ internal sealed class ListItemLogoImage : MyImage
         return default;
     }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    protected override Size ArrangeOverride(Size finalSize)
     {
-        base.OnPropertyChanged(change);
-
-        if (change.Property == BoundsProperty || change.Property == CornerRadiusProperty)
-            UpdateRoundedClip();
+        return Stretch == Stretch.Fill ? finalSize : base.ArrangeOverride(finalSize);
     }
 
     private void ApplyInterpolationMode()
@@ -60,10 +57,8 @@ internal sealed class ListItemLogoImage : MyImage
                 : BitmapInterpolationMode.HighQuality);
     }
 
-    private void UpdateRoundedClip()
+    private protected override void UpdateClip()
     {
-        ApplyInterpolationMode();
-
         var width = Bounds.Width;
         var height = Bounds.Height;
         var cornerRadius = CornerRadius;

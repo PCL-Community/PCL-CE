@@ -12,16 +12,18 @@ public sealed class BackgroundVideoController : IDisposable
 {
     private const int MaxVideoWidth = 1280;
     private const int MaxVideoHeight = 720;
+
     private static readonly HashSet<string> SupportedYuvColorSpaces =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            "bt601",
-            "bt709",
-            "bt2020",
-            "bt2020nc",
-            "smpte170m",
-            "bt470bg"
-        };
+    [
+        with(StringComparer.OrdinalIgnoreCase),
+        "bt601",
+        "bt709",
+        "bt2020",
+        "bt2020nc",
+        "smpte170m",
+        "bt470bg"
+    ];
+
     private static readonly TimeSpan SuspendDelay = TimeSpan.FromSeconds(30);
 
     private readonly ConfigObserver _ffmpegPathObserver;
@@ -277,13 +279,10 @@ public sealed class BackgroundVideoController : IDisposable
         _player = null;
         _currentPath = null;
         LastError = string.Empty;
+        if (player is null) return;
         ViewChanged?.Invoke();
-
-        if (player is not null)
-        {
-            player.View.RendererUnavailable -= OnRendererUnavailable;
-            await player.DisposeAsync().ConfigureAwait(false);
-        }
+        player.View.RendererUnavailable -= OnRendererUnavailable;
+        await player.DisposeAsync().ConfigureAwait(false);
     }
 
     public void Reset()
@@ -296,9 +295,8 @@ public sealed class BackgroundVideoController : IDisposable
         _player = null;
         _currentPath = null;
         LastError = string.Empty;
-        ViewChanged?.Invoke();
-
         if (player is null) return;
+        ViewChanged?.Invoke();
         player.View.RendererUnavailable -= OnRendererUnavailable;
         player.Dispose();
     }

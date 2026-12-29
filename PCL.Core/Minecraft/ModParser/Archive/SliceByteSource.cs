@@ -3,7 +3,10 @@ using System;
 namespace PCL.Core.Minecraft.ModParser.Archive;
 
 /// <summary>A zero-copy window of another source, which it does not own.</summary>
-internal sealed class SliceByteSource(IByteSource inner, long start, long length) : IByteSource
+internal readonly struct SliceByteSource(
+    IByteSource inner,
+    long start,
+    long length) : IByteSource
 {
     public long Length => length;
 

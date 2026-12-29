@@ -83,14 +83,12 @@
                         VerticalAlignment="Center"
                         CornerRadius="13.5"
                         Background="White"
-                        IsHitTestVisible="False"
-                        ZIndex="0" />
+                        IsHitTestVisible="False" />
                 <StackPanel x:Name="PanTitleTabs"
                             Orientation="Horizontal"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
-                            Height="27"
-                            ZIndex="1" />
+                            Height="27" />
             </Grid>
         </Grid>
         <Grid x:Name="PanInnerTitle"

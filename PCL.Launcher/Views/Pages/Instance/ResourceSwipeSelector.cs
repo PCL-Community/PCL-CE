@@ -89,7 +89,7 @@ public sealed class ResourceSwipeSelector
         _pressPoint = e.GetPosition(_panel);
         _startIndex = index;
         _rangeStart = index;
-        _rangeEnd = index;
+        _rangeEnd = index - 1;
         _targetChecked = !_isSelected(index);
         _originalStates.Clear();
         RecordOriginal(index);
@@ -149,19 +149,27 @@ public sealed class ResourceSwipeSelector
         var newStart = Math.Min(_startIndex, index);
         var newEnd = Math.Max(_startIndex, index);
 
-        for (var i = _rangeStart; i <= _rangeEnd; i++)
-            if (i < newStart || i > newEnd)
-                RestoreIndex(i);
+        if (newStart == _rangeStart && newEnd == _rangeEnd)
+            return;
+
+        for (var i = _rangeStart; i < newStart; i++)
+            RestoreIndex(i);
+        for (var i = _rangeEnd; i > newEnd; i--)
+            RestoreIndex(i);
+        for (var i = newStart; i < _rangeStart; i++)
+            SelectIndex(i);
+        for (var i = _rangeEnd + 1; i <= newEnd; i++)
+            SelectIndex(i);
 
         _rangeStart = newStart;
         _rangeEnd = newEnd;
-        for (var i = newStart; i <= newEnd; i++)
-        {
-            RecordOriginal(i);
-            _setSelected(i, _targetChecked, true);
-        }
-
         _refreshBar();
+    }
+
+    private void SelectIndex(int index)
+    {
+        RecordOriginal(index);
+        _setSelected(index, _targetChecked, true);
     }
 
     private void RecordOriginal(int index)

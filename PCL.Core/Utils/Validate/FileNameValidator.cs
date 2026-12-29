@@ -1,18 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FluentValidation;
-using FluentValidation.Results;
 using PCL.Core.App.Localization;
 using PCL.Core.Utils.Exts;
 
 namespace PCL.Core.Utils.Validate;
 
-public class FileNameValidator(
-    string? parentFolder = null,
-    bool ignoreCase = true,
-    bool useMinecraftCharCheck = true,
-    bool requireParentFolderExists = true)
-    : FileSystemValidator
+public class FileNameValidator : FileSystemValidator
 {
     private bool? _isParentFolderExists;
 
@@ -20,40 +16,23 @@ public class FileNameValidator(
     {
     }
 
-    public bool UseMinecraftCharCheck { get; set; } = useMinecraftCharCheck;
-    public bool IgnoreCase { get; set; } = ignoreCase;
-    public string? ParentFolder { get; set; } = parentFolder;
-    public bool RequireParentFolderExists { get; set; } = requireParentFolderExists;
-
-    private void _BuildRules()
+    public FileNameValidator(
+        string? parentFolder = null,
+        bool ignoreCase = true,
+        bool useMinecraftCharCheck = true,
+        bool requireParentFolderExists = true)
     {
+        ParentFolder = parentFolder;
+        IgnoreCase = ignoreCase;
+        UseMinecraftCharCheck = useMinecraftCharCheck;
+        RequireParentFolderExists = requireParentFolderExists;
+
         RuleFor(x => x)
-            .Must(x => !string.IsNullOrWhiteSpace(x))
-            .WithMessage(_ => Lang.Text("Common.Validate.Empty"))
-            .Must(x => !x.StartsWith(' '))
-            .WithMessage(_ => Lang.Text("Common.Validate.FileName.StartsWithSpace"))
-            .Must(x => !x.EndsWith(' '))
-            .WithMessage(_ => Lang.Text("Common.Validate.FileName.EndsWithSpace"))
-            .Must(x => !x.EndsWith('.'))
-            .WithMessage(_ => Lang.Text("Common.Validate.FileName.EndsWithDot"))
-            .Custom((fileName, context) =>
+            .Custom((name, context) =>
             {
-                var invalidChar = CheckInvalidStrings(
-                    fileName,
-                    UseMinecraftCharCheck ? ["!;"] : []);
-                if (invalidChar is not null)
-                    context.AddFailure(
-                        Lang.Text("Common.Validate.FileName.InvalidChar", invalidChar));
+                foreach (var error in _GetNameErrors(name, UseMinecraftCharCheck))
+                    context.AddFailure(error);
             })
-            .Custom((fileName, context) =>
-            {
-                var reservedWord = CheckReservedWord(fileName, []);
-                if (reservedWord is not null)
-                    context.AddFailure(
-                        Lang.Text("Common.Validate.FileName.ReservedWord", reservedWord));
-            })
-            .Must(x => !x.IsMatch(RegexPatterns.Ntfs83FileName))
-            .WithMessage(_ => Lang.Text("Common.Validate.FileName.SpecialFormat"))
             .Must(x =>
             {
                 _isParentFolderExists = null;
@@ -68,19 +47,40 @@ public class FileNameValidator(
                 var comparison = IgnoreCase
                     ? StringComparison.OrdinalIgnoreCase
                     : StringComparison.Ordinal;
-                foreach (var file in new DirectoryInfo(ParentFolder).EnumerateFiles())
-                    if (string.Equals(file.Name, x, comparison))
-                        return false;
-                return true;
+                return Directory
+                    .EnumerateFiles(ParentFolder)
+                    .All(file => !Path.GetFileName(file.AsSpan()).Equals(x, comparison));
             })
             .WithMessage(_ => _isParentFolderExists is not null
                 ? Lang.Text("Common.Validate.FileName.ParentFolderMissing", ParentFolder)
                 : Lang.Text("Common.Validate.FileName.Duplicate"));
     }
 
-    protected override bool PreValidate(ValidationContext<string> context, ValidationResult result)
+    public bool UseMinecraftCharCheck { get; set; }
+    public bool IgnoreCase { get; set; }
+    public string? ParentFolder { get; set; }
+    public bool RequireParentFolderExists { get; set; }
+
+    public static string? GetFirstError(string name)
     {
-        _BuildRules();
-        return base.PreValidate(context, result);
+        return _GetNameErrors(name, true).FirstOrDefault();
+    }
+
+    private static IEnumerable<string> _GetNameErrors(string name, bool useMinecraftCharCheck)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            yield return Lang.Text("Common.Validate.Empty");
+        if (name.StartsWith(' '))
+            yield return Lang.Text("Common.Validate.FileName.StartsWithSpace");
+        if (name.EndsWith(' '))
+            yield return Lang.Text("Common.Validate.FileName.EndsWithSpace");
+        if (name.EndsWith('.'))
+            yield return Lang.Text("Common.Validate.FileName.EndsWithDot");
+        if (CheckInvalidStrings(name, useMinecraftCharCheck ? ["!;"] : []) is { } invalid)
+            yield return Lang.Text("Common.Validate.FileName.InvalidChar", invalid);
+        if (CheckReservedWord(name, []) is { } reserved)
+            yield return Lang.Text("Common.Validate.FileName.ReservedWord", reserved);
+        if (name.IsMatch(RegexPatterns.Ntfs83FileName))
+            yield return Lang.Text("Common.Validate.FileName.SpecialFormat");
     }
 }

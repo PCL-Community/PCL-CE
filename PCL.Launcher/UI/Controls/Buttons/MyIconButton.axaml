@@ -2,9 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:svg="using:PCL.UI.Controls.SvgIcon"
         x:Class="PCL.UI.Controls.MyIconButton">
-    <Border.Styles>
-        <StyleInclude Source="avares://PCL.Launcher/UI/Styles/Controls/MyIconButton.axaml" />
-    </Border.Styles>
     <Grid>
         <Border x:Name="PanBack"
                 CornerRadius="1000"
@@ -20,8 +17,7 @@
                       RenderTransformOrigin="0.5,0.5" />
                 <svg:SvgIcon x:Name="ShapeSvgIcon"
                              Stretch="Uniform"
-                             IsVisible="False"
-                             IconBrush="{Binding Fill, ElementName=Path}" />
+                             IsVisible="False" />
             </Grid>
         </Border>
         <Border x:Name="FocusRing"

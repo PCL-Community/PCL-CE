@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using PCL.Core.App;
+using PCL.Core.IO;
 using PCL.Core.IO.Net.Http;
 using PCL.Core.Logging;
 using PCL.Core.Utils;
@@ -44,10 +45,19 @@ public class MyImage : Image
     public static readonly StyledProperty<int> DecodeHeightProperty =
         AvaloniaProperty.Register<MyImage, int>(nameof(DecodeHeight));
 
-    private static readonly ConcurrentDictionary<string, Task<string>> DownloadTasks = new();
+    private readonly record struct IconKey(
+        string Source,
+        int Width,
+        int Height);
+
+    private static readonly ConcurrentDictionary<string, Lazy<Task<string>>> DownloadTasks = new();
+    private static readonly Dictionary<IconKey, Task<IImage>> AssetIcons = [];
 
     private string? _actualSource;
     private bool _isAttached;
+    private bool _refreshingCache;
+    private Task<bool>? _imageLoaded;
+    private int _requestGeneration;
     private int _loadGeneration;
 
     /// <summary>
@@ -77,7 +87,7 @@ public class MyImage : Image
                 return;
 
             _actualSource = value;
-            _ = LoadActualSourceAsync(value);
+            _imageLoaded = LoadActualSourceAsync(value);
         }
     }
 
@@ -132,11 +142,13 @@ public class MyImage : Image
 
         if (change.Property == SourceProperty)
             Load();
-        else if (change.Property == CornerRadiusProperty || change.Property == BoundsProperty)
+        else if (change.Property == CornerRadiusProperty
+                 || (change.Property == BoundsProperty
+                     && change.GetOldValue<Rect>().Size != Bounds.Size))
             UpdateClip();
         else if (change.Property == DecodeWidthProperty || change.Property == DecodeHeightProperty)
             if (!string.IsNullOrEmpty(_actualSource))
-                _ = LoadActualSourceAsync(_actualSource);
+                _imageLoaded = LoadActualSourceAsync(_actualSource);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -149,6 +161,10 @@ public class MyImage : Image
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _isAttached = false;
+        if (_refreshingCache)
+            Unload();
+        else
+            Interlocked.Increment(ref _requestGeneration);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -157,6 +173,8 @@ public class MyImage : Image
         if (!_isAttached)
             return;
 
+        var request = Interlocked.Increment(ref _requestGeneration);
+        _refreshingCache = false;
         var source = Source;
         if (string.IsNullOrEmpty(source))
         {
@@ -172,99 +190,107 @@ public class MyImage : Image
 
         var tempPath = GetTempPath(source);
         var tempFile = new FileInfo(tempPath);
-        var enableCache = EnableCache;
-        if (enableCache && tempFile.Exists)
+        var cached = EnableCache && tempFile.Exists;
+        if (cached)
         {
+            _refreshingCache = DateTime.UtcNow - tempFile.LastWriteTimeUtc >= fileCacheExpiredTime;
             ActualSource = tempPath;
-            if (DateTime.Now - tempFile.LastWriteTime < fileCacheExpiredTime)
-                return; // 无需刷新缓存
+            if (!_refreshingCache) return;
         }
+        else
+            ActualSource = LoadingSource;
 
-        _ = LoadFromNetworkAsync(source, enableCache);
+        _ = LoadFromNetworkAsync(source, request, cached ? _imageLoaded : null);
     }
 
-    private async Task LoadFromNetworkAsync(string url, bool enableCache)
+    private async Task LoadFromNetworkAsync(string url, int request, Task<bool>? cacheLoad)
     {
+        var fallback = FallbackSource;
+        var placeholder = LoadingSource;
         try
         {
-            // 下载
-            var loadingSource = LoadingSource;
-            if (!string.IsNullOrEmpty(loadingSource))
-                ActualSource = loadingSource;
-
             var result = await DownloadImageAsync(url).ConfigureAwait(false);
-            if (!string.IsNullOrEmpty(result))
-            {
-                SetActualSourceOnUi(result);
+            if (request != Volatile.Read(ref _requestGeneration))
                 return;
-            }
+            if (string.IsNullOrEmpty(result))
+                result = await ResolveFallbackAsync(
+                        cacheLoad,
+                        fallback,
+                        placeholder,
+                        source => request == Volatile.Read(ref _requestGeneration)
+                            ? DownloadImageAsync(source)
+                            : Task.FromResult(string.Empty))
+                    .ConfigureAwait(false);
 
-            var fallback = FallbackSource;
-            if (!string.IsNullOrEmpty(fallback))
+            if (string.IsNullOrEmpty(result)) return;
+            Dispatcher.UIThread.Post(() =>
             {
-                result = await DownloadImageAsync(fallback).ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(result)) SetActualSourceOnUi(result);
-            }
+                if (request != _requestGeneration) return;
+                _refreshingCache = false;
+                if (ActualSource == result)
+                    _imageLoaded = LoadActualSourceAsync(result);
+                else
+                    ActualSource = result;
+            });
         }
         catch (Exception ex)
         {
-            // 更换备用地址
             LogWrapper.Debug(
                 ex,
                 "MyImage",
-                $"在线图片获取失败（source = {url}, fallback = {FallbackSource}）");
-            var tempPath = GetTempPath(url);
-            var tempFile = new FileInfo(tempPath);
-            if (enableCache && tempFile.Exists)
-                SetActualSourceOnUi(tempPath);
+                $"在线图片获取失败（source = {url}, fallback = {fallback}）");
         }
     }
 
-    private void SetActualSourceOnUi(string? source)
+    internal static async Task<string> ResolveFallbackAsync(
+        Task<bool>? cacheLoad,
+        string fallback,
+        string placeholder,
+        Func<string, Task<string>> download)
     {
-        if (Dispatcher.UIThread.CheckAccess())
-            ActualSource = source;
-        else
-            Dispatcher.UIThread.Post(() => ActualSource = source);
+        if (cacheLoad is not null && await cacheLoad.ConfigureAwait(false))
+            return string.Empty;
+
+        if (!string.IsNullOrEmpty(fallback))
+        {
+            if (!fallback.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                return fallback;
+            var result = await download(fallback).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(result)) return result;
+        }
+
+        return cacheLoad is null ? string.Empty : placeholder;
     }
 
-    private async Task LoadActualSourceAsync(string? source)
+    private async Task<bool> LoadActualSourceAsync(string? source)
     {
+        var generation = Interlocked.Increment(ref _loadGeneration);
         if (source is null)
         {
-            SetImageSource(null);
-            return;
+            SetImageSource(null, generation);
+            return false;
         }
 
-        var generation = Volatile.Read(ref _loadGeneration);
+        var refreshingCache = _refreshingCache;
         try
         {
-            var decodeWidth = DecodeWidth;
-            var decodeHeight = DecodeHeight;
-            var bitmap = await Task
-                .Run(() => DecodeBitmap(source, decodeWidth, decodeHeight))
+            var bitmap = await LoadBitmapAsync(source, DecodeWidth, DecodeHeight)
                 .ConfigureAwait(false);
-            if (generation != Volatile.Read(ref _loadGeneration)
-                || !string.Equals(_actualSource, source, StringComparison.Ordinal))
-            {
-                if (bitmap is IDisposable disposable)
-                    disposable.Dispose();
-                return; // 期间地址已改变或控件已卸载，丢弃过期结果
-            }
-
-            SetImageSource(bitmap);
+            SetImageSource(bitmap, generation);
+            return true;
         }
         catch (Exception ex)
         {
-            if (generation != Volatile.Read(ref _loadGeneration)
-                || !string.Equals(_actualSource, source, StringComparison.Ordinal))
-                return;
+            if (generation != Volatile.Read(ref _loadGeneration))
+                return false;
 
             LogWrapper.Debug(ex, "MyImage", $"加载图片失败（{source}）");
             try
             {
-                if (source.StartsWith(Paths.Temp, StringComparison.OrdinalIgnoreCase)
-                    && File.Exists(source))
+                if (!refreshingCache
+                    && File.Exists(source)
+                    && Path.GetDirectoryName(source) is { } directory
+                    && Files.ArePathsEqual(directory, Path.Combine(Paths.Temp, "Cache", "Images")))
                     File.Delete(source);
             }
             catch
@@ -272,32 +298,78 @@ public class MyImage : Image
                 // 缓存文件删除失败不影响显示
             }
 
-            SetImageSource(null);
+            SetImageSource(null, generation);
+            return false;
         }
     }
 
     /// <summary>释放当前解码结果；再次显示由新的控件实例重新加载。</summary>
     public void Unload()
     {
-        Interlocked.Increment(ref _loadGeneration);
+        Interlocked.Increment(ref _requestGeneration);
+        _refreshingCache = false;
         _actualSource = null;
-        SetImageSource(null);
+        _imageLoaded = null;
+        SetImageSource(null, Interlocked.Increment(ref _loadGeneration));
     }
 
-    private void SetImageSource(IImage? image)
+    private void SetImageSource(IImage? image, int generation)
     {
+        if (Dispatcher.UIThread.CheckAccess())
+            Apply();
+        else
+            Dispatcher.UIThread.Post(Apply);
+        return;
+
         void Apply()
         {
+            if (generation != _loadGeneration)
+            {
+                (image as IDisposable)?.Dispose();
+                return;
+            }
+
             var previous = base.Source;
             base.Source = image;
             if (previous is IDisposable disposable && !ReferenceEquals(previous, image))
                 disposable.Dispose();
         }
+    }
 
-        if (Dispatcher.UIThread.CheckAccess())
-            Apply();
-        else
-            Dispatcher.UIThread.Post(Apply);
+    private sealed class SharedIcon(IImage bitmap) : IImage
+    {
+        public Size Size => bitmap.Size;
+
+        public void Draw(DrawingContext context, Rect sourceRect, Rect destRect)
+        {
+            bitmap.Draw(context, sourceRect, destRect);
+        }
+    }
+
+    private static Task<IImage> LoadBitmapAsync(string source, int width, int height)
+    {
+        if (width <= 512
+            && height <= 512
+            && (source.StartsWith(
+                    "avares://PCL.Launcher/Assets/Images/Icons/",
+                    StringComparison.Ordinal)
+                || source.StartsWith(
+                    "avares://PCL.Launcher/Assets/Images/Blocks/",
+                    StringComparison.Ordinal)))
+        {
+            var key = new IconKey(source, width, height);
+            if (AssetIcons.TryGetValue(key, out var task))
+            {
+                if (!task.IsFaulted) return task;
+                AssetIcons.Remove(key);
+            }
+
+            if (AssetIcons.Count < 64)
+                return AssetIcons[key] = Task.Run<IImage>(() =>
+                    new SharedIcon(DecodeBitmap(source, width, height)));
+        }
+
+        return Task.Run(() => DecodeBitmap(source, width, height));
     }
 
     private static IImage DecodeBitmap(string source, int decodeWidth, int decodeHeight)
@@ -310,15 +382,16 @@ public class MyImage : Image
 
     private static Stream OpenSource(string source)
     {
-        return source.StartsWith("avares://", StringComparison.OrdinalIgnoreCase)
-            ? AssetLoader.Open(new Uri(source, UriKind.Absolute))
-            : File.OpenRead(
-                source.StartsWith("file://", StringComparison.OrdinalIgnoreCase)
-                    ? new Uri(source, UriKind.Absolute).LocalPath
-                    : source);
+        if (source.StartsWith("avares://", StringComparison.OrdinalIgnoreCase))
+            return AssetLoader.Open(new Uri(source, UriKind.Absolute));
+
+        var path = source.StartsWith("file://", StringComparison.OrdinalIgnoreCase)
+            ? new Uri(source, UriKind.Absolute).LocalPath
+            : source;
+        return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
     }
 
-    private void UpdateClip()
+    private protected virtual void UpdateClip()
     {
         var width = Bounds.Width;
         var height = Bounds.Height;
@@ -340,12 +413,9 @@ public class MyImage : Image
     {
         return DownloadTasks.GetOrAdd(
             url,
-            key =>
-            {
-                var task = DownloadImageInternalAsync(key);
-                _ = task.ContinueWith(_ => DownloadTasks.TryRemove(url, out var _));
-                return task;
-            });
+            static key =>
+                new Lazy<Task<string>>(() => Task.Run(() => DownloadImageInternalAsync(key))))
+            .Value;
     }
 
     public static string GetTempPath(string url)
@@ -355,11 +425,11 @@ public class MyImage : Image
 
     private static async Task<string> DownloadImageInternalAsync(string url)
     {
-        var tempPath = GetTempPath(url);
-        var tempDownloadingPath = tempPath + RandomUtils.NextInt(0, 1000000);
-
+        string? tempDownloadingPath = null;
         try
         {
+            var tempPath = GetTempPath(url);
+            tempDownloadingPath = tempPath + RandomUtils.NextInt(0, 1000000);
             Directory.CreateDirectory(Path.GetDirectoryName(tempPath)!); // 重新实现下载，以避免携带 Header
             await using (var fileStream = new FileStream(
                              tempDownloadingPath,
@@ -386,7 +456,6 @@ public class MyImage : Image
         {
             try
             {
-                if (File.Exists(tempPath)) File.Delete(tempPath);
                 if (File.Exists(tempDownloadingPath)) File.Delete(tempDownloadingPath);
             }
             catch
@@ -394,14 +463,18 @@ public class MyImage : Image
                 // 清理失败不影响后续流程
             }
 
-            LogWrapper.Debug(ex, "MyImage", $"获取在线图片失败（url = {url}, dest = {tempPath}）");
+            LogWrapper.Debug(ex, "MyImage", $"获取在线图片失败（url = {url}）");
             return string.Empty;
+        }
+        finally
+        {
+            DownloadTasks.TryRemove(url, out _);
         }
     }
 
     private static string GetStringMd5(string text)
     {
         var bytes = MD5.HashData(Encoding.UTF8.GetBytes(text));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
+        return Convert.ToHexStringLower(bytes);
     }
 }

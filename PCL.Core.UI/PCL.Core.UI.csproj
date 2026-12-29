@@ -28,8 +28,7 @@
         <ProjectReference Include="..\PCL.Core\PCL.Core.csproj" />
     </ItemGroup>
     <ItemGroup>
-        <AvaloniaResource Include="..\PCL.Localization\Languages\*.axaml">
-            <Link>Localization\Languages\%(Filename)%(Extension)</Link>
-        </AvaloniaResource>
+        <EmbeddedResource Include="..\PCL.Localization\Languages\*.axaml"
+                LogicalName="PCL.Localization.%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -25,9 +26,9 @@ public partial class PageInstanceCompResource
     : MyPageRight, IPageView, IRefreshable, ICompLocalPage
 {
     private readonly Comp.CompType _compType;
+    private readonly RadioButtonSelectionIndicator _filterSelectionIndicator;
     private readonly DispatcherTimer _searchTimer;
     private readonly ResourceSwipeSelector _swipeSelector;
-    private readonly RadioButtonSelectionIndicator _filterSelectionIndicator;
 
     private bool _isBuilding;
     private bool _loaderInitialized;
@@ -106,10 +107,14 @@ public partial class PageInstanceCompResource
         ViewModel.ReloadRequested += () => ReloadList(true);
         ViewModel.PropertyChanged += (_, args) =>
         {
+            if (args.PropertyName == nameof(ViewModel.IsChangingFiles))
+                IsEnabled = !ViewModel.IsChangingFiles;
             if (string.IsNullOrEmpty(args.PropertyName))
                 RefreshSelectBar();
         };
-        VirtualizedRows.Configure<LocalComp.LocalCompFile>(PanList, CreateEntryItem);
+        PanList.CreateRow = CreateEntryItem;
+        PanList.PrepareRow = (row, entry) =>
+            row.PrepareEntry(entry, GetPathHint(entry), ViewModel.IsSelected(entry));
         _swipeSelector = new ResourceSwipeSelector(
             PanList,
             PanSelect,
@@ -169,14 +174,16 @@ public partial class PageInstanceCompResource
                 if (_isBuilding) return;
                 if (sender.Tag is string tag && int.TryParse(tag, out var index))
                     ViewModel.ApplyFilter(index);
-                BuildList();
-                Dispatcher.UIThread.Post(_filterSelectionIndicator.Update, DispatcherPriority.Loaded);
+                BuildList(rebuildEntries: false);
+                Dispatcher.UIThread.Post(
+                    _filterSelectionIndicator.Update,
+                    DispatcherPriority.Loaded);
             };
         BtnSort.Click += (_, _) => ShowSortMenu();
 
         PanSelect.UpdateButton.Click += (_, _) => _ = UpdateSelectedAsync();
-        PanSelect.EnableButton.Click += (_, _) => SetSelectedEnabled(true);
-        PanSelect.DisableButton.Click += (_, _) => SetSelectedEnabled(false);
+        PanSelect.EnableButton.Click += (_, _) => _ = ViewModel.SetSelectedEnabledAsync(true);
+        PanSelect.DisableButton.Click += (_, _) => _ = ViewModel.SetSelectedEnabledAsync(false);
         PanSelect.FavoritesButton.Click += (_, _) => ShowFavoritesMenu();
         PanSelect.ShareButton.Click += (_, _) => ShareSelected();
         PanSelect.DeleteButton.Click += (_, _) => DeleteSelected();
@@ -187,7 +194,8 @@ public partial class PageInstanceCompResource
             (_, e) =>
             {
                 if (Application.Current?.PlatformSettings?.HotkeyConfiguration.SelectAll
-                        .Any(gesture => gesture.Matches(e)) != true)
+                        .Any(gesture => gesture.Matches(e))
+                    != true)
                     return;
                 if (SearchBox.IsKeyboardFocusWithin && !string.IsNullOrEmpty(SearchBox.Text))
                     return;
@@ -247,7 +255,7 @@ public partial class PageInstanceCompResource
     {
         _infoRequest++;
         _searchTimer.Stop();
-        UpdateSelection(ViewModel.ClearSelection);
+        UpdateSelection(ViewModel.InvalidateList);
     }
 
     public void Refresh()
@@ -275,6 +283,19 @@ public partial class PageInstanceCompResource
             LauncherCommon.Log(ex, "显示原理图操作提示失败", LauncherLogLevel.Developer);
         }
     }
+
+    #region 目录与安装
+
+    private void OpenCurrentFolder()
+    {
+        var path = CurrentFolderPath ?? CurrentLoaderFolder;
+        if (string.IsNullOrEmpty(path))
+            return;
+        Directory.CreateDirectory(path);
+        Basics.OpenPath(path);
+    }
+
+    #endregion
 
     #region 加载
 
@@ -354,7 +375,7 @@ public partial class PageInstanceCompResource
     private void ReloadList(bool forceReload = false)
     {
         if (!LoaderRun(
-                forceReload
+                forceReload || ViewModel.RequiresReload
                     ? Loading.LoaderFolderRunType.ForceRun
                     : Loading.LoaderFolderRunType.RunOnUpdated))
             return;
@@ -422,7 +443,7 @@ public partial class PageInstanceCompResource
 
             ViewModel.ShowListPanel();
             PanListBack.Opacity = 1d;
-            BuildList();
+            BuildList(rebuildEntries: false);
         }
         catch (Exception ex)
         {
@@ -451,7 +472,7 @@ public partial class PageInstanceCompResource
         ViewModel.ApplySchematicEmptyState();
     }
 
-    private void BuildList(bool reuseUnchangedRows = false)
+    private void BuildList(bool reuseUnchangedRows = false, bool rebuildEntries = true)
     {
         if (_isBuilding || PanList is null)
             return;
@@ -461,7 +482,8 @@ public partial class PageInstanceCompResource
             var previous = reuseUnchangedRows
                 ? PanList.ItemsSource as LocalComp.LocalCompFile[]
                 : null;
-            ViewModel.RebuildVisibleEntries();
+            if (rebuildEntries)
+                ViewModel.RebuildVisibleEntries();
             if (previous is null
                 || previous.Length != PanList.ItemCount
                 || !previous.SequenceEqual(ViewModel.VisibleEntries))
@@ -499,7 +521,7 @@ public partial class PageInstanceCompResource
             index =>
             {
                 ViewModel.ApplySort(index);
-                BuildList();
+                BuildList(rebuildEntries: false);
             });
     }
 
@@ -524,37 +546,45 @@ public partial class PageInstanceCompResource
 
     private MyLocalModItem CreateEntryItem(LocalComp.LocalCompFile entry)
     {
-        var item = new MyLocalModItem(entry)
+        var item = new MyLocalModItem(entry);
+        item.CheckedChanged += (row, value) =>
         {
-            AllowFolderNavigation = true,
-            PathHint = GetPathHint(entry)
-        };
-        item.CheckedChanged += (_, value) =>
-        {
-            if (ViewModel.IsSelected(entry) == value)
+            if (ViewModel.IsSelected(row.Entry) == value)
                 return;
-            ViewModel.SetSelected(entry, value);
+            ViewModel.SetSelected(row.Entry, value);
             RefreshSelectBar();
         };
-        item.FolderEntered += _ => ViewModel.EnterFolder(entry);
-        item.UpdateRequested += item2 => _ = ShowUpdateConfirmAsync(item2);
-        item.ChangelogRequested += _ => PageInstanceCompResourceViewModel.ShowUpdateLog(entry);
-        item.InfoRequested += _ => ShowEntryInfo(entry);
-        item.OpenLocationRequested += _ =>
-            Basics.OpenPath(
-                entry.IsFolder
-                    ? entry.ActualPath
-                    : Path.GetDirectoryName(entry.path) ?? CurrentLoaderFolder);
-        item.DeleteRequested += _item => _ = ViewModel.DeleteEntryAsync(entry);
-        item.EnableDisableRequested += _ => ViewModel.ToggleEntry(entry);
+        item.FolderEntered += row => ViewModel.EnterFolder(row.Entry);
+        item.UpdateRequested += row => _ = ShowUpdateConfirmAsync(row);
+        item.ChangelogRequested += static row =>
+            PageInstanceCompResourceViewModel.ShowUpdateLog(row.Entry);
+        item.InfoRequested += row => ShowEntryInfo(row.Entry);
+        item.OpenLocationRequested += OpenLocation;
+        item.DeleteRequested += row => _ = ViewModel.DeleteEntryAsync(row.Entry);
+        item.EnableDisableRequested += row => ViewModel.ToggleEntry(row.Entry);
 
+        item.SetDeferredButtons(CreateEntryButtons);
+        return item;
+    }
+
+    private void OpenLocation(MyLocalModItem row)
+    {
+        Basics.OpenPath(
+            row.Entry.IsFolder
+                ? row.Entry.ActualPath
+                : Path.GetDirectoryName(row.Entry.path) ?? CurrentLoaderFolder);
+    }
+
+    private List<MyIconButton> CreateEntryButtons(MyLocalModItem item)
+    {
+        var entry = item.Entry;
         var btnInfo = new MyIconButton
         {
             SvgIcon = "lucide/info",
             LogoScale = 1d
         };
         btnInfo.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.Detail");
-        btnInfo.Click += (_, _) => ShowEntryInfo(entry);
+        btnInfo.Click += (_, _) => ShowEntryInfo(item.Entry);
 
         var btnOpen = new MyIconButton
         {
@@ -562,11 +592,7 @@ public partial class PageInstanceCompResource
             LogoScale = 1.05d
         };
         btnOpen.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.OpenFileLocation");
-        btnOpen.Click += (_, _) =>
-            Basics.OpenPath(
-                entry.IsFolder
-                    ? entry.ActualPath
-                    : Path.GetDirectoryName(entry.path) ?? CurrentLoaderFolder);
+        btnOpen.Click += (_, _) => OpenLocation(item);
 
         var buttons = new List<MyIconButton>
         {
@@ -586,7 +612,7 @@ public partial class PageInstanceCompResource
             btnEd.SetLocalizedValue(
                 ToolTip.TipProperty,
                 fine ? "Instance.Resource.Disable" : "Instance.Resource.Enable");
-            btnEd.Click += (_, _) => ViewModel.ToggleEntry(entry);
+            btnEd.Click += (_, _) => ViewModel.ToggleEntry(item.Entry);
             buttons.Add(btnEd);
         }
 
@@ -597,12 +623,10 @@ public partial class PageInstanceCompResource
         };
         btnDelete.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Delete");
         btnDelete.Click += (_, _) => _ = ViewModel.DeleteEntryAsync(
-            entry,
+            item.Entry,
             btnDelete.LastClickKeyModifiers.HasFlag(KeyModifiers.Shift));
         buttons.Add(btnDelete);
-        item.Buttons = buttons;
-        item.SetChecked(ViewModel.IsSelected(entry), false);
-        return item;
+        return buttons;
     }
 
     #endregion
@@ -660,19 +684,10 @@ public partial class PageInstanceCompResource
         RefreshSelectBar();
     }
 
-    private void SetSelectedEnabled(bool enabled)
-    {
-        ViewModel.SetSelectedEnabled(enabled);
-    }
-
     private void DeleteSelected()
     {
         var permanent = PanSelect.DeleteButton.LastClickKeyModifiers.HasFlag(KeyModifiers.Shift);
-        var targets = ViewModel
-            .SelectedPaths
-            .Select(path => ViewModel.Entries.FirstOrDefault(entry => entry.RawPath == path))
-            .OfType<LocalComp.LocalCompFile>()
-            .ToList();
+        var targets = ViewModel.GetSelectedEntries();
         if (targets.Count > 0)
             _ = ViewModel.DeleteEntriesAsync(targets, permanent);
     }
@@ -736,7 +751,10 @@ public partial class PageInstanceCompResource
         }
         catch (Exception ex)
         {
-            LauncherCommon.Log(ex, "显示条目信息失败", LauncherLogLevel.Feedback,
+            LauncherCommon.Log(
+                ex,
+                "显示条目信息失败",
+                LauncherLogLevel.Feedback,
                 userSummary: Lang.Text("Instance.Resource.Item.Info.FailedTitle"));
         }
     }
@@ -788,13 +806,11 @@ public partial class PageInstanceCompResource
                 {
                     var fileCount = await Task.Run(() =>
                     {
-                        return Directory
-                            .EnumerateFiles(
-                                folderPath,
-                                "*",
-                                SearchOption.AllDirectories)
+                        return LocalComp
+                            .EnumerateResourceEntries(folderPath)
                             .TakeWhile(_ => Volatile.Read(ref _infoRequest) == request)
-                            .Count(file => LocalComp.LocalCompFile.IsCompFile(file, _compType));
+                            .Count(item => !item.IsDirectory
+                                && LocalComp.LocalCompFile.IsCompFile(item.FullName, _compType));
                     });
                     lines.Add(
                         fileCount switch
@@ -1032,19 +1048,6 @@ public partial class PageInstanceCompResource
 
     #endregion
 
-    #region 目录与安装
-
-    private void OpenCurrentFolder()
-    {
-        var path = CurrentFolderPath ?? CurrentLoaderFolder;
-        if (string.IsNullOrEmpty(path))
-            return;
-        Directory.CreateDirectory(path);
-        Basics.OpenPath(path);
-    }
-
-    #endregion
-
     #region 管理
 
     private async void InstallFromFiles(IReadOnlyList<string>? files = null)
@@ -1137,7 +1140,7 @@ public partial class PageInstanceCompResource
 
     private bool OnFileDropped(IReadOnlyList<string> paths)
     {
-        if (!ReferenceEquals(PageRouter.CurrentPage, this))
+        if (ViewModel.IsChangingFiles || !ReferenceEquals(PageRouter.CurrentPage, this))
             return false;
 
         if (!ViewModel.AcceptDrop(paths, out var accepted))
@@ -1175,4 +1178,58 @@ public partial class PageInstanceCompResource
     }
 
     #endregion
+}
+
+internal sealed class LocalCompList : ItemsControl
+{
+    public LocalCompList()
+    {
+        ClipToBounds = false;
+        ItemsPanel = new FuncTemplate<Panel?>(static () => new VirtualizingStackPanel());
+    }
+
+    internal Func<LocalComp.LocalCompFile, MyLocalModItem> CreateRow { private get; set; } = null!;
+
+    internal Action<MyLocalModItem, LocalComp.LocalCompFile> PrepareRow { private get; set; } =
+        null!;
+
+    protected override Type StyleKeyOverride => typeof(ItemsControl);
+
+    protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey)
+    {
+        recycleKey = item switch
+        {
+            LocalComp.LocalCompFile
+            {
+                IsFolder: false, State: LocalComp.LocalCompFile.LocalFileStatus.Fine
+            } => "Enabled",
+            LocalComp.LocalCompFile
+            {
+                IsFolder: false, State: LocalComp.LocalCompFile.LocalFileStatus.Disabled
+            } => "Disabled",
+            _ => DefaultRecycleKey
+        };
+        return true;
+    }
+
+    protected override Control CreateContainerForItemOverride(
+        object? item,
+        int index,
+        object? recycleKey)
+    {
+        return CreateRow((LocalComp.LocalCompFile)item!);
+    }
+
+    protected override void PrepareContainerForItemOverride(
+        Control container,
+        object? item,
+        int index)
+    {
+        PrepareRow((MyLocalModItem)container, (LocalComp.LocalCompFile)item!);
+    }
+
+    protected override void ClearContainerForItemOverride(Control container)
+    {
+        ((MyLocalModItem)container).ClearEntry();
+    }
 }

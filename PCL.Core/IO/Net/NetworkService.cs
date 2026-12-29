@@ -30,6 +30,7 @@ public partial class NetworkService
     {
         var services = new ServiceCollection();
         services.ConfigureHttpClientDefaults(b => b
+            .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(_GetSocketsHttpHandler)
             .ConfigureHttpClient(c => c.DefaultRequestHeaders
                 .UserAgent.Add(new ProductInfoHeaderValue("PCL-CE", Basics.VersionName)))
@@ -40,7 +41,6 @@ public partial class NetworkService
         services.AddHttpClient(Default);
         services
             .AddHttpClient("mirrorchyan")
-            .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(() =>
             {
                 var handler = _GetSocketsHttpHandler();

@@ -88,15 +88,17 @@ public static partial class LocalComp
         if (cachedMods.Count == 0)
             return;
 
+        var cacheSuffix = mcInstance + string.Join("", modLoaders);
         foreach (var entry in cachedMods)
         {
             entry.CompLoaded = !isFailed;
-            cache[entry.ModrinthHash + mcInstance + string.Join("", modLoaders)] = entry.ToJson();
+            cache[entry.ModrinthHash + cacheSuffix] = entry.ToJson();
         }
 
-        Files.WriteAllText(
+        Files.WriteAllBytes(
             Path.Combine(LauncherPaths.Temp, "Cache", "LocalComp.json"),
-            cache.ToJsonString(
+            JsonSerializer.SerializeToUtf8Bytes(
+                cache,
                 LauncherCommon.ModeDebug
                     ? new JsonSerializerOptions(JsonCompat.SerializerOptions)
                     {
@@ -399,6 +401,8 @@ public static partial class LocalComp
         List<LocalCompFile> mods,
         JsonArray curseForgeRaw)
     {
+        if (curseForgeRaw.Count == 0 || mods.Count == 0) return [];
+        var filesByHash = mods.ToLookup(entry => entry.CurseForgeHash);
         var curseForgeMapping = new Dictionary<string, List<LocalCompFile>>();
         foreach (var project in curseForgeRaw)
         {
@@ -410,7 +414,7 @@ public static partial class LocalComp
                 continue;
 
             var hash = project["file"]?["fileFingerprint"]?.GetValue<uint>() ?? 0;
-            foreach (var entry in mods.Where(entry => entry.CurseForgeHash == hash))
+            foreach (var entry in filesByHash[hash])
             {
                 if (compProjectCache.TryGetValue(projectId, out var value)
                     && entry.Comp is null)

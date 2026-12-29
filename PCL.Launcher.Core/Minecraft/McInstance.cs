@@ -152,7 +152,8 @@ public class McInstance
                 || Info.HasLiteLoader
                 || Info.HasNeoForge
                 || Info.HasCleanroom
-                || StatesInstanceCategoryStore.ReadPlacement(PathInstance) == BuiltInInstanceGroup.Modable.Key;
+                || StatesInstanceCategoryStore.ReadPlacement(PathInstance)
+                == BuiltInInstanceGroup.Modable.Key;
         }
     }
 
@@ -237,7 +238,8 @@ public class McInstance
                         foreach (var Argument in JsonObject["arguments"]!["jvm"]!.AsArray())
                         {
                             var regexArgument =
-                                (Argument?.ToString() ?? "").RegexSeek(RegexPatterns.LabyModVersion);
+                                (Argument?.ToString() ?? "").RegexSeek(
+                                    RegexPatterns.LabyModVersion);
                             if (regexArgument is not null)
                             {
                                 field.VanillaName = regexArgument;
@@ -391,22 +393,15 @@ public class McInstance
     {
         get
         {
-            // 快速检查 JSON 是否以 { 开头、} 结尾；忽略空白字符
-            bool FastJsonCheck(string json)
-            {
-                var trimedJson = json.Trim();
-                return trimedJson.StartsWithF("{") && trimedJson.EndsWithF("}");
-            }
-
-            ;
             if (field is null)
             {
                 var jsonPath = Path.Combine(PathInstance, $"{Name}.json");
                 if (!File.Exists(jsonPath))
                 {
                     // 如果文件夹下只有一个 JSON 文件，则将其作为实例 JSON
-                    var jsonFiles = Directory.GetFiles(PathInstance, "*.json");
-                    if (jsonFiles.Count() == 1)
+                    var jsonFiles =
+                        Directory.EnumerateFiles(PathInstance, "*.json").Take(2).ToArray();
+                    if (jsonFiles.Length == 1)
                     {
                         jsonPath = jsonFiles[0];
                         LauncherCommon.Log(
@@ -449,6 +444,12 @@ public class McInstance
             }
 
             return field;
+
+            // 快速检查 JSON 是否以 { 开头、} 结尾；忽略空白字符
+            static bool FastJsonCheck(string json)
+            {
+                return json.AsSpan().Trim() is ['{', .., '}'];
+            }
         }
         set => field = value;
     }
@@ -458,109 +459,43 @@ public class McInstance
     {
         get
         {
-            if (field is null)
+            if (field is not null)
+                return field;
+
+            var json = _ReadLocalJson();
+            var parentName = json["inheritsFrom"]?.ToString();
+            if (string.IsNullOrEmpty(parentName) || parentName == Name)
+                return field = json;
+
+            var visited = new HashSet<string>(StringComparer.Ordinal)
             {
-                var text = JsonText; // 触发 JsonText 的 Get 事件
+                Name
+            };
+            var children = new Stack<JsonObject>();
+            while (!string.IsNullOrEmpty(parentName))
+            {
+                if (!visited.Add(parentName))
+                    throw new InvalidOperationException(
+                        Lang.Text("Minecraft.Error.DependencyRecursion", parentName));
+
                 try
                 {
-                    field = (JsonObject)LauncherCommon.GetJson(text);
-                    // 转换 HMCL 关键项
-                    if (field.ContainsKey("patches") && !field.ContainsKey("time"))
-                    {
-                        IsHmclFormatJson = true;
-                        // 合并 JSON
-                        // Dim HasOptiFine As Boolean = False, HasForge As Boolean = False
-                        JsonObject? currentObject = null;
-                        var subjsonList = new List<JsonObject>();
-                        foreach (var SubjsonNode in field["patches"]!.AsArray())
-                        {
-                            var subjson = SubjsonNode!.AsObject();
-                            subjsonList.Add(subjson);
-                        }
-
-                        subjsonList.Sort((left, right) =>
-                        {
-                            var leftVal = LauncherText.Val((left["priority"] ?? "0").ToString());
-                            var rightVal = LauncherText.Val((right["priority"] ?? "0").ToString());
-                            return leftVal.CompareTo(rightVal);
-                        });
-                        foreach (var Subjson in subjsonList)
-                        {
-                            var id = Subjson["id"]?.ToString();
-                            if (id is not null)
-                            {
-                                // 合并 JSON
-                                LauncherCommon.Log("[Minecraft] 合并 HMCL 分支项：" + id);
-                                if (currentObject is not null)
-                                    currentObject.Merge(Subjson);
-                                else
-                                    currentObject = Subjson;
-                            }
-                            else
-                            {
-                                LauncherCommon.Log("[Minecraft] 存在为空的 HMCL 分支项");
-                            }
-                        }
-
-                        field = currentObject ?? field;
-                        // 修改附加项
-                        field["id"] = Name;
-                        if (field.ContainsKey("inheritsFrom"))
-                            field.Remove("inheritsFrom");
-                    }
-
-                    // 与继承实例合并
-                    object? inheritInstanceName = null;
-                    try
-                    {
-                        inheritInstanceName = field["inheritsFrom"] is null
-                            ? ""
-                            : field["inheritsFrom"]?.ToString();
-                        if (Equals(inheritInstanceName, Name))
-                        {
-                            LauncherCommon.Log(
-                                "[Minecraft] 自引用的继承实例：" + Name,
-                                LauncherLogLevel.Debug);
-                            inheritInstanceName = "";
-                        }
-
-                        while (true)
-                        {
-                            if (Equals(inheritInstanceName, ""))
-                                break;
-
-                            var inheritInstance =
-                                new McInstance(inheritInstanceName?.ToString() ?? "");
-                            // 继续循环
-                            if (Equals(
-                                    inheritInstance.InheritInstanceName,
-                                    inheritInstanceName))
-                                throw new Exception(
-                                    Lang.Text(
-                                        "Minecraft.Error.DependencyRecursion",
-                                        inheritInstanceName));
-                            inheritInstanceName = inheritInstance.InheritInstanceName;
-                            // 合并
-                            inheritInstance.JsonObject.Merge(field);
-                            field = inheritInstance.JsonObject;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        LauncherCommon.Log(
-                            ex,
-                            "合并实例依赖项 JSON 失败（" + (inheritInstanceName ?? "null") + "）");
-                    }
+                    var parent = new McInstance(parentName);
+                    parent.JsonObject = parent._ReadLocalJson();
+                    parentName = parent.InheritInstanceName;
+                    children.Push(json);
+                    json = parent.JsonObject;
                 }
                 catch (Exception ex)
                 {
-                    throw new Exception(
-                        Lang.Text("Minecraft.Error.InitInstanceJsonFailed", Name ?? "null"),
-                        ex);
+                    LauncherCommon.Log(ex, $"合并实例依赖项 JSON 失败（{parentName}）");
+                    break;
                 }
             }
 
-            return field;
+            while (children.TryPop(out var child))
+                json.Merge(child);
+            return field = json;
         }
         set => field = value;
     }
@@ -635,11 +570,59 @@ public class McInstance
                         == (Info.VanillaName ?? ""))
                         field = Info.VanillaName;
                 // HMCL 实例无 JSON
-                if (IsHmclFormatJson)
+                if (IsHmclFormatJson || field == Name)
                     field = "";
             }
 
             return field ?? "";
+        }
+    }
+
+    private JsonObject _ReadLocalJson()
+    {
+        var text = JsonText;
+        try
+        {
+            var json = (JsonObject)LauncherCommon.GetJson(text);
+            if (!json.ContainsKey("patches") || json.ContainsKey("time"))
+                return json;
+
+            IsHmclFormatJson = true;
+            var patches = json["patches"]!.AsArray().Select(node => node!.AsObject()).ToList();
+            patches.Sort((left, right) =>
+            {
+                var leftVal = LauncherText.Val((left["priority"] ?? "0").ToString());
+                var rightVal = LauncherText.Val((right["priority"] ?? "0").ToString());
+                return leftVal.CompareTo(rightVal);
+            });
+
+            JsonObject? merged = null;
+            foreach (var patch in patches)
+            {
+                var id = patch["id"]?.ToString();
+                if (id is null)
+                {
+                    LauncherCommon.Log("[Minecraft] 存在为空的 HMCL 分支项");
+                    continue;
+                }
+
+                LauncherCommon.Log("[Minecraft] 合并 HMCL 分支项：" + id);
+                if (merged is null)
+                    merged = patch;
+                else
+                    merged.Merge(patch);
+            }
+
+            merged ??= json;
+            merged["id"] = Name;
+            merged.Remove("inheritsFrom");
+            return merged;
+        }
+        catch (Exception ex)
+        {
+            throw new Exception(
+                Lang.Text("Minecraft.Error.InitInstanceJsonFailed", Name ?? "null"),
+                ex);
         }
     }
 
@@ -811,10 +794,10 @@ public class McInstance
                     {
                         state = McInstanceState.LabyMod;
                         Info.HasLabyMod = true;
-                        
-                        string version = JsonObject["labymod_data"]?["version"]?.ToString()!;
-                        string channelType = JsonObject["labymod_data"]?["channelType"]!.ToString()!;
-                        
+
+                        var version = JsonObject["labymod_data"]?["version"]?.ToString()!;
+                        var channelType = JsonObject["labymod_data"]?["channelType"]!.ToString()!;
+
                         Info.LabyMod = $"{version} {channelType[..1].ToUpper() + channelType[1..]}";
                     }
                     else if (realJson.Contains("net.legacyfabric:intermediary"))

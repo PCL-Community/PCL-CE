@@ -21,8 +21,10 @@ namespace PCL.Views.Pages.Setup;
 /// <summary>日志设置页：顶部展示当前设备信息，下方列出日志文件、导出当前/全部日志、打开日志目录与清理非活动日志。</summary>
 public partial class PageSetupLog : MyPageRight
 {
+    private string? _deviceInfoGamePath;
     private bool _deviceInfoLoaded;
-    private bool _deviceInfoLoading;
+    private Task<DeviceInfoSnapshot>? _deviceInfoTask;
+    private int _deviceInfoVersion;
     private bool _loaded;
     private bool _refreshed;
 
@@ -46,9 +48,13 @@ public partial class PageSetupLog : MyPageRight
             if (_loaded) return;
             _loaded = true;
             Refresh();
-            _ = EnsureDeviceInfoAsync();
         };
-        Unloaded += (_, _) => _refreshed = false;
+        Unloaded += (_, _) =>
+        {
+            _refreshed = false;
+            _deviceInfoVersion++;
+            _deviceInfoTask = null;
+        };
     }
 
     public PageSetupLogViewModel ViewModel { get; } = new();
@@ -57,10 +63,6 @@ public partial class PageSetupLog : MyPageRight
     {
         PanBack.ScrollToHome();
         Refresh();
-        if (_deviceInfoLoaded)
-            RefreshDeviceInfoDisplay();
-        else
-            _ = EnsureDeviceInfoAsync();
     }
 
     public override void OnNavigatedFrom()
@@ -72,6 +74,7 @@ public partial class PageSetupLog : MyPageRight
         if (_refreshed) return;
         _refreshed = true;
         LoadList();
+        _ = RefreshDeviceInfoAsync();
     }
 
     private void LoadList()
@@ -113,29 +116,29 @@ public partial class PageSetupLog : MyPageRight
         }
     }
 
-    private async Task EnsureDeviceInfoAsync()
+    private async Task RefreshDeviceInfoAsync()
     {
-        if (_deviceInfoLoaded || _deviceInfoLoading)
-            return;
-
-        _deviceInfoLoading = true;
+        var version = ++_deviceInfoVersion;
         SetDeviceInfoActionsEnabled(false);
-        LabDeviceOs.Text = Lang.Text("Setup.Log.Device.Collecting");
-        LabDeviceLine1.Text = string.Empty;
-        LabDeviceLine2.Text = string.Empty;
-        LabDeviceLine3.Text = string.Empty;
-        LabDeviceLine4.Text = string.Empty;
-        PanDeviceSections.Children.Clear();
+        if (!_deviceInfoLoaded)
+            LabDeviceOs.Text = Lang.Text("Setup.Log.Device.Collecting");
 
         try
         {
-            if (!HardwareInfo.HasCollectedHardware)
-                await Task.Run(HardwareInfo.GetHardwareInfo);
-            RenderDeviceInfo(BuildCurrentSnapshot());
+            var snapshot = await BuildCurrentSnapshotAsync();
+            if (version != _deviceInfoVersion) return;
+            RenderDeviceInfo(snapshot);
             _deviceInfoLoaded = true;
         }
         catch (Exception ex)
         {
+            if (version != _deviceInfoVersion) return;
+            if (_deviceInfoLoaded)
+            {
+                LogWrapper.Warn(ex, "DeviceInfo", "刷新设备信息失败");
+                return;
+            }
+
             LabDeviceOs.Text = Lang.Text("Common.State.Unknown");
             LauncherCommon.Log(
                 ex,
@@ -145,8 +148,8 @@ public partial class PageSetupLog : MyPageRight
         }
         finally
         {
-            _deviceInfoLoading = false;
-            SetDeviceInfoActionsEnabled(true);
+            if (version == _deviceInfoVersion)
+                SetDeviceInfoActionsEnabled(true);
         }
     }
 
@@ -154,18 +157,6 @@ public partial class PageSetupLog : MyPageRight
     {
         BtnExportDeviceInfo.IsEnabled = enabled;
         BtnCopyDeviceInfo.IsEnabled = enabled;
-    }
-
-    private void RefreshDeviceInfoDisplay()
-    {
-        try
-        {
-            RenderDeviceInfo(BuildCurrentSnapshot());
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Warn(ex, "DeviceInfo", "刷新设备信息失败");
-        }
     }
 
     private void RenderDeviceInfo(DeviceInfoSnapshot snapshot)
@@ -179,30 +170,15 @@ public partial class PageSetupLog : MyPageRight
 
         PanDeviceSections.Children.Clear();
         foreach (var section in snapshot.Sections)
-        {
-            var panel = new StackPanel
-            {
-                Spacing = 1d
-            };
-            panel.Children.Add(
-                new TextBlock
-                {
-                    Text = Lang.Text(section.TitleKey),
-                    FontSize = 15d,
-                    FontWeight = FontWeight.Bold,
-                    Margin = new Thickness(0d, 0d, 0d, 3d)
-                });
-            foreach (var row in section.Rows)
-                panel.Children.Add(CreateRow(row));
-            PanDeviceSections.Children.Add(panel);
-        }
+            PanDeviceSections.Children.Add(CreateSection(section));
     }
 
-    private static Grid CreateRow(DeviceInfoRow row)
+    private static Grid CreateSection(DeviceInfoSection section)
     {
         var grid = new Grid
         {
-            Margin = new Thickness(0d)
+            RowSpacing = 1d,
+            ColumnSpacing = 24d
         };
         grid.ColumnDefinitions.Add(
             new ColumnDefinition
@@ -213,35 +189,48 @@ public partial class PageSetupLog : MyPageRight
         grid.ColumnDefinitions.Add(
             new ColumnDefinition
             {
-                Width = new GridLength(24d)
-            });
-        grid.ColumnDefinitions.Add(
-            new ColumnDefinition
-            {
                 Width = new GridLength(1d, GridUnitType.Star)
             });
 
-        var label = new TextBlock
+        var header = new TextBlock
         {
-            Opacity = 0.7d,
-            VerticalAlignment = VerticalAlignment.Top,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0d, 2d, 0d, 2d),
-            Text = row.LabelArgs is { Length: > 0 }
+            Text = Lang.Text(section.TitleKey),
+            FontSize = 15d,
+            FontWeight = FontWeight.Bold,
+            Margin = new Thickness(0d, 0d, 0d, 3d)
+        };
+        Grid.SetColumnSpan(header, 2);
+        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        grid.Children.Add(header);
+        foreach (var row in section.Rows)
+        {
+            var i = grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var label = CreateCell(i);
+            label.Opacity = 0.7d;
+            label.Text = row.LabelArgs is { Length: > 0 }
                 ? Lang.Text(row.LabelKey, row.LabelArgs)
-                : Lang.Text(row.LabelKey)
-        };
-        var value = new TextBlock
+                : Lang.Text(row.LabelKey);
+            var value = CreateCell(i);
+            value.Text = row.Value;
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(label);
+            grid.Children.Add(value);
+        }
+
+        return grid;
+    }
+
+    private static TextBlock CreateCell(int row)
+    {
+        var cell = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Top,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0d, 2d, 0d, 2d),
-            Text = row.Value
+            Margin = new Thickness(0d, 2d, 0d, 2d)
         };
-        Grid.SetColumn(value, 2);
-        grid.Children.Add(label);
-        grid.Children.Add(value);
-        return grid;
+        Grid.SetRow(cell, row);
+        return cell;
     }
 
     private DeviceInfoSection? BuildDisplaySection()
@@ -356,19 +345,29 @@ public partial class PageSetupLog : MyPageRight
         return $"{LauncherCommon.Dpi} ({Lang.Number(scale * 100d, "N0")}%)";
     }
 
-    private DeviceInfoSnapshot BuildCurrentSnapshot()
+    private Task<DeviceInfoSnapshot> BuildCurrentSnapshotAsync()
     {
-        var facts = DeviceInfoFactsCollector.Collect(
-            Paths.Data,
-            GameFolders.mcFolderSelected);
-        return DeviceInfoSectionBuilder.Build(facts, BuildDisplaySection());
+        var gamePath = GameFolders.mcFolderSelected;
+        if (_deviceInfoTask is { IsCompleted: false } pending && gamePath == _deviceInfoGamePath)
+            return pending;
+
+        var display = BuildDisplaySection();
+        _deviceInfoGamePath = gamePath;
+        _deviceInfoTask = Task.Run(() =>
+        {
+            if (!HardwareInfo.HasCollectedHardware)
+                HardwareInfo.GetHardwareInfo();
+            var facts = DeviceInfoFactsCollector.Collect(Paths.Data, gamePath);
+            return DeviceInfoSectionBuilder.Build(facts, display);
+        });
+        return _deviceInfoTask;
     }
 
     private async Task ExportDeviceInfoAsync()
     {
         try
         {
-            var text = DeviceInfoTextFormatter.Format(BuildCurrentSnapshot());
+            var text = DeviceInfoTextFormatter.Format(await BuildCurrentSnapshotAsync());
             var fileName = "PCL_CE_DeviceInfo_"
                 + DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)
                 + ".txt";
@@ -397,7 +396,7 @@ public partial class PageSetupLog : MyPageRight
     {
         try
         {
-            var text = DeviceInfoTextFormatter.Format(BuildCurrentSnapshot());
+            var text = DeviceInfoTextFormatter.Format(await BuildCurrentSnapshotAsync());
             var clipboard = ApplicationRuntime.GetService<IClipboardService>()
                 ?? throw new InvalidOperationException("剪贴板服务不可用");
             await clipboard.SetTextAsync(text);
@@ -417,7 +416,7 @@ public partial class PageSetupLog : MyPageRight
         try
         {
             if (await ViewModel.CleanAsync())
-                LoadList();
+                await LoadListAsync();
         }
         catch (Exception ex)
         {

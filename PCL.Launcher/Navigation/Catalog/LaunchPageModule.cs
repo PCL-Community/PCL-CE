@@ -16,7 +16,9 @@ public sealed class LaunchPageModule : IPageModule
             null,
             [],
             [],
-            (sp, _) => ActivatorUtilities.CreateInstance<PageLaunchHost>(sp))
+            (sp, _) => new PageLaunchHost(
+                sp.GetRequiredService<PageLaunchLeft>(),
+                sp.GetRequiredService<PageLaunchRight>()))
     ];
 
     public IReadOnlyList<MainTabDescriptor> MainTabs { get; } =

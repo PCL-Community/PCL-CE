@@ -15,6 +15,7 @@ public class MyVirtualizingElement(Func<Control> initializer) : Control
     private static readonly ConditionalWeakTable<Panel, ViewportTracker> Trackers = new();
     private Control? _realControl;
     private ViewportTracker? _tracker;
+    private int _index = -1;
 
     /// <summary>是否在离屏后回收真实控件。默认关闭，保持原有懒加载行为。</summary>
     public bool RecycleOffscreen { get; init; }
@@ -76,10 +77,18 @@ public class MyVirtualizingElement(Func<Control> initializer) : Control
         if (Parent is not Panel panel)
             throw new Exception("MyVirtualizingElement 的父级必须是一个 Panel");
 
-        var index = panel.Children.IndexOf(this);
+        var index = FindIndex(panel, this);
         if (index >= 0)
             panel.Children[index] = element;
         return element;
+    }
+
+    private int FindIndex(Panel panel, Control child)
+    {
+        if ((uint)_index >= (uint)panel.Children.Count
+            || !ReferenceEquals(panel.Children[_index], child))
+            _index = panel.Children.IndexOf(child);
+        return _index;
     }
 
     private void Recycle(Panel panel, Control real)
@@ -88,11 +97,11 @@ public class MyVirtualizingElement(Func<Control> initializer) : Control
             return;
 
         Recycled?.Invoke(real);
-        var index = panel.Children.IndexOf(real);
+        var index = FindIndex(panel, real);
         if (index < 0)
             return;
 
-        if (panel is StackPanel { Orientation: Orientation.Vertical })
+        if (panel is StackPanel { Orientation: Orientation.Vertical } or WaterfallPanel)
             Height = Math.Max(0d, real.DesiredSize.Height - Margin.Top - Margin.Bottom);
 
         real.AttachedToVisualTree -= OnRealAttached;
@@ -124,8 +133,6 @@ public class MyVirtualizingElement(Func<Control> initializer) : Control
                 return;
             _viewer = panel.FindAncestorOfType<ScrollViewer>();
             panel.LayoutUpdated += Update;
-            if (_viewer is not null)
-                _viewer.ScrollChanged += Update;
         }
 
         public void Remove(MyVirtualizingElement row)
@@ -134,8 +141,6 @@ public class MyVirtualizingElement(Func<Control> initializer) : Control
             if (--_count != 0)
                 return;
             panel.LayoutUpdated -= Update;
-            if (_viewer is not null)
-                _viewer.ScrollChanged -= Update;
             _viewer = null;
         }
 
@@ -166,22 +171,28 @@ public class MyVirtualizingElement(Func<Control> initializer) : Control
                             _recycle.Add(row);
                     }
 
-                var vertical = panel is StackPanel
-                {
-                    Orientation: Orientation.Vertical, Spacing: >= 0
-                };
-                var start = vertical ? FirstVisible(viewport.Top) : 0;
+                var ordered = panel is StackPanel
+                    {
+                        Orientation: Orientation.Vertical, Spacing: >= 0
+                    }
+                    or WrapPanel { Orientation: Orientation.Horizontal, LineSpacing: >= 0 };
+                var start = ordered ? FirstVisible(viewport.Top) : 0;
                 for (var i = start; i < panel.Children.Count; i++)
                 {
                     var child = panel.Children[i];
                     if (!child.IsVisible)
                         continue;
-                    if (vertical && child.Bounds.Top >= viewport.Bottom)
+                    if (ordered
+                        && LayoutInformation.GetPreviousArrangeBounds(child)?.Top
+                        >= viewport.Bottom)
                         break;
                     if (child is MyVirtualizingElement row
                         && child.Bounds is { Width: > 0.5, Height: > 0.5 }
                         && (viewer is null || viewport.Intersects(child.Bounds)))
+                    {
+                        row._index = i;
                         row.Init();
+                    }
                 }
 
                 foreach (var row in _recycle)
@@ -203,9 +214,11 @@ public class MyVirtualizingElement(Func<Control> initializer) : Control
             {
                 var mid = low + (high - low) / 2;
                 var child = panel.Children[mid];
-                if (!child.IsVisible || !child.IsArrangeValid)
+                if (!child.IsVisible
+                    || !child.IsArrangeValid
+                    || LayoutInformation.GetPreviousArrangeBounds(child) is not { } slot)
                     return low;
-                if (child.Bounds.Bottom <= top)
+                if (slot.Bottom <= top)
                     low = mid + 1;
                 else
                     high = mid;

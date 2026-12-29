@@ -70,9 +70,13 @@ public static class Basics
                 if (stream is not null) break;
             }
 
-        return stream is null
-            ? throw new InvalidOperationException($"未找到启动器元数据资源：{resourceName}")
-            : JsonSerializer.Deserialize<MetadataModel>(stream, JsonCompat.SerializerOptions)!;
+        if (stream is null) throw new InvalidOperationException($"未找到启动器元数据资源：{resourceName}");
+        using (stream)
+        {
+            var context =
+                new MetadataJsonContext(new JsonSerializerOptions(JsonCompat.SerializerOptions));
+            return JsonSerializer.Deserialize(stream, context.MetadataModel)!;
+        }
     }
 
     /// <summary>版本名称。</summary>

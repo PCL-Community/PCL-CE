@@ -15,10 +15,11 @@ namespace PCL;
 public partial class PageInstanceScreenshotViewModel : ViewModelBase
 {
     private static readonly string[] AllowedSuffix =
-        ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.webp", "*.tiff"];
+        [".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tiff"];
 
-    private readonly List<ScreenshotItemViewModel> _files = [];
     private bool _appendLock;
+
+    private List<ScreenshotItemViewModel> _files = [];
 
     [ObservableProperty] public partial bool ShowContent { get; set; }
 
@@ -55,60 +56,76 @@ public partial class PageInstanceScreenshotViewModel : ViewModelBase
     }
 
     /// <summary>重新扫描截图目录；返回是否存在截图。</summary>
-    public bool Reload()
+    public async Task<bool> ReloadAsync(CancellationToken cancellationToken)
     {
+        var path = ScreenshotPath;
         try
         {
-            _files.Clear();
+            var files = await Task.Run(
+                () => ReadScreenshots(path, cancellationToken),
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            _files = files;
             Screenshots.Clear();
             _appendLock = false;
             SelectedScreenshot = null;
             Error = null;
-
-            if (string.IsNullOrEmpty(ScreenshotPath) || !Directory.Exists(ScreenshotPath))
-            {
-                ShowContent = false;
-                return false;
-            }
-
-            var candidates = AllowedSuffix
-                .SelectMany(suffix => Directory.EnumerateFiles(
-                    ScreenshotPath,
-                    suffix,
-                    SearchOption.TopDirectoryOnly))
-                .OrderByDescending(File.GetCreationTime)
-                .ToList();
-            foreach (var path in candidates)
-                try
-                {
-                    if (!File.Exists(path))
-                        continue;
-                    if (File.GetAttributes(path).HasFlag(FileAttributes.Hidden))
-                        continue;
-                    if (new FileInfo(path).Length == 0L)
-                        continue;
-                    _files.Add(
-                        new ScreenshotItemViewModel(
-                            path,
-                            path.Replace(ScreenshotPath, string.Empty)));
-                }
-                catch (Exception ex)
-                {
-                    LauncherCommon.Log(ex, $"读取截图信息失败：{path}", LauncherLogLevel.Developer);
-                }
-
             ShowContent = _files.Count > 0;
             State = AsyncState.Ready;
             return ShowContent;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
         catch (Exception ex)
         {
+            if (cancellationToken.IsCancellationRequested) return false;
+            _files.Clear();
+            Screenshots.Clear();
+            SelectedScreenshot = null;
             Error = ex.Message;
             State = AsyncState.Failed;
             ShowContent = false;
             InstancePageHelper.ReportError("Instance.Screenshot.OpenFailed", ex);
             return false;
         }
+    }
+
+    private static List<ScreenshotItemViewModel> ReadScreenshots(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
+            return [];
+
+        var files = new List<(string Path, DateTime Created, int Suffix)>();
+        foreach (var file in new DirectoryInfo(path).EnumerateFiles())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var suffix = Array.IndexOf(AllowedSuffix, file.Extension.ToLowerInvariant());
+            if (suffix < 0) continue;
+            try
+            {
+                if (!file.Exists
+                    || (file.Attributes & FileAttributes.Hidden) != 0
+                    || file.Length == 0)
+                    continue;
+                files.Add((file.FullName, file.CreationTime, suffix));
+            }
+            catch (Exception ex)
+            {
+                LauncherCommon.Log(ex, $"读取截图信息失败：{file.FullName}", LauncherLogLevel.Developer);
+            }
+        }
+
+        return files
+            .OrderByDescending(file => file.Created)
+            .ThenBy(file => file.Suffix)
+            .Select(file => new ScreenshotItemViewModel(
+                file.Path,
+                file.Path.Replace(path, string.Empty)))
+            .ToList();
     }
 
     /// <summary>从当前游标追加一批截图到可见集合。</summary>
@@ -219,11 +236,15 @@ public partial class PageInstanceScreenshotViewModel : ViewModelBase
         try
         {
             // 与 WPF 一致：截图删除不再二次确认；优先送入回收站。
-            var canRecycle = ApplicationRuntime.Current.Platform.RecycleBin.IsSupported(item.FilePath);
+            var canRecycle =
+                ApplicationRuntime.Current.Platform.RecycleBin.IsSupported(item.FilePath);
             var movedToRecycle = false;
             if (canRecycle)
             {
-                var outcome = ApplicationRuntime.Current.Platform.RecycleBin.Move(item.FilePath, out var error);
+                var outcome =
+                    ApplicationRuntime.Current.Platform.RecycleBin.Move(
+                        item.FilePath,
+                        out var error);
                 switch (outcome)
                 {
                     case RecycleBinOutcome.Failed:

@@ -1,6 +1,5 @@
 ﻿using PCL.Core.IO;
 using PCL.Core.Minecraft.ModParser;
-using PCL.Core.Utils;
 
 namespace PCL;
 
@@ -15,15 +14,16 @@ public static partial class LocalComp
             Unavailable = 2
         }
 
+        private readonly string? _structureGameVersion = null;
+
         /// <summary>资源的文件的地址。</summary>
         public readonly string path = path;
 
         private string? _authors;
-        private IReadOnlyList<ModLoader> _detectedLoaders = [];
         private Dictionary<string, string?> _dependencies = new(StringComparer.OrdinalIgnoreCase);
         private IReadOnlyList<DependencyLink> _dependencyLinks = [];
         private string? _description;
-        private int _embeddedJarCount;
+        private IReadOnlyList<ModLoader> _detectedLoaders = [];
 
         private string? _litematicEnclosingSize;
         private string? _litematicOriginalName;
@@ -44,7 +44,6 @@ public static partial class LocalComp
         private int? _spongeVersion;
         private string? _structureAuthor;
         private int? _structureDataVersion;
-        private string? _structureGameVersion = null;
         private string? _url;
         private string? _version;
 
@@ -96,12 +95,14 @@ public static partial class LocalComp
             get
             {
                 Load();
-                return _embeddedJarCount;
+                return JarTree?.DescendantCount ?? 0;
             }
         }
 
         /// <summary>是否为文件夹项。</summary>
-        public bool IsFolder => path.EndsWithF($"{Path.DirectorySeparatorChar}__FOLDER__", true);
+        public bool IsFolder { get; } = path.EndsWithF(
+            $"{Path.DirectorySeparatorChar}__FOLDER__",
+            true);
 
         /// <summary>获取实际的文件夹路径（去除 __FOLDER__ 标记）。</summary>
         public string ActualPath =>
@@ -110,30 +111,27 @@ public static partial class LocalComp
                 : path;
 
         /// <summary>Mod 资源的完整路径，去除最后的 .disabled 和 .old。</summary>
-        public string RawPath => Files.GetPathFromFullPath(path) + RawFileName;
+        public string RawPath =>
+            IsFolder
+                ? Files.GetPathFromFullPath(path) + RawFileName
+                : field ??= Files.GetPathFromFullPath(path) + RawFileName;
 
         /// <summary>资源的完整文件名。</summary>
         public string FileName =>
             IsFolder && !string.IsNullOrEmpty(Name)
                 ? Name
-                : Files.GetFileNameFromPath(path);
+                : field ??= Files.GetFileNameFromPath(path);
 
         /// <summary>Mod 资源的完整文件名，去除最后的 .disabled 和 .old。</summary>
         public string RawFileName => FileName.Replace(".disabled", "").Replace(".old", "");
 
         /// <summary>资源的状态。对于 Mod 有 Disabled。</summary>
-        public LocalFileStatus State
-        {
-            get
-            {
-                Load();
-                return !IsFileAvailable
-                    ? LocalFileStatus.Unavailable
-                    : path.EndsWithF(".disabled", true) || path.EndsWithF(".old", true)
-                        ? LocalFileStatus.Disabled
-                        : LocalFileStatus.Fine;
-            }
-        }
+        public LocalFileStatus State =>
+            !IsFileAvailable
+                ? LocalFileStatus.Unavailable
+                : path.EndsWithF(".disabled", true) || path.EndsWithF(".old", true)
+                    ? LocalFileStatus.Disabled
+                    : LocalFileStatus.Fine;
 
         /// <summary>Mod 的名称。若不可用则为 ModID 或无扩展的文件名。</summary>
         public string Name
@@ -397,14 +395,15 @@ public static partial class LocalComp
                 return false;
 
             foreach (var node in JarTree.DescendantsAndSelf())
+            foreach (var mod in node.Mods)
             {
-                foreach (var mod in node.Mods)
-                {
-                    if (string.Equals(mod.Id, modId, StringComparison.OrdinalIgnoreCase))
-                        return true;
-                    if (mod.Provides.Any(p => string.Equals(p, modId, StringComparison.OrdinalIgnoreCase)))
-                        return true;
-                }
+                if (string.Equals(mod.Id, modId, StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (mod.Provides.Any(p => string.Equals(
+                        p,
+                        modId,
+                        StringComparison.OrdinalIgnoreCase)))
+                    return true;
             }
 
             return false;
@@ -417,36 +416,25 @@ public static partial class LocalComp
                 return false;
 
             Load();
-            var targets = modIds as HashSet<string>;
-            if (targets is null || targets.Comparer != StringComparer.OrdinalIgnoreCase)
+            if (modIds is not HashSet<string> targets
+                || targets.Comparer != StringComparer.OrdinalIgnoreCase)
             {
                 targets = new HashSet<string>(modIds.Count, StringComparer.OrdinalIgnoreCase);
                 foreach (var id in modIds)
-                {
                     if (!string.IsNullOrWhiteSpace(id))
                         targets.Add(id);
-                }
 
                 if (targets.Count == 0)
                     return false;
             }
 
-            if (_modId is not null && targets.Contains(_modId))
-                return true;
-
-            if (JarTree is null)
-                return false;
-
-            foreach (var node in JarTree.DescendantsAndSelf())
-            {
-                foreach (var mod in node.Mods)
-                {
-                    if (targets.Contains(mod.Id) || mod.Provides.Any(targets.Contains))
-                        return true;
-                }
-            }
-
-            return false;
+            return (_modId is not null && targets.Contains(_modId))
+                || (JarTree is not null
+                    && JarTree
+                        .DescendantsAndSelf()
+                        .SelectMany(node => node.Mods)
+                        .Any(mod =>
+                            targets.Contains(mod.Id) || mod.Provides.Any(targets.Contains)));
         }
     }
 }

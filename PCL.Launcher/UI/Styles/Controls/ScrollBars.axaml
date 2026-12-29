@@ -6,6 +6,7 @@
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="using:PCL.Core.UI.Controls"
         xmlns:ui="using:PCL.UI.Controls">
     <Styles.Resources>
         <!-- 轨道空白区域：透明按钮，只负责点击翻页 -->
@@ -142,33 +143,41 @@
                 <ControlTemplate>
                     <Grid ColumnDefinitions="*,Auto"
                           RowDefinitions="*,Auto">
-                        <ScrollContentPresenter Name="PART_ScrollContentPresenter"
-                                                Grid.Row="0"
-                                                Grid.RowSpan="2"
-                                                Grid.Column="0"
-                                                Grid.ColumnSpan="2"
-                                                Background="{TemplateBinding Background}"
-                                                Padding="{TemplateBinding Padding}"
-                                                HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
-                                                VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}"
-                                                HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
-                                                VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
-                                                ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}">
-                            <ScrollContentPresenter.GestureRecognizers>
-                                <ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ScrollContentPresenter}"
-                                                         CanVerticallyScroll="{Binding CanVerticallyScroll, ElementName=PART_ScrollContentPresenter}"
-                                                         IsScrollInertiaEnabled="{Binding (ScrollViewer.IsScrollInertiaEnabled), ElementName=PART_ScrollContentPresenter}"
-                                                         Offset="{Binding Offset, ElementName=PART_ScrollContentPresenter}"
-                                                         Viewport="{Binding Viewport, ElementName=PART_ScrollContentPresenter}"
-                                                         Extent="{Binding Extent, ElementName=PART_ScrollContentPresenter}" />
-                            </ScrollContentPresenter.GestureRecognizers>
-                        </ScrollContentPresenter>
+                        <core:TouchScrollContentPresenter Name="PART_ScrollContentPresenter"
+                                                          Grid.Row="0"
+                                                          Grid.RowSpan="2"
+                                                          Grid.Column="0"
+                                                          Grid.ColumnSpan="2"
+                                                          Background="{TemplateBinding Background}"
+                                                          Padding="{TemplateBinding Padding}"
+                                                          Content="{TemplateBinding Content}"
+                                                          CanHorizontallyScroll="{TemplateBinding HorizontalScrollBarVisibility, Converter={x:Static core:ScrollConverters.CanScroll}}"
+                                                          CanVerticallyScroll="{TemplateBinding VerticalScrollBarVisibility, Converter={x:Static core:ScrollConverters.CanScroll}}"
+                                                          Offset="{TemplateBinding Offset}"
+                                                          IsScrollChainingEnabled="{TemplateBinding IsScrollChainingEnabled}"
+                                                          ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}" />
                         <ui:MyScrollBar Name="PART_HorizontalScrollBar"
+                                        Maximum="{TemplateBinding ScrollBarMaximum, Converter={x:Static core:ScrollConverters.Horizontal}}"
+                                        Value="{TemplateBinding Offset, Converter={x:Static core:ScrollConverters.Horizontal}}"
+                                        ViewportSize="{TemplateBinding Viewport, Converter={x:Static core:ScrollConverters.Horizontal}}"
+                                        LargeChange="{TemplateBinding LargeChange, Converter={x:Static core:ScrollConverters.Horizontal}}"
+                                        SmallChange="{TemplateBinding SmallChange, Converter={x:Static core:ScrollConverters.Horizontal}}"
+                                        Visibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                        AllowAutoHide="{TemplateBinding AllowAutoHide}"
+                                        ScrollViewer.IsDeferredScrollingEnabled="{TemplateBinding IsDeferredScrollingEnabled}"
                                         Orientation="Horizontal"
                                         Margin="{TemplateBinding ScrollBarMargin}"
                                         Grid.Row="1"
                                         Grid.Column="0" />
                         <ui:MyScrollBar Name="PART_VerticalScrollBar"
+                                        Maximum="{TemplateBinding ScrollBarMaximum, Converter={x:Static core:ScrollConverters.Vertical}}"
+                                        Value="{TemplateBinding Offset, Converter={x:Static core:ScrollConverters.Vertical}}"
+                                        ViewportSize="{TemplateBinding Viewport, Converter={x:Static core:ScrollConverters.Vertical}}"
+                                        LargeChange="{TemplateBinding LargeChange, Converter={x:Static core:ScrollConverters.Vertical}}"
+                                        SmallChange="{TemplateBinding SmallChange, Converter={x:Static core:ScrollConverters.Vertical}}"
+                                        Visibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                        AllowAutoHide="{TemplateBinding AllowAutoHide}"
+                                        ScrollViewer.IsDeferredScrollingEnabled="{TemplateBinding IsDeferredScrollingEnabled}"
                                         Orientation="Vertical"
                                         Margin="{TemplateBinding ScrollBarMargin}"
                                         Grid.Row="0"

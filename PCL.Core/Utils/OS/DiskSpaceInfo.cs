@@ -25,11 +25,9 @@ public static class DiskSpaceInfo
         {
             var drive = DriveInfo
                 .GetDrives()
-                .Where(candidate => candidate.IsReady)
-                .OrderByDescending(candidate => candidate.RootDirectory.FullName.Length)
-                .FirstOrDefault(candidate => _IsUnderRoot(
-                    fullPath,
-                    candidate.RootDirectory.FullName));
+                .Where(candidate => _IsUnderRoot(fullPath, candidate.Name))
+                .OrderByDescending(candidate => candidate.Name.Length)
+                .FirstOrDefault(candidate => candidate.IsReady);
             if (drive is null)
             {
                 var root = Path.GetPathRoot(fullPath);

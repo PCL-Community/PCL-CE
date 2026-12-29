@@ -81,7 +81,10 @@ public sealed class AvaloniaAnimatable(
             return;
         }
 
-        Owner.SetValue(Property, value!);
+        if (Property is StyledProperty<T> styled)
+            Owner.SetValue(styled, value);
+        else
+            Owner.SetValue(Property, value!);
     }
 
     private object _ConvertValue(object value)

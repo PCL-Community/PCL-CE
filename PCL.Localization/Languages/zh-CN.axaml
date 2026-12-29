@@ -1759,9 +1759,11 @@
     <!-- Launch.Skin.Cape.Name -->
 
     <sys:String x:Key="Launch.Skin.Cape.Name.Aurora">极光披风</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Avalanche">雪崩披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Builder">建造者披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.CherryBlossom">樱花披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Cobalt">Cobalt 披风</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.ColdShoulder">冷肩披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Common">普通披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Copper">铜披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Crafter">工匠披风</sys:String>
@@ -1784,12 +1786,14 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.MojangOffice">Mojang 办公室披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.MoonlightTrail">Moonlight Trail 披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Pan">薄煎饼披风</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.Pounce">扑跃披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.PurpleHeart">紫色心形披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.SnowGolem">雪傀儡披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Translator">Crowdin 翻译者披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.TranslatorChinese">Crowdin 中文翻译者披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">扭曲披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Vanilla">原版披风</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.WinterWings">冬翼披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Yearn">渴望披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.ZombieHorse">僵尸马披风</sys:String>
 

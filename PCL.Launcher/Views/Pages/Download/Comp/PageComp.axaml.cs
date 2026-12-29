@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using PCL.Core.App.Localization;
 using PCL.Navigation;
@@ -17,10 +17,54 @@ public partial class PageComp : UserControl
 {
     public const int PageSize = PageCompViewModel.PageSize;
 
-    private IReadOnlyList<CompCategoryTag> _categoryTags = [];
+    private static readonly object[] Sources =
+    [
+        new CompCategoryFilterOption("Common.Option.All", "3"),
+        "CurseForge",
+        "Modrinth"
+    ];
 
-    public PageComp()
+    private static readonly CompCategoryFilterOption[] SortOptions =
+    [
+        new("Common.Option.Default", "1"),
+        new("Download.Comp.Sort.Relevance", "2"),
+        new("Download.Comp.Sort.Downloads", "3"),
+        new("Download.Comp.Sort.Follows", "4"),
+        new("Download.Comp.Sort.Latest", "5"),
+        new("Download.Comp.Sort.Updated", "6")
+    ];
+
+    private static readonly CompCategoryFilterOption[] ModLoaders =
+    [
+        new("Download.Comp.Filter.Loader.Any", "0"),
+        new("Common.Installation.Forge", "1"),
+        new("Common.Installation.NeoForge", "6"),
+        new("Common.Installation.Fabric", "4"),
+        new("Common.Installation.Quilt", "5")
+    ];
+
+    private static readonly FuncDataTemplate<object> FilterTemplate =
+        new((item, _) =>
+        {
+            var label = new TextBlock();
+            if (item is CompCategoryFilterOption option)
+                label.SetLocalizedValue(TextBlock.TextProperty, option.TextKey);
+            else
+                label.Text = item as string;
+            return label;
+        });
+
+    public PageComp() : this(Comp.CompType.Mod)
     {
+        Load.State = ViewModel.Loader!;
+    }
+
+    internal PageComp(Comp.CompType type)
+    {
+        ViewModel = new PageCompViewModel
+        {
+            PageIds = type
+        };
         InitializeComponent();
 
         PanSearchBox.Search += (_, _) => StartNewSearch();
@@ -43,35 +87,40 @@ public partial class PageComp : UserControl
             ViewModel.NextPageCommand.Execute(null);
         };
         ViewModel.ProjectsChanged += RenderResults;
+        ComboSearchSource.ItemsPanel = MyComboBox.InlineItemsPanel;
+        ComboSearchLoader.ItemsPanel = MyComboBox.InlineItemsPanel;
+        ComboSearchSort.ItemsPanel = MyComboBox.InlineItemsPanel;
+        ComboSearchSource.ItemTemplate = FilterTemplate;
+        TextSearchVersion.ItemTemplate = FilterTemplate;
+        ComboSearchTag.ItemTemplate = FilterTemplate;
+        ComboSearchTag.ContainerPrepared += PrepareFilterItem;
+        ComboSearchLoader.ItemTemplate = FilterTemplate;
+        ComboSearchLoader.ContainerPrepared += PrepareFilterItem;
+        ComboSearchSort.ItemTemplate = FilterTemplate;
+        ComboSearchSort.ItemsSource = SortOptions;
         ViewModel.CategoryOptionsChanged += ApplyCategoryTags;
         ViewModel.ScrollToTopRequested += () => PanBack.ScrollToHome();
         ViewModel.Initialize();
-        Load.State = ViewModel.Loader!;
+        DataContext = ViewModel;
 
         BuildVersionCombo();
-        ApplyStaticToolTips();
         Grid.SetIsSharedSizeScope(PanProjects, true);
-
-        PanSearchBox.Bind(
-            MySearchBox.HintTextProperty,
-            new Binding(nameof(PageCompViewModel.SearchHintText))
-            {
-                Source = ViewModel
-            });
-        Load.Bind(
-            MyLoading.TextProperty,
-            new Binding(nameof(PageCompViewModel.LoadText))
-            {
-                Source = ViewModel
-            });
-
-        ComboSearchSource.SelectedIndex = 0;
         ComboSearchSort.SelectedIndex = 0;
-        ComboSearchLoader.SelectedIndex = 0;
-        ComboSearchShaderLoader.SelectedIndex = 0;
     }
 
-    public PageCompViewModel ViewModel { get; } = new();
+    private static void PrepareFilterItem(object? sender, ContainerPreparedEventArgs args)
+    {
+        if (args.Container is not MyComboBoxItem item
+            || item.Content is not CompCategoryFilterOption option) return;
+        item.IsEnabled = option.IsEnabled;
+        item.Margin = option.IsIndented ? new Thickness(15d, 0d, 0d, 0d) : default;
+        if (option.ToolTipKey is not null)
+            item.SetLocalizedValue(ToolTip.TipProperty, option.ToolTipKey);
+        else
+            item.ClearValue(ToolTip.TipProperty);
+    }
+
+    public PageCompViewModel ViewModel { get; }
 
     public Comp.CompType PageIds
     {
@@ -132,14 +181,12 @@ public partial class PageComp : UserControl
 
     public void SetCategoryTags(IEnumerable<CompCategoryTag> tags)
     {
-        _categoryTags = tags as IReadOnlyList<CompCategoryTag> ?? [.. tags];
         ViewModel.SetCategoryTags(
-            _categoryTags.Select(tag => new CompCategoryFilterTag(
+            tags.Select(tag => new CompCategoryFilterTag(
                 tag.TextKey,
                 tag.Tag,
                 tag.IsIndented,
                 tag.ToolTipKey)));
-        if (IsPageInitialized) ApplyCategoryTags();
     }
 
     public void ApplySearchContext(string? gameVersion, Comp.CompLoaderType modLoader)
@@ -150,7 +197,8 @@ public partial class PageComp : UserControl
         TextSearchVersion.SelectedIndex = string.IsNullOrEmpty(ViewModel.SearchVersionText)
             ? -1
             : TextSearchVersion.SelectedIndex;
-        ComboSearchLoader.SelectedIndex = ViewModel.SearchLoaderIndex;
+        if (ViewModel.IsLoaderComboVisible)
+            ComboSearchLoader.SelectedIndex = ViewModel.SearchLoaderIndex;
         ApplySourceVisibility();
         StartNewSearch();
     }
@@ -171,7 +219,7 @@ public partial class PageComp : UserControl
         ViewModel.RefreshAllFavoriteStatus();
         foreach (var child in PanProjects.Children)
             if (child is MyCompItem item)
-                item.RefreshFavoriteStatus();
+                item.ApplyFavoriteIcon();
     }
 
     internal void InitializeForLoad(CompSearchContext? context = null)
@@ -183,33 +231,11 @@ public partial class PageComp : UserControl
         IsPageInitialized = true;
 
         ApplyPageIdsUi();
-        ApplyCategoryTags();
-        InsertHighestDropVersion();
 
         if (!string.IsNullOrEmpty(ViewModel.TargetGameVersion))
             TextSearchVersion.Text = ViewModel.TargetGameVersion;
-        if (ViewModel.TargetModLoader != Comp.CompLoaderType.Any
-            && PageIds is Comp.CompType.Mod or Comp.CompType.ModPack)
-            SelectComboLoader(ViewModel.TargetModLoader);
 
         StartNewSearch();
-    }
-
-    private void InsertHighestDropVersion()
-    {
-        var highestVersion = ViewModel.GetHighestDropVersion();
-        if (string.IsNullOrEmpty(highestVersion))
-            return;
-        if (TextSearchVersion.ItemCount > 1
-            && (TextSearchVersion.Items[1] as MyComboBoxItem)?.Content?.ToString()
-            == highestVersion)
-            return;
-        TextSearchVersion.Items.Insert(
-            1,
-            new MyComboBoxItem
-            {
-                Content = highestVersion
-            });
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
@@ -222,30 +248,50 @@ public partial class PageComp : UserControl
     private void ApplyPageIdsUi()
     {
         LabLoader.IsVisible = ViewModel.IsLoaderLabelVisible;
-        ComboSearchLoader.IsVisible = ViewModel.IsLoaderComboVisible;
-        ComboSearchShaderLoader.IsVisible = ViewModel.IsShaderLoaderComboVisible;
+        ComboSearchLoader.IsVisible = ViewModel.IsLoaderLabelVisible;
+        var options = ViewModel.IsShaderLoaderComboVisible
+            ? PageCompViewModel.ShaderLoaders
+            : ModLoaders;
+        if (ComboSearchLoader.IsVisible && !ReferenceEquals(ComboSearchLoader.ItemsSource, options))
+        {
+            StoreLoaderSelection();
+            ComboSearchLoader.ItemsSource = options;
+            ComboSearchLoader.SelectedIndex = ViewModel.IsShaderLoaderComboVisible
+                ? ViewModel.SearchShaderLoaderIndex
+                : ViewModel.SearchLoaderIndex;
+        }
         BtnSearchInstallModPack.IsVisible = ViewModel.IsInstallModPackVisible;
         ApplySourceVisibility();
     }
 
     private void ApplySourceVisibility()
     {
-        ItemSourceCurseForge.IsVisible = ViewModel.SupportCurseForge;
-        ItemSourceModrinth.IsVisible = ViewModel.SupportModrinth;
-        if (!ViewModel.SupportModrinth && ComboSearchSource.SelectedIndex == 2)
-            ComboSearchSource.SelectedIndex = ViewModel.SupportCurseForge ? 1 : 0;
-        if (!ViewModel.SupportCurseForge && ComboSearchSource.SelectedIndex == 1)
-            ComboSearchSource.SelectedIndex = ViewModel.SupportModrinth ? 2 : 0;
+        var selected = ComboSearchSource.SelectedItem;
+        var sources = (ViewModel.SupportCurseForge, ViewModel.SupportModrinth) switch
+        {
+            (true, true) => Sources,
+            (true, false) => [Sources[0], Sources[1]],
+            (false, true) => [Sources[0], Sources[2]],
+            _ => [Sources[0]]
+        };
+        ComboSearchSource.ItemsSource = sources;
+        var index = selected is null ? 0 : Array.IndexOf(sources, selected);
+        ComboSearchSource.SelectedIndex = index >= 0 ? index : sources.Length - 1;
     }
 
     private void RenderResults()
     {
         try
         {
+            foreach (var child in PanProjects.Children)
+                if (child is MyCompItem row)
+                    row.UnloadLogo();
             PanProjects.Children.Clear();
-            foreach (var project in ViewModel.Projects)
+            var rows = new Control[ViewModel.Projects.Count];
+            for (var i = 0; i < rows.Length; i++)
             {
-                var item = new MyVirtualizingElement<MyCompItem>(() =>
+                var project = ViewModel.Projects[i];
+                rows[i] = new MyVirtualizingElement<MyCompItem>(() =>
                 {
                     var compItem = new MyCompItem(project);
                     compItem.Click += OnCompItemClick;
@@ -254,10 +300,11 @@ public partial class PageComp : UserControl
                 {
                     Height = MyCompItem.RowHeight
                 };
-                PanProjects.Children.Add(item);
             }
 
-            if (ViewModel.Projects.Count == 0)
+            if (rows.Length > 0)
+                PanProjects.Children.AddRange(rows);
+            else
             {
                 var empty = new TextBlock
                 {
@@ -321,27 +368,29 @@ public partial class PageComp : UserControl
     {
         ViewModel.SearchText = PanSearchBox.Text;
         ViewModel.SearchVersionText = TextSearchVersion.Text ?? string.Empty;
-        ViewModel.SearchSourceIndex = ComboSearchSource.SelectedIndex;
+        ViewModel.SearchSourceIndex = Array.IndexOf(Sources, ComboSearchSource.SelectedItem);
         ViewModel.SearchTagIndex = ComboSearchTag.SelectedIndex;
         ViewModel.SearchSortIndex = ComboSearchSort.SelectedIndex;
-        ViewModel.SearchLoaderIndex = ComboSearchLoader.SelectedIndex;
-        ViewModel.SearchShaderLoaderIndex = ComboSearchShaderLoader.SelectedIndex;
+        StoreLoaderSelection();
+    }
+
+    private void StoreLoaderSelection()
+    {
+        if (ReferenceEquals(ComboSearchLoader.ItemsSource, ModLoaders))
+            ViewModel.SearchLoaderIndex = ComboSearchLoader.SelectedIndex;
+        else if (ReferenceEquals(ComboSearchLoader.ItemsSource, PageCompViewModel.ShaderLoaders))
+            ViewModel.SearchShaderLoaderIndex = ComboSearchLoader.SelectedIndex;
     }
 
     private void BuildVersionCombo()
     {
-        TextSearchVersion.Items.Clear();
-        var anyItem = new MyComboBoxItem();
-        anyItem.SetLocalizedValue(
-            ContentProperty,
-            "Download.Comp.Filter.Version.Any");
-        TextSearchVersion.Items.Add(anyItem);
-        foreach (var version in PageCompViewModel.CommonGameVersions)
-            TextSearchVersion.Items.Add(
-                new MyComboBoxItem
-                {
-                    Content = version
-                });
+        var anyItem = new CompCategoryFilterOption("Download.Comp.Filter.Version.Any", "");
+        var highest = ViewModel.GetHighestDropVersion();
+        var common = PageCompViewModel.CommonGameVersions;
+        object[] versions = string.IsNullOrEmpty(highest) || highest == common[0]
+            ? [anyItem, .. common]
+            : [anyItem, highest, .. common];
+        TextSearchVersion.ItemsSource = versions;
         TextSearchVersion.SelectedIndex = -1;
         TextSearchVersion.Text = string.Empty;
     }
@@ -349,51 +398,11 @@ public partial class PageComp : UserControl
     private void ApplyCategoryTags()
     {
         var selectedIndex = ComboSearchTag.SelectedIndex;
-        ComboSearchTag.Items.Clear();
-        foreach (var option in ViewModel.CategoryOptions)
-        {
-            var item = new MyComboBoxItem
-            {
-                Tag = option.Tag
-            };
-            LocalizedText.Bind(
-                item,
-                ContentProperty,
-                () => option.Text);
-            if (option.ToolTipKey is not null)
-                item.SetLocalizedValue(ToolTip.TipProperty, option.ToolTipKey);
-            if (!option.IsEnabled)
-                item.IsEnabled = false;
-            else if (option.IsIndented)
-                item.Margin = new Thickness(15d, 0d, 0d, 0d);
-            ComboSearchTag.Items.Add(item);
-        }
-
+        ComboSearchTag.ItemsSource = ViewModel.CategoryOptions.ToArray();
         ComboSearchTag.SelectedIndex =
             selectedIndex >= 0 && selectedIndex < ComboSearchTag.ItemCount
                 ? selectedIndex
                 : 0;
-    }
-
-    private void ApplyStaticToolTips()
-    {
-        BtnSearchReset.SetLocalizedValue(
-            ToolTip.TipProperty,
-            "Download.Comp.Filter.Reset");
-        BtnSearchInstallModPack.SetLocalizedValue(
-            ToolTip.TipProperty,
-            "Download.Comp.Filter.InstallModpack.ToolTip");
-    }
-
-    private void SelectComboLoader(Comp.CompLoaderType loaderType)
-    {
-        var target = ((int)loaderType).ToString();
-        for (var i = 0; i < ComboSearchLoader.ItemCount; i++)
-            if (ComboSearchLoader.Items[i] is MyComboBoxItem { Tag: string tag } && tag == target)
-            {
-                ComboSearchLoader.SelectedIndex = i;
-                return;
-            }
     }
 
     private void ResetFilter()
@@ -403,8 +412,9 @@ public partial class PageComp : UserControl
         TextSearchVersion.Text = "";
         ComboSearchSource.SelectedIndex = 0;
         ComboSearchTag.SelectedIndex = 0;
+        ViewModel.SearchLoaderIndex = 0;
+        ViewModel.SearchShaderLoaderIndex = 0;
         ComboSearchLoader.SelectedIndex = 0;
-        ComboSearchShaderLoader.SelectedIndex = 0;
         ComboSearchSort.SelectedIndex = 0;
         StartNewSearch();
     }

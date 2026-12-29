@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using PCL.Core.App.Localization;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
+using PCL.UI.Controls;
 
 namespace PCL.Views.Pages.Download;
 
@@ -23,14 +24,20 @@ internal sealed class CleanroomCardModule(
         new Thickness(20d, 40d, 18d, 15d),
         false);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        GameDownload.DlCleanroomListLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return GameDownload.DlCleanroomListLoader;
+    }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        minecraftName == "1.12.2";
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
+    {
+        return minecraftName == "1.12.2";
+    }
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.Cleanroom?.VersionName;
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.Cleanroom?.VersionName;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -45,9 +52,11 @@ internal sealed class CleanroomCardModule(
         if (loaderError is not null)
             return loaderError;
 
-        return GetVersions(context.MinecraftName).Count > 0
-            ? null
-            : Lang.Text("Download.Install.State.NoVersion");
+        return GameDownload.DlCleanroomListLoader.output.Value?.Any(static version =>
+                version.Inherit == "1.12.2")
+            == true
+                ? null
+                : Lang.Text("Download.Install.State.NoVersion");
     }
 
     public object ComputeBodySignature(InstallLoaderCardContext context)
@@ -105,12 +114,12 @@ internal sealed class CleanroomCardModule(
         return
         [
             .. (GameDownload.DlCleanroomListLoader.output.Value ?? [])
-                .Where(version => version.Inherit == "1.12.2")
-                .OrderByDescending(version => version)
+            .Where(version => version.Inherit == "1.12.2")
+            .OrderByDescending(version => version)
         ];
     }
 
-    private UI.Controls.MyListItem CreateRow(
+    private MyListItem CreateRow(
         GameDownload.DlCleanroomListEntry entry,
         InstallLoaderCardContext context,
         string? prefixKey)

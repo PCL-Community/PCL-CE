@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Threading;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Navigation;
@@ -20,7 +21,14 @@ public partial class PageDownloadLeft : MyPageLeft, IPageView, IRefreshable
     {
         InitializeComponent();
         AnimatedControl = PanItem;
-        BuildItems();
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_items.Count != 0) return;
+                BuildItems();
+                Select(_current);
+            },
+            DispatcherPriority.Background);
         AttachedToVisualTree += (_, _) =>
         {
             HiddenFeatureState.Changed -= OnHiddenStateChanged;

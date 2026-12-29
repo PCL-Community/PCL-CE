@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
@@ -8,10 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform;
 using Avalonia.Threading;
-using System.Diagnostics;
-using System.Reflection;
 using PCL.Core.App;
 using PCL.Core.Logging;
 using PCL.Core.UI.Theme;
@@ -266,6 +264,7 @@ public sealed class Tooltip
                 : 0d;
         _ResetMotion();
         var followsPointer = _FollowsPointer(target);
+        _flyout.ShouldUseOverlayLayer = followsPointer && _FitsOverlay(target);
         if (followsPointer)
         {
             _ConfigureFollowPlacement();
@@ -363,6 +362,27 @@ public sealed class Tooltip
         _flyout.VerticalOffset = 0d;
     }
 
+    private static bool _FitsOverlay(Control target)
+    {
+        if (_shell?.Child is not TextBlock text || TopLevel.GetTopLevel(target) is not Window owner)
+            return false;
+
+        var origin = owner.PointToScreen(default);
+        var edge = owner.PointToScreen(new Point(owner.ClientSize.Width, owner.ClientSize.Height));
+        if (owner.Screens.ScreenFromPoint(origin)?.WorkingArea is not { } area
+            || origin.X < area.X
+            || origin.Y < area.Y
+            || edge.X > area.Right
+            || edge.Y > area.Bottom)
+            return false;
+
+        text.Measure(Size.Infinity);
+        var size = text.DesiredSize;
+        const double inset = CursorGap + 2d * ShadowPad;
+        return (size.Width + inset) * 2d <= owner.ClientSize.Width
+            && (size.Height + inset) * 2d <= owner.ClientSize.Height;
+    }
+
     private static void _BuildUi()
     {
         _scaler = new ScaleTransform(ScaleClosed, ScaleClosed);
@@ -389,6 +409,7 @@ public sealed class Tooltip
         var wrap = new Grid
         {
             Margin = new Thickness(ShadowPad),
+            IsHitTestVisible = false,
             Background = Brushes.Transparent
         };
         wrap.Children.Add(_shell);
@@ -658,20 +679,22 @@ public sealed class Tooltip
     /// </summary>
     private static bool _TryUpdateScaleOrigin(Control target)
     {
-        if (_shell is null || !_TryGetPopupPosition(out var position)) return false;
+        if (_shell is null
+            || _flyout?.Child is not { } wrap
+            || TopLevel.GetTopLevel(wrap) is not { } root)
+            return false;
 
         var width = _shell.Bounds.Width;
         var height = _shell.Bounds.Height;
         if (width <= 0d || height <= 0d) return false;
 
-        var scaling = (TopLevel.GetTopLevel(_shell) as PopupRoot)?.DesktopScaling ?? 1d;
+        var scaling = (root as WindowBase)?.DesktopScaling ?? root.RenderScaling;
         if (scaling <= 0d) scaling = 1d;
 
         var cursor = target.PointToScreen(_CursorFor(target));
-        var left = position.X + ShadowPad * scaling;
-        var top = position.Y + ShadowPad * scaling;
-        var relativeX = (cursor.X - left) / (width * scaling);
-        var relativeY = (cursor.Y - top) / (height * scaling);
+        var position = wrap.PointToScreen(default);
+        var relativeX = (cursor.X - position.X) / (width * scaling);
+        var relativeY = (cursor.Y - position.Y) / (height * scaling);
 
         _shell.RenderTransformOrigin = new RelativePoint(
             relativeX < 0.5d ? 0d : 1d,
@@ -710,35 +733,6 @@ public sealed class Tooltip
             duration);
     }
 
-    private static readonly PropertyInfo? PositionProperty =
-        typeof(IWindowBaseImpl).GetProperty("Position");
-
-    private static IWindowBaseImpl? _PopupPlatform()
-    {
-        return TopLevel.GetTopLevel(_shell) is PopupRoot { PlatformImpl: { } platform }
-            ? platform
-            : null;
-    }
-
-    private static bool _TryGetPopupPosition(out PixelPoint position)
-    {
-        position = default;
-        if (_PopupPlatform() is not { } platform || PositionProperty is null)
-            return false;
-
-        try
-        {
-            if (PositionProperty.GetValue(platform) is not PixelPoint actual) return false;
-            position = actual;
-            return true;
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Debug(ex, Module, "读取提示浮层位置失败");
-            return false;
-        }
-    }
-
     /// <summary>
     ///     计算光标跟随的落点。壳体（不含外发光留白）始终与光标保持 <see cref="CursorGap" /> 的间距：
     ///     默认在光标右下，放不下时翻到上方/左侧；翻转带回差，避免在临界点来回抖动。
@@ -766,13 +760,27 @@ public sealed class Tooltip
         var belowY = cursor.Y + gap;
         var aboveY = cursor.Y - gap - shellHeight;
 
-        var screen = (TopLevel.GetTopLevel(target) ?? TopLevel.GetTopLevel(_shell))?.Screens?.ScreenFromPoint(cursor);
+        var owner = TopLevel.GetTopLevel(target) ?? TopLevel.GetTopLevel(_shell);
+        var screen = owner?.Screens?.ScreenFromPoint(cursor);
+        Rect? bounds = screen?.WorkingArea is { } area
+            ? new Rect(area.X, area.Y, area.Width, area.Height)
+            : null;
+        if (_flyout is { ShouldUseOverlayLayer: true } or { IsUsingOverlayLayer: true }
+            && owner is not null)
+        {
+            var origin = owner.PointToScreen(default);
+            var client = new Rect(
+                origin.X,
+                origin.Y,
+                Math.Max(0d, owner.ClientSize.Width - 2d * ShadowPad) * scale,
+                Math.Max(0d, owner.ClientSize.Height - 2d * ShadowPad) * scale);
+            bounds = bounds?.Intersect(client) ?? client;
+        }
+
         var right = true;
         var below = true;
-        if (screen is { } display)
+        if (bounds is { } work)
         {
-            var area = display.WorkingArea;
-            var work = new Rect(area.X, area.Y, area.Width, area.Height);
             var slack = FlipHysteresis * scale;
             var fitsRight = rightX >= work.Left && rightX + shellWidth <= work.Right;
             var fitsLeft = leftX >= work.Left && leftX + shellWidth <= work.Right;
@@ -854,12 +862,7 @@ public sealed class Tooltip
             _offsetY = _displayedY - _targetY;
             _StartFollowMove();
         }
-        else if (_moving)
-        {
-            // 落点已更新；余量与速度原样延续，显示位置 = 最新落点 + 余量，动画期间照样跟手。
-            _SampleFollowOffset(Stopwatch.GetTimestamp());
-        }
-        else
+        else if (!_moving)
         {
             _displayedX = nextX;
             _displayedY = nextY;

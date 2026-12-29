@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using PCL.Core.App.Localization;
 
 namespace PCL.UI.Controls;
 
@@ -28,23 +27,26 @@ internal static class TagPanelHelper
         IEnumerable<string>? keys,
         IBrush? foreground = null)
     {
-        var list = (keys ?? [])
-            .Where(key => !string.IsNullOrWhiteSpace(key))
-            .Distinct()
-            .Select(key => (Key: key, Text: Lang.Text(key)))
-            .Where(item => !string.IsNullOrEmpty(item.Text))
-            .OrderBy(item => item.Text, StringComparer.CurrentCulture)
-            .ToList();
-
         panel.Children.Clear();
-        panel.IsVisible = list.Count > 0;
-
-        foreach (var item in list)
+        if (keys is null)
         {
-            var label = CreateTextBlock(foreground);
-            label.SetLocalizedValue(TextBlock.TextProperty, item.Key);
-            panel.Children.Add(CreateBubble(label));
+            panel.IsVisible = false;
+            return;
         }
+
+        var labels = new List<TextBlock>();
+        foreach (var key in keys.Distinct())
+        {
+            if (string.IsNullOrWhiteSpace(key)) continue;
+            var label = CreateTextBlock(foreground);
+            label.SetLocalizedValue(TextBlock.TextProperty, key);
+            if (!string.IsNullOrEmpty(label.Text))
+                labels.Add(label);
+        }
+
+        panel.IsVisible = labels.Count > 0;
+        foreach (var label in labels.OrderBy(item => item.Text, StringComparer.CurrentCulture))
+            panel.Children.Add(CreateBubble(label));
     }
 
     /// <summary>

@@ -3,8 +3,8 @@ using PCL.Core.Minecraft.ModParser;
 namespace PCL;
 
 /// <summary>
-/// 按需从本地压缩包（Mod / 资源包 / 光影 / 数据包）中提取图标并缓存到临时图片目录。
-/// 复用 <see cref="JarParser.TryExtractEntry"/> 的零分配中央目录扫描，避免重复解析元数据与 <c>ZipArchive</c> 分配开销。
+/// 按需从本地压缩包（Mod / 资源包 / 光影 / 数据包）中提取图标并缓存到临时图片目录。 复用
+/// <see cref="JarParser.TryExtractEntry" /> 的零分配中央目录扫描，避免重复解析元数据与 <c>ZipArchive</c> 分配开销。
 /// </summary>
 internal static class LocalArchiveIconExtractor
 {
@@ -20,7 +20,9 @@ internal static class LocalArchiveIconExtractor
         {
             var jar = LocalModParser.ShallowParser.Parse(archivePath);
             var candidates = CollectCandidates(jar.Mods);
-            return TryExtractIcon(archivePath, candidates);
+            return candidates.Count == 0 && !jar.HasPackIcon
+                ? null
+                : TryExtractIcon(archivePath, candidates);
         }
         catch (Exception ex)
         {
@@ -37,16 +39,15 @@ internal static class LocalArchiveIconExtractor
             var archiveStamp = File.GetLastWriteTimeUtc(archivePath).Ticks;
             var cacheDir = Path.Combine(LauncherPaths.Temp, "Cache", "Images");
 
-            return JarParser.TryExtractEntry(
+            return JarParser.TryExtractCachedEntry(
                 archivePath,
                 candidates,
-                (archiveLength, uncompressedSize, compressedSize) =>
+                (archiveLength, uncompressedSize, compressedSize, crc32) =>
                 {
                     var md5 = LauncherCommon.GetStringMd5(
-                        $"{archivePath}|{archiveLength}|{archiveStamp}|{uncompressedSize}|{compressedSize}");
+                        $"{archivePath}|{archiveLength}|{archiveStamp}|{uncompressedSize}|{compressedSize}|{crc32:X8}");
                     return Path.Combine(cacheDir, $"{md5}.png");
-                },
-                MaxIconSize);
+                });
         }
         catch (Exception ex)
         {
@@ -55,7 +56,9 @@ internal static class LocalArchiveIconExtractor
         }
     }
 
-    internal static IReadOnlyList<string> CollectCandidates(IReadOnlyList<ModInfo> mods, ModInfo? primary = null)
+    internal static IReadOnlyList<string> CollectCandidates(
+        IReadOnlyList<ModInfo> mods,
+        ModInfo? primary = null)
     {
         if (mods.Count == 0 && primary is null)
             return [];
@@ -81,18 +84,16 @@ internal static class LocalArchiveIconExtractor
 
     private static string[] BuildCandidateArray(IReadOnlyList<string> iconCandidates)
     {
-        if (iconCandidates.Count == 0)
+        if (iconCandidates.Count == 0 || ReferenceEquals(iconCandidates, PackIconOnly))
             return PackIconOnly;
 
         var hasPackPng = false;
         for (var i = 0; i < iconCandidates.Count; i++)
-        {
             if (string.Equals(iconCandidates[i], "pack.png", StringComparison.Ordinal))
             {
                 hasPackPng = true;
                 break;
             }
-        }
 
         var result = new string[hasPackPng ? iconCandidates.Count : iconCandidates.Count + 1];
         for (var i = 0; i < iconCandidates.Count; i++)

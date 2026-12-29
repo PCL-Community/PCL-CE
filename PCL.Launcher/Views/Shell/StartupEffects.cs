@@ -32,14 +32,15 @@ public sealed class StartupEffects(
     private const int WindowWarmUpTimeoutMilliseconds = 1000;
     private Action? _finishWindowAnimation;
     private bool _hasRun;
+    private bool _homePrepared;
 
     private static double WindowTargetOpacity =>
         Math.Clamp(Config.Preference.Theme.WindowOpacity / 1000d + 0.4d, 0.4d, 1d);
 
-    public void Run()
+    internal void PrepareHome()
     {
-        if (_hasRun) return;
-        _hasRun = true;
+        if (_homePrepared) return;
+        _homePrepared = true;
 
         try
         {
@@ -49,18 +50,15 @@ public sealed class StartupEffects(
             GameFolders.ApplySelectedFolder(States.Game.SelectedFolder);
             LauncherCommon.ModeDebug = Config.Debug.Enabled;
             ApplyLockWindowSize();
-            titleBar.RefreshTitleAppearance();
-            background.Refresh();
-            extraButtons.RefreshAllStates();
             RegisterConfigObservers();
-            WarmupLoaders();
-            MediaService.Current?.RefreshMusic(false, true);
         }
         catch (Exception ex)
         {
             LogWrapper.Error(ex, "UI", "应用启动界面设置失败");
         }
 
+        if (!window.IsVisible) window.PropertyChanged += OnWindowVisible;
+        Basics.RunInNewThread(ShowStartupDialogs, "StartupDialogs");
         try
         {
             PageRouter.Navigate(MainTab.Launch);
@@ -69,9 +67,32 @@ public sealed class StartupEffects(
         {
             LogWrapper.Error(ex, "UI", "初始化启动页失败");
         }
+    }
+
+    public void Run()
+    {
+        if (_hasRun) return;
+        _hasRun = true;
+        PrepareHome();
+        try
+        {
+            background.Refresh();
+            WarmupLoaders();
+            MediaService.Current?.RefreshMusic(false, true);
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Error(ex, "UI", "应用启动界面设置失败");
+        }
 
         _ = ShowWindowAsync();
-        Basics.RunInNewThread(ShowStartupDialogs, "StartupDialogs");
+    }
+
+    private void OnWindowVisible(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != Visual.IsVisibleProperty || !window.IsVisible) return;
+        window.PropertyChanged -= OnWindowVisible;
+        DialogService.Instance.Pump();
     }
 
     private void ApplyWindowOpacity()
@@ -122,13 +143,31 @@ public sealed class StartupEffects(
             transform.Children.Add(rotate);
             transform.Children.Add(translate);
             root.RenderTransform = transform;
-            if (OperatingSystem.IsWindows())
+            window.Opacity = 1d / 255d;
+            if (ElementComposition.GetElementVisual(root)?.Compositor is { } compositor)
             {
-                // 保留实时位图缓存供进场和退场复用；零 alpha 会被剔除，预绘制使用最低非零 alpha。
-                window.Opacity = 1d / 255d;
-                await Dispatcher.UIThread.AwaitWithPriority(
-                    WarmUpWindowAsync(root),
-                    DispatcherPriority.Loaded);
+                using var timeout = new CancellationTokenSource(WindowWarmUpTimeoutMilliseconds);
+                try
+                {
+                    var first = compositor.RequestCompositionBatchCommitAsync();
+                    await Dispatcher.UIThread.AwaitWithPriority(
+                        first.Rendered.WaitAsync(timeout.Token),
+                        DispatcherPriority.Loaded);
+
+                    if (OperatingSystem.IsWindows())
+                    {
+                        root.InvalidateVisual();
+                        var second = compositor.RequestCompositionBatchCommitAsync();
+                        await Dispatcher.UIThread.AwaitWithPriority(
+                            second.Rendered.WaitAsync(timeout.Token),
+                            DispatcherPriority.Loaded);
+                    }
+                }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+                {
+                    // 预热仅用于降低后续动画的首次绘制开销，超时不应被当作渲染或动画失败。
+                    LogWrapper.Debug("UI", "窗口进场动画预热超时，跳过剩余预热并继续播放动画");
+                }
             }
 
             if (_finishWindowAnimation is null) return;
@@ -141,20 +180,18 @@ public sealed class StartupEffects(
             }
 
             window.IsHitTestVisible = true;
+            var opacityDelta = WindowTargetOpacity - window.Opacity;
+            var opacityProgress = 0d;
+            var startY = translate.Y;
+            var startAngle = rotate.Angle;
+            var ease = new BackEaseWithPowerOut(EasePower.Weak);
             AnimationService.Run(
                 new List<IAnimation>
                 {
-                    new OpacityAnimation(window, WindowTargetOpacity - window.Opacity, 250),
-                    new DoubleAnimation(
-                        value => translate.Y += value,
-                        -translate.Y,
-                        600,
-                        ease: new BackEaseWithPowerOut(EasePower.Weak)),
-                    new DoubleAnimation(
-                        value => rotate.Angle += value,
-                        -rotate.Angle,
-                        500,
-                        ease: new BackEaseWithPowerOut(EasePower.Weak)),
+                    new DoubleAnimation(Apply, 600d, 600)
+                    {
+                        ValueType = AnimationValueType.Absolute
+                    },
                     new ActionAnimation(
                         () =>
                         {
@@ -164,6 +201,19 @@ public sealed class StartupEffects(
                         true)
                 },
                 WindowAnimationKey);
+
+            void Apply(double elapsed)
+            {
+                rotate.Angle = startAngle * (1d - ease.Ease(elapsed / 500d));
+                translate.Y = startY * (1d - ease.Ease(elapsed / 600d));
+                if (opacityProgress >= 1d) return;
+                var progress = Math.Min(1d, elapsed / 250d);
+                window.Opacity = Math.Clamp(
+                    window.Opacity + opacityDelta * (progress - opacityProgress),
+                    0d,
+                    1d);
+                opacityProgress = progress;
+            }
         }
         catch (Exception ex)
         {
@@ -186,36 +236,6 @@ public sealed class StartupEffects(
 
             ApplyWindowOpacity();
             window.IsHitTestVisible = true;
-        }
-    }
-
-    private static async Task WarmUpWindowAsync(Control root)
-    {
-        using var timeout = new CancellationTokenSource(WindowWarmUpTimeoutMilliseconds);
-        try
-        {
-            for (var frame = 0; frame < 2; frame++)
-            {
-                var batch = await Dispatcher.UIThread.InvokeAsync(
-                    () =>
-                    {
-                        root.InvalidateVisual();
-                        return ElementComposition
-                            .GetElementVisual(root)
-                            ?.Compositor.RequestCompositionBatchCommitAsync();
-                    },
-                    DispatcherPriority.Loaded,
-                    timeout.Token);
-                if (batch is null) return;
-                await Dispatcher.UIThread.AwaitWithPriority(
-                    batch.Rendered.WaitAsync(timeout.Token),
-                    DispatcherPriority.Loaded);
-            }
-        }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
-        {
-            // 预热仅用于降低后续动画的首次绘制开销，超时不应被当作渲染或动画失败。
-            LogWrapper.Debug("UI", "窗口进场动画预热超时，跳过剩余预热并继续播放动画");
         }
     }
 
@@ -263,7 +283,8 @@ public sealed class StartupEffects(
     {
         try
         {
-            GameDownload.dlClientListMojangLoader.Start(1);
+            GameDownload.dlClientListMojangLoader.Start(
+                Config.Download.VersionListSource == 0 ? "notification" : null);
             States.System.StartupCount += 1;
         }
         catch (Exception ex)
@@ -292,8 +313,7 @@ public sealed class StartupEffects(
         {
             ShowSpecialVersionHint();
             await ShowEnvironmentWarningAsync();
-            await ShowEulaDialogAsync();
-            if (!States.System.LauncherEula) return;
+            if (!await ShowEulaDialogAsync()) return;
             if (await UseExistingDataAsync()) return;
             await ShowTelemetryDialogAsync();
             UpdateManager.StartBackgroundChecks();
@@ -407,9 +427,9 @@ public sealed class StartupEffects(
         }
     }
 
-    private static async Task ShowEulaDialogAsync()
+    private static async Task<bool> ShowEulaDialogAsync()
     {
-        if (States.System.LauncherEula) return;
+        if (States.System.LauncherEula) return true;
 
         var button = (await DialogService.Instance.ShowAsync(
             new TextDialogRequest
@@ -424,15 +444,9 @@ public sealed class StartupEffects(
                         () => OpenWebsite("https://shimo.im/docs/rGrd8pY8xWkt6ryW")))
             })).Button;
 
-        switch (button)
-        {
-            case 1:
-                States.System.LauncherEula = true;
-                break;
-            case 2:
-                UiInteraction.Shutdown();
-                break;
-        }
+        if (button == 1) States.System.LauncherEula = true;
+        if (button == 2) UiInteraction.Shutdown();
+        return button == 1;
     }
 
     private static async Task ShowTelemetryDialogAsync()

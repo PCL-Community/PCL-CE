@@ -51,7 +51,7 @@ public partial class TitleBar : UserControl
             TabSelectionIndicator,
             PanTitleSelect,
             stretch: true);
-        BuildMainTabs();
+        BuildMainTabs(MainTab.Launch);
         AddHandler(
             PointerPressedEvent,
             Root_OnPointerPressed,
@@ -87,16 +87,11 @@ public partial class TitleBar : UserControl
         }
 
         var previous = _tabButtons.FirstOrDefault(pair => pair.Value.Checked).Key;
-        BuildMainTabs();
-        if (MainTabDescriptor.Normalize(previous) != previous)
-        {
-            SetTabChecked(MainTab.Launch);
-            PageRouter.Navigate(MainTab.Launch);
-        }
-        else
-        {
-            SetTabChecked(previous);
-        }
+        var selected = MainTabDescriptor.Normalize(previous);
+        BuildMainTabs(selected);
+        Dispatcher.UIThread.Post(_tabSelectionIndicator.Update);
+        if (selected != previous)
+            PageRouter.Navigate(selected);
     }
 
     private bool CanAnimateShell =>
@@ -358,7 +353,7 @@ public partial class TitleBar : UserControl
         if (control.RenderTransform is TranslateTransform transform) transform.X = 0d;
     }
 
-    private void BuildMainTabs()
+    private void BuildMainTabs(MainTab selected)
     {
         PanTitleTabs.Children.Clear();
         _tabButtons.Clear();
@@ -370,9 +365,9 @@ public partial class TitleBar : UserControl
         {
             var button = new MyRadioButton
             {
+                Checked = descriptor.Id == selected,
                 SvgIcon = descriptor.IconKey,
                 LogoScale = descriptor.LogoScale,
-                ColorType = MyRadioButton.ColorState.White,
                 UseExternalSelectionIndicator = true,
                 Padding = new Thickness(2d, 0d),
                 Margin = new Thickness(5d, 0d),
@@ -388,8 +383,8 @@ public partial class TitleBar : UserControl
     private void SetTabChecked(MainTab tab)
     {
         var target = MainTabDescriptor.Normalize(tab);
-        foreach (var (id, button) in _tabButtons)
-            button.Checked = id == target;
+        if (_tabButtons.TryGetValue(target, out var button) && !button.Checked)
+            button.Checked = true;
         Dispatcher.UIThread.Post(_tabSelectionIndicator.Update);
     }
 

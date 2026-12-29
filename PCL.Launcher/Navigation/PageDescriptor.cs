@@ -47,7 +47,7 @@ public sealed record PageDescriptor(
         {
             { } requested
                 when FindSubPage(requested) is { } descriptor
-                     && (forceShow || IsVisible(descriptor)) =>
+                && (forceShow || IsVisible(descriptor)) =>
                 requested,
             null when DefaultSubPage is { } defaultSub
                 && FindSubPage(defaultSub) is { } defaultDescriptor
@@ -59,16 +59,17 @@ public sealed record PageDescriptor(
 
     public SubPageId FirstVisibleSubPage(bool forceShow = false)
     {
-        var visible = SubPages
-            .Where(page => forceShow || IsVisible(page))
-            .OrderBy(page => page.Order)
-            .Select(page => (SubPageId?)page.Id)
-            .FirstOrDefault();
-        return visible
-            ?? SubPages
-                .OrderBy(page => page.Order)
-                .Select(page => page.Id)
-                .FirstOrDefault();
+        SubPageDescriptor? first = null;
+        SubPageDescriptor? visible = null;
+        foreach (var page in SubPages)
+        {
+            if (first is null || page.Order < first.Order)
+                first = page;
+            if ((visible is null || page.Order < visible.Order) && (forceShow || IsVisible(page)))
+                visible = page;
+        }
+
+        return (visible ?? first)?.Id ?? default;
     }
 
     public IReadOnlyList<SubPageDescriptor> VisibleSubPages(bool forceShow = false)
@@ -83,7 +84,7 @@ public sealed record PageDescriptor(
 
     public int VisibleSubPageCount(bool forceShow = false)
     {
-        return VisibleSubPages(forceShow).Count;
+        return forceShow ? SubPages.Count : SubPages.Count(IsVisible);
     }
 
     public static bool IsVisible(SubPageDescriptor page)
@@ -103,8 +104,11 @@ public sealed record MainTabDescriptor(
 {
     public Func<bool>? IsVisible { get; init; }
 
-    public static MainTab Normalize(MainTab tab) =>
-        PageCatalog.MainTabs.FirstOrDefault(item => item.Id == tab)?.IsVisible?.Invoke() == false
-            ? MainTab.Launch
-            : tab;
+    public static MainTab Normalize(MainTab tab)
+    {
+        return PageCatalog.MainTabs.FirstOrDefault(item => item.Id == tab)?.IsVisible?.Invoke()
+            == false
+                ? MainTab.Launch
+                : tab;
+    }
 }

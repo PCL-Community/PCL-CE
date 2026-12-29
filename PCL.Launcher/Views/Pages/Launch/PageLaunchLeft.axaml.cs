@@ -4,7 +4,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Profile;
-using PCL.Core.UI.Theme;
 using PCL.Navigation;
 using PCL.UI.Controls;
 using PCL.Views.Shell;
@@ -20,7 +19,7 @@ namespace PCL.Views.Pages.Launch;
 public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 {
     private readonly MyButton _btnLaunch;
-    private readonly Grid _gridProgress;
+    private readonly ScaleTransform _finishedScale = new(0d, 1d);
     private readonly TextBlock _labVersion;
     private readonly MyLoading _loadLaunching;
     private readonly List<KeyValuePair<LaunchPageKind, Control>> _loginPages = [];
@@ -30,10 +29,11 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     private readonly Grid _panLaunchingHint;
     private readonly Grid _panLaunchingInfo;
     private readonly Grid _panLogin;
-    private readonly Rectangle _progressFinished;
+    private readonly ScaleTransform _remainingScale = new();
     private double _actualUsedHeight = double.NaN;
     private double _actualUsedWidth = double.NaN;
 
+    private bool _hasLoaded;
     private bool _isInfoHeightAnimating;
     private bool _isInfoWidthAnimating;
     private ScaleTransform? _launchButtonScale;
@@ -53,21 +53,12 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
         _panLaunchingHint = this.FindControl<Grid>("PanLaunchingHint")!;
         _btnLaunch = this.FindControl<MyButton>("BtnLaunch")!;
         _labVersion = this.FindControl<TextBlock>("LabVersion")!;
-        _gridProgress = this.FindControl<Grid>("GridLaunchProgress")!;
         _loadLaunching = this.FindControl<MyLoading>("LoadLaunching")!;
         _loadLaunching.Text = string.Empty;
         _loadLaunching.UseDefaultText = false;
 
-        _progressFinished = this.FindControl<Rectangle>("ProgressFinished")!;
-        RefreshProgressGradient();
-        ActualThemeVariantChanged += (_, _) => RefreshProgressGradient();
-        ThemeService.ColorModeChanged += (_, _) => RefreshProgressGradient();
-        ThemeService.ColorThemeChanged += _ => RefreshProgressGradient();
-
-        this.FindControl<Border>("HintBorder")!.Clip = new CombinedGeometry(
-            GeometryCombineMode.Exclude,
-            new RectangleGeometry(new Rect(0d, 0d, 1000d, 1000d)),
-            new RectangleGeometry(new Rect(94d, 0d, 72d, 10d)));
+        this.FindControl<Rectangle>("ProgressFinished")!.RenderTransform = _finishedScale;
+        this.FindControl<Rectangle>("ProgressRemaining")!.RenderTransform = _remainingScale;
 
         _labVersion.RenderTransformOrigin = new RelativePoint(0.5d, -0.2d, RelativeUnit.Relative);
         _labVersion.RenderTransform = new ScaleTransform(1d, 1d);
@@ -82,13 +73,13 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
         Loaded += (_, _) =>
         {
-            if (ViewModel.IsFirstLoadStarted)
+            if (!ViewModel.IsFirstLoadStarted)
+                ViewModel.InitializePage();
+            else if (_hasLoaded || _loginPageCurrent == LaunchPageKind.None)
                 RefreshPage(false);
-            InitializePage();
+            _hasLoaded = true;
             AttachVersionScale();
             ResetAprilState();
-            RefreshButtonsUI();
-            RefreshProgressGradient();
         };
     }
 
@@ -100,8 +91,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
-        InitializePage();
-        RefreshButtonsUI();
+        ViewModel.InitializePage();
     }
 
     public override void OnNavigatedFrom()
@@ -109,11 +99,6 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     }
 
     #region 初始化
-
-    private void InitializePage()
-    {
-        ViewModel.InitializePage();
-    }
 
     private void OnRefreshPageRequested()
     {
@@ -140,25 +125,6 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     #endregion
 
     #region 启动中界面细节
-
-    private void RefreshProgressGradient()
-    {
-        var start = ResolveColor("ColorObject4", Color.FromArgb(0xFF, 0x0, 0x0, 0x0));
-        var end = ResolveColor("ColorObject3", Color.FromArgb(0xFF, 0x0, 0x0, 0x0));
-        var brush = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0d, 0d, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(1d, 0d, RelativeUnit.Relative)
-        };
-        brush.GradientStops.Add(new GradientStop(start, 0d));
-        brush.GradientStops.Add(new GradientStop(end, 0.6d));
-        _progressFinished.Fill = brush;
-    }
-
-    private Color ResolveColor(string key, Color fallback)
-    {
-        return this.TryFindResource(key, out var value) && value is Color color ? color : fallback;
-    }
 
     /// <summary>让版本号跟随启动按钮内层控件的真实缩放，包含按下、松开与悬停动画。</summary>
     private void AttachVersionScale()
@@ -192,6 +158,8 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     private void OnLaunchingInfoSizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        if (!ViewModel.IsShowingLaunching || !AnimationService.IsEnabled || !IsLoaded) return;
+
         var deltaWidth = e.NewSize.Width - e.PreviousSize.Width;
         if (e.PreviousSize.Width > 0d
             && !_isInfoWidthAnimating
@@ -258,8 +226,12 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     public void PageChangeToLaunching()
     {
         ViewModel.BeginLaunching();
-        _gridProgress.ColumnDefinitions[0].Width = new GridLength(0d, GridUnitType.Star);
-        _gridProgress.ColumnDefinitions[1].Width = new GridLength(1d, GridUnitType.Star);
+        AnimationService.CancelAnimationByName("Launching Download");
+        this.FindControl<TextBlock>("LabLaunchingDownload")!.Opacity = 0d;
+        this.FindControl<TextBlock>("LabLaunchingDownloadLeft")!.Opacity = 0d;
+        AnimationService.CancelAnimationByName("Launching Progress");
+        _finishedScale.ScaleX = 0d;
+        _remainingScale.ScaleX = 1d;
         _panLaunchingHint.IsVisible = false;
         _panLaunchingHint.Opacity = 0d;
         _panLaunchingInfo.Width = double.NaN;
@@ -307,10 +279,10 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
     public void PageChangeToLogin()
     {
         ViewModel.EndLaunching();
-        if (FindLoginPage(_loginPageCurrent) is null)
-            RefreshPage(false);
         if (FindLoginPage(_loginPageCurrent) is ILoginPage loginPage)
             loginPage.Reload();
+        else
+            RefreshPage(false);
         _panInput.IsHitTestVisible = false;
         _panLaunching.IsHitTestVisible = false;
         _loadLaunching.State.LoadingState = LoadingState.Stop;
@@ -346,13 +318,16 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
             return;
         }
 
+        var previousProgress = ViewModel.ShowProgress;
+        var hadDownloader = ViewModel.HasLaunchDownloader;
         if (!ViewModel.RefreshLaunching(AnimationService.IsAnimationRunning("Launch State Page")))
             return;
 
-        var downloadText = this.FindControl<TextBlock>("LabLaunchingDownload")!;
-        var downloadLeft = this.FindControl<TextBlock>("LabLaunchingDownloadLeft")!;
-        var downloadOpacity = ViewModel.HasLaunchDownloader ? 1d : 0d;
-        if (Math.Abs(downloadText.Opacity - downloadOpacity) > 0.01d)
+        if (hadDownloader != ViewModel.HasLaunchDownloader)
+        {
+            var downloadText = this.FindControl<TextBlock>("LabLaunchingDownload")!;
+            var downloadLeft = this.FindControl<TextBlock>("LabLaunchingDownloadLeft")!;
+            var downloadOpacity = ViewModel.HasLaunchDownloader ? 1d : 0d;
             AnimationService.Run(
                 new List<IAnimation>
                 {
@@ -363,6 +338,7 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
                         100)
                 },
                 "Launching Download");
+        }
 
         var shouldShowHint = ViewModel.ShouldShowHint;
         if (shouldShowHint != _panLaunchingHint.IsVisible)
@@ -380,21 +356,19 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
                 _panLaunchingHint.IsVisible = false;
         }
 
-        var columns = _gridProgress.ColumnDefinitions;
+        if (previousProgress == ViewModel.ShowProgress) return;
         AnimationService.Run(
-            new List<IAnimation>
-            {
-                new GridLengthWidthAnimation(
-                    columns[0],
-                    ViewModel.ShowProgress - columns[0].Width.Value,
-                    260,
-                    ease: new FluentEaseOut()),
-                new GridLengthWidthAnimation(
-                    columns[1],
-                    1d - ViewModel.ShowProgress - columns[1].Width.Value,
-                    260,
-                    ease: new FluentEaseOut())
-            },
+            new DoubleAnimation(
+                delta =>
+                {
+                    var progress = Math.Clamp(_finishedScale.ScaleX + delta, 0d, 1d);
+                    _finishedScale.ScaleX = progress;
+                    _remainingScale.ScaleX = 1d - progress;
+                },
+                ViewModel.ShowProgress - _finishedScale.ScaleX,
+                260,
+                0,
+                new FluentEaseOut()),
             "Launching Progress");
     }
 
@@ -426,8 +400,8 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     private Control GetLoginPage(LaunchPageKind kind)
     {
-        foreach (var pair in _loginPages.Where(pair => pair.Key == kind))
-            return pair.Value;
+        if (FindLoginPage(kind) is { } existing)
+            return existing;
 
         Control page = kind switch
         {
@@ -459,10 +433,10 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     private Control? FindLoginPage(LaunchPageKind kind)
     {
-        return (
-            from pair in _loginPages
-            where pair.Key == kind
-            select pair.Value).FirstOrDefault();
+        foreach (var pair in _loginPages)
+            if (pair.Key == kind)
+                return pair.Value;
+        return null;
     }
 
     private void PageChange(LaunchPageKind kind, bool anim)
@@ -514,12 +488,11 @@ public partial class PageLaunchLeft : MyPageLeft, IShellShortcutTarget
 
     private void SwapLoginPage(Control pageNew)
     {
-        AnimationService.BeginControl();
+        using var controlScope = AnimationService.SuspendControl();
         _panLogin.Opacity = 1d;
         _panLogin.Children.Clear();
         _panLogin.Children.Add(pageNew);
         (pageNew as ILoginPage)?.Reload();
-        AnimationService.EndControl();
     }
 
     #endregion

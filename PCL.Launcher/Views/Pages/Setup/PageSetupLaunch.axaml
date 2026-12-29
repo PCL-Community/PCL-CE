@@ -13,124 +13,76 @@
             <ui:MyCard Margin="0,0,0,15"
                        Title="{loc:Loc Setup.Launch.Options.Title}">
                 <StackPanel Margin="25,40,25,15">
-                    <Grid RowDefinitions="28,9,28,9,Auto,9,28,9,28,9,Auto,9,28,9,28,Auto">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Name" />
-                            <ColumnDefinition Width="1*" />
-                            <ColumnDefinition Width="60" />
-                        </Grid.ColumnDefinitions>
-
+                    <Grid RowDefinitions="28,28,Auto,28,28,Auto,28,28"
+                          RowSpacing="9"
+                          ColumnDefinitions="Auto,*"
+                          ColumnSpacing="25">
                         <TextBlock Grid.Row="0"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.InstanceIsolation.Label}" />
                         <ui:MyComboBox x:Name="ComboArgumentIndieV2"
                                        Grid.Row="0"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding IndieSolutionIndex, Mode=OneWay}"
                                        SelectionChanged="ComboArgumentIndie_OnSelectionChanged"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Common.Option.Off}"
-                                               ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.None.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.InstanceIsolation.ModdedOnly}"
-                                               ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.ModdedOnly.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.InstanceIsolation.NonRelease}"
-                                               ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.NonRelease.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.InstanceIsolation.ModdedAndNonRelease}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.InstanceIsolation.All}"
-                                               ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.All.ToolTip}" />
-                        </ui:MyComboBox>
+                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.InstanceIsolation.ToolTip}" />
 
-                        <TextBlock Grid.Row="2"
+                        <TextBlock Grid.Row="1"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.WindowTitle.Label}" />
                         <ui:MyComboBox x:Name="ComboArgumentTitle"
-                                       Grid.Row="2"
+                                       Grid.Row="1"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch"
                                        IsEditable="True"
                                        IsTextSearchEnabled="False"
                                        Text="{Binding WindowTitleText, Mode=TwoWay}"
                                        HintText="{loc:Loc Common.Option.Default}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.WindowTitle.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.WindowTitle.SampleFormat}" />
-                        </ui:MyComboBox>
+                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.WindowTitle.ToolTip}" />
 
-                        <TextBlock Grid.Row="4"
+                        <TextBlock Grid.Row="2"
                                    VerticalAlignment="Top"
                                    LineHeight="28"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.CustomInfo.Label}" />
                         <ui:MyTextBox x:Name="TextArgumentInfo"
-                                      Grid.Row="4"
+                                      Grid.Row="2"
                                       Grid.Column="1"
-                                      Grid.ColumnSpan="2"
                                       Text="{Binding TypeInfoText, Mode=OneWay}"
                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.CustomInfo.ToolTip}" />
 
-                        <TextBlock Grid.Row="6"
+                        <TextBlock Grid.Row="3"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.Visibility.Label}" />
                         <ui:MyComboBox x:Name="ComboArgumentVisibie"
-                                       Grid.Row="6"
+                                       Grid.Row="3"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding VisibilityIndex, Mode=OneWay}"
-                                       SelectionChanged="ComboArgumentVisibie_SelectionChanged">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Visibility.CloseImmediately}" />
-                            <ui:MyComboBoxItem Content=""
-                                               IsEnabled="False"
-                                               IsVisible="False" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Visibility.HideAndCloseOnExit}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Visibility.HideAndReopenOnExit}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Visibility.Minimize}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Visibility.KeepUnchanged}" />
-                        </ui:MyComboBox>
+                                       SelectionChanged="ComboArgumentVisibie_SelectionChanged" />
 
-                        <TextBlock Grid.Row="8"
+                        <TextBlock Grid.Row="4"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.Priority.Label}" />
                         <ui:MyComboBox x:Name="ComboArgumentPriority"
-                                       Grid.Row="8"
+                                       Grid.Row="4"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch"
-                                       SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Priority.RealTime}"
-                                               Tag="4" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Priority.High}"
-                                               Tag="3" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Priority.AboveNormal}"
-                                               Tag="0" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Priority.Normal}"
-                                               Tag="1" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.Priority.BelowNormal}"
-                                               Tag="2" />
-                        </ui:MyComboBox>
+                                       SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}" />
 
-                        <TextBlock Grid.Row="10"
+                        <TextBlock Grid.Row="5"
                                    VerticalAlignment="Top"
                                    LineHeight="28"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.WindowSize.Label}" />
                         <Grid x:Name="PanArgumentWindow"
-                              Grid.Row="10"
+                              Grid.Row="5"
                               Grid.Column="1"
-                              Grid.ColumnSpan="2"
                               ColumnDefinitions="*,Auto,Auto,Auto">
                             <ui:MyComboBox x:Name="ComboArgumentWindowType"
                                            VerticalAlignment="Top"
@@ -138,14 +90,7 @@
                                            Grid.Column="0"
                                            HorizontalAlignment="Stretch"
                                            SelectedIndex="{Binding WindowTypeIndex, Mode=TwoWay}"
-                                           ToolTip.Tip="{loc:Loc Setup.Launch.Options.WindowSize.ModernUiWarning}">
-                                <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.WindowSize.Fullscreen}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Option.Default}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.WindowSize.SameAsLauncher}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.WindowSize.Custom}"
-                                                   ToolTip.Tip="{loc:Loc Setup.Launch.Options.WindowSize.CustomHeightBug.ToolTip}" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.WindowSize.Maximized}" />
-                            </ui:MyComboBox>
+                                           ToolTip.Tip="{loc:Loc Setup.Launch.Options.WindowSize.ModernUiWarning}" />
                             <ui:MyTextBox x:Name="TextArgumentWindowWidth"
                                           VerticalAlignment="Top"
                                           Grid.Column="1"
@@ -177,59 +122,36 @@
                                           ToolTip.HorizontalOffset="5" />
                         </Grid>
 
-                        <TextBlock Grid.Row="12"
+                        <TextBlock Grid.Row="6"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.MsAuth.Label}"
                                    ToolTip.Tip="{loc:Loc Setup.Launch.Options.MsAuth.ToolTip}" />
                         <ui:MyComboBox x:Name="ComboMsAuthType"
-                                       Grid.Row="12"
+                                       Grid.Row="6"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding MsAuthTypeIndex, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.MsAuth.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.MsAuth.AuthorizationCode}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.MsAuth.DeviceCode}" />
-                        </ui:MyComboBox>
+                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.MsAuth.ToolTip}" />
 
-                        <TextBlock Grid.Row="14"
+                        <TextBlock Grid.Row="7"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Left"
-                                   Margin="0,0,25,0"
                                    Text="{loc:Loc Setup.Launch.Options.IpStack.Label}" />
                         <ui:MyComboBox x:Name="ComboPreferredIpStack"
-                                       Grid.Row="14"
+                                       Grid.Row="7"
                                        Grid.Column="1"
-                                       Grid.ColumnSpan="2"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding PreferredIpStackIndex, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.IpStack.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.IpStack.Ipv4}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.IpStack.JavaDefault}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.Launch.Options.IpStack.Ipv6}" />
-                        </ui:MyComboBox>
+                                       ToolTip.Tip="{loc:Loc Setup.Launch.Options.IpStack.ToolTip}" />
                     </Grid>
                 </StackPanel>
             </ui:MyCard>
 
             <ui:MyCard Margin="0,0,0,15"
                        Title="{loc:Loc Setup.Launch.Memory.Title}">
-                <StackPanel Margin="25,40,25,15">
-                    <ui:MyHint x:Name="LabRamWarn"
-                               Margin="0,0,0,12"
-                               Theme="Yellow"
-                               IsVisible="{Binding RamWarnVisible}"
-                               Text="{loc:Loc Setup.Launch.Memory.Warning.Java32Bit}" />
-                    <ui:MyHint x:Name="HintRamTooHigh"
-                               Height="30"
-                               Margin="0,0,0,12"
-                               Theme="Yellow"
-                               IsVisible="{Binding RamTooHighVisible}"
-                               Text="{loc:Loc Setup.Launch.Memory.Warning.TooMuch}"
-                               HorizontalAlignment="Stretch"
-                               VerticalAlignment="Stretch" />
+                <StackPanel x:Name="PanMemory"
+                            Margin="25,40,25,15">
                     <Grid Margin="0,0,0,3"
                           ColumnDefinitions="Auto,*"
                           RowDefinitions="Auto,Auto,Auto,Auto">

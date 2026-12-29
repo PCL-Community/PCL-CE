@@ -18,15 +18,14 @@ public static class PageRouter
 {
     private const int PageSwapDelayMilliseconds = 110;
     private const int PageEnterDelayMilliseconds = 30;
-    private const string TransitionAnimationKey = "PageTransition";
 
-    private static ContentControl? _leftHost;
-    private static PageViewport? _leftViewport;
+    private static PageViewport? _leftHost;
     private static PageViewport? _rightHost;
     private static Control? _leftPage;
     private static Control? _enteredLeft;
     private static Control? _mountedRight;
     private static int _transitionGeneration;
+    private static IDisposable? _transitionTimer;
     private static readonly PageNavigationStateMachine NavigationState = new();
     private static bool _isNavigating;
     private static bool _hasNavigated;
@@ -43,16 +42,10 @@ public static class PageRouter
     /// <summary>页面宿主已经完成 110ms 换页；左栏背景按实际内容宽度重新测量。</summary>
     public static event Action? PageHostSwapped;
 
-    public static void Attach(ContentControl? leftHost, ContentControl rightHost)
+    internal static void Attach(PageViewport? leftHost, PageViewport rightHost)
     {
         _leftHost = leftHost;
-        rightHost.Content = _rightHost = new PageViewport();
-        _leftViewport = leftHost is null ? null : new PageViewport();
-        if (leftHost is not null)
-        {
-            leftHost.Content = _leftViewport;
-            leftHost.IsVisible = false;
-        }
+        _rightHost = rightHost;
     }
 
     public static void ShowStandalone(Control page)
@@ -70,7 +63,7 @@ public static class PageRouter
         CancelPendingTransition();
         if (_leftHost is not null)
         {
-            _leftViewport!.Content = null;
+            _leftHost.Content = null;
             _leftHost.IsVisible = false;
         }
 
@@ -192,8 +185,8 @@ public static class PageRouter
     {
         if (_rightHost is null) return;
 
-        var generation = ++_transitionGeneration;
-        AnimationService.CancelAnimationByName(TransitionAnimationKey);
+        CancelPendingTransition();
+        var generation = _transitionGeneration;
 
         var oldLeft = _enteredLeft;
         var oldRight = _mountedRight;
@@ -209,22 +202,8 @@ public static class PageRouter
             return;
         }
 
-        if (animateLeft
-            && left is not null
-            && _leftViewport is { } sidebar
-            && (route.Page == PageIds.Setup
-                || route.Page == PageIds.Download
-                || route.Page == PageIds.Tools))
-            Dispatcher.UIThread.Post(
-                () =>
-                {
-                    if (generation == _transitionGeneration
-                        && !ReferenceEquals(sidebar.Content, left))
-                        sidebar.Prepare(left);
-                },
-                DispatcherPriority.Background);
-
         if (route.Page == PageIds.Setup
+            || route.Page == PageIds.Download
             || route.Page == PageIds.Tools
             || route.SubPage == SubPageIds.VersionOverall
             || route.SubPage == SubPageIds.VersionSetup)
@@ -240,6 +219,21 @@ public static class PageRouter
                 DispatcherPriority.Background);
         }
 
+        if (animateLeft
+            && left is not null
+            && _leftHost is { } sidebar
+            && (route.Page == PageIds.Setup
+                || route.Page == PageIds.Download
+                || route.Page == PageIds.Tools))
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (generation == _transitionGeneration
+                        && !ReferenceEquals(sidebar.Content, left))
+                        sidebar.Prepare(left);
+                },
+                DispatcherPriority.Background);
+
         if (oldLeft is IPageView oldLeftView)
             oldLeftView.OnNavigatedFrom();
         if (animateLeft)
@@ -248,43 +242,59 @@ public static class PageRouter
             if (oldLeft is IPageLeftContainer oldLeftPage)
                 oldLeftPage.TriggerHideAnimation();
         }
+
         if (oldRight is IPageView oldRightView) oldRightView.OnNavigatedFrom();
         if (oldRight is IPageRightContainer oldRightPage) oldRightPage.PageOnExit();
 
-        AnimationService.Run(
-            new List<IAnimation>
+        ScheduleTransition(PageSwapDelayMilliseconds, Swap);
+        return;
+
+        void Swap()
+        {
+            if (generation != _transitionGeneration) return;
+            try
             {
-                new ActionAnimation(
-                    () =>
-                    {
-                        if (generation != _transitionGeneration) return;
+                using (AnimationService.SuspendControl())
+                {
+                    if (oldRight is IPageRightContainer forceExitPage)
+                        forceExitPage.PageOnForceExit();
+                    SwapPageHosts(left, right, route, animateLeft);
+                }
 
-                        using (AnimationService.SuspendControl())
-                        {
-                            if (oldRight is IPageRightContainer forceExitPage)
-                                forceExitPage.PageOnForceExit();
-                            SwapPageHosts(left, right, route, animateLeft);
-                        }
+                PageHostSwapped?.Invoke();
+                if (generation == _transitionGeneration)
+                    ScheduleTransition(PageEnterDelayMilliseconds, Enter);
+            }
+            catch (Exception ex)
+            {
+                LogWrapper.Error(ex, "UI", $"切换页面失败：{route.Page}");
+            }
+        }
 
-                        PageHostSwapped?.Invoke();
-                    },
-                    PageSwapDelayMilliseconds),
-                new ActionAnimation(
-                    () =>
-                    {
-                        if (generation != _transitionGeneration
-                            || !ReferenceEquals(_mountedRight, right))
-                        {
-                            if (!ReferenceEquals(_mountedRight, right)) right.Opacity = 1d;
-                            return;
-                        }
+        void Enter()
+        {
+            if (generation == _transitionGeneration && ReferenceEquals(_mountedRight, right))
+                EnterPage(left, right, route, animateLeft);
+        }
+    }
 
-                        EnterPage(left, right, route, animateLeft);
-                    },
-                    PageEnterDelayMilliseconds,
-                    true)
+    private static void ScheduleTransition(int milliseconds, Action action)
+    {
+        var delay = AnimationService.ScaleDuration(TimeSpan.FromMilliseconds(milliseconds));
+        if (delay == TimeSpan.Zero)
+        {
+            action();
+            return;
+        }
+
+        _transitionTimer = DispatcherTimer.RunOnce(
+            () =>
+            {
+                _transitionTimer = null;
+                action();
             },
-            TransitionAnimationKey);
+            delay,
+            DispatcherPriority.Background);
     }
 
     private static void SwapPageHosts(
@@ -297,13 +307,18 @@ public static class PageRouter
         {
             if (animateLeft && left is IPageLeftContainer)
                 left.Opacity = 0d;
-            _leftViewport!.Content = left;
+            _leftHost.Content = left;
             _leftHost.IsVisible = left is not null;
-            _leftHost.Width = double.NaN;
         }
 
         if (!ReferenceEquals(_rightHost?.Content, right))
             _rightHost!.Content = right;
+        if (route.Page == PageIds.Launch)
+        {
+            _leftHost?.RetainContent();
+            _rightHost?.RetainContent();
+        }
+
         right.Opacity = 0d;
         _mountedRight = right;
     }
@@ -374,7 +389,8 @@ public static class PageRouter
     private static void CancelPendingTransition()
     {
         ++_transitionGeneration;
-        AnimationService.CancelAnimationByName(TransitionAnimationKey);
+        _transitionTimer?.Dispose();
+        _transitionTimer = null;
     }
 
     private static void PublishState()

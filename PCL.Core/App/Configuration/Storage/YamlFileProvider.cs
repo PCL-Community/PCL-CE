@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -91,6 +92,20 @@ public class YamlFileProvider : CommonFileProvider, IEnumerableKeyProvider
 
     public override void Set<T>(string key, T value)
     {
+        var scalar = value switch
+        {
+            string text => text,
+            int number => number.ToString(CultureInfo.InvariantCulture),
+            long number => number.ToString(CultureInfo.InvariantCulture),
+            bool flag => flag ? "true" : "false",
+            _ => null
+        };
+        if (scalar is not null)
+        {
+            _rootNode.Children[key] = new YamlScalarNode(scalar);
+            return;
+        }
+
         var emitter = new YamlNodeEmitter();
         _Serializer.Serialize(emitter, value);
         _rootNode.Children[key] = emitter.SingleRootNode;

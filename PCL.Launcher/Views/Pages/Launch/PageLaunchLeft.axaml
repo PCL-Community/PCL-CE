@@ -119,13 +119,20 @@
             <Grid x:Name="GridLaunchProgress"
                   Height="4"
                   Margin="30,12,30,27">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="0*" />
-                    <ColumnDefinition Width="1*" />
-                </Grid.ColumnDefinitions>
                 <Rectangle x:Name="ProgressFinished"
-                           Grid.Column="0" />
-                <Rectangle Grid.Column="1"
+                           RenderTransformOrigin="0%,50%">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0%,0%"
+                                             EndPoint="100%,0%">
+                            <GradientStop Offset="0"
+                                          Color="{DynamicResource ColorObject4}" />
+                            <GradientStop Offset="0.6"
+                                          Color="{DynamicResource ColorObject3}" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle x:Name="ProgressRemaining"
+                           RenderTransformOrigin="100%,50%"
                            Fill="{DynamicResource ColorBrush6}"
                            Opacity="0.6" />
             </Grid>
@@ -208,6 +215,7 @@
                       IsVisible="False"
                       Opacity="0">
                     <Border x:Name="HintBorder"
+                            Clip="M0,0 H94 V10 H166 V0 H1000 V1000 H0 Z"
                             Margin="0,8,0,0"
                             BorderThickness="1"
                             CornerRadius="3"

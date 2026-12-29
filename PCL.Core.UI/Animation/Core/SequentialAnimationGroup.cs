@@ -10,37 +10,21 @@ public sealed class SequentialAnimationGroup : AnimationGroup
     public override async Task<IAnimation> RunAsync(IAnimatable target)
     {
         Status = AnimationStatus.Running;
-        AnimationService.PushAnimationFireAndForget(this, target);
-
         _cancelTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var childrenSnapshot = Children.ToList();
-
-        lock (ChildrenCore)
-        {
-            if (Status == AnimationStatus.Canceled) return this;
-        }
+        AnimationService.RegisterAnimation(this);
 
         try
         {
-            foreach (var child in childrenSnapshot)
+            foreach (var child in Children.ToArray())
             {
                 // 检查取消信号
                 if (Status == AnimationStatus.Canceled) break;
 
-                var childTarget = ResolveTarget(child, target);
-                Task childWaiter;
-
-                lock (ChildrenCore)
-                {
-                    var runChild = child.RunFireAndForget(childTarget);
-                    ChildrenCore.Add(runChild);
-
-                    childWaiter = CreateChildAwaiter(runChild);
-                }
+                var childWaiter = StartChild(child, target);
 
                 // 等待到当前子动画完成或组被取消
-                await Task.WhenAny(childWaiter, _cancelTcs.Task);
+                if (!childWaiter.IsCompleted)
+                    await Task.WhenAny(childWaiter, _cancelTcs.Task);
 
                 // 如果是取消触发的醒来，直接跳出循环
                 if (Status == AnimationStatus.Canceled) break;
@@ -50,6 +34,7 @@ public sealed class SequentialAnimationGroup : AnimationGroup
         {
             if (Status != AnimationStatus.Canceled) Status = AnimationStatus.Completed;
             _cancelTcs = null;
+            AnimationService.Enqueue(this, target);
         }
 
         return this;
