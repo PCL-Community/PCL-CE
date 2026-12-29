@@ -284,7 +284,6 @@ public partial class MyMsgLoginViewModel : ViewModelBase
             return;
 
         IsCompleted = true;
-        dialog.Close(result is Exception ? new DialogResult(2) : new DialogResult(1));
         _cancellation.Cancel();
 
         try
@@ -296,6 +295,7 @@ public partial class MyMsgLoginViewModel : ViewModelBase
             LogWrapper.Error(ex, "UI.Dialogs", "登录弹窗完成回调失败");
         }
 
+        dialog.Close(result is Exception ? new DialogResult(2) : new DialogResult(1));
         Finished?.Invoke();
     }
 }

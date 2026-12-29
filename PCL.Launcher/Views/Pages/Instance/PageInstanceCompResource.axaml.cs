@@ -214,11 +214,11 @@ public partial class PageInstanceCompResource
                 return string.Empty;
             var root = instance.Info.HasLabyMod
                 ? Path.Combine(
-                    instance.PathIndie,
+                    instance.WorkingDirectory,
                     "labymod-neo",
                     "fabric",
                     instance.Info.VanillaName)
-                : instance.PathIndie;
+                : instance.WorkingDirectory;
             return Path.Combine(root, LocalComp.GetPathNameByCompType(_compType))
                 + Path.DirectorySeparatorChar;
         }
@@ -413,7 +413,7 @@ public partial class PageInstanceCompResource
             if (!ViewModel.HasEntriesInCurrentFolder)
             {
                 if (_compType == Comp.CompType.Schematic
-                    && !Directory.Exists(Path.Combine(instance.PathIndie, "schematics")))
+                    && !Directory.Exists(Path.Combine(instance.WorkingDirectory, "schematics")))
                     ShowSchematicEmptyPanel();
                 else
                     ShowEmptyPanel();
@@ -1015,7 +1015,7 @@ public partial class PageInstanceCompResource
         if (instance is not null)
         {
             var folder = Path.Combine(
-                instance.PathIndie,
+                instance.WorkingDirectory,
                 LocalComp.GetPathNameByCompType(Comp.CompType.Mod));
             PageDownloadCompDetail.SetCachedFolder(Comp.CompType.Mod, folder);
             PageRouter.Navigate(
@@ -1095,7 +1095,7 @@ public partial class PageInstanceCompResource
         if (instance is not null)
         {
             var folder = Path.Combine(
-                instance.PathIndie,
+                instance.WorkingDirectory,
                 LocalComp.GetPathNameByCompType(_compType));
             PageDownloadCompDetail.SetCachedFolder(_compType, folder);
         }

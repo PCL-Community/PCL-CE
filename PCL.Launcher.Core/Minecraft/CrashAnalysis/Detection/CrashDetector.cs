@@ -7,7 +7,7 @@ internal sealed class CrashDetector
     private readonly CrashEvidenceExtractor _extractor = new();
     private readonly CrashStackAnalyzer _stackAnalyzer = new();
 
-    public CrashAnalysisResult Analyze(CrashLogSet logs, McInstance? instance)
+    public CrashAnalysisResult Analyze(CrashLogSet logs, MinecraftInstance? instance)
     {
         LogWrapper.Info("Crash", "步骤 3：分析崩溃原因");
         var result = new CrashAnalysisResult();

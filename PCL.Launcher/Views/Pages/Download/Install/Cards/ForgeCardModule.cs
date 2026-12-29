@@ -28,8 +28,8 @@ internal sealed class ForgeCardModule(
     public Loading.LoaderBase? GetListLoader(InstallLoaderCardContext context) => context.ForgeLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.IsFormatFit(minecraftName)
-        && McVersionComparer.CompareVersionGe(minecraftName, "1.1");
+        MinecraftInstanceInfo.IsFormatFit(minecraftName)
+        && MinecraftVersionComparer.CompareVersionGe(minecraftName, "1.1");
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.Forge?.VersionName;

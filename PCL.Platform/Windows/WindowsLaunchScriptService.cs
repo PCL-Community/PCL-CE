@@ -1,3 +1,4 @@
+using System.Buffers;
 using PCL.Core.Platform;
 
 namespace PCL.Platform;
@@ -6,6 +7,16 @@ namespace PCL.Platform;
 public sealed class WindowsLaunchScriptService : ILaunchScriptService
 {
     public string FileExtension => ".bat";
+
+    public string QuoteArgument(string argument)
+    {
+        return argument switch
+        {
+            "" => "\"\"",
+            _ when !argument.AsSpan().ContainsAny(SearchValues.Create(" \t\"&|<>^")) => argument,
+            _ => $"\"{argument.Replace("\"", "\\\"")}\""
+        };
+    }
 
     public string CreateScript(LaunchScriptOptions options)
     {

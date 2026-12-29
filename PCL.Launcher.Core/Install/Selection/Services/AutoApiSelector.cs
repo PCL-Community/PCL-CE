@@ -49,7 +49,7 @@ public sealed class AutoApiSelector(ICompFileCompatibilityFilter compFilter) : I
             && selection.OptiFine is not null
             && selection.OptiFabric is null
             && !flags.OptiFabricHandled
-            && McInstanceInfo.VersionToDrop(minecraftName, true) is not (>= 140 and <= 150))
+            && MinecraftInstanceInfo.VersionToDrop(minecraftName, true) is not (>= 140 and <= 150))
         {
             var file = compFilter.FilterCompatible(optiFabricFiles, minecraftName).FirstOrDefault();
             if (file is not null)

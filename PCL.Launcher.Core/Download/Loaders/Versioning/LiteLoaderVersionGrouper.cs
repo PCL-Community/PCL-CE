@@ -7,10 +7,10 @@ public sealed class LiteLoaderVersionGrouper(IMcReleaseVersionParser releasePars
     public const string UnknownGroupKey = "Unknown";
 
     private static readonly IComparer<string?> NullableVersionComparer =
-        Comparer<string?>.Create(McVersionComparer.CompareVersion);
+        Comparer<string?>.Create(MinecraftVersionComparer.CompareVersion);
 
     private static readonly IComparer<string> VersionComparer =
-        Comparer<string>.Create(McVersionComparer.CompareVersion);
+        Comparer<string>.Create(MinecraftVersionComparer.CompareVersion);
 
     public IReadOnlyList<LoaderVersionGroup<GameDownload.DlLiteLoaderListEntry>> Group(
         IEnumerable<GameDownload.DlLiteLoaderListEntry>? entries)

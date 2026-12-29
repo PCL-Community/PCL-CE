@@ -10,6 +10,8 @@ public interface IJavaPlatformInfo
     bool SupportsJavaw { get; }
     bool SupportsJavaLaunchWrapper { get; }
     string JstackExecutableName { get; }
+    string JavaRuntimePlatformKey { get; }
+    void MakeExecutable(string path);
     IJavaParser CreateParser();
     IJavaScanner[] CreateScanners();
 }

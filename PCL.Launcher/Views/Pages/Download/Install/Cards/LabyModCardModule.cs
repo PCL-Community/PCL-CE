@@ -29,8 +29,8 @@ internal sealed class LabyModCardModule(
         GameDownload.DlLabyModListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.IsFormatFit(minecraftName)
-        && McVersionComparer.CompareVersionGe(minecraftName, "1.8.9");
+        MinecraftInstanceInfo.IsFormatFit(minecraftName)
+        && MinecraftVersionComparer.CompareVersionGe(minecraftName, "1.8.9");
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.LabyModVersion is { } version

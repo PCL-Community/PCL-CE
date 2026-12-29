@@ -171,7 +171,7 @@ internal sealed class InstallLoaderSelector : IDisposable
         NotifyChanged();
     }
 
-    public void ApplyExisting(McInstance instance)
+    public void ApplyExisting(MinecraftInstance instance)
     {
         _hydrator.ApplyExistingLoaders(instance, Selection, _autoFlags);
         RefreshAll();

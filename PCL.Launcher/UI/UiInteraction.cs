@@ -3,17 +3,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using PCL.Core.App;
 using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
-using PCL.Core.Minecraft.Watcher;
-using PCL.Core.Platform;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Navigation;
-using PCL.Views.Pages.Launch;
-using PCL.Views.Pages.Log;
 using PCL.Views.Pages.Setup;
 using PCL.Views.Shell;
 
@@ -436,138 +431,6 @@ public sealed class AnnouncementActionsBridge : IAnnouncementActionHandler
 }
 
 /// <summary>启动流程通知桥接：导航、日志与页面状态都转发到启动页/日志页宿主。</summary>
-public sealed class LaunchUiBridge : ILaunchUi
-{
-    public int ShowMessageBox(
-        string text,
-        string? title = null,
-        string? button1 = null,
-        string? button2 = "",
-        string? button3 = "",
-        bool isWarn = false,
-        bool forceWait = false,
-        Action? button1Action = null)
-    {
-        return UiInteraction.MessageBlockingOnWorkerThread(
-            text,
-            title,
-            button1,
-            button2,
-            button3,
-            isWarn,
-            button1Action);
-    }
-
-    public void SetGpuPreference(string javaExePath, bool preference)
-    {
-        var service = ApplicationRuntime.Current.Platform.GpuPreference;
-        if (!service.IsSupported)
-        {
-            LogWrapper.Debug("UI", "当前平台不提供 GPU 偏好服务");
-            return;
-        }
-
-        service.Set(javaExePath, preference);
-    }
-
-    public int? ShowSelect(string caption, IReadOnlyList<string> options)
-    {
-        return UiInteraction.SelectBlockingOnWorkerThread(caption, options);
-    }
-
-    public Task<int?> ShowSelectAsync(string caption, IReadOnlyList<string> options)
-    {
-        return UiInteraction.SelectAsync(caption, options);
-    }
-
-    public void OpenExplorer(string path)
-    {
-        Basics.OpenPath(path);
-    }
-
-    public void PrepareLaunchNavigation()
-    {
-        PageRouter.Navigate(PageIds.Launch);
-    }
-
-    private static void WithLaunchPage(Action<PageLaunchHost> action)
-    {
-        UiInteraction.RunOnUi(() =>
-        {
-            if (PageRegistry.GetHost(PageIds.Launch) is PageLaunchHost host)
-                action(host);
-        });
-    }
-
-    public void RefreshLaunchButtons()
-    {
-        WithLaunchPage(host => host.Left.RefreshLaunchButtons());
-    }
-
-    public void RefreshLaunchPage(bool show)
-    {
-        WithLaunchPage(host => host.Left.RefreshLaunchPage(show));
-    }
-
-    public void AppendLaunchLog(string text)
-    {
-        LogWrapper.Info("Launch", text);
-        WithLaunchPage(host => host.Right.AppendLaunchLog(text));
-    }
-
-    public void ClearLaunchLog()
-    {
-        WithLaunchPage(host => host.Right.ClearLaunchLog());
-    }
-
-    public void ShowLoginPage()
-    {
-        WithLaunchPage(host => host.Left.ShowLogin());
-    }
-
-    public void ShowLaunchingPage()
-    {
-        WithLaunchPage(host => host.Left.ShowLaunching());
-    }
-
-    public void RefreshLaunching()
-    {
-        WithLaunchPage(host => host.Left.RefreshLaunching());
-    }
-
-    public void AttachLogPage(GameSession session)
-    {
-        UiInteraction.RunOnUi(() =>
-        {
-            var route = new PageRoute(PageIds.GameLog);
-            if (PageRegistry.GetHost(route.Page)?.GetLeft(route) is PageLogLeft page)
-                page.AttachSession(session);
-            PageRouter.Navigate(route);
-        });
-    }
-
-    public void SetMainWindowState(LaunchWindowState state)
-    {
-        if (state == LaunchWindowState.Exit)
-        {
-            UiInteraction.Shutdown();
-            return;
-        }
-
-        var window = UiInteraction.MainWindow;
-        if (window is null) return;
-        if (state == LaunchWindowState.Hide) window.Hide();
-        else window.WindowState = WindowState.Minimized;
-    }
-
-    public (double Width, double Height) GetMainPanSize()
-    {
-        var window = UiInteraction.MainWindow;
-        return window is null ? (0, 0) : (window.Bounds.Width, window.Bounds.Height);
-    }
-}
-
-/// <summary>Comp 业务的选择/输入弹窗与下载按钮桥接。</summary>
 public sealed class CompUiBridge : ICompUi
 {
     public int? ShowSelect(

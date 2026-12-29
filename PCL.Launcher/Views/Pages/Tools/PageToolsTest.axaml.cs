@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using PCL.Core.App;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.Logging;
@@ -138,7 +139,7 @@ public partial class PageToolsTest : MyPageRight
                 try
                 {
                     if (GameWatcherService.HasLiveSessions
-                        || GameLaunch.mcLaunchLoader.State == LoadState.Loading)
+                        || GameLaunchService.Resolve().IsLaunching)
                     {
                         HintService.Show(Hints.Info(Lang.Text("Tools.Test.Clean.CloseGameFirst")));
                         return;

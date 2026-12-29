@@ -1,15 +1,15 @@
-using PCL.Core.App;
 using PCL.Core.Logging;
+using PCL.Core.Minecraft.Launch;
 
 namespace PCL;
 
 internal sealed class CrashLogCollector(CrashAnalysisContext context)
 {
     internal Func<bool> CollectDebugLog { get; set; } = static () =>
-        CrashFileIo.ReadText(GameLaunch.LatestLaunchScriptPath)
+        CrashFileIo.ReadText(LaunchPaths.LatestScriptPath)
             .Contains("-Dlog4j2.formatMsgNoLookups=false", StringComparison.OrdinalIgnoreCase);
 
-    public void Collect(string versionPathIndie, IList<string>? latestLog)
+    public void Collect(string versionPathIndie, IList<string>? latestLog, DateTime startedAt)
     {
         LogWrapper.Info("Crash", "步骤 1：收集日志文件");
 
@@ -17,7 +17,7 @@ internal sealed class CrashLogCollector(CrashAnalysisContext context)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var recentLogs = possibleLogs.Where(IsRecentNonEmptyFile).ToList();
+        var recentLogs = possibleLogs.Where(path => IsRecentNonEmptyFile(path, startedAt)).ToList();
         if (recentLogs.Count == 0)
             LogWrapper.Info("Crash", "未发现可能可用的日志文件");
 
@@ -81,7 +81,7 @@ internal sealed class CrashLogCollector(CrashAnalysisContext context)
         return possibleLogs;
     }
 
-    private static bool IsRecentNonEmptyFile(string filePath)
+    private static bool IsRecentNonEmptyFile(string filePath, DateTime startedAt)
     {
         try
         {
@@ -90,7 +90,7 @@ internal sealed class CrashLogCollector(CrashAnalysisContext context)
                 return false;
 
             var ageMinutes = Math.Abs((info.LastWriteTime - DateTime.Now).TotalMinutes);
-            if (ageMinutes >= 3d)
+            if (info.LastWriteTimeUtc < startedAt.ToUniversalTime() || ageMinutes >= 3d)
                 return false;
 
             LogWrapper.Info(

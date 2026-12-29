@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using PCL.Core.App;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.App.Localization;
 using PCL.Core.App.Media;
 using PCL.Core.Logging;
@@ -333,7 +334,7 @@ public sealed class ExtraButtonsPanel : StackPanel
         try
         {
             GameWatcherService.KillAll();
-            GameLaunch.mcLaunchLoaderReal?.Abort();
+            GameLaunchService.Resolve().Current?.Cancel();
             UiInteraction.Hint(
                 Lang.Text("Main.ShutdownMinecraft.Success"),
                 NotificationType.Success);

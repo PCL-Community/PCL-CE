@@ -1,3 +1,4 @@
+using PCL.Core.Minecraft.Profile.Models;
 using Avalonia.Controls;
 
 namespace PCL.Views.Pages.Launch;
@@ -16,7 +17,7 @@ public interface ILoginPage_Bindable
 {
     event Action? BackRequested;
 
-    event Action<GameLaunch.McLoginType>? LoginTypeRequested;
+    event Action<ProfileType>? LoginTypeRequested;
 
     event Action? RefreshRequested;
 }
@@ -28,7 +29,7 @@ public abstract class LoginPageBase : UserControl, ILoginPage, ILoginPage_Bindab
     public event Action? BackRequested;
 
     /// <inheritdoc />
-    public event Action<GameLaunch.McLoginType>? LoginTypeRequested;
+    public event Action<ProfileType>? LoginTypeRequested;
 
     /// <inheritdoc />
     public event Action? RefreshRequested;
@@ -40,7 +41,7 @@ public abstract class LoginPageBase : UserControl, ILoginPage, ILoginPage_Bindab
 
     protected void RequestBack() => BackRequested?.Invoke();
 
-    protected void RequestLoginType(GameLaunch.McLoginType type) => LoginTypeRequested?.Invoke(type);
+    protected void RequestLoginType(ProfileType type) => LoginTypeRequested?.Invoke(type);
 
     protected void RequestRefresh() => RefreshRequested?.Invoke();
 }

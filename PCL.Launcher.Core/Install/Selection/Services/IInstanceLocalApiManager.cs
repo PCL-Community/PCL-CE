@@ -4,13 +4,13 @@ namespace PCL.Install.Selection;
 public interface IInstanceLocalApiManager
 {
     ExistingInstanceApiSnapshot Scan(
-        McInstance instance,
+        MinecraftInstance instance,
         List<Comp.CompFile>? fabricApiCatalog,
         List<Comp.CompFile>? legacyFabricApiCatalog,
         List<Comp.CompFile>? optiFabricCatalog);
 
     bool ApplyMatchedApis(
-        McInstance instance,
+        MinecraftInstance instance,
         ExistingInstanceApiSnapshot snapshot,
         InstallLoaderSelection selection,
         List<Comp.CompFile>? fabricApiCatalog,
@@ -26,5 +26,5 @@ public interface IInstanceLocalApiManager
         InstallLoaderSelection selection,
         ExistingInstanceApiSnapshot snapshot);
 
-    void DeleteNonIsolatedLabyModFolder(McInstance instance);
+    void DeleteNonIsolatedLabyModFolder(MinecraftInstance instance);
 }

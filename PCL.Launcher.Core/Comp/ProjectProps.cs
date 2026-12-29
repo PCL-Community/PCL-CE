@@ -211,8 +211,8 @@ public static partial class Comp
                     i = ii;
                 }
 
-                var startName = McInstanceInfo.DropToVersion(startDrop);
-                var endName = McInstanceInfo.DropToVersion(endDrop);
+                var startName = MinecraftInstanceInfo.DropToVersion(startDrop);
+                var endName = MinecraftInstanceInfo.DropToVersion(endDrop);
 
                 if (startDrop == endDrop)
                 {

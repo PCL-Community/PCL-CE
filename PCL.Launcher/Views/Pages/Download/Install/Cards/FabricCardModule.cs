@@ -27,9 +27,9 @@ internal sealed class FabricCardModule(
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
     {
-        var drop = McInstanceInfo.VersionToDrop(minecraftName, true);
+        var drop = MinecraftInstanceInfo.VersionToDrop(minecraftName, true);
         return drop >= 130
-            && (drop > 130 || McVersionComparer.CompareVersionGe(minecraftName, "18w43b"));
+            && (drop > 130 || MinecraftVersionComparer.CompareVersionGe(minecraftName, "18w43b"));
     }
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
@@ -38,7 +38,7 @@ internal sealed class FabricCardModule(
     public string? GetError(InstallLoaderCardContext context)
     {
         if (context.Selection.OptiFine is not null
-            && McVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.20.5"))
+            && MinecraftVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.20.5"))
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
 
         var loaderError = itemFactory.GetLoaderStatusError(GameDownload.DlFabricListLoader);

@@ -28,7 +28,7 @@ internal sealed class OptiFineCardModule(
         GameDownload.DlOptiFineListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McVersionComparer.CompareVersionGe(minecraftName, "1.7.2");
+        MinecraftVersionComparer.CompareVersionGe(minecraftName, "1.7.2");
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.OptiFine is { } entry
@@ -68,12 +68,12 @@ internal sealed class OptiFineCardModule(
         }
 
         if (selection.Forge is not null
-            && McVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.13")
-            && McVersionComparer.CompareVersionGe("1.14.3", context.MinecraftName ?? ""))
+            && MinecraftVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.13")
+            && MinecraftVersionComparer.CompareVersionGe("1.14.3", context.MinecraftName ?? ""))
             return Lang.Text("Download.Install.Compat.IncompatibleWithLoader", "Forge");
 
         if (selection.FabricVersion is not null
-            && McVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.20.5")
+            && MinecraftVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.20.5")
             && selection.OptiFabric is null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
 
@@ -190,7 +190,7 @@ internal sealed class OptiFineCardModule(
                 .OrderBy(version => version.IsPreview)
                 .ThenByDescending(
                     version => version.DisplayName ?? version.NameVersion ?? "",
-                    new McVersionComparer.VersionComparer())
+                    new MinecraftVersionComparer.VersionComparer())
         ];
     }
 }

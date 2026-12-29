@@ -95,16 +95,23 @@ public class JavaManager(
     }
 
     /// <summary>扫描 Java 安装</summary>
-    public async Task ScanJavaAsync(bool force = false)
+    public async Task ScanJavaAsync(
+        bool force = false,
+        CancellationToken cancellationToken = default)
     {
-        if (ShouldSkip()) return;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ShouldSkip())
+            return;
 
-        if (!await _scanLock.WaitAsync(TimeSpan.FromSeconds(7))) return;
+        if (!await _scanLock.WaitAsync(TimeSpan.FromSeconds(7), cancellationToken))
+            return;
         try
         {
-            if (ShouldSkip()) return;
+            if (ShouldSkip())
+                return;
 
-            await Task.Run(_ScanInternal);
+            await Task.Run(() => _ScanInternal(cancellationToken), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             _lastScanTime = DateTime.Now;
             SaveConfig();
         }
@@ -121,16 +128,21 @@ public class JavaManager(
         }
     }
 
-    private void _ScanInternal()
+    private void _ScanInternal(CancellationToken cancellationToken)
     {
         var pathSet = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         Parallel.ForEach(
             scanners,
+            new ParallelOptions
+            {
+                CancellationToken = cancellationToken
+            },
             scanner =>
             {
                 var temp = new List<string>();
-                scanner.Scan(temp);
+                scanner.Scan(temp, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 foreach (var normalized in temp
                              .Select(_NormalizePath)
                              .Where(normalized => !_ShouldExcludePath(normalized)))
@@ -147,8 +159,10 @@ public class JavaManager(
         var paths = parser is PosixJavaParser
             ? pathSet.Keys.DistinctBy(GetPosixExecutablePath, StringComparer.Ordinal)
             : pathSet.Keys;
-        foreach (var parserResult in paths.Select(_ParseInstallation))
+        foreach (var path in paths)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            var parserResult = _ParseInstallation(path);
             parserResult.IfSuccess(installation => scannedEntries.Add(
                 new JavaEntry
                 {
@@ -165,6 +179,7 @@ public class JavaManager(
 
         lock (_javaEntries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var entry in scannedEntries)
                 _javaEntries[entry.Installation.JavaExePath] = entry;
         }
@@ -308,10 +323,13 @@ public class JavaManager(
         }
     }
 
-    public async Task<JavaEntry[]> SelectSuitableJavaAsync(Version minVersion, Version maxVersion)
+    public async Task<JavaEntry[]> SelectSuitableJavaAsync(
+        Version minVersion,
+        Version maxVersion,
+        CancellationToken cancellationToken = default)
     {
         if (_javaEntries.Count == 0)
-            await ScanJavaAsync();
+            await ScanJavaAsync(cancellationToken: cancellationToken);
 
         lock (_javaEntries)
         {

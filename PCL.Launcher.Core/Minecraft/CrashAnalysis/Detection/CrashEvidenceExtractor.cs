@@ -22,6 +22,27 @@ internal sealed class CrashEvidenceExtractor
         CrashLogSet logs,
         CrashModIndex modIndex)
     {
+        var missingMain = Regex.Match(
+            logs.Game?.Text ?? "",
+            @"(?m)^[ \t]*(?:Error: Could not find or load main class|错误[:：]\s*找不到或无法加载主类|錯誤[:：]\s*找不到或無法載入主要類別)[ \t]+([\w.$/+-]+)");
+        if (missingMain.Success)
+        {
+            yield return new CrashFinding(
+                CrashCause.MissingMainClass,
+                CrashConfidence.High,
+                [
+                    new CrashEvidence
+                    {
+                        Value = missingMain.Groups[1].Value,
+                        Source = CrashLogKind.Game
+                    }
+                ])
+            {
+                ShouldStop = true
+            };
+            yield break;
+        }
+
         foreach (var finding in _ExtractOutOfMemory(logs))
             yield return finding;
 
@@ -74,8 +95,21 @@ internal sealed class CrashEvidenceExtractor
         CrashLogSet logs,
         CrashModIndex modIndex)
     {
-        var shortOutput = _ExtractShortOutput(logs);
-        if (shortOutput is not null)
+        var missing = Regex.Match(
+            logs.All,
+            """(?m)^[ \t]*(?:Caused by: |Exception in thread "main" )?java\.lang\.ClassNotFoundException: ([\w.$/+-]+)""");
+        if (missing.Success)
+            yield return new CrashFinding(
+                CrashCause.MissingJavaClass,
+                CrashConfidence.Medium,
+                [
+                    new CrashEvidence
+                    {
+                        Value = missing.Groups[1].Value,
+                        Source = CrashLogKind.All
+                    }
+                ]);
+        else if (_ExtractShortOutput(logs) is { } shortOutput)
             yield return shortOutput;
 
         var modLoader = _ExtractModLoaderError(logs);

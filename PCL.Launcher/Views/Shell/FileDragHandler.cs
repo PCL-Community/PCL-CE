@@ -266,7 +266,7 @@ public sealed class FileDragHandler
             return true;
         }
 
-        if (!instance.Modable)
+        if (!instance.Moddable)
         {
             HintService.Show(
                 Hints.Info(Lang.Text("Instance.Resource.Install.SelectModableInstance")));
@@ -291,7 +291,7 @@ public sealed class FileDragHandler
         }
 
         var folder = Path.Combine(
-            instance.PathIndie,
+            instance.WorkingDirectory,
             instance.Info.HasLabyMod
                 ? Path.Combine("labymod-neo", "fabric", instance.Info.VanillaName)
                 : string.Empty,
@@ -299,9 +299,9 @@ public sealed class FileDragHandler
         return await InstallInstanceFiles(paths, folder);
     }
 
-    private static McInstance? ResolveTargetInstance()
+    private static MinecraftInstance? ResolveTargetInstance()
     {
-        return PageInstanceLeft.ResolveInstance() ?? InstanceList.McMcInstanceSelected;
+        return PageInstanceLeft.ResolveInstance() ?? InstanceList.McMinecraftInstanceSelected;
     }
 
     private static async Task<bool> TryInstallSchematics(IReadOnlyList<string> paths)
@@ -319,7 +319,7 @@ public sealed class FileDragHandler
         }
 
         var folder = Path.Combine(
-            instance.PathIndie,
+            instance.WorkingDirectory,
             LocalComp.GetPathNameByCompType(Comp.CompType.Schematic));
         if (PageRouter.Current.Page == PageIds.InstanceSetup
             && PageRouter.Current.SubPage == SubPageIds.VersionSchematic
@@ -344,7 +344,7 @@ public sealed class FileDragHandler
         }
 
         var folder = Path.Combine(
-            instance.PathIndie,
+            instance.WorkingDirectory,
             LocalComp.GetPathNameByCompType(type));
         return await InstallInstanceFiles(paths, folder);
     }
@@ -436,7 +436,7 @@ public sealed class FileDragHandler
 
                     var name = Path.GetFileNameWithoutExtension(path);
                     var target = Path.Combine(
-                        instance.PathIndie,
+                        instance.WorkingDirectory,
                         LocalComp.GetPathNameByCompType(Comp.CompType.World),
                         name);
                     if (Directory.Exists(target))

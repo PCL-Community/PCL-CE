@@ -20,9 +20,9 @@ public sealed class InstanceSetupHost(
 
     public string GetTitle(PageRoute stack)
     {
-        var name = (stack.Parameter is McInstance instance ? instance.Name : null)
+        var name = (stack.Parameter is MinecraftInstance instance ? instance.Name : null)
             ?? PageInstanceLeft.ResolveInstance()?.Name
-            ?? InstanceList.McMcInstanceSelected?.Name
+            ?? InstanceList.McMinecraftInstanceSelected?.Name
             ?? string.Empty;
         return string.IsNullOrEmpty(name)
             ? Lang.Text("Main.Title.InstanceSelect")

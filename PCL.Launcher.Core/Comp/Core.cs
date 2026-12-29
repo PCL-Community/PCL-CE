@@ -207,7 +207,7 @@ public static partial class Comp
             return version;
         if (string.Equals(
                 version,
-                McInstanceInfo.UnknownVanillaName,
+                MinecraftInstanceInfo.UnknownVanillaName,
                 StringComparison.OrdinalIgnoreCase))
             return CompFile.UnknownGameVersion;
         if (version.StartsWith("b1.", StringComparison.OrdinalIgnoreCase))

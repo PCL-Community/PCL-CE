@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PCL.Core.Minecraft.Instance;
 using PCL.Core.Platform;
 
 namespace PCL.Test;
@@ -61,7 +62,7 @@ public sealed class GameRendererLaunchTest
     [DoNotParallelize]
     public void LaunchUsesRendererSnapshotForMatchingInstance()
     {
-        var instance = new McInstance(
+        var instance = new MinecraftInstance(
             Path.Combine(Path.GetTempPath(), $"PCLCE_Renderer_{Guid.NewGuid():N}"));
         GameRendererLaunch.BeginLaunch(GameRenderer.Zink, instance);
         try

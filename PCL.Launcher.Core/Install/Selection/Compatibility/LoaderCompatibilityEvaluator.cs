@@ -34,7 +34,7 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
         if (string.IsNullOrWhiteSpace(optiFine.RequiredForgeVersion))
             return true;
         if (optiFine.RequiredForgeVersion.Contains('.'))
-            return McVersionComparer.CompareVersion(
+            return MinecraftVersionComparer.CompareVersion(
                     forge.version.ToString(),
                     optiFine.RequiredForgeVersion)
                 == 0;
@@ -52,7 +52,7 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
         if (neoVersion is null)
             return false;
         if (neoVersion.Contains('.'))
-            return McVersionComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
+            return MinecraftVersionComparer.CompareVersion(neoForge.version.ToString(), neoVersion) == 0;
         return int.TryParse(neoVersion, out var revision)
             && int.TryParse(neoForge.version.ToString().Split('.').Last(), out var last)
             && last == revision;
@@ -62,7 +62,7 @@ public sealed class LoaderCompatibilityEvaluator : ILoaderCompatibilityEvaluator
         string? minecraftName,
         InstallLoaderSelection selection)
     {
-        var drop = McInstanceInfo.VersionToDrop(minecraftName, true);
+        var drop = MinecraftInstanceInfo.VersionToDrop(minecraftName, true);
         var optiFabricOld = false;
         var legacyOptiFabric = false;
         var optiFabric = false;

@@ -11,17 +11,17 @@ public static partial class InstanceList
     public static bool mcInstanceListForceRefresh;
 
     /// <summary>是否为本次打开 PCL 后第一次加载实例列表。 这会清理所有 .pclignore 文件，而非跳过这些对应实例。</summary>
-    private static bool _isFirstMcInstanceListLoad = true;
+    private static bool _isFirstMinecraftInstanceListLoad = true;
 
     /// <summary>加载 Minecraft 文件夹的实例列表。</summary>
     public static Loading.LoaderTask<string, int> mcInstanceListLoader = new(
         "Minecraft Instance List",
-        InitMcInstanceList)
+        InitMinecraftInstanceList)
     {
         reloadTimeout = 1
     };
 
-    private static void InitMcInstanceList(Loading.LoaderTask<string, int> loader)
+    private static void InitMinecraftInstanceList(Loading.LoaderTask<string, int> loader)
     {
         var path = loader.input
             ?? throw new InvalidOperationException("实例列表加载器输入为空");
@@ -46,12 +46,12 @@ public static partial class InstanceList
                         "InstanceCache"))
                 == folderListCheck;
 
-            var result = useCache ? LoadMcInstancesFromCache(path) : null;
+            var result = useCache ? LoadMinecraftInstancesFromCache(path) : null;
             if (result is null)
             {
                 mcInstanceListForceRefresh = false;
                 LauncherCommon.Log("[Minecraft] 文件夹列表变更或缓存无效，重载所有实例");
-                result = LoadMcInstancesWithoutCache(path);
+                result = LoadMinecraftInstancesWithoutCache(path);
                 Ini.Write(
                     Path.Combine(path, "PCL.ini"),
                     "InstanceCache",
@@ -62,7 +62,7 @@ public static partial class InstanceList
                 return;
 
             Instances = OrderForDisplay(result);
-            _isFirstMcInstanceListLoad = false;
+            _isFirstMinecraftInstanceListLoad = false;
 
             _SelectInstanceAfterLoad(path);
 
@@ -112,7 +112,7 @@ public static partial class InstanceList
     private static void _ClearInstanceSelection(string path)
     {
         Ini.Write(Path.Combine(path, "PCL.ini"), "InstanceCache", "");
-        McMcInstanceSelected = null;
+        McMinecraftInstanceSelected = null;
         States.Game.SelectedInstance = "";
         LauncherCommon.Log("[Minecraft] 未找到可用 Minecraft 实例");
     }
@@ -120,7 +120,7 @@ public static partial class InstanceList
     private static int _GetInstanceCacheCheck(List<string> folderList)
     {
         var folderListHash = LauncherCommon.GetHash(
-            $"{McInstanceCacheVersion}#{string.Join("#", folderList)}");
+            $"{MinecraftInstanceCacheVersion}#{string.Join("#", folderList)}");
         return folderListHash % (int.MaxValue - 1);
     }
 
@@ -130,17 +130,17 @@ public static partial class InstanceList
         if (!string.IsNullOrEmpty(savedSelection) && _TrySelectSavedInstance(savedSelection))
             return;
 
-        var firstInstance = Instances.FirstOrDefault(i => i.state != McInstanceState.Error);
+        var firstInstance = Instances.FirstOrDefault(i => i.State != MinecraftInstanceState.Error);
 
         if (firstInstance is not null)
         {
-            McMcInstanceSelected = firstInstance;
-            States.Game.SelectedInstance = McMcInstanceSelected.Name;
-            LauncherCommon.Log($"[Launch] 自动选择 Minecraft 实例：{McMcInstanceSelected.PathInstance}");
+            McMinecraftInstanceSelected = firstInstance;
+            States.Game.SelectedInstance = McMinecraftInstanceSelected.Name;
+            LauncherCommon.Log($"[Launch] 自动选择 Minecraft 实例：{McMinecraftInstanceSelected.Directory}");
             return;
         }
 
-        McMcInstanceSelected = null;
+        McMinecraftInstanceSelected = null;
         States.Game.SelectedInstance = "";
         LauncherCommon.Log("[Minecraft] 未找到可用 Minecraft 实例");
     }
@@ -148,12 +148,12 @@ public static partial class InstanceList
     private static bool _TrySelectSavedInstance(string savedSelection)
     {
         foreach (var instance in Instances.Where(instance =>
-                     instance.Name == savedSelection && instance.state != McInstanceState.Error))
+                     instance.Name == savedSelection && instance.State != MinecraftInstanceState.Error))
         {
-            McMcInstanceSelected = instance;
-            States.Game.SelectedInstance = McMcInstanceSelected.Name;
+            McMinecraftInstanceSelected = instance;
+            States.Game.SelectedInstance = McMinecraftInstanceSelected.Name;
             LauncherCommon.Log(
-                $"[Minecraft] 选择该文件夹储存的 Minecraft 实例：{McMcInstanceSelected.PathInstance}");
+                $"[Minecraft] 选择该文件夹储存的 Minecraft 实例：{McMinecraftInstanceSelected.Directory}");
             return true;
         }
 

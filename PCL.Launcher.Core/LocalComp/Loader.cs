@@ -380,7 +380,7 @@ public static partial class LocalComp
 
         internal string SearchPath =>
             string.IsNullOrEmpty(CurrentFolderPath) ? compPath : CurrentFolderPath;
-        public McInstance gameVersion = null!;
+        public MinecraftInstance gameVersion = null!;
         public List<CompLoaderType> loaders = [];
 
         internal void UpdatePage(Action<ICompLocalPage> update)

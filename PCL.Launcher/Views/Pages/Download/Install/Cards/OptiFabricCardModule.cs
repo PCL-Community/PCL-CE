@@ -33,7 +33,7 @@ internal sealed class OptiFabricCardModule(
 
     public string? GetError(InstallLoaderCardContext context)
     {
-        var drop = McInstanceInfo.VersionToDrop(context.MinecraftName, true);
+        var drop = MinecraftInstanceInfo.VersionToDrop(context.MinecraftName, true);
         if (drop is >= 140 and <= 150)
             return Lang.Text("Download.Install.Compat.OptiFabricOriginsRequired");
         if (context.Selection.FabricVersion is null && context.Selection.OptiFine is null)

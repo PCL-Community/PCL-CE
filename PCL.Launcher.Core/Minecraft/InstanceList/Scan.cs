@@ -5,8 +5,16 @@ namespace PCL;
 
 public static partial class InstanceList
 {
-    private static List<McInstance> LoadMcInstancesWithoutCache(string path) =>
-        [.. EnumerateInstanceFolders(path).Select(folder => new McInstance(folder).Load())];
+    private static List<MinecraftInstance> LoadMinecraftInstancesWithoutCache(string path) =>
+    [
+        .. EnumerateInstanceFolders(path).Select(folder =>
+        {
+            var instance = MinecraftInstanceService.FromName(
+                folder).Load();
+            MinecraftInstanceService.SaveCache(instance);
+            return instance;
+        })
+    ];
 
     /// <summary>跳过空文件夹、非实例文件夹与要求忽略的实例。</summary>
     private static IEnumerable<string> EnumerateInstanceFolders(string path)
@@ -41,7 +49,7 @@ public static partial class InstanceList
         if (!File.Exists(ignoreFilePath))
             return false;
 
-        if (!_isFirstMcInstanceListLoad)
+        if (!_isFirstMinecraftInstanceListLoad)
         {
             LauncherCommon.Log($"[Minecraft] 跳过要求忽略的项目：{instanceFolder}");
             return true;
@@ -65,12 +73,12 @@ public static partial class InstanceList
     }
 
     /// <summary>按发布时间、加载器与名称排序，错误的实例在后，再按 <see cref="CardRank" /> 分段。</summary>
-    private static List<McInstance> OrderForDisplay(IReadOnlyList<McInstance> instances) =>
+    private static List<MinecraftInstance> OrderForDisplay(IReadOnlyList<MinecraftInstance> instances) =>
     [
         .. instances
-            .Where(instance => instance.state != McInstanceState.Error)
+            .Where(instance => instance.State != MinecraftInstanceState.Error)
             .OrderByDescending(instance =>
-                instance.releaseTime.Year >= 2000 ? instance.releaseTime : DateTime.MinValue)
+                instance.ReleaseTime.Year >= 2000 ? instance.ReleaseTime : DateTime.MinValue)
             .ThenByDescending(instance => instance.Info.HasFabric)
             .ThenByDescending(instance => instance.Info.HasQuilt)
             .ThenByDescending(instance => instance.Info.HasLegacyFabric)
@@ -86,13 +94,13 @@ public static partial class InstanceList
                     ? instance.Info.OptiFineCode
                     : 0)
             .ThenByDescending(instance => instance.Name, StringComparer.Ordinal)
-            .Concat(instances.Where(instance => instance.state == McInstanceState.Error))
+            .Concat(instances.Where(instance => instance.State == MinecraftInstanceState.Error))
             .OrderBy(CardRank)
     ];
 
     /// <summary>收藏在前、隐藏在后，使自动选择跳过隐藏实例。</summary>
-    private static int CardRank(McInstance instance) =>
-        StatesInstanceCategoryStore.ReadPlacement(instance.PathInstance) == InstancePlacement.Hidden ? 2
-        : StatesInstanceCategoryStore.ReadFavorite(instance.PathInstance) ? 0
+    private static int CardRank(MinecraftInstance instance) =>
+        StatesInstanceCategoryStore.ReadPlacement(instance.Directory) == InstancePlacement.Hidden ? 2
+        : StatesInstanceCategoryStore.ReadFavorite(instance.Directory) ? 0
         : 1;
 }

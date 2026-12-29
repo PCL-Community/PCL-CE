@@ -208,7 +208,7 @@ public static partial class Comp
         }
 
         if (request.modLoader == CompLoaderType.Quilt
-            && McVersionComparer.CompareVersion(request.gameVersion ?? "1.15", "1.14") == -1)
+            && MinecraftVersionComparer.CompareVersion(request.gameVersion ?? "1.15", "1.14") == -1)
             throw new Exception(Lang.Text("Minecraft.Error.QuiltUnsupported", request.gameVersion));
 
         var rawFilter = request.searchText.Trim();
@@ -558,7 +558,7 @@ public static partial class Comp
             // 之后再按「未声明加载器或声明了 Forge」过滤。
             // 注意必须要求版本可解析：VersionToDrop 对 null/无法识别的版本返回 -1，
             // 若直接比较会把「不选版本 + Forge」误判为老版本，从而丢掉 Forge 筛选条件。
-            var gameVersionDrop = McInstanceInfo.VersionToDrop(request.gameVersion, true);
+            var gameVersionDrop = MinecraftInstanceInfo.VersionToDrop(request.gameVersion, true);
             var isOldForgeRequest = request.modLoader == CompLoaderType.Forge
                 && gameVersionDrop is >= 0 and < 140;
             if (isOldForgeRequest) request.modLoader = CompLoaderType.Any;

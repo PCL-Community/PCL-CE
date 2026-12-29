@@ -29,7 +29,7 @@ internal sealed class NeoForgeCardModule(
         GameDownload.DlNeoForgeListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McVersionComparer.CompareVersionGe(minecraftName, "1.20.1");
+        MinecraftVersionComparer.CompareVersionGe(minecraftName, "1.20.1");
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.NeoForge?.VersionName;

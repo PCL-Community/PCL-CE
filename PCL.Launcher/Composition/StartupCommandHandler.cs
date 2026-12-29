@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PCL.Core.Minecraft.Launch;
 using PCL.Core.Platform;
 
 namespace PCL;

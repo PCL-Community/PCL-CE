@@ -49,5 +49,7 @@ internal enum CrashCause
     ShadersModWithOptiFine,
     IncompleteForgeInstallation,
     ModRequiresJava11,
-    MissingDependencyOrWrongMcVersion
+    MissingDependencyOrWrongMcVersion,
+    MissingMainClass,
+    MissingJavaClass
 }

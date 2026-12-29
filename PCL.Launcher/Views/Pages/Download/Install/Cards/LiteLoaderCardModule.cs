@@ -27,9 +27,9 @@ internal sealed class LiteLoaderCardModule(
         GameDownload.DlLiteLoaderListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.IsFormatFit(minecraftName)
-        && McVersionComparer.CompareVersionGe(minecraftName, "1.5.2")
-        && McVersionComparer.CompareVersionGe("1.12.2", minecraftName);
+        MinecraftInstanceInfo.IsFormatFit(minecraftName)
+        && MinecraftVersionComparer.CompareVersionGe(minecraftName, "1.5.2")
+        && MinecraftVersionComparer.CompareVersionGe("1.12.2", minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.LiteLoader?.Inherit;

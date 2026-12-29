@@ -65,7 +65,7 @@ public static partial class LocalComp
     ///     如果文件名包含主关键字，以及其他关键字中的任意一个，同时 Mod ID 一致，即认为匹配，返回对应的对象，若没有匹配的文件则返回空值。
     /// </returns>
     public static LocalCompFile? GetModLocalCompByKeywords(
-        McInstance instance,
+        MinecraftInstance instance,
         string? modId,
         string mainKeyword,
         params string[] keywords)
@@ -76,15 +76,15 @@ public static partial class LocalComp
     }
 
     public static LocalCompFile? GetModLocalCompByKeywords(
-        McInstance instance,
+        MinecraftInstance instance,
         string[] modIds,
         string mainKeyword,
         params string[] keywords)
     {
-        if (!instance.Modable)
+        if (!instance.Moddable)
             return null;
 
-        var modFolder = $"{instance.PathInstance}mods";
+        var modFolder = $"{instance.Directory}mods";
         if (!Directory.Exists(modFolder))
             return null;
 

@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Composition;
+using PCL.Core.Minecraft.Instance;
 using PCL.Install.Selection;
 using PCL.Views.Pages.Download;
 
@@ -79,6 +80,36 @@ public sealed class InstallSelectionServicesTest
         var second = selector.TryAutoSelect("1.20.1", selection, flags, [apiFile], null, null);
         Assert.IsEmpty(second);
         Assert.IsNull(selection.FabricApi);
+    }
+
+    [TestMethod]
+    [DataRow("4.0.0 Production", "production")]
+    [DataRow("4.0.0 Snapshot", "snapshot")]
+    [DataRow("4.0.0", "production")]
+    public void ExistingLabyMod_ResolvesVersionAndChannelSeparately(string installed, string channel)
+    {
+        var instance = new MinecraftInstance(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
+        instance.ApplyCachedInfo(
+            new MinecraftInstanceInfo { VanillaName = "1.20.1", HasLabyMod = true, LabyMod = installed },
+            DateTime.UnixEpoch);
+        var hydrator = new ExistingInstanceSelectionHydrator();
+        var selection = new InstallLoaderSelection();
+        hydrator.ApplyExistingLoaders(instance, selection, new InstallLoaderAutoSelectFlags());
+
+        Assert.AreEqual("4.0.0", selection.LabyModVersion);
+        Assert.AreEqual(channel, selection.LabyModChannel);
+
+        var catalog = new JsonObject();
+        foreach (var name in new[] { "production", "snapshot" })
+            catalog[name] = new JsonObject
+            {
+                ["minecraftVersions"] = new JsonArray(new JsonObject { ["version"] = "1.20.1" }),
+                ["labyModVersion"] = "4.0.0",
+                ["commitReference"] = $"{name}-ref"
+            };
+
+        Assert.IsTrue(hydrator.TryResolveExistingLabyMod(instance, selection, catalog));
+        Assert.AreEqual($"{channel}-ref", selection.LabyModCommitRef);
     }
 
     [TestMethod]

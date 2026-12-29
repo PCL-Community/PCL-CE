@@ -24,7 +24,7 @@ internal sealed class LegacyFabricCardModule(IInstallLoaderItemFactory itemFacto
         GameDownload.DlLegacyFabricListLoader;
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.VersionToDrop(minecraftName, true) is >= 30 and <= 130;
+        MinecraftInstanceInfo.VersionToDrop(minecraftName, true) is >= 30 and <= 130;
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
         selection.LegacyFabricVersion;

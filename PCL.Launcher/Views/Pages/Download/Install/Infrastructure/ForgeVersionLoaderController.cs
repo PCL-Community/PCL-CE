@@ -15,7 +15,7 @@ internal sealed class ForgeVersionLoaderController : IForgeVersionLoaderControll
 
     public void Start(string? minecraftName, bool forceRestart)
     {
-        if (minecraftName is null || !McInstanceInfo.IsFormatFit(minecraftName))
+        if (minecraftName is null || !MinecraftInstanceInfo.IsFormatFit(minecraftName))
         {
             Unsubscribe();
             _loader = null;

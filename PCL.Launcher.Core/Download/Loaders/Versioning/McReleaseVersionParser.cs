@@ -15,7 +15,7 @@ public sealed class McReleaseVersionParser : IMcReleaseVersionParser
             return false;
 
         var trimmed = inherit.Trim();
-        if (!McInstanceInfo.IsFormatFit(trimmed) || !RegexPatterns.McNormalVersion.IsMatch(trimmed))
+        if (!MinecraftInstanceInfo.IsFormatFit(trimmed) || !RegexPatterns.McNormalVersion.IsMatch(trimmed))
             return false;
 
         var segments = trimmed.Split('.');

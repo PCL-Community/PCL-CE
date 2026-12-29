@@ -141,7 +141,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
 
     [ObservableProperty] public partial string SearchText { get; set; } = string.Empty;
 
-    [ObservableProperty] public partial McInstance? SelectedInstance { get; set; }
+    [ObservableProperty] public partial MinecraftInstance? SelectedInstance { get; set; }
 
     [ObservableProperty] public partial bool ShowHidden { get; set; }
 
@@ -149,7 +149,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
     public void RefreshGroups()
     {
         IsLoading = InstanceList.mcInstanceListLoader.State == LoadState.Loading;
-        SelectedInstance = InstanceList.McMcInstanceSelected;
+        SelectedInstance = InstanceList.McMinecraftInstanceSelected;
         var searchText = SearchText.Trim().ToLowerInvariant();
         var isSearching = searchText.Length > 0;
         var groups = _grouper
@@ -200,21 +200,21 @@ public partial class PageSelectRightViewModel : ViewModelBase
             ? group.Title
             : $"{group.Title} ({Lang.Number(group.Instances.Count, "N0")})";
 
-    public static bool MatchesSearch(McInstance instance, string searchText)
+    public static bool MatchesSearch(MinecraftInstance instance, string searchText)
     {
-        return string.IsNullOrEmpty(searchText)
-            || (instance.Name ?? "").Contains(
-                searchText,
-                StringComparison.InvariantCultureIgnoreCase)
-            || (instance.Desc ?? "").Contains(
-                searchText,
-                StringComparison.InvariantCultureIgnoreCase)
-            || instance
-                .GetDefaultDescription()
-                .Replace(",", "")
-                .ToLowerInvariant()
-                .Trim()
-                .Contains(searchText);
+        if (string.IsNullOrEmpty(searchText)) return true;
+        var presentation = InstancePresentationService.Describe(instance);
+        return (instance.Name ?? "").Contains(
+                   searchText,
+                   StringComparison.InvariantCultureIgnoreCase)
+               || presentation.Description.Contains(
+                   searchText,
+                   StringComparison.InvariantCultureIgnoreCase)
+               || InstancePresentationService.DefaultDescription(instance)
+                   .Replace(",", "")
+                   .ToLowerInvariant()
+                   .Trim()
+                   .Contains(searchText);
     }
 
     [RelayCommand]
@@ -224,12 +224,12 @@ public partial class PageSelectRightViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public void SelectInstance(McInstance instance)
+    public void SelectInstance(MinecraftInstance instance)
     {
-        if (new McInstance(instance.PathInstance).Check())
+        if (MinecraftInstanceService.FromName(instance.Directory).Check())
         {
             SelectedInstance = instance;
-            InstanceList.McMcInstanceSelected = instance;
+            InstanceList.McMinecraftInstanceSelected = instance;
             States.Game.SelectedInstance = instance.Name;
             PageRouter.Back();
             return;
@@ -240,7 +240,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
 
     #region 分类
 
-    public bool IsFavorite(McInstance instance) => _categories.IsFavorite(instance);
+    public bool IsFavorite(MinecraftInstance instance) => _categories.IsFavorite(instance);
 
     [RelayCommand]
     private void ToggleSortDirection() => IsSortDescending = !IsSortDescending;
@@ -274,13 +274,13 @@ public partial class PageSelectRightViewModel : ViewModelBase
             Execute(new DeleteCategoryCommand(category.Id));
     }
 
-    private string GetPlacement(McInstance instance) => _categories.GetPlacement(instance);
+    private string GetPlacement(MinecraftInstance instance) => _categories.GetPlacement(instance);
 
     private int CountInstances(InstanceCategory category) =>
         InstanceList.Instances.Count(instance => GetPlacement(instance) == category.Id);
 
-    public void ToggleFavorite(McInstance instance) =>
-        Execute(new SetFavoriteCommand(instance.PathInstance, !IsFavorite(instance)));
+    public void ToggleFavorite(MinecraftInstance instance) =>
+        Execute(new SetFavoriteCommand(instance.Directory, !IsFavorite(instance)));
 
     private bool Execute(params ReadOnlySpan<IInstanceCategoryCommand> commands)
     {
@@ -308,26 +308,26 @@ public partial class PageSelectRightViewModel : ViewModelBase
 
     #endregion
 
-    public static void OpenVersionFolder(McInstance version)
+    public static void OpenVersionFolder(MinecraftInstance version)
     {
-        Basics.OpenPath(version.PathInstance);
+        Basics.OpenPath(version.Directory);
     }
 
-    public static void OpenInstanceSettings(McInstance version)
+    public static void OpenInstanceSettings(MinecraftInstance version)
     {
         PageRouter.Navigate(
             new PageRoute(PageIds.InstanceSetup, SubPageIds.VersionOverall, version));
     }
 
-    public async Task DeleteVersionAsync(McInstance instance, bool permanent)
+    public async Task DeleteVersionAsync(MinecraftInstance instance, bool permanent)
     {
         try
         {
-            var isHintIndie = instance.state != McInstanceState.Error
-                && (instance.PathIndie ?? "") != (GameFolders.mcFolderSelected ?? "");
+            var isHintIndie = instance.State != MinecraftInstanceState.Error
+                && (instance.WorkingDirectory ?? "") != (GameFolders.mcFolderSelected ?? "");
             var canRecycle = !permanent
                 && ApplicationRuntime.Current.Platform.RecycleBin.IsSupported(
-                    instance.PathInstance);
+                    instance.Directory);
             var confirmMsg = !permanent && !canRecycle
                 ? Lang.Text("Select.Instance.Delete.RecycleBinUnavailable", instance.Name)
                 : Lang.Text(
@@ -354,7 +354,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
             {
                 if (ConfigService.GetProvider(ConfigSource.GameInstance) is
                     DynamicCacheConfigStorage storage)
-                    storage.InvalidateCache(instance.PathInstance);
+                    storage.InvalidateCache(instance.Directory);
             }
             catch (Exception ex)
             {
@@ -368,7 +368,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
                     try
                     {
                         if (!permanent && TryRecycleInstance(instance)) return;
-                        Directories.DeleteDirectory(instance.PathInstance);
+                        Directories.DeleteDirectory(instance.Directory);
                         HintService.Show(
                             Hints.Success(
                                 Lang.Text(
@@ -403,7 +403,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
 
     /// <summary>重命名实例；完整复用实例设置页的文件、JSON 与快捷方式处理规则。</summary>
     [RelayCommand]
-    public async Task RenameInstanceAsync(McInstance instance)
+    public async Task RenameInstanceAsync(MinecraftInstance instance)
     {
         var oldName = instance.Name;
         var versionsFolder = Path.Combine(
@@ -479,10 +479,10 @@ public partial class PageSelectRightViewModel : ViewModelBase
         OnPropertyChanged(nameof(EmptyTitle));
     }
 
-    private static bool TryRecycleInstance(McInstance instance)
+    private static bool TryRecycleInstance(MinecraftInstance instance)
     {
         var outcome = ApplicationRuntime.Current.Platform.RecycleBin.Move(
-            instance.PathInstance,
+            instance.Directory,
             out var error);
         switch (outcome)
         {
@@ -502,7 +502,7 @@ public partial class PageSelectRightViewModel : ViewModelBase
         }
     }
 
-    private static void LaunchLogCache(McInstance instance)
+    private static void LaunchLogCache(MinecraftInstance instance)
     {
         LauncherCommon.Log($"[Minecraft] 删除实例 {instance.Name}");
     }

@@ -44,7 +44,7 @@ public static partial class LocalComp
 
         private static bool IsUpdateDisabled =>
             LauncherState.SelectedInstance is { } instance
-            && Config.Instance.DisableModUpdate[instance.PathInstance];
+            && Config.Instance.DisableModUpdate[instance.Directory];
 
         public uint CurseForgeHash
         {

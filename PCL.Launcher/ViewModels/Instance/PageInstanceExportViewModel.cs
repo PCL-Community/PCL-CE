@@ -114,7 +114,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
     [ObservableProperty] public partial int ToastVersion { get; set; }
 
-    public McInstance? Instance { get; private set; }
+    public MinecraftInstance? Instance { get; private set; }
 
     public string LastInstancePath { get; private set; } = string.Empty;
 
@@ -128,11 +128,11 @@ public partial class PageInstanceExportViewModel : ViewModelBase
 
     public ObservableCollection<ExportOption> Options { get; } = [];
 
-    public bool AttachInstance(McInstance? instance)
+    public bool AttachInstance(MinecraftInstance? instance)
     {
         var changed = !string.Equals(
-            Instance?.PathInstance,
-            instance?.PathInstance,
+            Instance?.Directory,
+            instance?.Directory,
             StringComparison.OrdinalIgnoreCase);
         Instance = instance;
         return changed;
@@ -161,7 +161,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     private void ResetPack()
     {
         if (Instance is null) return;
-        LastInstancePath = Instance.PathInstance ?? string.Empty;
+        LastInstancePath = Instance.Directory;
         _lastConfigPath = States.System.ExportConfigPath ?? string.Empty;
         _rulesOverrides.Clear();
         _extraFiles.Clear();
@@ -481,18 +481,18 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private static List<ExportOption> BuildOptions(
-        McInstance instance,
+        MinecraftInstance instance,
         CancellationToken cancellationToken)
     {
         var options = new List<ExportOption>();
-        var pathIndie = instance.PathIndie;
+        var pathIndie = instance.WorkingDirectory;
 
         AddOption(
             options,
             new ExportOption
             {
                 TitleKey = "Instance.Export.Option.Game",
-                Description = instance.GetDefaultDescription(),
+                Description = InstancePresentationService.DefaultDescription(instance),
                 IsEnabled = false,
                 DefaultChecked = true
             });
@@ -887,7 +887,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private static void RefreshAllOptionsUi(
-        McInstance instance,
+        MinecraftInstance instance,
         List<ExportOption> options,
         string pathIndie,
         CancellationToken cancellationToken)
@@ -945,18 +945,18 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private static bool IsOptionVisible(
-        McInstance instance,
+        MinecraftInstance instance,
         ExportOption option,
         HashSet<string> allEntries,
         string pathIndie)
     {
         if (option.RequireOptiFine && !instance.Info.HasOptiFine)
             return false;
-        if (option.RequireModLoader && !instance.Modable)
+        if (option.RequireModLoader && !instance.Moddable)
             return false;
         if (option.RequireModLoaderOrOptiFine
             && !instance.Info.HasOptiFine
-            && !instance.Modable)
+            && !instance.Moddable)
             return false;
 
         var rules = string.IsNullOrEmpty(option.Rules) ? option.ShowRules : option.Rules;
@@ -1151,7 +1151,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private void CopyContent(
-        McInstance instance,
+        MinecraftInstance instance,
         string cacheFolder,
         List<(Regex Regex, bool Include)> rules,
         List<string> extraFiles,
@@ -1159,7 +1159,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     {
         var overridesFolder = Path.Combine(cacheFolder, "modpack", "overrides");
         Directory.CreateDirectory(overridesFolder);
-        var pathIndie = instance.PathIndie;
+        var pathIndie = instance.WorkingDirectory;
 
         SearchFolder(new DirectoryInfo(pathIndie), true);
 
@@ -1197,7 +1197,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
             }
         }
 
-        var pclFolder = Path.Combine(instance.PathInstance, "PCL");
+        var pclFolder = Path.Combine(instance.Directory, "PCL");
         if (Directory.Exists(pclFolder))
             CopyDirectory(pclFolder, Path.Combine(overridesFolder, "PCL"));
 
@@ -1243,7 +1243,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
     }
 
     private static void CreateArchive(
-        McInstance instance,
+        MinecraftInstance instance,
         string cacheFolder,
         string packPath,
         string packName,
@@ -1297,7 +1297,7 @@ public partial class PageInstanceExportViewModel : ViewModelBase
                 "name", packName
             },
             {
-                "summary", instance.Desc
+                "summary", InstancePresentationService.Describe(instance).Description
             },
             {
                 "files", files

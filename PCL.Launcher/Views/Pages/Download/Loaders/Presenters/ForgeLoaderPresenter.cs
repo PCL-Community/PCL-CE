@@ -15,7 +15,7 @@ internal sealed class ForgeLoaderPresenter(
     ILoaderRowFactory rowFactory) : ILoaderListPresenter
 {
     private static readonly IComparer<string> VersionComparer =
-        Comparer<string>.Create(McVersionComparer.CompareVersion);
+        Comparer<string>.Create(MinecraftVersionComparer.CompareVersion);
 
     private readonly Dictionary<string, List<GameDownload.DlForgeVersionEntry>> _cache = [];
 

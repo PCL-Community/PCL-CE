@@ -6,7 +6,7 @@ public sealed class MinecraftVersionGrouper<TEntry>(Func<TEntry, string> inherit
     where TEntry : class
 {
     private static readonly IComparer<string> VersionComparer =
-        Comparer<string>.Create(McVersionComparer.CompareVersion);
+        Comparer<string>.Create(MinecraftVersionComparer.CompareVersion);
 
     public IReadOnlyList<LoaderVersionGroup<TEntry>> Group(IEnumerable<TEntry>? entries)
     {

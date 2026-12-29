@@ -9,7 +9,7 @@ public sealed class ExistingInstanceSelectionHydrator : IExistingInstanceSelecti
     private static readonly string[] LabyModChannels = ["production", "snapshot"];
 
     public void ApplyExistingLoaders(
-        McInstance instance,
+        MinecraftInstance instance,
         InstallLoaderSelection selection,
         InstallLoaderAutoSelectFlags flags)
     {
@@ -41,8 +41,9 @@ public sealed class ExistingInstanceSelectionHydrator : IExistingInstanceSelecti
         }
         else if (info.HasLabyMod)
         {
-            selection.LabyModChannel = "production";
-            selection.LabyModVersion = info.LabyMod;
+            var (version, channel) = ParseLabyMod(info.LabyMod);
+            selection.LabyModChannel = channel ?? "production";
+            selection.LabyModVersion = version;
         }
         else if (info.HasNeoForge)
         {
@@ -80,8 +81,17 @@ public sealed class ExistingInstanceSelectionHydrator : IExistingInstanceSelecti
         flags.MarkAllHandled();
     }
 
+    private static (string? Version, string? Channel) ParseLabyMod(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return (null, null);
+
+        var parts = value.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        return (parts[0], parts.ElementAtOrDefault(1)?.ToLowerInvariant());
+    }
+
     public bool TryResolveExistingLabyMod(
-        McInstance instance,
+        MinecraftInstance instance,
         InstallLoaderSelection selection,
         JsonObject? labyModCatalog)
     {
@@ -91,12 +101,14 @@ public sealed class ExistingInstanceSelectionHydrator : IExistingInstanceSelecti
             || labyModCatalog is null)
             return false;
 
-        var existingVersion = instance.Info.LabyMod;
+        var (existingVersion, existingChannel) = ParseLabyMod(instance.Info.LabyMod);
         if (string.IsNullOrEmpty(existingVersion))
             return false;
 
         foreach (var channel in LabyModChannels)
         {
+            if (existingChannel is not null && channel != existingChannel)
+                continue;
             if (labyModCatalog[channel] is not JsonObject channelNode)
                 continue;
             if (channelNode["minecraftVersions"] is not JsonArray minecraftVersions
@@ -126,7 +138,7 @@ public sealed class ExistingInstanceSelectionHydrator : IExistingInstanceSelecti
         return false;
     }
 
-    public string FormatInstanceLoaders(McInstance instance)
+    public string FormatInstanceLoaders(MinecraftInstance instance)
     {
         var info = instance.Info;
         var loaders = new List<string>();
@@ -145,12 +157,7 @@ public sealed class ExistingInstanceSelectionHydrator : IExistingInstanceSelecti
         if (info.HasOptiFine)
             loaders.Add($"OptiFine {FormatOptiFine(info.OptiFine)}");
         if (info.HasLabyMod)
-        {
-            var labyMod = (info.LabyMod ?? string.Empty)
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault();
-            loaders.Add($"LabyMod {labyMod}");
-        }
+            loaders.Add($"LabyMod {ParseLabyMod(info.LabyMod).Version}");
 
         if (info.HasQuilt)
             loaders.Add($"Quilt {info.Quilt ?? string.Empty}");

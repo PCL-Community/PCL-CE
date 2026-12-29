@@ -10,6 +10,7 @@ using PCL.Core.Minecraft.Profile;
 using PCL.Core.Minecraft.Profile.Authentication;
 using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.Minecraft.Yggdrasil;
+using PCL.Core.UI.Profile;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Core.ViewModel;
@@ -159,29 +160,22 @@ public partial class PageLoginAuthViewModel : ViewModelBase
         try
         {
             var baseUrl = await ApiLocation.TryRequestAsync(serverAddress);
-            var loginData = new GameLaunch.McLoginServer(GameLaunch.McLoginType.Auth)
-            {
-                BaseUrl = baseUrl,
-                UserName = userName,
-                Password = password,
-                Description = "Authlib-Injector",
-                LoginType = GameLaunch.McLoginType.Auth
-            };
-
-            void OnProgress(double value, double _) =>
-                LauncherCommon.RunInUi(() => UpdateLoginProgress(value));
-
-            GameLaunch.mcLoginAuthLoader.ProgressChanged += OnProgress;
-            try
-            {
-                await GameLaunch.mcLoginAuthLoader
-                    .WaitForExitAsync(loginData, isForceRestart: true);
-                loginSucceeded = true;
-            }
-            finally
-            {
-                GameLaunch.mcLoginAuthLoader.ProgressChanged -= OnProgress;
-            }
+            UpdateLoginProgress(0.1d);
+            var profile = await ProfileService.AuthenticateAsync(
+                ProfileType.Authlib,
+                new AuthenticationRequest
+                {
+                    Server = baseUrl,
+                    Username = userName,
+                    Password = password,
+                    ForceRefresh = true,
+                    ProfileSelector = (candidates, _) => SelectYggdrasilProfileAsync(candidates)
+                },
+                null,
+                true,
+                CancellationToken.None);
+            UpdateLoginProgress(0.95d);
+            loginSucceeded = profile is not null;
         }
         catch (Exception ex) when (ex is ThreadInterruptedException
             || (ex is OperationCanceledException && ex is not TaskCanceledException))
@@ -325,7 +319,7 @@ public partial class PageLoginAuthViewModel : ViewModelBase
                         Server = server,
                         DiscoveryAddress = discovery,
                         ClientId = clientId,
-                        DeviceCodeHandler = LoginProfile.ShowDeviceCodeLoginAsync,
+                        DeviceCodeHandler = ProfileUi.ShowDeviceCodeLoginAsync,
                         ProfileSelector = (candidates, _) =>
                             SelectYggdrasilProfileAsync(candidates)
                     },
@@ -381,11 +375,11 @@ public partial class PageLoginAuthViewModel : ViewModelBase
 
     private static string GetRegisterAddress()
     {
-        if (InstanceList.McMcInstanceSelected is not { } instance)
+        if (InstanceList.McMinecraftInstanceSelected is not { } instance)
             return "";
         try
         {
-            return Config.InstanceAuth.AuthRegisterAddress[instance.PathInstance];
+            return Config.InstanceAuth.AuthRegisterAddress[instance.Directory];
         }
         catch (Exception ex)
         {

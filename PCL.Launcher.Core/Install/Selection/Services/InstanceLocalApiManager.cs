@@ -4,7 +4,7 @@ namespace PCL.Install.Selection;
 public sealed class InstanceLocalApiManager : IInstanceLocalApiManager
 {
     public ExistingInstanceApiSnapshot Scan(
-        McInstance instance,
+        MinecraftInstance instance,
         List<Comp.CompFile>? fabricApiCatalog,
         List<Comp.CompFile>? legacyFabricApiCatalog,
         List<Comp.CompFile>? optiFabricCatalog)
@@ -29,7 +29,7 @@ public sealed class InstanceLocalApiManager : IInstanceLocalApiManager
     }
 
     public bool ApplyMatchedApis(
-        McInstance instance,
+        MinecraftInstance instance,
         ExistingInstanceApiSnapshot snapshot,
         InstallLoaderSelection selection,
         List<Comp.CompFile>? fabricApiCatalog,
@@ -102,16 +102,16 @@ public sealed class InstanceLocalApiManager : IInstanceLocalApiManager
         DeleteIfReplaced(snapshot.OptiFabricPath, snapshot.OptiFabricMatched, selection.OptiFabric);
     }
 
-    public void DeleteNonIsolatedLabyModFolder(McInstance instance)
+    public void DeleteNonIsolatedLabyModFolder(MinecraftInstance instance)
     {
         if (!instance.Info.HasLabyMod
             || string.Equals(
-                instance.PathIndie,
-                instance.PathInstance,
+                instance.WorkingDirectory,
+                instance.Directory,
                 StringComparison.OrdinalIgnoreCase))
             return;
 
-        var folder = Path.Combine(instance.PathIndie, "labymod-neo");
+        var folder = Path.Combine(instance.WorkingDirectory, "labymod-neo");
         try
         {
             if (Directory.Exists(folder))
@@ -124,7 +124,7 @@ public sealed class InstanceLocalApiManager : IInstanceLocalApiManager
     }
 
     private static LocalComp.LocalCompFile? TryGetLocalComp(
-        McInstance instance,
+        MinecraftInstance instance,
         string[] modIds,
         string mainKeyword,
         params string[] keywords)

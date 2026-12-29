@@ -4,6 +4,7 @@ using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Navigation;
 using PCL.Platform;
+using PCL.Services;
 using PCL.UI.Controls;
 using PCL.UI.SystemIntegration;
 using PCL.Views.Pages;
@@ -37,6 +38,7 @@ public static class LauncherServiceRegistration
         services.AddSingleton(applicationServices.Platform.Capabilities);
 
         services.AddSingleton<INavigationService>(_ => NavigationService.Instance);
+        services.AddSingleton<ILaunchPageHost, LaunchPageHost>();
         services.AddSingleton(_ => PageCatalog.Snapshot);
         services.AddSingleton<PageHostFactory>();
         services.AddSingleton<PageViewFactory>();

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using PCL.Core.App;
 using PCL.Core.Platform;
@@ -8,6 +9,18 @@ namespace PCL.Core.IO;
 
 public static partial class Files
 {
+    internal static bool IsSafeRelativePath(string path)
+    {
+        return !path.Contains(':')
+            && !Path.IsPathRooted(path)
+            && path
+                .Split('/', '\\')
+                .All(part =>
+                    !string.IsNullOrWhiteSpace(part)
+                    && part is not ("." or "..")
+                    && part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
+    }
+
     [AllowPlatformApi(
         typeof(RuntimeInformation),
         nameof(RuntimeInformation.IsOSPlatform),

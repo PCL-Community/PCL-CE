@@ -17,7 +17,7 @@ public enum InstanceGroupKind
 public sealed record InstanceGroup(
     string Key,
     InstanceGroupKind Kind,
-    IReadOnlyList<McInstance> Instances,
+    IReadOnlyList<MinecraftInstance> Instances,
     InstanceCategory? Category = null,
     string? TitleKey = null)
 {

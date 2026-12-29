@@ -7,10 +7,10 @@ public sealed class OptiFineVersionGrouper(IMcReleaseVersionParser releaseParser
     public const string SnapshotGroupKey = "Snapshot";
 
     private static readonly IComparer<string?> NullableVersionComparer =
-        Comparer<string?>.Create(McVersionComparer.CompareVersion);
+        Comparer<string?>.Create(MinecraftVersionComparer.CompareVersion);
 
     private static readonly IComparer<string> VersionComparer =
-        Comparer<string>.Create(McVersionComparer.CompareVersion);
+        Comparer<string>.Create(MinecraftVersionComparer.CompareVersion);
 
     public IReadOnlyList<LoaderVersionGroup<GameDownload.DlOptiFineListEntry>> Group(
         IEnumerable<GameDownload.DlOptiFineListEntry>? entries)
