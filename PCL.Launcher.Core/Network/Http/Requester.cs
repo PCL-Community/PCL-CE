@@ -131,12 +131,12 @@ public static class Requester
                     continue;
                 }
 
-                if (typeof(T) == typeof(string))
-                    return (T)(object)body.Text!;
                 cancellationToken.ThrowIfCancellationRequested();
-                return (T)(object)(body.Text is null
-                    ? body.Json!
-                    : LauncherCommon.GetJson(body.Text));
+                return typeof(T) == typeof(string)
+                    ? (T)(object)body.Text!
+                    : (T)(object)(body.Text is null
+                        ? body.Json!
+                        : LauncherCommon.GetJson(body.Text));
             }
         }
 

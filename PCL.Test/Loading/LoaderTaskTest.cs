@@ -78,6 +78,60 @@ public sealed class LoaderTaskTest
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CancellationCallbackCanReplaceOrAbortAPendingRestart(bool abort)
+    {
+        var started = new TaskCompletionSource<CancellationToken>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var release =
+            new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loader = Loading.LoaderTask<int, int>.CreateAsync(
+            "restart",
+            (input, token) =>
+            {
+                if (input != 1) return Task.FromResult(input);
+                started.SetResult(token);
+                return release.Task;
+            });
+
+        loader.Start(1);
+        var first = loader.lastRunningTask!;
+        try
+        {
+            var token = await started.Task.WaitAsync(Timeout, TestContext.CancellationToken);
+            var pending = CancellationToken.None;
+            using var registration = token.Register(() =>
+            {
+                pending = loader.AbortedToken;
+                if (abort)
+                    loader.Abort();
+                else
+                    loader.Start(3);
+            });
+            loader.Start(2);
+            Assert.IsTrue(pending.IsCancellationRequested);
+            if (abort)
+            {
+                Assert.IsNull(loader.lastRunningTask);
+                Assert.AreEqual(LoadState.Aborted, loader.State);
+                return;
+            }
+
+            await loader.lastRunningTask!.WaitAsync(Timeout, TestContext.CancellationToken);
+        }
+        finally
+        {
+            release.SetResult(1);
+            await first.WaitAsync(Timeout, TestContext.CancellationToken);
+        }
+
+        Assert.AreEqual(3, loader.input);
+        Assert.AreEqual(3, loader.output);
+        Assert.AreEqual(LoadState.Finished, loader.State);
+    }
+
+    [TestMethod]
     public async Task AsyncAbortCancelsRequestAndDiscardsResult()
     {
         var started =

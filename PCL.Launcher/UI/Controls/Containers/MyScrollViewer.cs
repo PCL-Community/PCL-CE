@@ -31,7 +31,6 @@ public class MyScrollViewer : ScrollViewer
     public static readonly StyledProperty<Thickness> ScrollBarMarginProperty =
         AvaloniaProperty.Register<MyScrollViewer, Thickness>(nameof(ScrollBarMargin));
 
-    private double _realOffset;
     private WindowBase? _window;
     private bool _isRestoringFocus;
     private ScrollContentPresenter? _scrollPresenter;
@@ -130,17 +129,17 @@ public class MyScrollViewer : ScrollViewer
     public void PerformVerticalOffsetDelta(double delta)
     {
         var target = delta * DeltaMult;
+        var current = Offset.Y;
 
         if (!ContainerAnimation.CanAnimate(this))
         {
-            _realOffset = Math.Clamp(_realOffset + target, 0d, MaximumOffset);
-            Offset = new Vector(Offset.X, _realOffset);
+            _SetVerticalOffset(Math.Clamp(current + target, 0d, MaximumOffset));
             return;
         }
 
         if (target == 0d
             || (_motions.Count == 0
-                && Math.Clamp(_realOffset + target, 0d, MaximumOffset) == _realOffset))
+                && Math.Clamp(current + target, 0d, MaximumOffset) == current))
             return;
         var duration = AnimationService.ScaleDuration(TimeSpan.FromMilliseconds(WheelAnimationTime));
         _motions.Add(new WheelMotion(target, duration.TotalSeconds, Stopwatch.GetTimestamp()));
@@ -157,7 +156,8 @@ public class MyScrollViewer : ScrollViewer
     {
         var now = Stopwatch.GetTimestamp();
         var maximum = MaximumOffset;
-        var offset = _realOffset;
+        var current = Offset.Y;
+        var offset = current;
         var remaining = 0d;
         var reversing = false;
         for (var i = _motions.Count - 1; i >= 0; i--)
@@ -197,7 +197,7 @@ public class MyScrollViewer : ScrollViewer
         }
 
         if (_motions.Count == 0) _wheelClock?.Stop();
-        if (offset != _realOffset) _SetVerticalOffset(offset);
+        if (offset != current) _SetVerticalOffset(offset);
     }
 
     private void CancelWheel()
@@ -238,8 +238,9 @@ public class MyScrollViewer : ScrollViewer
             return;
         }
 
-        if (_realOffset + -e.Delta.Y * WheelScrollStep * DeltaMult is var target
-            && Math.Clamp(target, 0d, MaximumOffset) != _realOffset)
+        var offset = Offset.Y;
+        var target = offset - e.Delta.Y * WheelScrollStep * DeltaMult;
+        if (Math.Clamp(target, 0d, MaximumOffset) != offset)
             _verticalScrollBar?.NotifyScrolled();
         e.Handled = true;
         PerformVerticalOffsetDelta(-e.Delta.Y * WheelScrollStep);
@@ -265,7 +266,7 @@ public class MyScrollViewer : ScrollViewer
         {
             CancelWheel();
             _Overscroll.Reset();
-            _SetVerticalOffset(Math.Clamp(_realOffset + delta, 0d, MaximumOffset));
+            _SetVerticalOffset(Math.Clamp(Offset.Y + delta, 0d, MaximumOffset));
             return;
         }
 
@@ -289,7 +290,7 @@ public class MyScrollViewer : ScrollViewer
             if (delta == 0d) return;
         }
 
-        var target = _realOffset + delta;
+        var target = Offset.Y + delta;
         var clamped = Math.Clamp(target, 0d, MaximumOffset);
         _SetVerticalOffset(clamped);
         if (target == clamped) return;
@@ -343,17 +344,17 @@ public class MyScrollViewer : ScrollViewer
     private void _RebaseOverscroll()
     {
         var shown = _Overscroll.Shown;
-        if (shown < 0d || _realOffset <= 0d || _realOffset >= MaximumOffset) return;
+        var offset = Offset.Y;
+        if (shown < 0d || offset <= 0d || offset >= MaximumOffset) return;
         if (shown == 0d && !_Overscroll.IsSpringRunning && !_momentumBounced) return;
 
         _momentumBounced = false;
         _Overscroll.Reset();
-        if (shown > 0d) _SetVerticalOffset(Math.Min(_realOffset + shown, MaximumOffset));
+        if (shown > 0d) _SetVerticalOffset(Math.Min(offset + shown, MaximumOffset));
     }
 
     private void _SetVerticalOffset(double offset)
     {
-        _realOffset = offset;
         Offset = new Vector(Offset.X, offset);
     }
 
@@ -382,7 +383,7 @@ public class MyScrollViewer : ScrollViewer
         if (viewer is null)
             return false;
 
-        var offset = viewer is MyScrollViewer smooth ? smooth._realOffset : viewer.Offset.Y;
+        var offset = viewer.Offset.Y;
         return deltaY < 0d
             ? viewer.Extent.Height - viewer.Viewport.Height - offset > 0.5d
             : offset > 0.5d;
@@ -418,7 +419,6 @@ public class MyScrollViewer : ScrollViewer
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, this)) return;
-        _realOffset = Offset.Y;
         if (e.ExtentDelta.Y != 0d || e.ViewportDelta.Y != 0d)
             _RebaseOverscroll();
         if (e.OffsetDelta.Y != 0d || e.OffsetDelta.X != 0d)

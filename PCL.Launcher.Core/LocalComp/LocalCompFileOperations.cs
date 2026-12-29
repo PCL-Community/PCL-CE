@@ -1,3 +1,4 @@
+using PCL.Core.IO;
 using PCL.Core.Platform;
 
 namespace PCL;
@@ -101,12 +102,36 @@ public static class LocalCompFileOperations
         IReadOnlyList<(LocalComp.LocalCompFile Entry, string DownloadPath, string TargetPath)>
             replacements)
     {
+        private readonly TaskCompletionSource _finished =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         private int _claimed;
+
+        public int ReplacedCount { get; private set; }
+
+        public string? RollbackError { get; private set; }
 
         public int Apply(CancellationToken cancellationToken)
         {
             if (Interlocked.Exchange(ref _claimed, 1) != 0) return 0;
-            var replaced = 0;
+            try
+            {
+                ReplacedCount = ApplyCore(cancellationToken);
+                return ReplacedCount;
+            }
+            finally
+            {
+                _finished.TrySetResult();
+            }
+        }
+
+        private int ApplyCore(CancellationToken cancellationToken)
+        {
+            var backups = new List<(string Original, string Backup)>();
+            var backupFolders = new HashSet<string>(StringComparer.Ordinal);
+            var backupName = $".pcl-{Guid.NewGuid():N}";
+            var committed = false;
+            var installed = new HashSet<string>(replacements.Count, StringComparer.Ordinal);
             try
             {
                 foreach (var (entry, downloadPath, targetPath) in replacements)
@@ -114,51 +139,110 @@ public static class LocalCompFileOperations
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!File.Exists(downloadPath))
                         throw new FileNotFoundException(null, downloadPath);
-                    var folder = Path.GetDirectoryName(targetPath)!;
-                    CompLocalUpdateRegistry.Begin(folder);
-                    try
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        if (File.Exists(targetPath))
-                            DeleteFileToRecycleBin(targetPath);
-                        Directory.CreateDirectory(folder);
-                        File.Move(downloadPath, targetPath, true);
-                        replaced++;
-                        DeletePrevious(entry.path, targetPath);
-                        DeletePrevious($"{entry.path}.disabled", targetPath);
-                        DeletePrevious($"{entry.path}.old", targetPath);
-                    }
-                    finally
-                    {
-                        CompLocalUpdateRegistry.End(folder);
-                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+                    Backup(entry.path);
+                    Backup($"{entry.path}.disabled");
+                    Backup($"{entry.path}.old");
+                    Backup(targetPath);
                 }
 
-                return replaced;
+                foreach (var (_, downloadPath, targetPath) in replacements)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (installed.Contains(targetPath)
+                        && Files.GetFileSha256(downloadPath) is { Length: > 0 } hash
+                        && hash == Files.GetFileSha256(targetPath))
+                    {
+                        File.Delete(downloadPath);
+                        continue;
+                    }
+
+                    File.Move(downloadPath, targetPath);
+                    installed.Add(targetPath);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                committed = true;
             }
-            catch
+            finally
             {
-                RemoveDownloads();
-                throw;
+                if (!committed)
+                {
+                    foreach (var path in installed)
+                        try
+                        {
+                            File.Delete(path);
+                        }
+                        catch (Exception ex)
+                        {
+                            RollbackError ??= ex.Message;
+                            LauncherCommon.Log(ex, $"撤销替换文件 {path} 失败");
+                        }
+
+                    RemoveDownloads();
+                }
+
+                foreach (var (original, backup) in backups)
+                    try
+                    {
+                        if (committed)
+                            DeleteFileToRecycleBin(backup);
+                        else
+                            File.Move(backup, original);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!committed)
+                            RollbackError = $"{ex.Message}{Environment.NewLine}{backup}";
+                        LauncherCommon.Log(ex, $"处理 {original} 的备份 {backup} 失败");
+                    }
+
+                foreach (var folder in backupFolders)
+                    try
+                    {
+                        Directory.Delete(folder);
+                    }
+                    catch (Exception ex)
+                    {
+                        LauncherCommon.Log(ex, $"清理备份目录 {folder} 失败");
+                    }
+            }
+
+            return replacements.Count;
+
+            void Backup(string path)
+            {
+                if (!File.Exists(path)) return;
+                var folder = Path.Combine(Path.GetDirectoryName(path)!, backupName);
+                if (backupFolders.Add(folder))
+                    Directory.CreateDirectory(folder);
+                var backup = Path.Combine(folder, Path.GetFileName(path));
+                File.Move(path, backup);
+                backups.Add((path, backup));
             }
         }
 
-        public void Discard()
+        public Task DiscardAsync()
         {
             if (Interlocked.Exchange(ref _claimed, 1) == 0)
-                _ = Task.Run(RemoveDownloads);
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        RemoveDownloads();
+                    }
+                    finally
+                    {
+                        _finished.TrySetResult();
+                    }
+                });
+            return _finished.Task;
         }
 
         private void RemoveDownloads()
         {
             foreach (var replacement in replacements)
                 TryDeleteFile(replacement.DownloadPath);
-        }
-
-        private static void DeletePrevious(string path, string target)
-        {
-            if (!string.Equals(path, target, StringComparison.OrdinalIgnoreCase))
-                DeleteFileToRecycleBin(path);
         }
     }
 }

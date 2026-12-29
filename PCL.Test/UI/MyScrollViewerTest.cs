@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -12,6 +13,27 @@ namespace PCL.Test.UI;
 [TestClass]
 public sealed class MyScrollViewerTest
 {
+    [TestMethod]
+    public async Task ScrollDeltaUsesLatestOffsetBeforeNextLayout()
+    {
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var viewer = new MyScrollViewer();
+            typeof(ScrollViewer).GetProperty(nameof(ScrollViewer.Extent))!
+                .SetValue(viewer, new Size(200, 600));
+            typeof(ScrollViewer).GetProperty(nameof(ScrollViewer.Viewport))!
+                .SetValue(viewer, new Size(100, 200));
+
+            viewer.Offset = new Vector(30, 400);
+            viewer.PerformVerticalOffsetDelta(-120);
+            Assert.AreEqual(new Vector(30, 280), viewer.Offset);
+
+            viewer.ScrollToHome();
+            viewer.PerformVerticalOffsetDelta(120);
+            Assert.AreEqual(new Vector(0, 120), viewer.Offset);
+        });
+    }
+
     [TestMethod]
     public async Task SnapSettingsFollowChangesBeforeAndAfterTemplateApplication()
     {

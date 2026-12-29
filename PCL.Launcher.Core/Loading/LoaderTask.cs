@@ -93,6 +93,15 @@ public static partial class Loading
             bool isForceRestart = false,
             bool ignoreReloadTimeout = false)
         {
+            ResolveInput(ref input);
+            lock (lockState)
+            {
+                return ShouldStartWithInput(input, isForceRestart, ignoreReloadTimeout);
+            }
+        }
+
+        private void ResolveInput(ref object? input)
+        {
             try
             {
                 input = StartGetInput(Conversions.ToGenericParameter<InputType>(input));
@@ -110,7 +119,13 @@ public static partial class Loading
                     State = LoadState.Failed;
                 }
             }
+        }
 
+        private bool ShouldStartWithInput(
+            object? input,
+            bool isForceRestart,
+            bool ignoreReloadTimeout)
+        {
             if (isForceRestart)
                 return true;
 
@@ -134,40 +149,64 @@ public static partial class Loading
 
         public override void Start(object? input = null, bool isForceRestart = false)
         {
-            if (ShouldStart(ref input, isForceRestart))
+            ResolveInput(ref input);
+            Task? running;
+            CancellationTokenSource? previous;
+            CancellationTokenSource current;
+            lock (lockState)
             {
-                if (State == LoadState.Loading)
-                    TriggerThreadAbort();
+                if (!ShouldStartWithInput(input, isForceRestart, false)) return;
                 this.input = Conversions.ToGenericParameter<InputType>(input);
-                lock (lockState)
+                running = lastRunningTask;
+                previous = State == LoadState.Loading ? _cancelToken : null;
+                current = _cancelToken = new CancellationTokenSource();
+                Volatile.Write(ref lastRunningTask, null);
+                isForceRestarting = isForceRestart;
+                State = LoadState.Loading;
+                if (current == _cancelToken) Progress = -1;
+                if (previous is null)
                 {
-                    State = LoadState.Loading;
-                    Progress = -1;
-                    if (asyncLoader is not null)
-                    {
-                        if (State != LoadState.Loading) return;
-                        isForceRestarting = isForceRestart;
-                        _cancelToken = new CancellationTokenSource();
-                        Volatile.Write(
-                            ref lastRunningTask,
-                            StartAsync(this.input, _cancelToken.Token));
-                        return;
-                    }
+                    StartCurrent(current);
+                    return;
                 }
             }
-            else
+
+            try
             {
+                CancelPrevious(running, previous);
+            }
+            finally
+            {
+                lock (lockState)
+                {
+                    StartCurrent(current);
+                }
+            }
+        }
+
+        private void StartCurrent(CancellationTokenSource current)
+        {
+            if (_cancelToken != current || State != LoadState.Loading) return;
+            if (asyncLoader is not null)
+            {
+                Volatile.Write(ref lastRunningTask, StartAsync(input, current.Token));
                 return;
             }
 
+            var task = CreateWorker();
+            Volatile.Write(ref lastRunningTask, task);
+            task.Start(TaskScheduler.Default);
+        }
+
+        private Task CreateWorker()
+        {
             // 因 IsAborted 提前中止说明已有新线程重启，此时不应改为 Aborted；手动取消才改为 Aborted
-            var task = new Task(
+            return new Task(
                 () =>
                 {
                     try
                     {
                         if (IsAborted) return;
-                        isForceRestarting = isForceRestart;
                         if (LauncherCommon.ModeDebug)
                             LauncherCommon.Log(
                                 $"[Loader] 加载线程 {name} ({Task.CurrentId}) 已{(isForceRestarting ? "强制" : "")}启动");
@@ -183,8 +222,12 @@ public static partial class Loading
                         if (LauncherCommon.ModeDebug)
                             LauncherCommon.Log($"[Loader] 加载线程 {name} ({Task.CurrentId}) 已完成");
                         RaisePreviewFinish();
-                        State = LoadState.Finished;
-                        lastFinishedTime = TimeUtils.GetTimeTick();
+                        lock (lockState)
+                        {
+                            if (IsAborted) return;
+                            lastFinishedTime = TimeUtils.GetTimeTick();
+                            State = LoadState.Finished;
+                        }
                     }
                     catch (CancelledException ex)
                     {
@@ -192,7 +235,10 @@ public static partial class Loading
                             LauncherCommon.Log(
                                 ex,
                                 $"加载线程 {name} ({Task.CurrentId}) 已触发取消中断，已完成 {Math.Round(Progress * 100d)}%");
-                        if (!IsAborted) State = LoadState.Aborted;
+                        lock (lockState)
+                        {
+                            if (!IsAborted) State = LoadState.Aborted;
+                        }
                     }
                     catch (ThreadInterruptedException ex)
                     {
@@ -200,22 +246,20 @@ public static partial class Loading
                             LauncherCommon.Log(
                                 ex,
                                 $"加载线程 {name} ({Task.CurrentId}) 已触发线程中断，已完成 {Math.Round(Progress * 100d)}%");
-                        if (!IsAborted) State = LoadState.Aborted;
+                        lock (lockState)
+                        {
+                            if (!IsAborted) State = LoadState.Aborted;
+                        }
                     }
                     catch (Exception ex)
                     {
-                        if (IsAborted) return;
-                        Fail(ex);
+                        lock (lockState)
+                        {
+                            if (!IsAborted) Fail(ex);
+                        }
                     }
                 },
                 TaskCreationOptions.DenyChildAttach);
-            lock (lockState)
-            {
-                if (State != LoadState.Loading) return;
-                _cancelToken ??= new CancellationTokenSource();
-                Volatile.Write(ref lastRunningTask, task);
-                task.Start(TaskScheduler.Default);
-            }
         }
 
         private Task StartAsync(InputType? value, CancellationToken token)
@@ -240,32 +284,26 @@ public static partial class Loading
 
         public override void Abort()
         {
-            if (State != LoadState.Loading)
-                return;
+            Task? running;
+            CancellationTokenSource? previous;
             lock (lockState)
             {
+                if (State != LoadState.Loading) return;
+                running = lastRunningTask;
+                previous = _cancelToken;
+                Volatile.Write(ref lastRunningTask, null);
+                _cancelToken = null;
                 State = LoadState.Aborted;
             }
 
-            TriggerThreadAbort();
+            CancelPrevious(running, previous);
         }
 
-        private void TriggerThreadAbort()
+        private void CancelPrevious(Task? running, CancellationTokenSource? cancellation)
         {
-            Task running;
-            CancellationTokenSource? cancellation;
-            lock (lockState)
-            {
-                if (lastRunningTask is null) return;
-                running = lastRunningTask;
-                cancellation = _cancelToken;
-                Volatile.Write(ref lastRunningTask, null);
-                _cancelToken = null;
-            }
-
-            if (LauncherCommon.ModeDebug)
+            if (running is not null && LauncherCommon.ModeDebug)
                 LauncherCommon.Log($"[Loader] 加载线程 {name} ({running.Id}) 已中断");
-            if (!running.IsCompleted) cancellation?.Cancel();
+            cancellation?.Cancel();
         }
 
         /// <summary>复合加载器会用普通异常包装子加载器的错误，因此需要检查整个内部异常链。</summary>

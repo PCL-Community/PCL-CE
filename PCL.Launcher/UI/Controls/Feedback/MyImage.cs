@@ -55,6 +55,8 @@ public class MyImage : Image
 
     private string? _actualSource;
     private bool _isAttached;
+    private bool _refreshingCache;
+    private Task<bool>? _imageLoaded;
     private int _requestGeneration;
     private int _loadGeneration;
 
@@ -85,7 +87,7 @@ public class MyImage : Image
                 return;
 
             _actualSource = value;
-            _ = LoadActualSourceAsync(value);
+            _imageLoaded = LoadActualSourceAsync(value);
         }
     }
 
@@ -146,7 +148,7 @@ public class MyImage : Image
             UpdateClip();
         else if (change.Property == DecodeWidthProperty || change.Property == DecodeHeightProperty)
             if (!string.IsNullOrEmpty(_actualSource))
-                _ = LoadActualSourceAsync(_actualSource);
+                _imageLoaded = LoadActualSourceAsync(_actualSource);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -159,7 +161,10 @@ public class MyImage : Image
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _isAttached = false;
-        Interlocked.Increment(ref _requestGeneration);
+        if (_refreshingCache)
+            Unload();
+        else
+            Interlocked.Increment(ref _requestGeneration);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -169,6 +174,7 @@ public class MyImage : Image
             return;
 
         var request = Interlocked.Increment(ref _requestGeneration);
+        _refreshingCache = false;
         var source = Source;
         if (string.IsNullOrEmpty(source))
         {
@@ -187,35 +193,42 @@ public class MyImage : Image
         var cached = EnableCache && tempFile.Exists;
         if (cached)
         {
+            _refreshingCache = DateTime.UtcNow - tempFile.LastWriteTimeUtc >= fileCacheExpiredTime;
             ActualSource = tempPath;
-            if (DateTime.Now - tempFile.LastWriteTime < fileCacheExpiredTime)
-                return;
+            if (!_refreshingCache) return;
         }
-        else if (!string.IsNullOrEmpty(LoadingSource))
+        else
             ActualSource = LoadingSource;
 
-        _ = LoadFromNetworkAsync(source, request, cached);
+        _ = LoadFromNetworkAsync(source, request, cached ? _imageLoaded : null);
     }
 
-    private async Task LoadFromNetworkAsync(string url, int request, bool cached)
+    private async Task LoadFromNetworkAsync(string url, int request, Task<bool>? cacheLoad)
     {
         var fallback = FallbackSource;
+        var placeholder = LoadingSource;
         try
         {
             var result = await DownloadImageAsync(url).ConfigureAwait(false);
             if (request != Volatile.Read(ref _requestGeneration))
                 return;
-            if (string.IsNullOrEmpty(result) && !cached && !string.IsNullOrEmpty(fallback))
-                result = fallback.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-                    ? await DownloadImageAsync(fallback).ConfigureAwait(false)
-                    : fallback;
+            if (string.IsNullOrEmpty(result))
+                result = await ResolveFallbackAsync(
+                        cacheLoad,
+                        fallback,
+                        placeholder,
+                        source => request == Volatile.Read(ref _requestGeneration)
+                            ? DownloadImageAsync(source)
+                            : Task.FromResult(string.Empty))
+                    .ConfigureAwait(false);
 
             if (string.IsNullOrEmpty(result)) return;
             Dispatcher.UIThread.Post(() =>
             {
                 if (request != _requestGeneration) return;
-                if (cached && ActualSource == result)
-                    _ = LoadActualSourceAsync(result);
+                _refreshingCache = false;
+                if (ActualSource == result)
+                    _imageLoaded = LoadActualSourceAsync(result);
                 else
                     ActualSource = result;
             });
@@ -229,30 +242,53 @@ public class MyImage : Image
         }
     }
 
-    private async Task LoadActualSourceAsync(string? source)
+    internal static async Task<string> ResolveFallbackAsync(
+        Task<bool>? cacheLoad,
+        string fallback,
+        string placeholder,
+        Func<string, Task<string>> download)
+    {
+        if (cacheLoad is not null && await cacheLoad.ConfigureAwait(false))
+            return string.Empty;
+
+        if (!string.IsNullOrEmpty(fallback))
+        {
+            if (!fallback.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                return fallback;
+            var result = await download(fallback).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(result)) return result;
+        }
+
+        return cacheLoad is null ? string.Empty : placeholder;
+    }
+
+    private async Task<bool> LoadActualSourceAsync(string? source)
     {
         var generation = Interlocked.Increment(ref _loadGeneration);
         if (source is null)
         {
             SetImageSource(null, generation);
-            return;
+            return false;
         }
 
+        var refreshingCache = _refreshingCache;
         try
         {
             var bitmap = await LoadBitmapAsync(source, DecodeWidth, DecodeHeight)
                 .ConfigureAwait(false);
             SetImageSource(bitmap, generation);
+            return true;
         }
         catch (Exception ex)
         {
             if (generation != Volatile.Read(ref _loadGeneration))
-                return;
+                return false;
 
             LogWrapper.Debug(ex, "MyImage", $"加载图片失败（{source}）");
             try
             {
-                if (File.Exists(source)
+                if (!refreshingCache
+                    && File.Exists(source)
                     && Path.GetDirectoryName(source) is { } directory
                     && Files.ArePathsEqual(directory, Path.Combine(Paths.Temp, "Cache", "Images")))
                     File.Delete(source);
@@ -263,6 +299,7 @@ public class MyImage : Image
             }
 
             SetImageSource(null, generation);
+            return false;
         }
     }
 
@@ -270,12 +307,20 @@ public class MyImage : Image
     public void Unload()
     {
         Interlocked.Increment(ref _requestGeneration);
+        _refreshingCache = false;
         _actualSource = null;
+        _imageLoaded = null;
         SetImageSource(null, Interlocked.Increment(ref _loadGeneration));
     }
 
     private void SetImageSource(IImage? image, int generation)
     {
+        if (Dispatcher.UIThread.CheckAccess())
+            Apply();
+        else
+            Dispatcher.UIThread.Post(Apply);
+        return;
+
         void Apply()
         {
             if (generation != _loadGeneration)
@@ -289,11 +334,6 @@ public class MyImage : Image
             if (previous is IDisposable disposable && !ReferenceEquals(previous, image))
                 disposable.Dispose();
         }
-
-        if (Dispatcher.UIThread.CheckAccess())
-            Apply();
-        else
-            Dispatcher.UIThread.Post(Apply);
     }
 
     private sealed class SharedIcon(IImage bitmap) : IImage

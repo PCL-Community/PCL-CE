@@ -13,6 +13,35 @@ public sealed class UpdatesWrapperModelTest
     public TestContext TestContext { get; set; }
 
     [TestMethod]
+    public void MinioManifestProvidesVersionAndDownloadDataFromTheFirstAsset()
+    {
+        var manifest = JsonCompat.ParseNode(
+            /* language=JSON */ """
+            {
+                "assets": [
+                    {
+                        "version": { "name": "2.1.0", "code": 21 },
+                        "changelog": "Changes",
+                        "sha256": "abc",
+                        "downloads": ["https://example.org/app"],
+                        "patches": ["old_abc.patch"]
+                    },
+                    { "version": { "name": "2.0.0", "code": 20 } }
+                ]
+            }
+            """);
+
+        var asset = UpdatesMinioModel.ReadAsset(manifest);
+        Assert.IsNotNull(asset);
+        Assert.AreEqual("2.1.0", asset.Version.Name);
+        Assert.AreEqual(21, asset.Version.Code);
+        Assert.AreEqual("abc", asset.Sha256);
+        Assert.AreEqual("Changes", asset.Changelog);
+        Assert.AreSequenceEqual(["https://example.org/app"], asset.Downloads);
+        Assert.AreSequenceEqual(["old_abc.patch"], asset.Patches);
+    }
+
+    [TestMethod]
     public void VersionLookupSkipsUnavailableSourcesAndRetriesEachSourceOnlyOnce()
     {
         var first = new Source
@@ -59,8 +88,33 @@ public sealed class UpdatesWrapperModelTest
         Assert.AreEqual(1, second.AnnouncementCalls);
     }
 
+    [TestMethod]
+    public async Task CanceledAnnouncementDoesNotChangeThePreferredSource()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var first = new Source
+        {
+            Available = false
+        };
+        var second = new Source
+        {
+            OnAnnouncement = cancellation.Cancel
+        };
+        var sources = new UpdatesWrapperModel([first, second]);
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            sources.GetAnnouncementListAsync(cancellation.Token));
+
+        first.Available = true;
+        Assert.AreSame(
+            first.Announcement,
+            await sources.GetAnnouncementListAsync(TestContext.CancellationToken));
+        Assert.AreEqual(1, second.AnnouncementCalls);
+    }
+
     private sealed class Source : IUpdateSource
     {
+        public Action? OnAnnouncement { get; init; }
         public bool Available { get; set; } = true;
         public bool Fail { get; set; }
         public int VersionCalls { get; private set; }
@@ -84,6 +138,7 @@ public sealed class UpdatesWrapperModelTest
         public VersionAnnouncementDataModel GetAnnouncementList()
         {
             AnnouncementCalls++;
+            OnAnnouncement?.Invoke();
             return Announcement;
         }
 

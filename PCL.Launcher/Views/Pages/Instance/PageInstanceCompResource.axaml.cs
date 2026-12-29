@@ -375,7 +375,7 @@ public partial class PageInstanceCompResource
     private void ReloadList(bool forceReload = false)
     {
         if (!LoaderRun(
-                forceReload || CompLocalUpdateRegistry.IsUpdating(ViewModel.RootFolderPath)
+                forceReload || ViewModel.RequiresReload
                     ? Loading.LoaderFolderRunType.ForceRun
                     : Loading.LoaderFolderRunType.RunOnUpdated))
             return;

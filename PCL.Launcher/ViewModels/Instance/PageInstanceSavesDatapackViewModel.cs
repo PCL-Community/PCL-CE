@@ -815,7 +815,7 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
             }
 
             var batch = new LocalCompFileOperations.ReplacementBatch(replacements);
-            var replaced = 0;
+            var finishing = false;
             var saveName = Path.GetFileName(
                 (SaveFolder ?? string.Empty).TrimEnd(Path.DirectorySeparatorChar));
             var loader = new Loading.LoaderCombo<int>(
@@ -829,13 +829,23 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
                     },
                     new Loading.LoaderTask<int, int>(
                         Lang.Text("Instance.Saves.Datapack.Update.Task.ReplaceFiles"),
-                        task => replaced = batch.Apply(task.AbortedToken))
+                        task => batch.Apply(task.AbortedToken))
                 ])
             {
-                OnStateChanged = changed =>
+                OnStateChanged = async changed =>
                 {
-                    if (released) return;
-                    switch (changed.State)
+                    var state = changed.State;
+                    if (released || finishing || state is LoadState.Waiting or LoadState.Loading)
+                        return;
+                    finishing = true;
+                    if (state is LoadState.Failed or LoadState.Aborted)
+                        await batch.DiscardAsync();
+                    var replaced = batch.ReplacedCount;
+                    if (batch.RollbackError is not null)
+                        state = LoadState.Failed;
+                    else if (state == LoadState.Aborted && replaced > 0)
+                        state = LoadState.Finished;
+                    switch (state)
                     {
                         case LoadState.Finished:
                         {
@@ -867,8 +877,8 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
                                 Hints.Error(
                                     Lang.Text(
                                         "Instance.Resource.Update.Failed",
-                                        changed.Error?.Message ?? string.Empty)));
-                            batch.Discard();
+                                        batch.RollbackError
+                                        ?? changed.Error?.Message ?? string.Empty)));
                             break;
                         }
 
@@ -876,13 +886,8 @@ public partial class PageInstanceSavesDatapackViewModel : ViewModelBase
                         {
                             HintService.Show(
                                 Hints.Info(Lang.Text("Instance.Resource.Update.Aborted")));
-                            batch.Discard();
                             break;
                         }
-
-                        case LoadState.Waiting:
-                        case LoadState.Loading:
-                            return;
 
                         default:
                             throw new ArgumentOutOfRangeException();

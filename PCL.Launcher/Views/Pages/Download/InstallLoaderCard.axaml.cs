@@ -47,8 +47,11 @@ public partial class InstallLoaderCard : MyCard
 
     private MyImage CreateLogo()
     {
-        var template = (IDataTemplate)Resources["LogoTemplate"]!;
-        var logo = (MyImage)template.Build(null)!;
+        var logo = new MyImage
+        {
+            Stretch = Stretch.Uniform,
+            IsHitTestVisible = false
+        };
         HeaderGrid.Children.Insert(0, logo);
         return logo;
     }

@@ -41,7 +41,11 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     private int _filterErrorCount;
     private int _filterUpdatableCount;
     private int _listRevision;
+    private bool _reloadPending;
     private IReadOnlyList<LocalComp.LocalCompFile> _searchScope = [];
+
+    internal bool RequiresReload =>
+        _reloadPending || CompLocalUpdateRegistry.IsUpdating(RootFolderPath);
 
     [ObservableProperty] public partial bool IsChangingFiles { get; private set; }
 
@@ -203,6 +207,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     /// <summary>开始新一轮加载前收起旧列表与空状态，避免旧内容在加载期间闪现。</summary>
     public void BeginLoading()
     {
+        _reloadPending = false;
         ShowList = false;
         ShowEmpty = false;
         ShowSchematicEmpty = false;
@@ -638,6 +643,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         IsChangingFiles = true;
         try
         {
+            _reloadPending = true;
             await CompLocalUpdateRegistry.RunBatchAsync(
                 folder,
                 () =>
@@ -839,6 +845,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             var failureMessage = Lang.Text("Instance.Resource.Delete.Failed");
             var moved = 0;
             var permanent = 0;
+            _reloadPending = true;
             await CompLocalUpdateRegistry.RunBatchAsync(
                 folder,
                 () =>
@@ -1039,7 +1046,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 var downloadPath = Path.Combine(
                     LauncherPaths.Temp,
                     "DownloadedComp",
-                    $"{Guid.NewGuid():N}-{fileName}{suffix}");
+                    Guid.NewGuid().ToString("N"));
                 var checker = string.IsNullOrEmpty(updateFile.Hash)
                     ? new FileChecker(1024L)
                     : new FileChecker(hash: updateFile.Hash);
@@ -1056,7 +1063,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             }
 
             var batch = new LocalCompFileOperations.ReplacementBatch(replacements);
-            var replaced = 0;
+            var finishing = false;
             var instanceName = PageInstanceLeft.ResolveInstance()?.Name ?? string.Empty;
             var loader = new Loading.LoaderCombo<string>(
                 Lang.Text("Instance.Resource.Update.Task.Title", instanceName),
@@ -1069,13 +1076,23 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     },
                     new Loading.LoaderTask<string, int>(
                         Lang.Text("Instance.Resource.Update.Task.ReplaceFiles"),
-                        task => replaced = batch.Apply(task.AbortedToken))
+                        task => batch.Apply(task.AbortedToken))
                 ])
             {
-                OnStateChanged = changed =>
+                OnStateChanged = async changed =>
                 {
-                    if (released) return;
-                    switch (changed.State)
+                    var state = changed.State;
+                    if (released || finishing || state is LoadState.Waiting or LoadState.Loading)
+                        return;
+                    finishing = true;
+                    if (state is LoadState.Failed or LoadState.Aborted)
+                        await batch.DiscardAsync();
+                    var replaced = batch.ReplacedCount;
+                    if (batch.RollbackError is not null)
+                        state = LoadState.Failed;
+                    else if (state == LoadState.Aborted && replaced > 0)
+                        state = LoadState.Finished;
+                    switch (state)
                     {
                         case LoadState.Finished:
                             HintService.Show(
@@ -1090,19 +1107,14 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                                 Hints.Error(
                                     Lang.Text(
                                         "Instance.Resource.Update.Failed",
-                                        changed.Error?.Message ?? string.Empty)));
-                            batch.Discard();
+                                        batch.RollbackError
+                                        ?? changed.Error?.Message ?? string.Empty)));
                             break;
 
                         case LoadState.Aborted:
                             HintService.Show(
                                 Hints.Info(Lang.Text("Instance.Resource.Update.Aborted")));
-                            batch.Discard();
                             break;
-
-                        case LoadState.Waiting:
-                        case LoadState.Loading:
-                            return;
 
                         default:
                             throw new ArgumentOutOfRangeException();
@@ -1116,6 +1128,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     }
                 }
             };
+            _reloadPending = true;
             loader.Start();
             Loading.LoaderTaskbarAdd(loader);
             LoadingUi.Current?.RefreshDownloadButton();

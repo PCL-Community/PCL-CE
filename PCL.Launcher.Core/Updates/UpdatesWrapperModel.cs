@@ -78,6 +78,7 @@ public class UpdatesWrapperModel : IUpdateSource
                 var result = await item
                     .GetAnnouncementListAsync(cancellationToken)
                     .ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 _announcementSource = item;
                 return result;
             }

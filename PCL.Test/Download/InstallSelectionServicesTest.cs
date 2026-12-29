@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Composition;
@@ -13,6 +16,23 @@ namespace PCL.Test.Download;
 [TestClass]
 public sealed class InstallSelectionServicesTest
 {
+    [TestMethod]
+    public async Task LoaderCardShowsTheSelectedLogoAndHidesItWhenCleared()
+    {
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var card = new InstallLoaderCard();
+            const string source = "avares://PCL.Launcher/Assets/Images/Blocks/Fabric.png";
+            card.SetLogo(source, 18d, new Thickness(0d, 0d, 7d, 0d));
+
+            Assert.IsNotNull(card.Logo.Parent);
+            Assert.IsTrue(card.Logo.IsVisible);
+            Assert.AreEqual(source, card.Logo.Source);
+            card.SetLogo(null, 18d, default);
+            Assert.IsFalse(card.Logo.IsVisible);
+        });
+    }
+
     [TestMethod]
     public void GameVersionNormalizer_NormalizesSpecialVersions()
     {

@@ -118,12 +118,14 @@ public static partial class GameDownload
                 cancellationToken.ThrowIfCancellationRequested();
                 return result;
             }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception ex)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!ex.Message.ContainsF("mcimirror")) exs += $"{ex.Message}\r\n";
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         throw new Exception(exs);
     }
 

@@ -53,7 +53,9 @@ public sealed class ModRequestTest
     }
 
     [TestMethod]
-    public async Task CancelingSearchStopsMirrorRetries()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CancelingSearchStopsMirrorRetries(bool networkError)
     {
         using var cancellation = new CancellationTokenSource();
         var attempts = 0;
@@ -63,7 +65,9 @@ public sealed class ModRequestTest
             {
                 attempts++;
                 cancellation.Cancel();
-                return Task.FromCanceled<string>(cancellation.Token);
+                return networkError
+                    ? Task.FromException<string>(new HttpRequestException())
+                    : Task.FromCanceled<string>(cancellation.Token);
             },
             cancellation.Token);
 
