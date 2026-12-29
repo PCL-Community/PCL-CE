@@ -29,10 +29,11 @@ public class FileConfigStorage : ConfigStorage
     private readonly TimeSpan _stopTimeout;
     private readonly Lock _writeGate = new();
     private readonly Lock _ioGate = new();
+    private readonly Lock _writerLifecycleGate = new();
     private Writer? _writer;
     private long _lastSyncTick;
     private int _saveFailureNotified;
-    private int _stopped;
+    private volatile bool _stopped;
 
     public FileConfigStorage(IKeyValueFileProvider file)
         : this(file, TimeSpan.FromSeconds(5))
@@ -130,7 +131,7 @@ public class FileConfigStorage : ConfigStorage
     {
         LogWrapper.Error(ex, "Config", $"配置文件保存失败：{File.FilePath}");
         if (Interlocked.Exchange(ref _saveFailureNotified, 1) != 0) return;
-        if (Volatile.Read(ref _stopped) != 0 || Lifecycle.HasShutdownStarted) return;
+        if (_stopped || Lifecycle.HasShutdownStarted) return;
 
         try
         {
@@ -153,8 +154,9 @@ public class FileConfigStorage : ConfigStorage
     private void _QueueWrite(string key, PendingWrite? write)
     {
         lock (_writeGate)
+        lock (_writerLifecycleGate)
         {
-            if (Volatile.Read(ref _stopped) != 0) return;
+            if (_stopped) return;
             _pendingWrites[key] = write;
             (_writer ??= _StartWriter()).Signal.TryWrite(0);
         }
@@ -193,11 +195,11 @@ public class FileConfigStorage : ConfigStorage
 
     protected override void OnStop()
     {
-        if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
-
         Writer? writer;
-        lock (_writeGate)
+        lock (_writerLifecycleGate)
         {
+            if (_stopped) return;
+            _stopped = true;
             writer = _writer;
         }
 

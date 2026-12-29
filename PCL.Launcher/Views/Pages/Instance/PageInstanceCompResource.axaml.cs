@@ -806,13 +806,11 @@ public partial class PageInstanceCompResource
                 {
                     var fileCount = await Task.Run(() =>
                     {
-                        return Directory
-                            .EnumerateFiles(
-                                folderPath,
-                                "*",
-                                SearchOption.AllDirectories)
+                        return LocalComp
+                            .EnumerateResourceEntries(folderPath)
                             .TakeWhile(_ => Volatile.Read(ref _infoRequest) == request)
-                            .Count(file => LocalComp.LocalCompFile.IsCompFile(file, _compType));
+                            .Count(item => !item.IsDirectory
+                                && LocalComp.LocalCompFile.IsCompFile(item.FullName, _compType));
                     });
                     lines.Add(
                         fileCount switch

@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using System.Text;
 using PCL.Core.IO;
 using PCL.Core.Minecraft.ModParser;
@@ -98,7 +99,7 @@ public static partial class LocalComp
         return true;
     }
 
-    private static List<LocalCompFile> LoadResourceListFiles(CompLocalLoaderData data)
+    internal static List<LocalCompFile> LoadResourceListFiles(CompLocalLoaderData data)
     {
         var modList = new List<LocalCompFile>();
         if (!Directory.Exists(data.compPath))
@@ -113,11 +114,10 @@ public static partial class LocalComp
                 return modList;
             }
 
-            var root = new DirectoryInfo(searchPath);
-            foreach (var item in root.EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
+            foreach (var item in EnumerateResourceEntries(searchPath))
                 try
                 {
-                    if (item is DirectoryInfo)
+                    if (item.IsDirectory)
                         modList.Add(new LocalCompFile(Path.Combine(item.FullName, "__FOLDER__")));
                     else if (LocalCompFile.IsCompFile(item.FullName, data.compType))
                         modList.Add(new LocalCompFile(item.FullName));
@@ -133,6 +133,27 @@ public static partial class LocalComp
         }
 
         return modList;
+    }
+
+    internal static IEnumerable<(string FullName, bool IsDirectory)> EnumerateResourceEntries(
+        string path)
+    {
+        var items = new FileSystemEnumerable<(string FullName, bool IsDirectory)>(
+            Path.GetFullPath(path),
+            static (ref entry) => (entry.ToFullPath(), entry.IsDirectory),
+            new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = 0,
+                IgnoreInaccessible = false
+            })
+        {
+            ShouldIncludePredicate = static (ref entry) =>
+                !entry.IsDirectory
+                || !LocalCompFileOperations.ReplacementBatch.IsBackupFolder(entry.FileName)
+        };
+        items.ShouldRecursePredicate = items.ShouldIncludePredicate;
+        return items;
     }
 
     internal static IEnumerable<LocalCompFile> EnumerateDatapacks(string path)

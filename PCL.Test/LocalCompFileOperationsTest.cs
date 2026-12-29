@@ -239,8 +239,10 @@ public sealed class LocalCompFileOperationsTest
             await batch.DiscardAsync();
             Assert.AreEqual(0, batch.ReplacedCount);
 
-            Assert.AreEqual("second", await File.ReadAllTextAsync(second, cancellation.Token));
-            Assert.AreEqual("existing", await File.ReadAllTextAsync(target, cancellation.Token));
+            Assert.AreEqual("second", await File.ReadAllTextAsync(second, CancellationToken.None));
+            Assert.AreEqual(
+                "existing",
+                await File.ReadAllTextAsync(target, CancellationToken.None));
             if (blockRestore)
             {
                 var backups = Directory.GetFiles(
@@ -248,14 +250,32 @@ public sealed class LocalCompFileOperationsTest
                     Path.GetFileName(first),
                     SearchOption.AllDirectories);
                 Assert.HasCount(1, backups);
-                Assert.AreEqual("first", await File.ReadAllTextAsync(backups[0], cancellation.Token));
+                Assert.AreEqual(
+                    "first",
+                    await File.ReadAllTextAsync(backups[0], CancellationToken.None));
                 Assert.IsNotNull(batch.RollbackError);
                 Assert.Contains(backups[0], batch.RollbackError);
+
+                var custom = Directory.CreateDirectory(Path.Combine(folder.FullName, ".pcl-mods"));
+                var nested = Path.Combine(custom.FullName, "nested.jar");
+                await File.WriteAllTextAsync(nested, "nested", cancellation.Token);
+                var entries = LocalComp.LoadResourceListFiles(
+                    new LocalComp.CompLocalLoaderData
+                    {
+                        compPath = folder.FullName,
+                        compType = Comp.CompType.Mod
+                    });
+                Assert.IsTrue(entries.Exists(entry => entry.path == nested));
+                var backupFolder = Path.GetDirectoryName(backups[0]);
+                Assert.IsFalse(entries.Exists(entry => entry.ActualPath == backupFolder));
+                Assert.IsFalse(entries.Exists(entry => entry.path == backups[0]));
             }
             else
             {
                 Assert.IsNull(batch.RollbackError);
-                Assert.AreEqual("first", await File.ReadAllTextAsync(first, cancellation.Token));
+                Assert.AreEqual(
+                    "first",
+                    await File.ReadAllTextAsync(first, CancellationToken.None));
                 Assert.HasCount(3, Directory.GetFileSystemEntries(folder.FullName));
             }
         }

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Navigation;
@@ -121,6 +122,8 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         Func<object>? inputInvoke = null,
         bool autoRun = true)
     {
+        if (_pageLoader is not null) ReleaseLoader();
+
         // 初始化参数
         _panLoader = panLoader;
         _panContent = panContent;
@@ -134,9 +137,13 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         {
             _loaderPreviewFinish = _ =>
             {
-                while (PageState is PageStates.PageExit or PageStates.ContentExit)
+                while (ReferenceEquals(_pageLoader, realLoader)
+                       && PageState is PageStates.PageExit or PageStates.ContentExit)
                     Thread.Sleep(10); // 不在退出动画时执行 UI 线程操作，避免退出动画被重置
-                LauncherCommon.RunInUiWait(() => finishedInvoke(realLoader));
+                LauncherCommon.RunInUiWait(() =>
+                {
+                    if (ReferenceEquals(_pageLoader, realLoader)) finishedInvoke(realLoader);
+                });
                 Thread.Sleep(20); // 由于大量初始化控件会导致掉帧，延迟触发 State 改变事件
             };
             realLoader.PreviewFinish += _loaderPreviewFinish;
@@ -162,10 +169,12 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
             LauncherCommon.RunInUiWait(() => finishedInvoke(realLoader)); // 加载器已提前完成，直接触发事件
         // 设置加载环
         _pageLoaderUi.State = realLoader;
-        _pageLoaderUi.Click += (_, _) =>
-        {
-            if (realLoader.State == LoadState.Failed) PageLoaderRestart();
-        }; // 点击重试事件
+        _pageLoaderUi.Click += RetryFailedLoader;
+    }
+
+    private void RetryFailedLoader(object sender, PointerReleasedEventArgs e)
+    {
+        if (_pageLoader?.State == LoadState.Failed) PageLoaderRestart();
     }
 
     /// <summary>解除对加载器事件的订阅，加载器通常是静态单例。</summary>
@@ -175,6 +184,12 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         {
             loader.PreviewFinish -= _loaderPreviewFinish;
             loader.OnStateChangedUi -= _loaderStateChanged;
+            if (_pageLoaderUi is { } indicator)
+            {
+                indicator.Click -= RetryFailedLoader;
+                if (ReferenceEquals(indicator.State, loader))
+                    indicator.State = new MyLoadingStateSimulator { LoadingState = LoadingState.Stop };
+            }
         }
 
         _loaderPreviewFinish = null;
@@ -692,6 +707,7 @@ public class MyPageRight : Decorator, IPageView, IPageRightContainer, IDisposabl
         LoadState newState,
         LoadState oldState)
     {
+        if (!ReferenceEquals(sender, _pageLoader)) return;
         switch (newState)
         {
             case LoadState.Failed:

@@ -102,6 +102,8 @@ public static class LocalCompFileOperations
         IReadOnlyList<(LocalComp.LocalCompFile Entry, string DownloadPath, string TargetPath)>
             replacements)
     {
+        private const string BackupPrefix = ".pcl-";
+
         private readonly TaskCompletionSource _finished =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -110,6 +112,13 @@ public static class LocalCompFileOperations
         public int ReplacedCount { get; private set; }
 
         public string? RollbackError { get; private set; }
+
+        internal static bool IsBackupFolder(ReadOnlySpan<char> name)
+        {
+            return name.Length == BackupPrefix.Length + 32
+                && name.StartsWith(BackupPrefix, StringComparison.Ordinal)
+                && Guid.TryParseExact(name[BackupPrefix.Length..], "N", out _);
+        }
 
         public int Apply(CancellationToken cancellationToken)
         {
@@ -129,7 +138,7 @@ public static class LocalCompFileOperations
         {
             var backups = new List<(string Original, string Backup)>();
             var backupFolders = new HashSet<string>(StringComparer.Ordinal);
-            var backupName = $".pcl-{Guid.NewGuid():N}";
+            var backupName = $"{BackupPrefix}{Guid.NewGuid():N}";
             var committed = false;
             var installed = new HashSet<string>(replacements.Count, StringComparer.Ordinal);
             try
