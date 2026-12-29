@@ -61,6 +61,8 @@ public class UpdatesMirrorChyanModel : IUpdateSource // Mirror 酱的更新格�
         return currentVersion >= SemVer.Parse(latest.VersionName);
     }
 
+    public bool SupportsAnnouncements => false;
+
     public VersionAnnouncementDataModel GetAnnouncementList()
     {
         throw new Exception("Mirror 酱无公告系统");

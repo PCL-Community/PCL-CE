@@ -15,7 +15,11 @@ public sealed class PageDownloadHost : IPageHost
 
     private readonly BoundedLruCache<SubPageId, Control> _rightPages = new(
         MaxCachedPages,
-        onEvicted: static page => (page as IDisposable)?.Dispose());
+        onEvicted: static page =>
+        {
+            if (page.Parent is PageViewport viewport) viewport.Release(page);
+            (page as IDisposable)?.Dispose();
+        });
 
     public PageDownloadHost(
         PageDescriptor descriptor,

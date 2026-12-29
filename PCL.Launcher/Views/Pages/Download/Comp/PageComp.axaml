@@ -1,7 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PCL"
              xmlns:ui="using:PCL.UI.Controls"
              xmlns:loc="using:PCL.Core.UI"
+             x:DataType="vm:PageCompViewModel"
+             x:CompileBindings="True"
              x:Class="PCL.Views.Pages.Download.PageComp">
     <Grid>
         <ui:MyScrollViewer x:Name="PanBack"
@@ -12,7 +15,7 @@
                             IsVisible="False">
                     <ui:MySearchBox x:Name="PanSearchBox"
                                     Margin="0,0,0,15"
-                                    HintText="{loc:Loc Download.Comp.Search.Hint}"
+                                    HintText="{Binding SearchHintText}"
                                     SearchButtonVisibility="True" />
                     <ui:MyCard Margin="0,0,0,15"
                                UseAnimation="False">
@@ -27,16 +30,7 @@
                             <ui:MyComboBox x:Name="ComboSearchSource"
                                            Grid.Row="0"
                                            Grid.Column="1"
-                                           MaxDropDownHeight="320">
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Option.All}"
-                                                   Tag="3" />
-                                <ui:MyComboBoxItem x:Name="ItemSourceCurseForge"
-                                                   Content="CurseForge"
-                                                   Tag="1" />
-                                <ui:MyComboBoxItem x:Name="ItemSourceModrinth"
-                                                   Content="Modrinth"
-                                                   Tag="2" />
-                            </ui:MyComboBox>
+                                           MaxDropDownHeight="320" />
                             <TextBlock Grid.Row="0"
                                        Grid.Column="2"
                                        Margin="5,0,5,0"
@@ -54,20 +48,7 @@
                             <ui:MyComboBox x:Name="ComboSearchSort"
                                            Grid.Row="0"
                                            Grid.Column="5"
-                                           MaxDropDownHeight="320">
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Option.Default}"
-                                                   Tag="1" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Sort.Relevance}"
-                                                   Tag="2" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Sort.Downloads}"
-                                                   Tag="3" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Sort.Follows}"
-                                                   Tag="4" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Sort.Latest}"
-                                                   Tag="5" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Sort.Updated}"
-                                                   Tag="6" />
-                            </ui:MyComboBox>
+                                           MaxDropDownHeight="320" />
                             <StackPanel Grid.Row="0"
                                         Grid.Column="6"
                                         Orientation="Horizontal"
@@ -75,9 +56,11 @@
                                 <ui:MyIconButton x:Name="BtnSearchReset"
                                                  LogoScale="0.9"
                                                  Margin="3,0,0,0"
+                                                 ToolTip.Tip="{loc:Loc Download.Comp.Filter.Reset}"
                                                  SvgIcon="lucide/rotate-ccw" />
                                 <ui:MyIconButton x:Name="BtnSearchInstallModPack"
                                                  LogoScale="0.9"
+                                                 ToolTip.Tip="{loc:Loc Download.Comp.Filter.InstallModpack.ToolTip}"
                                                  SvgIcon="lucide/download"
                                                  IsVisible="False" />
                             </StackPanel>
@@ -101,33 +84,7 @@
                             <ui:MyComboBox x:Name="ComboSearchLoader"
                                            Grid.Row="2"
                                            Grid.Column="3"
-                                           MaxDropDownHeight="320">
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Filter.Loader.Any}"
-                                                   Tag="0" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.Forge}"
-                                                   Tag="1" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.NeoForge}"
-                                                   Tag="6" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.Fabric}"
-                                                   Tag="4" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.Quilt}"
-                                                   Tag="5" />
-                            </ui:MyComboBox>
-                            <ui:MyComboBox x:Name="ComboSearchShaderLoader"
-                                           Grid.Row="2"
-                                           Grid.Column="3"
-                                           IsVisible="False"
-                                           MaxDropDownHeight="320">
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Filter.Loader.AnyShader}"
-                                                   Tag="" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Download.Comp.Filter.Loader.VanillaAvailable}"
-                                                   ToolTip.Tip="{loc:Loc Download.Comp.Filter.Loader.VanillaAvailable.ToolTip}"
-                                                   Tag="/vanilla" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.Iris}"
-                                                   Tag="/iris" />
-                                <ui:MyComboBoxItem Content="{loc:Loc Common.Installation.OptiFine}"
-                                                   Tag="/optifine" />
-                            </ui:MyComboBox>
+                                           MaxDropDownHeight="320" />
                         </Grid>
                     </ui:MyCard>
                 </StackPanel>
@@ -181,6 +138,7 @@
                                   Margin="20,20,20,17"
                                   HorizontalAlignment="Center"
                                   VerticalAlignment="Center"
+                                  Text="{Binding LoadText}"
                                   AutoRun="False" />
                 </ui:MyCard>
             </StackPanel>

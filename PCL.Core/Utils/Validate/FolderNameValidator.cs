@@ -1,30 +1,29 @@
 using System;
 using System.IO;
+using System.Linq;
 using FluentValidation;
-using FluentValidation.Results;
 using PCL.Core.App.Localization;
 using PCL.Core.Utils.Exts;
 
 namespace PCL.Core.Utils.Validate;
 
-public class FolderNameValidator(
-    string? parentFolder = null,
-    bool useMinecraftCharCheck = true,
-    bool ignoreCase = true,
-    bool ignoreSameNameInParentFolder = false)
-    : FileSystemValidator
+public class FolderNameValidator : FileSystemValidator
 {
     public FolderNameValidator() : this(null)
     {
     }
 
-    public bool UseMinecraftCharCheck { get; set; } = useMinecraftCharCheck;
-    public bool IgnoreCase { get; set; } = ignoreCase;
-    public bool IgnoreSameNameInParentFolder { get; set; } = ignoreSameNameInParentFolder;
-    public string? ParentFolder { get; set; } = parentFolder;
-
-    private void _BuildRules()
+    public FolderNameValidator(
+        string? parentFolder = null,
+        bool useMinecraftCharCheck = true,
+        bool ignoreCase = true,
+        bool ignoreSameNameInParentFolder = false)
     {
+        ParentFolder = parentFolder;
+        UseMinecraftCharCheck = useMinecraftCharCheck;
+        IgnoreCase = ignoreCase;
+        IgnoreSameNameInParentFolder = ignoreSameNameInParentFolder;
+
         RuleFor(x => x)
             .Must(x => !string.IsNullOrWhiteSpace(x))
             .WithMessage(_ => Lang.Text("Common.Validate.Empty"))
@@ -54,24 +53,23 @@ public class FolderNameValidator(
             .WithMessage(_ => Lang.Text("Common.Validate.FolderName.SpecialFormat"))
             .Must(x =>
             {
-                if (ParentFolder is null) return true;
-                if (!Directory.Exists(ParentFolder)) return true;
-                if (IgnoreSameNameInParentFolder) return true;
+                if (IgnoreSameNameInParentFolder
+                    || ParentFolder is null
+                    || !Directory.Exists(ParentFolder))
+                    return true;
 
                 var comparison = IgnoreCase
                     ? StringComparison.OrdinalIgnoreCase
                     : StringComparison.Ordinal;
-                foreach (var folder in new DirectoryInfo(ParentFolder).EnumerateDirectories())
-                    if (string.Equals(folder.Name, x, comparison))
-                        return false;
-                return true;
+                return Directory
+                    .EnumerateDirectories(ParentFolder)
+                    .All(folder => !Path.GetFileName(folder.AsSpan()).Equals(x, comparison));
             })
             .WithMessage(_ => Lang.Text("Common.Validate.FolderName.Duplicate"));
     }
 
-    protected override bool PreValidate(ValidationContext<string> context, ValidationResult result)
-    {
-        _BuildRules();
-        return base.PreValidate(context, result);
-    }
+    public bool UseMinecraftCharCheck { get; set; }
+    public bool IgnoreCase { get; set; }
+    public bool IgnoreSameNameInParentFolder { get; set; }
+    public string? ParentFolder { get; set; }
 }

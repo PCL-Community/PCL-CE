@@ -70,6 +70,22 @@ public class RecycleBinTest
     }
 
     [TestMethod]
+    public void BatchSupportChecksEveryFileInTheSameDirectory()
+    {
+        var gio = Path.Combine(_binRoot, "gio");
+        File.WriteAllText(gio, "#!/bin/sh\nexit 1\n");
+        File.SetUnixFileMode(gio, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var first = Path.Combine(_sandboxRoot, "first.jar");
+        var second = Path.Combine(_sandboxRoot, "另一个 mod.jar");
+        File.WriteAllText(first, "");
+        Assert.IsFalse(_bin.AreSupported([first, second]));
+        File.WriteAllText(second, "");
+        Assert.IsTrue(_bin.AreSupported([first, second]));
+        Assert.IsTrue(File.Exists(first));
+        Assert.IsTrue(File.Exists(second));
+    }
+
+    [TestMethod]
     public void Move_Directory_ProducesRestorableTrashEntry()
     {
         var source = Path.Combine(_sandboxRoot, "instance-under-test");

@@ -144,12 +144,12 @@ public sealed class InstanceLocalApiManager : IInstanceLocalApiManager
         LocalComp.LocalCompFile? local,
         List<Comp.CompFile>? catalog)
     {
-        if (local is null || catalog is null || catalog.Count == 0)
+        if (local is null)
             return null;
         try
         {
             var hash = local.ModrinthHash;
-            if (string.IsNullOrEmpty(hash))
+            if (catalog is null || catalog.Count == 0 || string.IsNullOrEmpty(hash))
                 return null;
             return catalog.FirstOrDefault(comp => string.Equals(
                 comp.Hash,

@@ -4,7 +4,7 @@ using System.IO;
 namespace PCL.Core.Minecraft.ModParser.Archive;
 
 /// <summary>A forward-only <see cref="Stream"/> over a byte source, used to feed decompressors.</summary>
-internal sealed class ByteSourceStream(IByteSource source) : Stream
+internal sealed class ByteSourceStream(SliceByteSource source) : Stream
 {
     private long _position;
 

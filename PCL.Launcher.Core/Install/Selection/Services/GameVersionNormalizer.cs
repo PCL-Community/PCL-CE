@@ -5,9 +5,12 @@ public sealed class GameVersionNormalizer : IGameVersionNormalizer
 {
     public string Normalize(string version)
     {
-        return version
-            .Replace("∞", "infinite")
-            .Replace("Combat Test 7c", "1.16_combat-3")
-            .ToLowerInvariant();
+        return version.Any(character =>
+            char.IsAsciiLetterUpper(character) || !char.IsAscii(character))
+            ? version
+                .Replace("∞", "infinite")
+                .Replace("Combat Test 7c", "1.16_combat-3")
+                .ToLowerInvariant()
+            : version;
     }
 }

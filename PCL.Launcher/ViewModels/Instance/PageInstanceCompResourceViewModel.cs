@@ -40,7 +40,14 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     private int _filterEnabledCount;
     private int _filterErrorCount;
     private int _filterUpdatableCount;
+    private int _listRevision;
+    private bool _reloadPending;
     private IReadOnlyList<LocalComp.LocalCompFile> _searchScope = [];
+
+    internal bool RequiresReload =>
+        _reloadPending || CompLocalUpdateRegistry.IsUpdating(RootFolderPath);
+
+    [ObservableProperty] public partial bool IsChangingFiles { get; private set; }
 
     [ObservableProperty] public partial Comp.CompType CompType { get; set; } = Comp.CompType.Mod;
 
@@ -192,6 +199,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 || Path.IsPathRooted(relative))
                 path = string.Empty;
         }
+
         CurrentFolderPath = path;
         ShowManageBack = IsFolderView;
     }
@@ -199,6 +207,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     /// <summary>开始新一轮加载前收起旧列表与空状态，避免旧内容在加载期间闪现。</summary>
     public void BeginLoading()
     {
+        _reloadPending = false;
         ShowList = false;
         ShowEmpty = false;
         ShowSchematicEmpty = false;
@@ -273,6 +282,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     /// <summary>重置搜索、筛选、选择与滚动相关状态；用于重新进入页面或强制刷新。</summary>
     public void ResetListViewState()
     {
+        _listRevision++;
         SearchText = string.Empty;
         FilterIndex = 0;
         _selection.Clear();
@@ -291,25 +301,24 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     public void RebuildVisibleEntries()
     {
-        var source = GetListSource();
-        var available = Entries
-            .Select(entry => entry.RawPath)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        _selection.RemoveWhere(path => !available.Contains(path));
-
-        var scope = FilterBySearch(source);
+        var scope = FilterBySearch(GetListSource());
         _searchScope = scope;
-        var filtered = scope.Where(MatchFilter).ToList();
+        var duplicates = FindDuplicates(scope);
+        var filtered = FilterIndex == 5
+            ? scope.Where(duplicates.Contains).ToList()
+            : scope.Where(MatchFilter).ToList();
         SortEntries(filtered);
-        _selection.RemoveWhere(path =>
-            !filtered.Any(entry => string.Equals(
-                entry.RawPath,
-                path,
-                StringComparison.OrdinalIgnoreCase)));
+        if (_selection.Count > 0)
+        {
+            var visiblePaths = filtered
+                .Select(entry => entry.RawPath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _selection.RemoveWhere(path => !visiblePaths.Contains(path));
+        }
 
         VisibleEntries.Clear();
         VisibleEntries.AddRange(filtered);
-        UpdateFilterState(scope);
+        UpdateFilterState(scope, duplicates);
         OnPropertyChanged(nameof(SortText));
         UpdateSelectionState();
     }
@@ -324,7 +333,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     {
         var keyword = SearchText.Trim();
         if (keyword.Length == 0)
-            return [.. entries];
+            return entries;
 
         var query = new List<SearchService.SearchEntry<LocalComp.LocalCompFile>>(entries.Count);
         foreach (var entry in entries)
@@ -341,7 +350,6 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             if (!string.IsNullOrWhiteSpace(entry.Description))
                 sources.Add(new SearchService.SearchSource(entry.Description, 0.4d));
             if (entry.JarTree is { NestedJars.Count: > 0 } jarTree)
-            {
                 foreach (var nested in jarTree.Descendants())
                 {
                     foreach (var nestedMod in nested.Mods)
@@ -355,7 +363,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     if (nested.Artifact is { } artifact)
                         sources.Add(new SearchService.SearchSource(artifact.Name, 0.2d));
                 }
-            }
+
             if (entry.Comp is not null)
             {
                 if (!string.Equals(entry.Comp.RawName, entry.Name, StringComparison.Ordinal))
@@ -400,21 +408,16 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
     {
         if (string.IsNullOrEmpty(RootFolderPath))
             return [];
-        if (string.IsNullOrEmpty(CurrentFolderPath))
-        {
-            var root = Path.GetFullPath(RootFolderPath.TrimEnd(Path.DirectorySeparatorChar));
-            return Entries.Where(entry =>
-                string.Equals(
-                    Directory.GetParent(LocalCompFileOperations.GetEntryPath(entry))?.FullName,
-                    root,
-                    StringComparison.OrdinalIgnoreCase));
-        }
-
+        var folder = string.IsNullOrEmpty(CurrentFolderPath)
+            ? Path.GetFullPath(RootFolderPath.TrimEnd(Path.DirectorySeparatorChar))
+            : CurrentFolderPath;
         return Entries.Where(entry =>
-            string.Equals(
-                Directory.GetParent(LocalCompFileOperations.GetEntryPath(entry))?.FullName,
-                CurrentFolderPath,
-                StringComparison.OrdinalIgnoreCase));
+        {
+            var path = Path.GetFullPath(LocalCompFileOperations.GetEntryPath(entry));
+            return Path
+                .GetDirectoryName(Path.TrimEndingDirectorySeparator(path.AsSpan()))
+                .Equals(folder.AsSpan(), StringComparison.OrdinalIgnoreCase);
+        });
     }
 
     private bool MatchFilter(LocalComp.LocalCompFile entry)
@@ -425,20 +428,32 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             2 => entry.State == LocalComp.LocalCompFile.LocalFileStatus.Disabled,
             3 => entry.CanUpdate,
             4 => entry.State == LocalComp.LocalCompFile.LocalFileStatus.Unavailable,
-            5 => IsDuplicate(entry),
             _ => true
         };
     }
 
-    private bool IsDuplicate(
-        LocalComp.LocalCompFile entry,
-        IReadOnlyList<LocalComp.LocalCompFile>? source = null)
+    private static HashSet<LocalComp.LocalCompFile> FindDuplicates(
+        IReadOnlyList<LocalComp.LocalCompFile> scope)
     {
-        return entry.Comp is not null
-            && (source ?? _searchScope).Any(other =>
-                !ReferenceEquals(other, entry)
-                && other.Comp is not null
-                && string.Equals(other.Comp.Id, entry.Comp.Id, StringComparison.OrdinalIgnoreCase));
+        var firstById =
+            new Dictionary<string, LocalComp.LocalCompFile>(StringComparer.OrdinalIgnoreCase);
+        var duplicates = new HashSet<LocalComp.LocalCompFile>(ReferenceEqualityComparer.Instance);
+        foreach (var entry in scope)
+        {
+            if (entry.Comp is not { } project)
+                continue;
+            if (firstById.TryAdd(project.Id, entry))
+                continue;
+
+            var first = firstById[project.Id];
+            if (ReferenceEquals(first, entry))
+                continue;
+
+            duplicates.Add(first);
+            duplicates.Add(entry);
+        }
+
+        return duplicates;
     }
 
     private void SortEntries(List<LocalComp.LocalCompFile> list)
@@ -493,21 +508,41 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         });
     }
 
-    private void UpdateFilterState(IReadOnlyList<LocalComp.LocalCompFile>? source = null)
+    private void UpdateFilterState(
+        IReadOnlyList<LocalComp.LocalCompFile>? source = null,
+        HashSet<LocalComp.LocalCompFile>? duplicates = null)
     {
         var scope = source ?? _searchScope;
         if (scope.Count == 0 && source is null)
             scope = [.. GetFolderEntries()];
 
+        duplicates ??= FindDuplicates(scope);
         var all = scope.Count;
-        var enabled = scope.Count(entry =>
-            entry.State == LocalComp.LocalCompFile.LocalFileStatus.Fine);
-        var disabled = scope.Count(entry =>
-            entry.State == LocalComp.LocalCompFile.LocalFileStatus.Disabled);
-        var updatable = scope.Count(entry => entry.CanUpdate);
-        var error = scope.Count(entry =>
-            entry.State == LocalComp.LocalCompFile.LocalFileStatus.Unavailable);
-        var duplicate = scope.Count(entry => IsDuplicate(entry, scope));
+        var enabled = 0;
+        var disabled = 0;
+        var updatable = 0;
+        var error = 0;
+        var duplicate = 0;
+        foreach (var entry in scope)
+        {
+            switch (entry.State)
+            {
+                case LocalComp.LocalCompFile.LocalFileStatus.Fine:
+                    enabled++;
+                    break;
+                case LocalComp.LocalCompFile.LocalFileStatus.Disabled:
+                    disabled++;
+                    break;
+                case LocalComp.LocalCompFile.LocalFileStatus.Unavailable:
+                    error++;
+                    break;
+            }
+
+            if (entry.CanUpdate)
+                updatable++;
+            if (duplicates.Contains(entry))
+                duplicate++;
+        }
 
         _filterAllCount = all;
         _filterEnabledCount = enabled;
@@ -554,6 +589,12 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         return _selection.Contains(entry.RawPath);
     }
 
+    public void InvalidateList()
+    {
+        _listRevision++;
+        ClearSelection();
+    }
+
     public void ClearSelection()
     {
         _selection.Clear();
@@ -568,12 +609,10 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     public void SetAllSelected(bool? select)
     {
-        var selectable = VisibleEntries.ToList();
-        if (selectable.Count == 0)
+        if (VisibleEntries.Count == 0)
             return;
-        var allSelected = selectable.All(entry => _selection.Contains(entry.RawPath));
-        var target = select ?? !allSelected;
-        foreach (var entry in selectable)
+        var target = select ?? !VisibleEntries.All(IsSelected);
+        foreach (var entry in VisibleEntries)
             if (target)
                 _selection.Add(entry.RawPath);
             else
@@ -581,8 +620,16 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         UpdateSelectionState();
     }
 
-    public void SetSelectedEnabled(bool enabled)
+    private bool IsFolderUpdating()
     {
+        if (!CompLocalUpdateRegistry.IsUpdating(RootFolderPath)) return false;
+        HintService.Show(Hints.Info(Lang.Text("Instance.Resource.Update.WaitingForUpdate")));
+        return true;
+    }
+
+    public async Task SetSelectedEnabledAsync(bool enabled)
+    {
+        if (IsChangingFiles || IsFolderUpdating()) return;
         var targets = Entries
             .Where(entry => !entry.IsFolder && _selection.Contains(entry.RawPath))
             .Where(entry => enabled
@@ -591,10 +638,35 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             .ToList();
         if (targets.Count == 0)
             return;
-        foreach (var entry in targets)
-            ToggleEntry(entry, false);
-        _selection.Clear();
-        ReloadRequested?.Invoke();
+        var revision = _listRevision;
+        var folder = RootFolderPath;
+        IsChangingFiles = true;
+        try
+        {
+            _reloadPending = true;
+            await CompLocalUpdateRegistry.RunBatchAsync(
+                folder,
+                () =>
+                {
+                    foreach (var entry in targets)
+                        ToggleFile(entry, folder);
+                });
+            if (revision != _listRevision || folder != RootFolderPath) return;
+            _selection.Clear();
+            ReloadRequested?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(
+                ex,
+                Lang.Text("Instance.Resource.Error.OperationFailed"),
+                LauncherLogLevel.Feedback,
+                userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
+        }
+        finally
+        {
+            IsChangingFiles = false;
+        }
     }
 
     [RelayCommand]
@@ -605,7 +677,19 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     public void ToggleEntry(LocalComp.LocalCompFile entry, bool requestReload)
     {
-        var toggled = false;
+        if (IsChangingFiles || IsFolderUpdating()) return;
+        var toggled = ToggleFile(entry, RootFolderPath);
+        if (!requestReload)
+            return;
+        if (toggled
+            && entry.State is LocalComp.LocalCompFile.LocalFileStatus.Fine
+                or LocalComp.LocalCompFile.LocalFileStatus.Disabled)
+            _selection.Remove(entry.RawPath);
+        ReloadRequested?.Invoke();
+    }
+
+    private static bool ToggleFile(LocalComp.LocalCompFile entry, string folder)
+    {
         try
         {
             var path = entry.path;
@@ -616,8 +700,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     var disabledPath = File.Exists($"{path}.old")
                         ? $"{path}.old"
                         : $"{path}.disabled";
-                    toggled = TryMoveWithConflict(path, disabledPath);
-                    break;
+                    return TryMoveWithConflict(path, disabledPath, folder);
                 }
 
                 case LocalComp.LocalCompFile.LocalFileStatus.Disabled:
@@ -625,12 +708,11 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     var enabledPath = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase)
                         ? path[..^".disabled".Length]
                         : path[..^".old".Length];
-                    toggled = TryMoveWithConflict(path, enabledPath);
-                    break;
+                    return TryMoveWithConflict(path, enabledPath, folder);
                 }
 
                 case LocalComp.LocalCompFile.LocalFileStatus.Unavailable:
-                    break;
+                    return false;
 
                 default:
                     throw new ArgumentOutOfRangeException();
@@ -645,21 +727,15 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
         }
 
-        if (!requestReload)
-            return;
-        if (toggled
-            && entry.State is LocalComp.LocalCompFile.LocalFileStatus.Fine
-                or LocalComp.LocalCompFile.LocalFileStatus.Disabled)
-            _selection.Remove(entry.RawPath);
-        ReloadRequested?.Invoke();
+        return false;
     }
 
     /// <summary>移动资源文件；若目标已存在则按 WPF 规则处理同名文件冲突。</summary>
-    private bool TryMoveWithConflict(string source, string target)
+    private static bool TryMoveWithConflict(string source, string target, string folder)
     {
         if (!PathExists(target))
         {
-            MoveWithRegistry(source, target);
+            MoveWithRegistry(source, target, folder);
             return true;
         }
 
@@ -688,7 +764,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             Directories.DeleteDirectory(target);
         else
             File.Delete(target);
-        MoveWithRegistry(source, target);
+        MoveWithRegistry(source, target, folder);
         return true;
     }
 
@@ -697,9 +773,9 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         return File.Exists(path) || Directory.Exists(path);
     }
 
-    private void MoveWithRegistry(string source, string target)
+    private static void MoveWithRegistry(string source, string target, string root)
     {
-        var folder = Path.GetDirectoryName(source) ?? RootFolderPath;
+        var folder = Path.GetDirectoryName(source) ?? root;
         CompLocalUpdateRegistry.Begin(folder);
         try
         {
@@ -714,6 +790,11 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         }
     }
 
+    internal List<LocalComp.LocalCompFile> GetSelectedEntries()
+    {
+        return _selection.GetSelectedEntries(Entries, static entry => entry.RawPath);
+    }
+
     [RelayCommand]
     public async Task DeleteSelectedAsync()
     {
@@ -726,17 +807,24 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         IReadOnlyList<LocalComp.LocalCompFile> targets,
         bool permanentDelete = false)
     {
-        if (targets.Count == 0)
-            return;
+        if (IsChangingFiles || targets.Count == 0 || IsFolderUpdating()) return;
+        var folder = RootFolderPath;
+        var revision = _listRevision;
+        IsChangingFiles = true;
         try
         {
+            var entries = targets.ToArray();
+            var paths = entries.Select(LocalCompFileOperations.GetEntryPath).ToArray();
             var canRecycle = !permanentDelete
-                && targets.All(entry =>
-                    ApplicationRuntime.Current.Platform.RecycleBin
-                        .IsSupported(LocalCompFileOperations.GetEntryPath(entry)));
+                && await Task.Run(() =>
+                    ApplicationRuntime.Current.Platform.RecycleBin.AreSupported(paths));
+            if (revision != _listRevision || folder != RootFolderPath) return;
+            var description = entries.Length == 1
+                ? GetEntryDisplayName(entries[0])
+                : entries.Length.ToString();
             var content = Lang.Text(
                 "Event.Safety.ConfirmMessage",
-                $"{Lang.Text("Common.Action.Delete")} {targets.Count}");
+                $"{Lang.Text("Common.Action.Delete")} {description}");
             if (!canRecycle)
                 content += Environment.NewLine
                     + Lang.Text("Select.Instance.Delete.RecycleBinUnavailable");
@@ -748,26 +836,40 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                     Buttons = DialogButtons.OkCancel,
                     IsWarn = true
                 });
-            if (!dialog.IsConfirmed)
+            if (!dialog.IsConfirmed
+                || revision != _listRevision
+                || folder != RootFolderPath
+                || IsFolderUpdating())
                 return;
 
+            var failureMessage = Lang.Text("Instance.Resource.Delete.Failed");
             var moved = 0;
             var permanent = 0;
-            foreach (var entry in targets)
-                try
+            _reloadPending = true;
+            await CompLocalUpdateRegistry.RunBatchAsync(
+                folder,
+                () =>
                 {
-                    if (DeleteEntryCore(entry, permanentDelete))
-                        moved++;
-                    else
-                        permanent++;
-                }
-                catch (Exception ex)
-                {
-                    LauncherCommon.Log(ex, $"删除资源失败：{entry.path}", LauncherLogLevel.Feedback);
-                }
+                    foreach (var entry in entries)
+                        try
+                        {
+                            if (DeleteEntryCore(entry, permanentDelete, canRecycle, failureMessage))
+                                moved++;
+                            else
+                                permanent++;
+                        }
+                        catch (Exception ex)
+                        {
+                            LauncherCommon.Log(
+                                ex,
+                                $"删除资源失败：{entry.path}",
+                                LauncherLogLevel.Feedback);
+                        }
+                });
 
+            ShowDeleteResult(entries, moved, permanent);
+            if (revision != _listRevision || folder != RootFolderPath) return;
             _selection.Clear();
-            ShowDeleteResult(targets, moved, permanent);
             ReloadRequested?.Invoke();
         }
         catch (Exception ex)
@@ -778,79 +880,24 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 LauncherLogLevel.Feedback,
                 userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
         }
+        finally
+        {
+            IsChangingFiles = false;
+        }
     }
 
-    public async Task DeleteEntryAsync(
+    public Task DeleteEntryAsync(
         LocalComp.LocalCompFile entry,
         bool permanentDelete = false)
     {
-        try
-        {
-            var canRecycle = !permanentDelete
-                && ApplicationRuntime.Current.Platform.RecycleBin.IsSupported(
-                    LocalCompFileOperations.GetEntryPath(entry));
-            var content = Lang.Text(
-                "Event.Safety.ConfirmMessage",
-                $"{Lang.Text("Common.Action.Delete")} {GetEntryDisplayName(entry)}");
-            if (!canRecycle)
-                content += Environment.NewLine
-                    + Lang.Text("Select.Instance.Delete.RecycleBinUnavailable");
-            var dialog = await DialogService.Instance.ShowAsync(
-                new TextDialogRequest
-                {
-                    Title = Lang.Text("Common.Dialog.Warning"),
-                    Content = content,
-                    Buttons = DialogButtons.OkCancel,
-                    IsWarn = true
-                });
-            if (!dialog.IsConfirmed)
-                return;
-
-            LauncherCommon.RunInNewThread(
-                () =>
-                {
-                    var moved = 0;
-                    var permanent = 0;
-                    try
-                    {
-                        if (DeleteEntryCore(entry, permanentDelete))
-                            moved++;
-                        else
-                            permanent++;
-                    }
-                    catch (Exception ex)
-                    {
-                        LauncherCommon.Log(
-                            ex,
-                            Lang.Text("Instance.Resource.Error.OperationFailed"),
-                            LauncherLogLevel.Feedback,
-                            userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
-                    }
-                    finally
-                    {
-                        LauncherCommon.RunInUi(() =>
-                        {
-                            ShowDeleteResult([entry], moved, permanent);
-                            ReloadRequested?.Invoke();
-                        });
-                    }
-                },
-                $"Comp Delete {LauncherCommon.GetUuid()}",
-                ThreadPriority.BelowNormal);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(
-                ex,
-                Lang.Text("Instance.Resource.Error.OperationFailed"),
-                LauncherLogLevel.Feedback,
-                userSummary: Lang.Text("Instance.Resource.Error.OperationFailed"));
-        }
+        return DeleteEntriesAsync([entry], permanentDelete);
     }
 
     private static bool DeleteEntryCore(
         LocalComp.LocalCompFile entry,
-        bool permanentDelete = false)
+        bool permanentDelete,
+        bool requireRecycle,
+        string failureMessage)
     {
         var targetPath = LocalCompFileOperations.GetEntryPath(entry);
         var folder = Path.GetDirectoryName(targetPath);
@@ -859,26 +906,17 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         try
         {
             var isDirectory = entry.IsFolder || Directory.Exists(targetPath);
-            if (!permanentDelete
-                && ApplicationRuntime.Current.Platform.RecycleBin.IsSupported(targetPath))
+            if (!permanentDelete)
             {
-                var outcome =
-                    ApplicationRuntime.Current.Platform.RecycleBin.Move(targetPath, out var error);
-                switch (outcome)
-                {
-                    case RecycleBinOutcome.Moved:
-                        return true;
-
-                    case RecycleBinOutcome.Failed:
-                        throw new IOException(
-                            error ?? Lang.Text("Instance.Resource.Delete.Failed"));
-
-                    case RecycleBinOutcome.Unsupported:
-                        break;
-
-                    default:
-                        throw new ArgumentOutOfRangeException();
-                }
+                var recycleBin = ApplicationRuntime.Current.Platform.RecycleBin;
+                string? error = null;
+                var outcome = requireRecycle || recycleBin.IsSupported(targetPath)
+                    ? recycleBin.Move(targetPath, out error)
+                    : RecycleBinOutcome.Unsupported;
+                if (outcome == RecycleBinOutcome.Moved)
+                    return true;
+                if (requireRecycle || outcome != RecycleBinOutcome.Unsupported)
+                    throw new IOException(error ?? failureMessage);
             }
 
             if (isDirectory)
@@ -909,7 +947,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         if (moved > 0)
             HintService.Show(
                 Hints.Success(
-                    moved == 1
+                    targets.Count == 1
                         ? Lang.Text(
                             "Instance.Resource.Delete.RecycleSingle",
                             GetEntryDisplayName(targets[0]))
@@ -917,7 +955,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         if (permanent > 0)
             HintService.Show(
                 Hints.Success(
-                    permanent == 1
+                    targets.Count == 1
                         ? Lang.Text(
                             "Instance.Resource.Delete.PermanentSingle",
                             GetEntryDisplayName(targets[0]))
@@ -936,6 +974,9 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     public async Task UpdateEntriesAsync(IReadOnlyList<LocalComp.LocalCompFile> entries)
     {
+        if (IsChangingFiles || IsFolderUpdating()) return;
+        var revision = _listRevision;
+        var root = RootFolderPath;
         var targets = entries
             .Where(entry => entry is { CanUpdate: true, UpdateFile: not null })
             .ToList();
@@ -944,6 +985,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
         var registeredFolders = targets
             .Select(entry => Path.GetDirectoryName(entry.path) ?? RootFolderPath)
+            .Append(root)
             .Where(folder => !string.IsNullOrEmpty(folder))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -966,7 +1008,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                             "Common.Action.Cancel"),
                         IsWarn = true
                     });
-                if (!warn.IsConfirmed)
+                if (!warn.IsConfirmed || revision != _listRevision || root != RootFolderPath)
                 {
                     Release();
                     return;
@@ -1004,7 +1046,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 var downloadPath = Path.Combine(
                     LauncherPaths.Temp,
                     "DownloadedComp",
-                    fileName + suffix);
+                    Guid.NewGuid().ToString("N"));
                 var checker = string.IsNullOrEmpty(updateFile.Hash)
                     ? new FileChecker(1024L)
                     : new FileChecker(hash: updateFile.Hash);
@@ -1020,6 +1062,8 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                 return;
             }
 
+            var batch = new LocalCompFileOperations.ReplacementBatch(replacements);
+            var finishing = false;
             var instanceName = PageInstanceLeft.ResolveInstance()?.Name ?? string.Empty;
             var loader = new Loading.LoaderCombo<string>(
                 Lang.Text("Instance.Resource.Update.Task.Title", instanceName),
@@ -1028,62 +1072,34 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                         Lang.Text("Instance.Resource.Update.Task.DownloadFiles"),
                         downloads)
                     {
-                        ProgressWeight = 1d
-                    }
+                        ProgressWeight = targets.Count * 1.5d
+                    },
+                    new Loading.LoaderTask<string, int>(
+                        Lang.Text("Instance.Resource.Update.Task.ReplaceFiles"),
+                        task => batch.Apply(task.AbortedToken))
                 ])
             {
-                OnStateChanged = changed =>
+                OnStateChanged = async changed =>
                 {
-                    switch (changed.State)
+                    var state = changed.State;
+                    if (released || finishing || state is LoadState.Waiting or LoadState.Loading)
+                        return;
+                    finishing = true;
+                    if (state is LoadState.Failed or LoadState.Aborted)
+                        await batch.DiscardAsync();
+                    var replaced = batch.ReplacedCount;
+                    if (batch.RollbackError is not null)
+                        state = LoadState.Failed;
+                    else if (state == LoadState.Aborted && replaced > 0)
+                        state = LoadState.Finished;
+                    switch (state)
                     {
                         case LoadState.Finished:
-                            try
-                            {
-                                var replaced = 0;
-                                foreach (var (entry, downloadPath, newPath) in replacements)
-                                {
-                                    if (!File.Exists(downloadPath))
-                                        continue;
-
-                                    if (File.Exists(newPath))
-                                        LocalCompFileOperations.DeleteFileToRecycleBin(newPath);
-                                    var directory = Path.GetDirectoryName(newPath);
-                                    if (!string.IsNullOrEmpty(directory))
-                                        Directory.CreateDirectory(directory);
-                                    File.Move(downloadPath, newPath, true);
-                                    replaced++;
-
-                                    foreach (var variant in new[]
-                                             {
-                                                 entry.path,
-                                                 $"{entry.path}.disabled",
-                                                 $"{entry.path}.old"
-                                             })
-                                        if (File.Exists(variant)
-                                            && !string.Equals(
-                                                variant,
-                                                newPath,
-                                                StringComparison.OrdinalIgnoreCase))
-                                            LocalCompFileOperations.DeleteFileToRecycleBin(variant);
-                                }
-
-                                HintService.Show(
-                                    Hints.Success(
-                                        Lang.Text(
-                                            "Instance.Resource.Update.SuccessMultiple",
-                                            replaced)));
-                            }
-                            catch (Exception ex)
-                            {
-                                LauncherCommon.Log(ex, "替换资源文件失败", LauncherLogLevel.Feedback);
-                                HintService.Show(
-                                    Hints.Error(
-                                        Lang.Text("Instance.Resource.Update.Failed", ex.Message)));
-                            }
-
-                            _selection.Clear();
-                            LauncherCommon.RunInUi(() => ReloadRequested?.Invoke());
-                            Release();
+                            HintService.Show(
+                                Hints.Success(
+                                    Lang.Text(
+                                        "Instance.Resource.Update.SuccessMultiple",
+                                        replaced)));
                             break;
 
                         case LoadState.Failed:
@@ -1091,25 +1107,28 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
                                 Hints.Error(
                                     Lang.Text(
                                         "Instance.Resource.Update.Failed",
-                                        changed.Error?.Message ?? string.Empty)));
-                            Release();
+                                        batch.RollbackError
+                                        ?? changed.Error?.Message ?? string.Empty)));
                             break;
 
                         case LoadState.Aborted:
                             HintService.Show(
                                 Hints.Info(Lang.Text("Instance.Resource.Update.Aborted")));
-                            Release();
-                            break;
-
-                        case LoadState.Waiting:
-                        case LoadState.Loading:
                             break;
 
                         default:
                             throw new ArgumentOutOfRangeException();
                     }
+
+                    Release();
+                    if (revision == _listRevision && root == RootFolderPath)
+                    {
+                        _selection.Clear();
+                        ReloadRequested?.Invoke();
+                    }
                 }
             };
+            _reloadPending = true;
             loader.Start();
             Loading.LoaderTaskbarAdd(loader);
             LoadingUi.Current?.RefreshDownloadButton();
@@ -1215,7 +1234,9 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             lines.Add(
                 Lang.Text(
                     "Instance.Resource.Item.Info.Loader",
-                    string.Join(" / ", entry.DetectedLoaders.Select(LocalModParser.ToDisplayName))));
+                    string.Join(
+                        " / ",
+                        entry.DetectedLoaders.Select(LocalModParser.ToDisplayName))));
         lines.Add(
             Lang.Text(
                 "Instance.Resource.Item.Info.File",
@@ -1226,9 +1247,13 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(entry.Description))
             lines.Add(entry.Description);
 
-        var rootModIds = entry.Mods.Select(static m => m.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var rootModIds = entry
+            .Mods.Select(static m => m.Id)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
         if (rootModIds.Count > 1)
-            lines.Add(Lang.Text("Instance.Resource.Item.Info.ModId", string.Join(", ", rootModIds)));
+            lines.Add(
+                Lang.Text("Instance.Resource.Item.Info.ModId", string.Join(", ", rootModIds)));
         else if (!string.IsNullOrWhiteSpace(entry.ModId))
             lines.Add(Lang.Text("Instance.Resource.Item.Info.ModId", entry.ModId));
 
@@ -1251,15 +1276,15 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         if (entry.JarTree is { NestedJars.Count: > 0 } jarTree)
         {
             const int maxDisplayNested = 40;
-            var allNested = jarTree.Descendants().ToList();
-            lines.Add(Lang.Text("Instance.Resource.Item.Info.EmbeddedJars", allNested.Count));
+            lines.Add(
+                Lang.Text("Instance.Resource.Item.Info.EmbeddedJars", jarTree.DescendantCount));
 
-            foreach (var nested in allNested.Take(maxDisplayNested))
+            foreach (var nested in jarTree.Descendants().Take(maxDisplayNested))
                 lines.Add(FormatNestedJarLine(nested));
 
-            if (allNested.Count > maxDisplayNested)
+            if (jarTree.DescendantCount > maxDisplayNested)
                 lines.Add(
-                    $" {Lang.Text("Instance.Resource.Item.Info.EmbeddedJarsMore", allNested.Count - maxDisplayNested)}");
+                    $" {Lang.Text("Instance.Resource.Item.Info.EmbeddedJarsMore", jarTree.DescendantCount - maxDisplayNested)}");
         }
 
         if (entry.JarProblems.Count > 0)
@@ -1275,23 +1300,21 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         var indent = new string(' ', Math.Max(0, nested.Depth - 1) * 2);
         string label;
         if (nested.Mods.Count > 0)
-        {
             label = string.Join(
                 ", ",
                 nested.Mods.Select(static mod =>
                 {
-                    var title = string.IsNullOrWhiteSpace(mod.Name) ? mod.Id : $"{mod.Name} ({mod.Id})";
-                    return string.IsNullOrWhiteSpace(mod.Version) ? title : $"{title} {mod.Version}";
+                    var title = string.IsNullOrWhiteSpace(mod.Name)
+                        ? mod.Id
+                        : $"{mod.Name} ({mod.Id})";
+                    return string.IsNullOrWhiteSpace(mod.Version)
+                        ? title
+                        : $"{title} {mod.Version}";
                 }));
-        }
         else if (nested.Artifact is { } artifact)
-        {
             label = artifact.ToString();
-        }
         else
-        {
             label = Path.GetFileName(nested.Path);
-        }
 
         var source = LocalModParser.FormatJarInJarSource(nested.Source);
         var suffix = string.IsNullOrEmpty(source) ? string.Empty : $" [{source}]";
@@ -1322,7 +1345,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     public async Task InstallFilesAsync(IReadOnlyList<string> files)
     {
-        if (files.Count == 0)
+        if (files.Count == 0 || IsChangingFiles || IsFolderUpdating())
             return;
 
         if (files.Any(file => file.Contains("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)))
@@ -1343,13 +1366,13 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             }
         }
 
+        var targetFolder = string.IsNullOrEmpty(CurrentFolderPath)
+            ? RootFolderPath
+            : CurrentFolderPath;
+        CompLocalUpdateRegistry.Begin(targetFolder);
         try
         {
-            var targetFolder = string.IsNullOrEmpty(CurrentFolderPath)
-                ? RootFolderPath
-                : CurrentFolderPath;
             Directory.CreateDirectory(targetFolder);
-            CompLocalUpdateRegistry.Begin(targetFolder);
             var installed = 0;
             foreach (var file in files)
             {
@@ -1412,8 +1435,7 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         }
         finally
         {
-            CompLocalUpdateRegistry.End(
-                string.IsNullOrEmpty(CurrentFolderPath) ? RootFolderPath : CurrentFolderPath);
+            CompLocalUpdateRegistry.End(targetFolder);
         }
     }
 
@@ -1546,15 +1568,31 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(SelectedText));
-        var selectedEntries = Entries
-            .Where(entry => !entry.IsFolder && _selection.Contains(entry.RawPath))
-            .ToList();
-        CanUpdateSelected = selectedEntries.Any(entry => entry.CanUpdate);
-        CanEnableSelected = selectedEntries.Any(entry =>
-            entry.State == LocalComp.LocalCompFile.LocalFileStatus.Disabled);
-        CanDisableSelected = selectedEntries.Any(entry =>
-            entry.State == LocalComp.LocalCompFile.LocalFileStatus.Fine);
-        CanFavoriteAndShare = selectedEntries.Count == count
-            && selectedEntries.All(entry => entry.Comp is not null);
+        var files = 0;
+        var canUpdate = false;
+        var canEnable = false;
+        var canDisable = false;
+        var canShare = true;
+        foreach (var entry in Entries)
+        {
+            if (entry.IsFolder || !_selection.Contains(entry.RawPath))
+                continue;
+
+            files++;
+            canUpdate = canUpdate || entry.CanUpdate;
+            if (!canEnable || !canDisable)
+            {
+                var state = entry.State;
+                canEnable |= state == LocalComp.LocalCompFile.LocalFileStatus.Disabled;
+                canDisable |= state == LocalComp.LocalCompFile.LocalFileStatus.Fine;
+            }
+
+            canShare = canShare && entry.Comp is not null;
+        }
+
+        CanUpdateSelected = canUpdate;
+        CanEnableSelected = canEnable;
+        CanDisableSelected = canDisable;
+        CanFavoriteAndShare = files == count && canShare;
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -12,6 +13,7 @@ using PCL.Core.Utils.Validate;
 using PCL.Install.Selection;
 using PCL.Navigation;
 using PCL.UI.Controls;
+using PCL.UI.Controls.Minecraft;
 using PCL.UI.Install;
 
 namespace PCL.Views.Pages.Download;
@@ -24,11 +26,14 @@ namespace PCL.Views.Pages.Download;
 public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
 {
     private readonly IInstanceDefaultNameGenerator _defaultNameGenerator;
-    private readonly Loading.LoaderBase.PreviewFinishEventHandler _folderLoaderHandler;
     private readonly InstallLoaderSelector _selector;
     private readonly bool _uiBuilt;
+    private readonly MinecraftVersionCatalog _versions;
     private readonly PageDownloadInstallViewModel _vm = new();
     private bool _instanceNameEdited;
+    private Task? _nameLookup;
+    private (string? Folder, string BaseName)? _nameSource;
+    private bool _restartLoaders;
     private bool _startingInstall;
     private bool _updatingInstanceName;
     private JsonObject? _version;
@@ -58,9 +63,12 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
             _vm.Selection);
         _uiBuilt = true;
 
-        VersionList.Initialize(DownloadVersionListMode.Install, SelectVersion, false);
-        VersionList.Rebuilt += () => TrySelectWaitingVersion();
-        VersionList.Activate();
+        Grid.SetIsSharedSizeScope(PanSelectStage, true);
+        _versions = new MinecraftVersionCatalog(
+            PanSelectStage,
+            DownloadVersionListMode.Install,
+            SelectVersion);
+        _versions.Rebuilt += () => TrySelectWaitingVersion();
 
         PageLoaderInit(
             LoadMinecraft,
@@ -70,44 +78,34 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
             GameDownload.dlClientListLoader);
 
         TextInstanceName.ValidatedTextChanged += (_, _) => UpdateLocation();
-        TextInstanceName.TextChanged += (_, _) =>
+        TextInstanceName.TextChanging += (_, _) =>
         {
-            var text = TextInstanceName.Text?.Trim() ?? "";
-            if (!_updatingInstanceName
-                && !string.Equals(text, _vm.InstanceName, StringComparison.Ordinal))
+            if (!_updatingInstanceName && _version is not null)
                 _instanceNameEdited = true;
-            _vm.InstanceName = text;
-            UpdateLocation();
         };
+        TextInstanceName.TextChanged += (_, _) => UpdateLocation();
         TextInstanceName.KeyDown += OnInstanceNameKeyDown;
         BtnReselect.Click += (_, _) => ShowSelectStage();
         BtnStart.Click += (_, _) => _ = StartInstallAsync();
-
-        _folderLoaderHandler = OnMcFolderListPreviewFinish;
-        GameFolders.McFolderListLoader.PreviewFinish += _folderLoaderHandler;
-
-        ShowSelectStage();
     }
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
         PanBack?.ScrollToHome();
-        _selector.Activate();
-        GameFolders.McFolderListLoader.PreviewFinish -= _folderLoaderHandler;
-        GameFolders.McFolderListLoader.PreviewFinish += _folderLoaderHandler;
+        GameFolders.McFolderListLoader.PreviewFinish -= OnMcFolderListPreviewFinish;
+        GameFolders.McFolderListLoader.PreviewFinish += OnMcFolderListPreviewFinish;
+        _waitingVersionName = null;
+        _versions.Activate();
         switch (parameter)
         {
             case JsonObject version:
             {
-                _waitingVersionName = null;
-                VersionList.Activate();
                 SelectVersion(version);
                 break;
             }
 
             case string versionName when !string.IsNullOrWhiteSpace(versionName):
             {
-                VersionList.Activate();
                 _waitingVersionName = versionName;
                 if (!TrySelectWaitingVersion())
                     ShowSelectStage();
@@ -116,8 +114,6 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
 
             default:
             {
-                _waitingVersionName = null;
-                VersionList.Activate();
                 ShowSelectStage();
                 break;
             }
@@ -127,27 +123,28 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
     public override void OnNavigatedFrom()
     {
         _selector.Deactivate();
-        VersionList.Deactivate();
-        GameFolders.McFolderListLoader.PreviewFinish -= _folderLoaderHandler;
+        _versions.Deactivate();
+        GameFolders.McFolderListLoader.PreviewFinish -= OnMcFolderListPreviewFinish;
     }
 
     public void Refresh()
     {
         if (!_uiBuilt)
             return;
-        VersionList.Refresh();
-        if (_version is not null)
-            _selector.SetMinecraft(_vm.VersionName, _vm.VersionUrl, false);
+        _versions.Refresh();
+        if (_version is null)
+            _restartLoaders = true;
         else
-            _selector.RefreshAll();
+            _selector.SetMinecraft(_vm.VersionName, _vm.VersionUrl, false);
     }
 
     private void OnMcFolderListPreviewFinish(Loading.LoaderBase loader)
     {
         Dispatcher.UIThread.Post(() =>
         {
+            RefreshInstanceNameIfNeeded();
             UpdateLocation();
-            if (VersionList.HasVersions)
+            if (_versions.HasVersions)
                 TrySelectWaitingVersion();
         });
     }
@@ -185,13 +182,6 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
         return true;
     }
 
-    private void BuildVersionListWhenReady()
-    {
-        if (VersionList.HasVersions)
-            return;
-        VersionList.Rebuild();
-    }
-
     private void ShowSelectStage()
     {
         var animate = _vm.IsConfigStageVisible
@@ -201,7 +191,6 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
             && PanConfigStage?.IsLoaded == true;
         AnimationService.CancelAnimationByName("Install Stage Switch");
         _vm.IsConfigStageVisible = false;
-        PanConfigStage?.IsVisible = false;
         if (PanSelectStage is not null)
         {
             PanSelectStage.IsVisible = true;
@@ -231,15 +220,18 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
 
         PanContent?.Margin = new Thickness(25d, 10d, 25d, 25d);
         _instanceNameEdited = false;
+        _nameSource = null;
+        _nameLookup = null;
         _version = null;
         _versionIcon = $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
         _vm.VersionName = "";
         _vm.VersionUrl = null;
         _vm.VersionIcon = _versionIcon;
         _vm.CanStartInstall = false;
-        _selector.SetMinecraft(null, null);
+        _selector.Deactivate();
+        if (_selector.MinecraftName is not null)
+            _selector.SetMinecraft(null, null);
         BtnStart.Show = false;
-        BuildVersionListWhenReady();
         UpdateLocation();
         PanBack?.ScrollToHome();
     }
@@ -256,7 +248,6 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
         _vm.IsConfigStageVisible = true;
         if (PanConfigStage is not null)
         {
-            PanConfigStage.IsVisible = true;
             if (animate)
             {
                 PanConfigStage.Opacity = 0d;
@@ -302,53 +293,80 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
         }
 
         _instanceNameEdited = false;
-        SetDefaultInstanceName();
-        _selector.SetMinecraft(_vm.VersionName, _vm.VersionUrl);
-        RefreshLogo();
-        UpdateWarnings();
+        _nameSource = (GameFolders.mcFolderSelected, _vm.VersionName);
+        _ = SetDefaultInstanceNameAsync(_nameSource.Value.Folder, _nameSource.Value.BaseName);
+        _selector.Activate();
+        _selector.SetMinecraft(
+            _vm.VersionName,
+            _vm.VersionUrl,
+            forceRestartLoaders: _restartLoaders);
+        _restartLoaders = false;
         ShowConfigStage();
     }
 
-    private void SetDefaultInstanceName()
+    private async Task SetDefaultInstanceNameAsync(string? folder, string baseName)
     {
-        var name = _defaultNameGenerator.Generate(
-            _vm.VersionName,
-            _selector.Selection,
-            GameFolders.mcFolderSelected);
-
-        _updatingInstanceName = true;
+        var initialText = TextInstanceName.Text;
+        var needsValidator = TextInstanceName.ValidateRules.Count == 0;
+        var lookup = Task.Run(() =>
+        {
+            var name = InstanceDefaultNameGenerator.GetAvailableName(folder, baseName);
+            var validator = needsValidator
+                ? new FolderNameValidator(ignoreSameNameInParentFolder: true)
+                : null;
+            return (name, validator, validator?.Validate(name));
+        });
+        _nameLookup = lookup;
         try
         {
-            _vm.InstanceName = name;
-            TextInstanceName.Text = name;
+            var (name, validator, result) = await lookup;
+            if (_nameLookup != lookup) return;
+
+            if (validator is not null) TextInstanceName.ValidateRules.Add(validator);
+            if (!_instanceNameEdited && TextInstanceName.Text == initialText)
+            {
+                _updatingInstanceName = true;
+                TextInstanceName.Text = name;
+            }
+            else
+            {
+                _instanceNameEdited = true;
+            }
+
+            if (validator is not null && result is not null)
+                TextInstanceName.ApplyValidation(name, validator, result);
+            else
+                TextInstanceName.Validate();
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "生成默认实例名称失败");
         }
         finally
         {
-            _updatingInstanceName = false;
+            if (_nameLookup == lookup)
+            {
+                _updatingInstanceName = false;
+                _nameLookup = null;
+                UpdateLocation();
+            }
         }
-
-        TextInstanceName.ValidateRules =
-        [
-            new FolderNameValidator(
-                string.IsNullOrEmpty(GameFolders.mcFolderSelected)
-                    ? null
-                    : Path.Combine(GameFolders.mcFolderSelected, "versions"),
-                ignoreSameNameInParentFolder: true)
-        ];
-        TextInstanceName.Validate();
-        UpdateLocation();
     }
 
     private void RefreshInstanceNameIfNeeded()
     {
         if (_instanceNameEdited || string.IsNullOrEmpty(_vm.VersionName))
             return;
-        SetDefaultInstanceName();
+        var source = (Folder: GameFolders.mcFolderSelected,
+            BaseName: _defaultNameGenerator.Generate(_vm.VersionName, _selector.Selection, null));
+        if (_nameSource == source) return;
+        _nameSource = source;
+        _ = SetDefaultInstanceNameAsync(source.Folder, source.BaseName);
     }
 
     private void OnSelectionChanged()
     {
-        if (_selector is null)
+        if (_selector is null || _version is null)
             return;
         RefreshInstanceNameIfNeeded();
         RefreshLogo();
@@ -379,14 +397,15 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
             {
                 _vm.HasNoFolder = true;
                 _vm.CanStartInstall = false;
-                BtnStart.IsEnabled = false;
                 return;
             }
 
             _vm.HasNoFolder = false;
-            var canStart = _version is not null && TextInstanceName.IsValidated;
+            var canStart = _version is not null
+                && _nameLookup is null
+                && TextInstanceName.ValidateRules.Count > 0
+                && TextInstanceName.IsValidated;
             _vm.CanStartInstall = canStart;
-            BtnStart.IsEnabled = canStart;
         }
         catch (Exception ex)
         {
@@ -408,7 +427,7 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
 
     private async Task StartInstallAsync()
     {
-        if (_startingInstall)
+        if (_startingInstall || _nameLookup is not null)
             return;
         _startingInstall = true;
         try
@@ -504,8 +523,11 @@ public partial class PageDownloadInstall : MyPageRight, IPageView, IRefreshable
         {
             McInstallFlow.ApplyFinished(instanceName);
             HintService.Show(
-                Hints.Success(Lang.Text("Common.Status.TaskSuccess", $"{instanceName} {Lang.Text("Common.Action.Install")}")));
-            VersionList.RefreshInstalledMarks();
+                Hints.Success(
+                    Lang.Text(
+                        "Common.Status.TaskSuccess",
+                        $"{instanceName} {Lang.Text("Common.Action.Install")}")));
+            _versions.RefreshInstalledMarks();
             return;
         }
 

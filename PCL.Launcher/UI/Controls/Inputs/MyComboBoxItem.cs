@@ -26,12 +26,9 @@ public class MyComboBoxItem : ComboBoxItem
 
     public MyComboBoxItem()
     {
-        FontSize = 13d;
-
         PointerEntered += OnPointerEntered;
         PointerExited += (_, _) => RefreshColor();
         PointerMoved += OnMouseMove;
-        Loaded += (_, _) => RefreshColor(false);
         ThemeRefreshWatcher.Watch(this, OnThemeColorChanged);
     }
 

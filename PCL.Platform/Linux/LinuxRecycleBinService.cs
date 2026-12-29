@@ -22,6 +22,25 @@ public sealed class LinuxRecycleBinService : IRecycleBinService
             && (_CanUseGio() || _TryResolveTrash(full, out _, out _));
     }
 
+    public bool AreSupported(IEnumerable<string> paths)
+    {
+        if (!_CanUseGio())
+            return paths.All(IsSupported);
+
+        var checkedParents = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var path in paths)
+        {
+            if (!_Exists(path)) return false;
+            var parent =
+                Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+            if (string.IsNullOrEmpty(parent)
+                || (checkedParents.Add(parent) && !Directories.CanWrite(parent)))
+                return false;
+        }
+
+        return true;
+    }
+
     public RecycleBinOutcome Move(string? path, out string? error)
     {
         error = null;

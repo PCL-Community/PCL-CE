@@ -20,14 +20,20 @@ internal sealed class LegacyFabricCardModule(IInstallLoaderItemFactory itemFacto
         new Thickness(20d, 40d, 18d, 0d),
         true);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        GameDownload.DlLegacyFabricListLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return GameDownload.DlLegacyFabricListLoader;
+    }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.VersionToDrop(minecraftName, true) is >= 30 and <= 130;
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
+    {
+        return McInstanceInfo.VersionToDrop(minecraftName, true) is >= 30 and <= 130;
+    }
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.LegacyFabricVersion;
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.LegacyFabricVersion;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -62,13 +68,13 @@ internal sealed class LegacyFabricCardModule(IInstallLoaderItemFactory itemFacto
 
     public bool PopulateBody(StackPanel body, InstallLoaderCardContext context)
     {
-        var loaders =
-            (GameDownload.DlLegacyFabricListLoader.output.Value?["loader"] as JsonArray ?? [])
-            .OfType<JsonObject>()
-            .ToList();
+        if (GameDownload.DlLegacyFabricListLoader.output.Value?["loader"] is not JsonArray loaders)
+            return false;
+
         foreach (var entry in loaders)
         {
-            var captured = entry;
+            if (entry is not JsonObject captured)
+                continue;
             body.Children.Add(
                 itemFactory.WrapVirtualRow(() =>
                 {

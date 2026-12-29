@@ -29,11 +29,7 @@
                                        Grid.Row="0"
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
-                                       SelectedIndex="{Binding FileSourceIndex, Mode=TwoWay}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.UseMirror}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.PreferOfficialThenMirror}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.UseOfficial}" />
-                        </ui:MyComboBox>
+                                       SelectedIndex="{Binding FileSourceIndex, Mode=TwoWay}" />
 
                         <TextBlock Grid.Row="2"
                                    VerticalAlignment="Center"
@@ -43,11 +39,7 @@
                                        Grid.Row="2"
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
-                                       SelectedIndex="{Binding VersionListIndex, Mode=TwoWay}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.Version.Mirror}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.PreferOfficialThenMirror}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.UseOfficial}" />
-                        </ui:MyComboBox>
+                                       SelectedIndex="{Binding VersionListIndex, Mode=TwoWay}" />
 
                         <TextBlock Grid.Row="4"
                                    VerticalAlignment="Center"
@@ -57,14 +49,7 @@
                                        Grid.Row="4"
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
-                                       SelectedIndex="{Binding HttpModeIndex, Mode=TwoWay}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Download.HttpProtocol.Auto}"
-                                               ToolTip.Tip="{loc:Loc Setup.GameManage.Download.HttpProtocol.Auto.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Download.HttpProtocol.Http11}"
-                                               ToolTip.Tip="{loc:Loc Setup.GameManage.Download.HttpProtocol.Http11.ToolTip}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Download.HttpProtocol.Http2}"
-                                               ToolTip.Tip="{loc:Loc Setup.GameManage.Download.HttpProtocol.Http2.ToolTip}" />
-                        </ui:MyComboBox>
+                                       SelectedIndex="{Binding HttpModeIndex, Mode=TwoWay}" />
 
                         <TextBlock Grid.Row="6"
                                    VerticalAlignment="Center"
@@ -151,11 +136,7 @@
                                        Grid.Row="0"
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
-                                       SelectedIndex="{Binding CompSourceIndex, Mode=TwoWay}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.UseMirror}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.Source.PreferOfficialWithFallback}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Source.UseOfficial}" />
-                        </ui:MyComboBox>
+                                       SelectedIndex="{Binding CompSourceIndex, Mode=TwoWay}" />
 
                         <TextBlock Grid.Row="2"
                                    VerticalAlignment="Center"
@@ -166,13 +147,7 @@
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding TranslateFormatIndex, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.GameManage.Community.FilenameFormat.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.FilenameFormat.Style0}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.FilenameFormat.Style1}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.FilenameFormat.Style2}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.FilenameFormat.Style3}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.FilenameFormat.Style4}" />
-                        </ui:MyComboBox>
+                                       ToolTip.Tip="{loc:Loc Setup.GameManage.Community.FilenameFormat.ToolTip}" />
 
                         <TextBlock Grid.Row="4"
                                    VerticalAlignment="Center"
@@ -183,10 +158,7 @@
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding LocalNameStyleIndex, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.GameManage.Community.ModManageStyle.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.ModManageStyle.TitleTranslation}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.ModManageStyle.TitleFilename}" />
-                        </ui:MyComboBox>
+                                       ToolTip.Tip="{loc:Loc Setup.GameManage.Community.ModManageStyle.ToolTip}" />
 
                         <TextBlock Grid.Row="6"
                                    VerticalAlignment="Center"
@@ -197,12 +169,7 @@
                                        Grid.Column="1"
                                        HorizontalAlignment="Stretch"
                                        SelectedIndex="{Binding QuickBehaviorIndex, Mode=TwoWay}"
-                                       ToolTip.Tip="{loc:Loc Setup.GameManage.Community.QuickDownload.ToolTip}">
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.QuickDownload.AlwaysAsk}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.QuickDownload.CurrentInstance}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.QuickDownload.AskInstance}" />
-                            <ui:MyComboBoxItem Content="{loc:Loc Setup.GameManage.Community.QuickDownload.AskPath}" />
-                        </ui:MyComboBox>
+                                       ToolTip.Tip="{loc:Loc Setup.GameManage.Community.QuickDownload.ToolTip}" />
                     </Grid>
 
                     <Grid Margin="0,2,0,0"

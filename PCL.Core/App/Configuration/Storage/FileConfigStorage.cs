@@ -20,16 +20,20 @@ public class FileConfigStorage : ConfigStorage
 
     private sealed record PendingWrite(object? Value, Action Apply);
 
+    private sealed record Writer(
+        ChannelWriter<byte> Signal,
+        CancellationTokenSource Cancellation,
+        Task Completion);
+
     private readonly Dictionary<string, PendingWrite?> _pendingWrites = [];
     private readonly TimeSpan _stopTimeout;
     private readonly Lock _writeGate = new();
     private readonly Lock _ioGate = new();
-    private readonly CancellationTokenSource _writeCts = new();
-    private readonly Channel<byte> _writeSignal;
-    private readonly Task _writerTask;
+    private readonly Lock _writerLifecycleGate = new();
+    private Writer? _writer;
     private long _lastSyncTick;
     private int _saveFailureNotified;
-    private int _stopped;
+    private volatile bool _stopped;
 
     public FileConfigStorage(IKeyValueFileProvider file)
         : this(file, TimeSpan.FromSeconds(5))
@@ -40,26 +44,31 @@ public class FileConfigStorage : ConfigStorage
     {
         File = file;
         _stopTimeout = stopTimeout;
-        _writeSignal = Channel.CreateBounded<byte>(
+    }
+
+    public IKeyValueFileProvider File { get; }
+
+    private Writer _StartWriter()
+    {
+        var signal = Channel.CreateBounded<byte>(
             new BoundedChannelOptions(1)
             {
                 FullMode = BoundedChannelFullMode.DropWrite,
                 SingleReader = true,
                 SingleWriter = false
             });
-        _writerTask = Task.Run(_WriteLoopAsync);
+        var cancellation = new CancellationTokenSource();
+        var completion = Task.Run(() => _WriteLoopAsync(signal.Reader, cancellation.Token));
+        return new Writer(signal.Writer, cancellation, completion);
     }
 
-    public IKeyValueFileProvider File { get; }
-
-    private async Task _WriteLoopAsync()
+    private async Task _WriteLoopAsync(ChannelReader<byte> signal, CancellationToken cancelToken)
     {
-        var cancelToken = _writeCts.Token;
         try
         {
             while (true)
             {
-                await _writeSignal.Reader.ReadAsync(cancelToken).ConfigureAwait(false);
+                await signal.ReadAsync(cancelToken).ConfigureAwait(false);
                 var elapsed = Environment.TickCount64 - _lastSyncTick;
                 if (elapsed < SyncInterval)
                     await Task
@@ -122,7 +131,7 @@ public class FileConfigStorage : ConfigStorage
     {
         LogWrapper.Error(ex, "Config", $"配置文件保存失败：{File.FilePath}");
         if (Interlocked.Exchange(ref _saveFailureNotified, 1) != 0) return;
-        if (_writeCts.IsCancellationRequested || Lifecycle.HasShutdownStarted) return;
+        if (_stopped || Lifecycle.HasShutdownStarted) return;
 
         try
         {
@@ -145,9 +154,11 @@ public class FileConfigStorage : ConfigStorage
     private void _QueueWrite(string key, PendingWrite? write)
     {
         lock (_writeGate)
+        lock (_writerLifecycleGate)
         {
+            if (_stopped) return;
             _pendingWrites[key] = write;
-            _writeSignal.Writer.TryWrite(0);
+            (_writer ??= _StartWriter()).Signal.TryWrite(0);
         }
     }
 
@@ -184,16 +195,23 @@ public class FileConfigStorage : ConfigStorage
 
     protected override void OnStop()
     {
-        if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
+        Writer? writer;
+        lock (_writerLifecycleGate)
+        {
+            if (_stopped) return;
+            _stopped = true;
+            writer = _writer;
+        }
 
-        _writeCts.Cancel();
-        _writeSignal.Writer.TryWrite(0);
+        if (writer is null) return;
+
+        writer.Cancellation.Cancel();
         try
         {
-            if (!_writerTask.Wait(_stopTimeout))
+            if (!writer.Completion.Wait(_stopTimeout))
                 LogWrapper.Error("Config", $"停止配置写入超时：{File.FilePath}");
             else
-                _writeCts.Dispose();
+                writer.Cancellation.Dispose();
         }
         catch (AggregateException ex)
         {

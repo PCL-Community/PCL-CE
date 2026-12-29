@@ -5,9 +5,7 @@ using PCL.Core.UI.Animation.Animatable;
 
 namespace PCL.Core.UI.Animation.Core;
 
-/// <summary>
-///     动画组的基类。
-/// </summary>
+/// <summary>动画组的基类。</summary>
 public abstract class AnimationGroup : AnimationBase
 {
     public static readonly StyledProperty<ObservableCollection<IAnimation>?> ChildrenProperty =
@@ -34,9 +32,7 @@ public abstract class AnimationGroup : AnimationBase
         set => SetValue(ChildrenProperty, value ?? []);
     }
 
-    /// <summary>
-    ///     存储当前正在运行的动画实例。
-    /// </summary>
+    /// <summary>存储当前正在运行的动画实例。</summary>
     protected List<IAnimation> ChildrenCore { get; } = [];
 
     public override int CurrentFrame { get; set; }
@@ -97,15 +93,41 @@ public abstract class AnimationGroup : AnimationBase
         return new AvaloniaAnimatable(targetObject, targetProperty);
     }
 
+    private protected Task StartChild(
+        IAnimation child,
+        IAnimatable target,
+        long? startStamp = null,
+        TimeSpan activeDuration = default)
+    {
+        lock (ChildrenCore)
+        {
+            if (Status == AnimationStatus.Canceled)
+                return Task.CompletedTask;
+
+            var childTarget = ResolveTarget(child, target);
+            var runsInPlace = child is ParallelAnimationGroup or SequentialAnimationGroup;
+            if (runsInPlace) ChildrenCore.Add(child);
+
+            var instance = startStamp is { } start && child is IClockSampledAnimation sampled
+                ? sampled.RunInParallel(childTarget, start, activeDuration)
+                : child.RunFireAndForget(childTarget);
+            if (Status == AnimationStatus.Canceled)
+            {
+                if (instance.Status == AnimationStatus.Running) instance.Cancel();
+                return Task.CompletedTask;
+            }
+
+            if (!runsInPlace) ChildrenCore.Add(instance);
+            return CreateChildAwaiter(instance);
+        }
+    }
+
     protected static Task CreateChildAwaiter(IAnimation animation)
     {
-        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (animation.Status is AnimationStatus.Completed or AnimationStatus.Canceled)
+            return Task.CompletedTask;
 
-        if (animation.Status == AnimationStatus.Completed)
-        {
-            tcs.TrySetResult();
-            return tcs.Task;
-        }
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         EventHandler? handler = null;
         handler = (_, _) =>
@@ -116,7 +138,8 @@ public abstract class AnimationGroup : AnimationBase
 
         animation.Completed += handler;
 
-        if (animation.Status != AnimationStatus.Completed) return tcs.Task;
+        if (animation.Status is not (AnimationStatus.Completed or AnimationStatus.Canceled))
+            return tcs.Task;
 
         animation.Completed -= handler;
         tcs.TrySetResult();

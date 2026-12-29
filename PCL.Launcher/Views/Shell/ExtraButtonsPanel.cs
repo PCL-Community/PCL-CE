@@ -14,27 +14,22 @@ using PCL.UI.Controls;
 
 namespace PCL.Views.Shell;
 
-/// <summary>
-/// 主窗口右下角的快捷按钮组：更新重启、返回顶部、任务管理、愚人节、关闭游戏、游戏日志、背景音乐。 每个按钮通过
-/// <see cref="MyExtraButton.showCheck" /> 按实时状态显隐，状态在页面切换与定时轮询时刷新。
-/// </summary>
+/// <summary>主窗口右下角的快捷按钮组：更新重启、返回顶部、任务管理、愚人节、关闭游戏、游戏日志、背景音乐。</summary>
 public sealed class ExtraButtonsPanel : StackPanel
 {
     private static readonly TimeSpan StateRefreshInterval = TimeSpan.FromSeconds(1d);
+    private readonly Lazy<MyExtraButton> _april;
+    private readonly Lazy<MyExtraButton> _backToTop;
 
-    private readonly MyExtraButton _april;
-    private readonly MyExtraButton _backToTop;
-    private readonly MyExtraButton _download;
-    private readonly MyExtraButton _log;
-    private readonly MyExtraButton _music;
-    private readonly MyExtraButton _shutdown;
+    private readonly List<Lazy<MyExtraButton>> _buttons = [];
+    private readonly Lazy<MyExtraButton> _download;
+    private readonly Lazy<MyExtraButton> _log;
+    private readonly Lazy<MyExtraButton> _music;
+    private readonly Lazy<MyExtraButton> _shutdown;
     private readonly DispatcherTimer _stateTimer;
+    private readonly Lazy<MyExtraButton> _updateRestart;
 
-    private readonly MyExtraButton _updateRestart;
     private ScrollViewer? _hookedScroll;
-    private object?[]? _updateRestartTooltipArgs;
-
-    private string? _updateRestartTooltipKey;
 
     public ExtraButtonsPanel()
     {
@@ -63,21 +58,11 @@ public sealed class ExtraButtonsPanel : StackPanel
             "Main.Extra.ShutdownMinecraft.ToolTip",
             ShutdownMinecraft);
         _log = CreateButton("lucide/scroll-text", "Main.Extra.GameLog.ToolTip", ShowGameLog);
-        _music = CreateButton(string.Empty, string.Empty, ToggleMusic);
-        _music.CanRightClick = true;
-        _music.RightClick += (_, _) => MusicNextAction?.Invoke();
-
-        _updateRestart.showCheck = () => UpdateManager.isUpdateWaitingRestart;
-        _backToTop.showCheck = CanScrollToTop;
-        _download.showCheck = () => NetFacade.HasDownloadingTask()
-            && PageRouter.Current.Page != PageIds.TaskManager;
-        _april.showCheck = () => Basics.IsAprilFool
-            && !IsAprilGiveup
-            && PageRouter.Current.Page == PageIds.Launch;
-        _shutdown.showCheck = () => GameWatcherService.HasLiveSessions;
-        _log.showCheck = ShowLogButton;
-        _music.showCheck = () => MusicStateProvider?.Invoke() is { Visible: true }
-            && MediaService.Current?.IsAvailable == true;
+        _music = CreateButton(
+            string.Empty,
+            string.Empty,
+            ToggleMusic,
+            () => MusicNextAction?.Invoke());
 
         _stateTimer = new DispatcherTimer
         {
@@ -88,6 +73,12 @@ public sealed class ExtraButtonsPanel : StackPanel
         {
             RefreshAllStates();
             _stateTimer.Start();
+        };
+        Unloaded += (_, _) =>
+        {
+            _stateTimer.Stop();
+            if (_hookedScroll is not null) _hookedScroll.ScrollChanged -= OnScrollChanged;
+            _hookedScroll = null;
         };
     }
 
@@ -116,8 +107,10 @@ public sealed class ExtraButtonsPanel : StackPanel
             return;
         }
 
-        _download.ShowRefresh();
-        _download.Progress = Math.Clamp(Loading.loaderTaskbarProgress, 0d, 1d);
+        SetShown(
+            _download,
+            NetFacade.HasDownloadingTask() && PageRouter.Current.Page != PageIds.TaskManager);
+        UpdateButtonProgress(Loading.loaderTaskbarProgress);
     }
 
     public void ShowUpdateRestartButton(string tooltipKey, params object?[] args)
@@ -128,10 +121,11 @@ public sealed class ExtraButtonsPanel : StackPanel
             return;
         }
 
-        _updateRestartTooltipKey = tooltipKey;
-        _updateRestartTooltipArgs = args;
-        _updateRestart.Show = true;
-        ApplyUpdateRestartTooltip();
+        _updateRestart.Value.Show = true;
+        LocalizedText.Bind(
+            _updateRestart.Value,
+            ToolTip.TipProperty,
+            () => Lang.Text(tooltipKey, args));
     }
 
     public void RefreshShutdownButton()
@@ -142,7 +136,7 @@ public sealed class ExtraButtonsPanel : StackPanel
             return;
         }
 
-        _shutdown.ShowRefresh();
+        SetShown(_shutdown, GameWatcherService.HasLiveSessions);
     }
 
     /// <summary>刷新右下角“游戏日志”快捷按钮的显示状态，供日志页进出时调用。</summary>
@@ -154,7 +148,7 @@ public sealed class ExtraButtonsPanel : StackPanel
             return;
         }
 
-        _log.ShowRefresh();
+        SetShown(_log, ShowLogButton());
     }
 
     public void RefreshAllStates()
@@ -168,15 +162,15 @@ public sealed class ExtraButtonsPanel : StackPanel
         try
         {
             UpdateScrollHook();
-            _updateRestart.ShowRefresh();
-            RefreshUpdateRestartTooltip();
-            _backToTop.ShowRefresh();
+            SetShown(_updateRestart, UpdateManager.isUpdateWaitingRestart);
+            SetShown(_backToTop, CanScrollToTop());
             RefreshDownloadButton();
-            _april.ShowRefresh();
-            _shutdown.ShowRefresh();
-            _log.ShowRefresh();
-            _music.ShowRefresh();
-            RefreshMusicAppearance();
+            SetShown(
+                _april,
+                Basics.IsAprilFool && !IsAprilGiveup && PageRouter.Current.Page == PageIds.Launch);
+            SetShown(_shutdown, GameWatcherService.HasLiveSessions);
+            SetShown(_log, ShowLogButton());
+            RefreshMusicButton();
         }
         catch (Exception ex)
         {
@@ -192,7 +186,7 @@ public sealed class ExtraButtonsPanel : StackPanel
             return;
         }
 
-        _download.Progress = Math.Clamp(progress, 0d, 1d);
+        if (_download.IsValueCreated) _download.Value.Progress = Math.Clamp(progress, 0d, 1d);
     }
 
     public void RefreshBackButton()
@@ -203,56 +197,63 @@ public sealed class ExtraButtonsPanel : StackPanel
             return;
         }
 
-        _backToTop.ShowRefresh();
+        SetShown(_backToTop, CanScrollToTop());
     }
 
-    private MyExtraButton CreateButton(string icon, string tipKey, Action action)
+    private static void SetShown(Lazy<MyExtraButton> button, bool show)
     {
-        var button = new MyExtraButton
+        if (show || button.IsValueCreated) button.Value.Show = show;
+    }
+
+    private Lazy<MyExtraButton> CreateButton(
+        string icon,
+        string tipKey,
+        Action action,
+        Action? rightClick = null)
+    {
+        var order = _buttons.Count;
+        var entry = new Lazy<MyExtraButton>(() =>
         {
-            SvgIcon = icon,
-            Show = false
-        };
-        if (!string.IsNullOrEmpty(tipKey)) button.SetLocalizedValue(ToolTip.TipProperty, tipKey);
-        button.Click += (_, _) => action();
-        Children.Add(button);
-        return button;
+            if (Children.Count == 0) MyExtraButton.AttachStyles(this);
+            var button = new MyExtraButton(true)
+            {
+                SvgIcon = icon,
+                IsVisible = false,
+                IsHitTestVisible = false
+            };
+            if (!string.IsNullOrEmpty(tipKey))
+                button.SetLocalizedValue(ToolTip.TipProperty, tipKey);
+            button.Click += (_, _) => action();
+            if (rightClick is not null)
+            {
+                button.CanRightClick = true;
+                button.RightClick += (_, _) => rightClick();
+            }
+
+            var index = 0;
+            for (var i = 0; i < order; i++)
+                if (_buttons[i].IsValueCreated)
+                    index++;
+            Children.Insert(index, button);
+            return button;
+        });
+        _buttons.Add(entry);
+        return entry;
     }
 
-    private void RefreshUpdateRestartTooltip()
-    {
-        if (_updateRestartTooltipKey is not null)
-        {
-            ApplyUpdateRestartTooltip();
-            return;
-        }
-
-        _updateRestart.SetLocalizedValue(
-            ToolTip.TipProperty,
-            "Main.Extra.UpdateRestart.ToolTip");
-    }
-
-    private void ApplyUpdateRestartTooltip()
-    {
-        if (_updateRestartTooltipKey is null) return;
-
-        var key = _updateRestartTooltipKey;
-        var args = _updateRestartTooltipArgs ?? [];
-        LocalizedText.Bind(
-            _updateRestart,
-            ToolTip.TipProperty,
-            () => Lang.Text(key, args));
-    }
-
-    private void RefreshMusicAppearance()
+    private void RefreshMusicButton()
     {
         var state = MusicStateProvider?.Invoke();
+        var show = state is { Visible: true } && MediaService.Current?.IsAvailable == true;
+        if (!show && !_music.IsValueCreated) return;
+        var music = _music.Value;
+        music.Show = show;
         if (state is null) return;
 
-        _music.SvgIcon = state.Value.Playing ? "lucide/music" : "lucide/play";
-        _music.LogoScale = state.Value.Playing ? 1d : 0.8d;
+        music.SvgIcon = state.Value.Playing ? "lucide/music" : "lucide/play";
+        music.LogoScale = state.Value.Playing ? 1d : 0.8d;
         if (!string.IsNullOrEmpty(state.Value.TipText))
-            ToolTip.SetTip(_music, state.Value.TipText);
+            ToolTip.SetTip(music, state.Value.TipText);
     }
 
     private void UpdateScrollHook()
@@ -266,7 +267,7 @@ public sealed class ExtraButtonsPanel : StackPanel
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        _backToTop.ShowRefresh();
+        SetShown(_backToTop, CanScrollToTop());
     }
 
     private static bool ShowLogButton()
@@ -276,12 +277,13 @@ public sealed class ExtraButtonsPanel : StackPanel
         return GameLogProvider?.Invoke() ?? GameWatcherService.Sessions.Count > 0;
     }
 
-    private static bool CanScrollToTop()
+    private bool CanScrollToTop()
     {
         var scroll = CurrentScroll;
         if (scroll is not { IsVisible: true }) return false;
-        var windowHeight = (TopLevel.GetTopLevel(Current) as Window)?.Bounds.Height ?? 500d;
-        return scroll.Offset.Y > windowHeight + (Current?._backToTop.Show == true ? 0d : 700d);
+        var windowHeight = (TopLevel.GetTopLevel(this) as Window)?.Bounds.Height ?? 500d;
+        var shown = _backToTop.IsValueCreated && _backToTop.Value.Show;
+        return scroll.Offset.Y > windowHeight + (shown ? 0d : 700d);
     }
 
     private static void BackToTop()

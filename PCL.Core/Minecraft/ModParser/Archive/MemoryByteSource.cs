@@ -6,7 +6,9 @@ namespace PCL.Core.Minecraft.ModParser.Archive;
 /// <summary>Bytes held in memory, optionally owned (and released on dispose).</summary>
 internal sealed class MemoryByteSource(ReadOnlyMemory<byte> memory, IDisposable? owner = null) : IByteSource
 {
-    public long Length => memory.Length;
+    public ReadOnlyMemory<byte> Memory { get; } = memory;
+
+    public long Length => Memory.Length;
 
     /// <summary>Buffers a non-seekable stream.</summary>
     public static MemoryByteSource CopyFrom(Stream stream)
@@ -18,12 +20,12 @@ internal sealed class MemoryByteSource(ReadOnlyMemory<byte> memory, IDisposable?
 
     public int Read(long offset, Span<byte> destination)
     {
-        if (offset >= memory.Length)
+        if (offset >= Length)
         {
             return 0;
         }
 
-        var available = memory.Span[(int)offset..];
+        var available = Memory.Span[(int)offset..];
         var count = Math.Min(available.Length, destination.Length);
         available[..count].CopyTo(destination);
         return count;

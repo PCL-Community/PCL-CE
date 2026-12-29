@@ -7,6 +7,11 @@ public static class AnnouncementService
 {
     public static void Load()
     {
+        LoadAsync().GetAwaiter().GetResult();
+    }
+
+    public static async Task LoadAsync(CancellationToken cancellationToken = default)
+    {
         if (States.System.AnnounceSolution > 1)
             return;
 
@@ -15,13 +20,19 @@ public static class AnnouncementService
             .Split("|".ToCharArray(), StringSplitOptions.RemoveEmptyEntries)
             .ToList();
 
-        var showAnnounce = UpdateManager
-            .remoteServer.GetAnnouncementList()
+        var announcements = await UpdateManager
+            .remoteServer
+            .GetAnnouncementListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var showAnnounce = announcements
             .Content
             .Where(x => !showedAnnounced.Contains(x.Id))
             .ToList();
 
         LauncherCommon.Log("[System] 需要展示的公告数量：" + showAnnounce.Count);
+
+        if (showAnnounce.Count == 0) return;
 
         LauncherCommon.RunInNewThread(() =>
         {

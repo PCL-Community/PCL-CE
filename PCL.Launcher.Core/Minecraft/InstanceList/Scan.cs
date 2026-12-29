@@ -5,25 +5,35 @@ namespace PCL;
 
 public static partial class InstanceList
 {
-    private static List<McInstance> LoadMcInstancesWithoutCache(string path) =>
-        [.. EnumerateInstanceFolders(path).Select(folder => new McInstance(folder).Load())];
+    private static List<McInstance> LoadMcInstancesWithoutCache(DirectoryInfo[] folders)
+    {
+        return
+        [
+            .. EnumerateInstanceFolders(folders).Select(folder => new McInstance(folder).Load())
+        ];
+    }
 
     /// <summary>跳过空文件夹、非实例文件夹与要求忽略的实例。</summary>
-    private static IEnumerable<string> EnumerateInstanceFolders(string path)
+    private static IEnumerable<string> EnumerateInstanceFolders(DirectoryInfo[] folders)
     {
-        foreach (var folder in new DirectoryInfo(Path.Combine(path, "versions")).EnumerateDirectories())
+        foreach (var folder in folders)
         {
-            if (!folder.EnumerateFiles().Any())
-            {
-                LauncherCommon.Log($"[Minecraft] 跳过空文件夹：{folder.FullName}");
-                continue;
-            }
+            if (mcInstanceListLoader.IsAborted)
+                yield break;
 
-            if (folder.Name is "cache" or "BLClient" or "PCL"
-                && !File.Exists(Path.Combine(folder.FullName, $"{folder.Name}.json")))
+            if (!File.Exists(Path.Combine(folder.FullName, $"{folder.Name}.json")))
             {
-                LauncherCommon.Log($"[Minecraft] 跳过可能不是实例文件夹的项目：{folder.FullName}");
-                continue;
+                if (folder.Name is "cache" or "BLClient" or "PCL")
+                {
+                    LauncherCommon.Log($"[Minecraft] 跳过可能不是实例文件夹的项目：{folder.FullName}");
+                    continue;
+                }
+
+                if (!folder.EnumerateFiles().Any())
+                {
+                    LauncherCommon.Log($"[Minecraft] 跳过空文件夹：{folder.FullName}");
+                    continue;
+                }
             }
 
             var instanceFolder = folder.FullName + Path.DirectorySeparatorChar;
@@ -80,11 +90,12 @@ public static partial class InstanceList
             .ThenByDescending(instance => instance.Info.HasLabyMod)
             .ThenByDescending(instance => instance.Info.HasOptiFine)
             .ThenByDescending(instance => instance.Info.HasLiteLoader)
-            .ThenByDescending(instance => instance.Info.ForgelikeCode > 0
-                ? instance.Info.ForgelikeCode
-                : instance.Info.HasOptiFine
-                    ? instance.Info.OptiFineCode
-                    : 0)
+            .ThenByDescending(instance =>
+            {
+                var info = instance.Info;
+                var code = info.ForgelikeCode;
+                return code > 0 ? code : info.HasOptiFine ? info.OptiFineCode : 0;
+            })
             .ThenByDescending(instance => instance.Name, StringComparer.Ordinal)
             .Concat(instances.Where(instance => instance.state == McInstanceState.Error))
             .OrderBy(CardRank)

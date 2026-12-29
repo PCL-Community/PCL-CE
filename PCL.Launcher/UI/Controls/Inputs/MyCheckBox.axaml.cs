@@ -23,6 +23,9 @@ public partial class MyCheckBox : UserControl
 
     public delegate void PreviewChangeEventHandler(object sender, RouteEventArgs e);
 
+    private static readonly StreamGeometry CheckMark = StreamGeometry.Parse(
+        "M 0,6 L 1.5,4.5 L 4.5,7.5 L 10.5,1.5 L 12,3 L 4.5,10.5 L 0,6 Z");
+
     private const int AnimationTimeOfCheck = 150;
     private const int AnimationTimeOfMouseIn = 100;
     private const int AnimationTimeOfMouseOut = 200;
@@ -63,6 +66,8 @@ public partial class MyCheckBox : UserControl
     public MyCheckBox()
     {
         InitializeComponent();
+        ShapeCheckElement.Data = CheckMark;
+        ShapeBorderElement.PropertyChanged += OnShapeBorderChanged;
 
         PointerPressed += Checkbox_MouseDown;
         PointerReleased += Checkbox_MouseUp;
@@ -76,6 +81,15 @@ public partial class MyCheckBox : UserControl
         };
         ThemeRefreshWatcher.Watch(this, () => SyncUI(false));
         Unloaded += (_, _) => StopAnimations();
+    }
+
+    private void OnShapeBorderChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property != Border.BorderBrushProperty)
+            return;
+
+        ShapeCheckElement.Fill = ShapeBorderElement.BorderBrush;
+        ShapeIndeterminateElement.Background = ShapeBorderElement.BorderBrush;
     }
 
     // 自定义属性

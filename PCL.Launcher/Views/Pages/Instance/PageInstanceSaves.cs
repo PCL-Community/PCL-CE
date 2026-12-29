@@ -1,6 +1,8 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using PCL.Core.App.Localization;
@@ -21,12 +23,15 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
     private readonly DispatcherTimer _fileSystemRefreshTimer;
     private readonly DispatcherTimer _searchTimer;
     private bool _isActive;
+    private Control? _statusCard;
+    private string? _statusTemplate;
 
     public PageInstanceSaves()
     {
         InitializeComponent();
         DataContext = ViewModel;
         PanScroll = PanBack;
+        PanList.CreateRow = CreateSaveItem;
 
         _fileSystemRefreshTimer = new DispatcherTimer
         {
@@ -45,7 +50,6 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
         {
             _searchTimer.Stop();
             ViewModel.ApplySearchAndSort();
-            BuildList();
         };
 
         SearchBox.TextChanged += (_, _) =>
@@ -57,11 +61,7 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
         BtnSort.Click += (_, _) => ShowSortMenu();
         BtnQuickOpen.Click += (_, _) => ViewModel.OpenFolderCommand.Execute(null);
         BtnQuickDownload.Click += (_, _) => ViewModel.DownloadNewCommand.Execute(null);
-        BtnQuickPaste.Click += (_, _) => _ = PasteWithLoaderAsync();
-        BtnEmptyOpen.Click += (_, _) => ViewModel.OpenFolderCommand.Execute(null);
-        BtnEmptyDownload.Click += (_, _) => ViewModel.DownloadNewCommand.Execute(null);
-        BtnEmptyPaste.Click += (_, _) => _ = PasteWithLoaderAsync();
-        BtnErrorRetry.Click += (_, _) => _ = ReloadAsync();
+        BtnQuickPaste.Click += Paste_Click;
 
         ViewModel.FileClipboardWriter = WriteFolderToClipboardAsync;
         ViewModel.Updated += BuildList;
@@ -90,6 +90,7 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
     public override void OnNavigatedFrom()
     {
         _isActive = false;
+        _searchTimer.Stop();
         ViewModel.StopWatcher();
         _fileSystemRefreshTimer?.Stop();
     }
@@ -102,10 +103,10 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
             await ViewModel.LoadAsync();
             if (!_isActive)
                 return;
-            BuildList();
             ViewModel.StartWatcher(() =>
                 Dispatcher.UIThread.Post(() =>
                 {
+                    if (!_isActive) return;
                     _fileSystemRefreshTimer.Stop();
                     _fileSystemRefreshTimer.Start();
                 }));
@@ -115,7 +116,6 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
             ViewModel.HasError = true;
             ViewModel.Error = ex.Message;
             InstancePageHelper.ReportError("Instance.Saves.LoadListFailed", ex);
-            BuildList();
         }
         finally
         {
@@ -125,34 +125,39 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
 
     private void UpdateStatePanels()
     {
-        PanError.IsVisible = ViewModel.HasError;
-        if (ViewModel.HasError)
-        {
-            PanNoWorld.IsVisible = false;
-            PanContent.IsVisible = false;
+        if (!_isActive)
             return;
-        }
 
-        PanNoWorld.IsVisible = ViewModel.ShowNoWorld;
-        PanContent.IsVisible = ViewModel.ShowContent;
+        PanContent.IsVisible = !ViewModel.HasError && ViewModel.ShowContent;
+        var key = ViewModel.HasError ? "ErrorTemplate" :
+            ViewModel.ShowNoWorld ? "EmptyTemplate" : null;
+        if (_statusTemplate == key)
+            return;
+
+        if (_statusCard is not null)
+            PanRoot.Children.Remove(_statusCard);
+        _statusCard = key is null ? null : ((IDataTemplate)Resources[key]!).Build(ViewModel);
+        _statusTemplate = key;
+        if (_statusCard is not null)
+            PanRoot.Children.Add(_statusCard);
     }
 
     private void BuildList()
     {
-        if (PanList is null)
+        if (!_isActive)
             return;
+        PanList.SetEntries(ViewModel.Saves, ViewModel.QuickPlayEnabled);
+        UpdateStatePanels();
+    }
 
-        AnimationService.BeginControl();
-        try
-        {
-            PanList.Children.Clear();
-            foreach (var entry in ViewModel.Saves)
-                PanList.Children.Add(CreateSaveItem(entry));
-        }
-        finally
-        {
-            AnimationService.EndControl();
-        }
+    private void Paste_Click(object? sender, PointerReleasedEventArgs? e)
+    {
+        _ = PasteWithLoaderAsync();
+    }
+
+    private void Retry_Click(object? sender, PointerReleasedEventArgs? e)
+    {
+        _ = ReloadAsync();
     }
 
     private void ShowSortMenu()
@@ -169,10 +174,10 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
                 Header = PageInstanceSavesViewModel.GetSortName(method)
             };
             var target = method;
-            item.Click += (_, _) =>
+            item.Click += async (_, _) =>
             {
-                ViewModel.SetSortMethod(target);
-                BuildList();
+                await ViewModel.SetSortMethodAsync(target);
+                UpdateStatePanels();
             };
             menu.Items.Add(item);
         }
@@ -180,23 +185,26 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
         menu.Open(BtnSort);
     }
 
-    private MyListItem CreateSaveItem(SaveEntry entry)
+    private SaveRow CreateSaveItem()
     {
-        var folder = entry.FolderPath;
-        var item = new MyListItem
+        var item = new SaveRow
         {
             Type = MyListItem.CheckType.Clickable,
-            Title = entry.Title,
-            Logo = entry.Logo,
-            LogoCornerRadius = new CornerRadius(6),
-            Tag = folder
+            LogoCornerRadius = new CornerRadius(6)
         };
-        item.Bind(
-            MyListItem.InfoProperty,
-            new Binding(nameof(SaveEntry.Info))
-            {
-                Source = entry
-            });
+        item.QuickPlayChanged = () => item.Buttons = CreateSaveButtons(item);
+        item.DetachedFromVisualTree += (_, _) => (item.pathLogo as MyImage)?.Unload();
+        item.Click += (_, _) => ViewModel.OpenDetailsCommand.Execute(item.Entry?.FolderPath);
+        item.SetDeferredButtons(() => CreateSaveButtons(item));
+        return item;
+    }
+
+    private List<MyIconButton> CreateSaveButtons(SaveRow item)
+    {
+        string? CurrentFolder()
+        {
+            return item.Entry?.FolderPath;
+        }
 
         var open = new MyIconButton
         {
@@ -204,7 +212,7 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
             LogoScale = 0.9d
         };
         open.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.OpenFolder");
-        open.Click += (_, _) => ViewModel.OpenSaveFolderCommand.Execute(folder);
+        open.Click += (_, _) => ViewModel.OpenSaveFolderCommand.Execute(CurrentFolder());
 
         var detail = new MyIconButton
         {
@@ -212,7 +220,7 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
             LogoScale = 0.9d
         };
         detail.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.Details");
-        detail.Click += (_, _) => ViewModel.OpenDetailsCommand.Execute(folder);
+        detail.Click += (_, _) => ViewModel.OpenDetailsCommand.Execute(CurrentFolder());
 
         var copy = new MyIconButton
         {
@@ -220,7 +228,7 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
             LogoScale = 0.9d
         };
         copy.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Copy");
-        copy.Click += (_, _) => _ = ViewModel.CopySaveAsync(folder);
+        copy.Click += (_, _) => _ = ViewModel.CopySaveAsync(CurrentFolder());
 
         var delete = new MyIconButton
         {
@@ -230,11 +238,17 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
         delete.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Delete");
         delete.Click += async (_, _) =>
         {
+            if (item.Entry is not { } entry) return;
             item.IsEnabled = false;
-            if (await ViewModel.DeleteSaveAsync(folder))
-                return;
-            item.IsEnabled = true;
-            await ReloadAsync();
+            try
+            {
+                await ViewModel.DeleteSaveAsync(entry.FolderPath);
+            }
+            finally
+            {
+                if (ReferenceEquals(item.Entry, entry))
+                    item.IsEnabled = true;
+            }
         };
 
         var buttons = new List<MyIconButton>
@@ -252,13 +266,11 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
                 LogoScale = 0.9d
             };
             launch.SetLocalizedValue(ToolTip.TipProperty, "Instance.Saves.QuickPlay");
-            launch.Click += (_, _) => ViewModel.LaunchSaveCommand.Execute(folder);
+            launch.Click += (_, _) => ViewModel.LaunchSaveCommand.Execute(CurrentFolder());
             buttons.Add(launch);
         }
 
-        item.Buttons = buttons;
-        item.Click += (_, _) => ViewModel.OpenDetailsCommand.Execute(folder);
-        return item;
+        return buttons;
     }
 
     private async Task PasteWithLoaderAsync()
@@ -333,5 +345,155 @@ public partial class PageInstanceSaves : MyPageRight, IRefreshable
         if (item is null)
             return;
         await topLevel.Clipboard.SetFilesAsync([item]);
+    }
+}
+
+internal sealed class SaveRow : MyListItem
+{
+    private bool _quickPlay;
+
+    internal SaveEntry? Entry { get; private set; }
+    internal Action? QuickPlayChanged { get; set; }
+
+    protected override Type StyleKeyOverride => typeof(MyListItem);
+
+    internal void Prepare(SaveEntry entry, bool quickPlay)
+    {
+        if (!ReferenceEquals(Entry, entry))
+        {
+            if (Entry is not null)
+                Entry.PropertyChanged -= OnEntryChanged;
+            Entry = entry;
+            entry.PropertyChanged += OnEntryChanged;
+            Title = entry.Title;
+            Info = entry.Info;
+            IsEnabled = !entry.IsDeleting;
+            if (Logo != entry.Logo)
+            {
+                Logo = entry.Logo;
+            }
+            else if (pathLogo is MyImage image
+                     && (image.ActualSource is null || Path.IsPathFullyQualified(entry.Logo)))
+            {
+                image.Unload();
+                image.ActualSource = entry.Logo;
+            }
+        }
+
+        if (_quickPlay == quickPlay) return;
+        _quickPlay = quickPlay;
+        if (Buttons is not null)
+            QuickPlayChanged?.Invoke();
+    }
+
+    internal void ClearEntry()
+    {
+        if (Entry is null) return;
+        Entry.PropertyChanged -= OnEntryChanged;
+        Entry = null;
+        (pathLogo as MyImage)?.Unload();
+    }
+
+    private void OnEntryChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (Entry is not null
+            && (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SaveEntry.Info)))
+            Info = Entry.Info;
+    }
+}
+
+internal sealed class SaveList : Panel
+{
+    private SaveEntry[] _entries = [];
+    private int _first;
+    private bool _quickPlay;
+    private double _rowHeight;
+    private Rect _viewport;
+
+    public SaveList()
+    {
+        EffectiveViewportChanged += (_, e) =>
+        {
+            _viewport = e.EffectiveViewport;
+            UpdateRows(false);
+        };
+    }
+
+    internal Func<SaveRow> CreateRow { private get; set; } = null!;
+
+    internal void SetEntries(IReadOnlyCollection<SaveEntry> entries, bool quickPlay)
+    {
+        if (_quickPlay == quickPlay && _entries.SequenceEqual(entries)) return;
+        _quickPlay = quickPlay;
+        _entries = entries.ToArray();
+        if (Children.Count > entries.Count)
+        {
+            for (var i = entries.Count; i < Children.Count; i++)
+                ((SaveRow)Children[i]).ClearEntry();
+            Children.RemoveRange(entries.Count, Children.Count - entries.Count);
+        }
+
+        if (entries.Count > 0 && Children.Count == 0)
+        {
+            var row = CreateRow();
+            _rowHeight = row.Height;
+            Children.Add(row);
+        }
+
+        UpdateRows(true);
+        InvalidateMeasure();
+    }
+
+    private void UpdateRows(bool changed)
+    {
+        if (_entries.Length == 0) return;
+
+        var visible = (int)Math.Ceiling(_viewport.Height / _rowHeight) + 2;
+        var count = Math.Min(_entries.Length, Math.Max(Children.Count, visible));
+        var first = Math.Clamp((int)(_viewport.Top / _rowHeight) - 1, 0, _entries.Length - count);
+        if (!changed && first == _first && count == Children.Count) return;
+
+        var delta = first - _first;
+        if (Math.Abs(delta) < Children.Count)
+        {
+            if (delta > 0)
+                Children.MoveRange(0, delta, Children.Count - 1);
+            else if (delta < 0)
+                Children.MoveRange(Children.Count + delta, -delta, 0);
+        }
+
+        _first = first;
+        while (Children.Count < count)
+            Children.Add(CreateRow());
+        for (var i = 0; i < count; i++)
+        {
+            var row = (SaveRow)Children[i];
+            var entry = _entries[first + i];
+            if (!changed && ReferenceEquals(row.Entry, entry)) continue;
+            if (row.IsKeyboardFocusWithin && !ReferenceEquals(row.Entry, entry))
+            {
+                row.ClearEntry();
+                row = CreateRow();
+                Children[i] = row;
+            }
+
+            row.Prepare(entry, _quickPlay);
+        }
+
+        InvalidateArrange();
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var size = base.MeasureOverride(availableSize);
+        return new Size(size.Width, _rowHeight * _entries.Length);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        for (var i = 0; i < Children.Count; i++)
+            Children[i]
+                .Arrange(new Rect(0, (_first + i) * _rowHeight, finalSize.Width, _rowHeight));
+        return finalSize;
     }
 }

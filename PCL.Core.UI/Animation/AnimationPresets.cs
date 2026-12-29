@@ -310,8 +310,18 @@ internal static class AnimationTargets
 
     internal sealed class RelayAnimatable(
         Func<double> getter,
-        Action<double> setter) : IAnimatable
+        Action<double> setter) : ITypedAnimatable<double>
     {
+        double ITypedAnimatable<double>.GetValue()
+        {
+            return getter();
+        }
+
+        void ITypedAnimatable<double>.SetValue(double value)
+        {
+            setter(value);
+        }
+
         public object? GetValue()
         {
             return getter();
@@ -344,7 +354,7 @@ public sealed class OpacityAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -364,7 +374,7 @@ public sealed class WidthAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -384,7 +394,7 @@ public sealed class HeightAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -404,7 +414,7 @@ public sealed class XAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -424,7 +434,7 @@ public sealed class YAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -445,7 +455,7 @@ public sealed class ScaleAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -467,7 +477,7 @@ public sealed class ScaleTransformAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -489,7 +499,7 @@ public sealed class RotateTransformAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -511,7 +521,7 @@ public sealed class TranslateXAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -533,7 +543,7 @@ public sealed class TranslateYAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -555,7 +565,7 @@ public sealed class GridLengthWidthAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -576,7 +586,7 @@ public sealed class DoubleAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 
@@ -593,7 +603,7 @@ public sealed class DoubleAnimation : DoubleFromToAnimation
         ValueType = AnimationValueType.Relative;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 }
@@ -616,7 +626,7 @@ public sealed class ColorAnimation : NColorFromToAnimation
         ValueType = AnimationValueType.Absolute;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
     }
 
@@ -638,7 +648,7 @@ public sealed class ColorAnimation : NColorFromToAnimation
         ValueType = AnimationValueType.Absolute;
         Duration = TimeSpan.FromMilliseconds(Math.Max(0, time));
         Delay = TimeSpan.FromMilliseconds(Math.Max(0, delay));
-        Easing = ease ?? new LinearEasing();
+        Easing = ease ?? LinearEasing.Shared;
         After = after;
         ResourceKey = resource;
     }

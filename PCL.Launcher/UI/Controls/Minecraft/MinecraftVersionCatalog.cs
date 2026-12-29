@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PCL.Views.Pages.Download;
@@ -10,8 +11,10 @@ internal sealed class MinecraftVersionCatalog(
     DownloadVersionListMode mode,
     Action<JsonObject>? onSelect = null)
 {
-    private readonly Dictionary<string, MyListItem> _items = new(StringComparer.OrdinalIgnoreCase);
-
+    private readonly HashSet<MyListItem> _visibleItems = [];
+    private HashSet<string> _installed = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _installedScan;
+    private JsonArray? _source;
     private bool _active;
 
     public LoadState State => GameDownload.dlClientListLoader.State;
@@ -22,9 +25,7 @@ internal sealed class MinecraftVersionCatalog(
 
     public bool IsRebuildPending { get; private set; }
 
-    public bool HasVersions => _items.Count > 0;
-
-    public IReadOnlyDictionary<string, MyListItem> Items => _items;
+    public bool HasVersions => host.Children.Count > 0;
 
     public event Action? StateChanged;
 
@@ -46,6 +47,7 @@ internal sealed class MinecraftVersionCatalog(
         if (!_active)
             return;
         _active = false;
+        _installedScan?.Cancel();
         GameDownload.dlClientListLoader.PreviewFinish -= OnVersionListPreviewFinish;
         GameDownload.dlClientListLoader.OnStateChangedUi -= OnVersionListStateChanged;
         GameFolders.McFolderListLoader.PreviewFinish -= OnFolderListPreviewFinish;
@@ -91,24 +93,56 @@ internal sealed class MinecraftVersionCatalog(
         BuildError = null;
         try
         {
-            _items.Clear();
-            host.Children.Clear();
-            if (GameDownload.dlClientListLoader.output.Value?["versions"] is JsonArray
+            var versions = GameDownload.dlClientListLoader.output.Value?["versions"] as JsonArray;
+            if (force
+                || !HasVersions
+                || !ReferenceEquals(_source, versions)
+                || host.Children.Any(child => child is MyCard
                 {
-                    Count: > 0
-                } versions)
-                DownloadVersionList.Build(host, versions, onSelect, mode, _items);
+                    SwapControl: not null, IsSwapped: false
+                }))
+            {
+                host.Children.Clear();
+                _source = versions;
+                if (versions is { Count: > 0 })
+                    DownloadVersionList.Build(host, versions, onSelect, mode, TrackItem);
+            }
+
+            RefreshInstalledMarks();
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(ex, "构建 Minecraft 版本列表失败");
             BuildError = ex.Message;
-            _items.Clear();
+            _source = null;
             host.Children.Clear();
         }
 
         Rebuilt?.Invoke();
         RaiseStateChanged();
+    }
+
+    private void TrackItem(MyListItem item)
+    {
+        item.AttachedToVisualTree += OnItemAttached;
+        item.DetachedFromVisualTree += OnItemDetached;
+    }
+
+    private void OnItemAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is MyListItem item && _visibleItems.Add(item))
+            UpdateInstalledMark(item);
+    }
+
+    private void OnItemDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is MyListItem item) _visibleItems.Remove(item);
+    }
+
+    private void UpdateInstalledMark(MyListItem item)
+    {
+        if (item.Tag is JsonObject version && version["id"]?.ToString() is { } id)
+            DownloadVersionList.ApplyVersionTags(item, version, _installed.Contains(id));
     }
 
     public void RefreshInstalledMarks()
@@ -119,31 +153,38 @@ internal sealed class MinecraftVersionCatalog(
             return;
         }
 
-        if (_items.Count == 0)
-            return;
-        if (GameDownload.dlClientListLoader.output.Value?["versions"] is not JsonArray versions)
-            return;
+        if (!_active || !HasVersions) return;
+        _installedScan?.Cancel();
+        _ = ScanInstalledAsync(GameFolders.mcFolderSelected);
+    }
 
+    private async Task ScanInstalledAsync(string? folder)
+    {
+        using var scan = new CancellationTokenSource();
+        _installedScan = scan;
         try
         {
-            var installed = DownloadVersionList.GetInstalledVersionNames();
-            foreach (var node in versions)
-            {
-                if (node is not JsonObject version)
-                    continue;
-                var versionId = version["id"]?.ToString();
-                if (string.IsNullOrEmpty(versionId)
-                    || !_items.TryGetValue(versionId, out var item))
-                    continue;
-                DownloadVersionList.ApplyVersionTags(
-                    item,
-                    version,
-                    installed.Contains(versionId));
-            }
+            var installed = await Task.Run(
+                () => DownloadVersionList.GetInstalledVersionNames(folder, scan.Token),
+                scan.Token);
+            if (scan.IsCancellationRequested
+                || folder != GameFolders.mcFolderSelected
+                || _installed.SetEquals(installed))
+                return;
+            _installed = installed;
+            foreach (var item in _visibleItems)
+                UpdateInstalledMark(item);
+        }
+        catch (OperationCanceledException) when (scan.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(ex, "刷新版本已安装标记失败");
+        }
+        finally
+        {
+            if (ReferenceEquals(_installedScan, scan)) _installedScan = null;
         }
     }
 

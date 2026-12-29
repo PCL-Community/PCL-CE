@@ -8,11 +8,25 @@ public sealed class StatesInstanceCategoryStore : IInstanceCategoryStore
 {
     private readonly Lock _lock = new();
     private IReadOnlyList<InstanceCategory>? _categories;
+    private HashSet<string>? _categoryIds;
 
     public IReadOnlyList<InstanceCategory> LoadCategories()
     {
         lock (_lock)
+        {
             return _categories ??= Deserialize(States.Game.InstanceCategories);
+        }
+    }
+
+    public bool ContainsCategory(string id)
+    {
+        lock (_lock)
+        {
+            _categoryIds ??= LoadCategories()
+                .Select(category => category.Id)
+                .ToHashSet(StringComparer.Ordinal);
+            return _categoryIds.Contains(id);
+        }
     }
 
     public void SaveCategories(IReadOnlyList<InstanceCategory> categories)
@@ -20,19 +34,31 @@ public sealed class StatesInstanceCategoryStore : IInstanceCategoryStore
         lock (_lock)
         {
             _categories = [.. categories];
+            _categoryIds = null;
             States.Game.InstanceCategories =
                 JsonSerializer.Serialize(_categories, JsonCompat.SerializerOptions);
         }
     }
 
-    public string GetPlacement(string instancePath) => ReadPlacement(instancePath);
+    public string GetPlacement(string instancePath)
+    {
+        return ReadPlacement(instancePath);
+    }
 
-    public void SetPlacement(string instancePath, string placement) => WritePlacement(instancePath, placement);
+    public void SetPlacement(string instancePath, string placement)
+    {
+        WritePlacement(instancePath, placement);
+    }
 
-    public bool IsFavorite(string instancePath) => ReadFavorite(instancePath);
+    public bool IsFavorite(string instancePath)
+    {
+        return ReadFavorite(instancePath);
+    }
 
-    public void SetFavorite(string instancePath, bool isFavorite) =>
+    public void SetFavorite(string instancePath, bool isFavorite)
+    {
         States.Instance.Starred[instancePath] = isFavorite;
+    }
 
     /// <summary>供无法注入依赖的代码使用。</summary>
     public static string ReadPlacement(string instancePath)
@@ -55,7 +81,10 @@ public sealed class StatesInstanceCategoryStore : IInstanceCategoryStore
         return placement;
     }
 
-    public static bool ReadFavorite(string instancePath) => States.Instance.Starred[instancePath];
+    public static bool ReadFavorite(string instancePath)
+    {
+        return States.Instance.Starred[instancePath];
+    }
 
     private static void WritePlacement(string instancePath, string placement)
     {
@@ -69,10 +98,13 @@ public sealed class StatesInstanceCategoryStore : IInstanceCategoryStore
         {
             return
             [
-                .. (JsonSerializer.Deserialize<List<InstanceCategory>>(json, JsonCompat.SerializerOptions) ?? [])
-                    .Where(category => !string.IsNullOrWhiteSpace(category.Id)
-                        && !string.IsNullOrWhiteSpace(category.Name))
-                    .DistinctBy(category => category.Id)
+                .. (JsonSerializer.Deserialize<List<InstanceCategory>>(
+                        json,
+                        JsonCompat.SerializerOptions)
+                    ?? [])
+                .Where(category => !string.IsNullOrWhiteSpace(category.Id)
+                    && !string.IsNullOrWhiteSpace(category.Name))
+                .DistinctBy(category => category.Id)
             ];
         }
         catch (Exception ex)

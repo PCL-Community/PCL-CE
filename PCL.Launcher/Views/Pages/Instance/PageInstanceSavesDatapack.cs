@@ -69,6 +69,8 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             });
         ViewModel.PropertyChanged += (_, args) =>
         {
+            if (args.PropertyName == nameof(ViewModel.IsChangingFiles))
+                IsEnabled = !ViewModel.IsChangingFiles;
             if (string.IsNullOrEmpty(args.PropertyName))
                 RefreshSelectBar();
         };
@@ -86,7 +88,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         SearchBox.TextChanged += (_, _) =>
         {
             ViewModel.SetSearch(SearchBox.Text ?? string.Empty);
-            BuildList();
+            BuildList(false, false);
         };
         BtnManageOpen.Click += (_, _) => ViewModel.OpenFolderCommand.Execute(null);
         BtnManageInstall.Click += (_, _) => _ = InstallFromFilesAsync();
@@ -108,22 +110,18 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
                     return;
                 if (sender.Tag is string tag && int.TryParse(tag, out var index))
                     ViewModel.SetFilter(index);
-                BuildList();
+                BuildList(false, false);
             };
         BtnSort.Click += (_, _) => ShowSortMenu();
 
         PanSelect.UpdateButton.Click += (_, _) => _ = UpdateSelectedAsync();
-        PanSelect.EnableButton.Click += (_, _) => ViewModel.SetSelectedEnabled(true);
-        PanSelect.DisableButton.Click += (_, _) => ViewModel.SetSelectedEnabled(false);
+        PanSelect.EnableButton.Click += (_, _) => _ = ViewModel.SetSelectedEnabledAsync(true);
+        PanSelect.DisableButton.Click += (_, _) => _ = ViewModel.SetSelectedEnabledAsync(false);
         PanSelect.FavoritesButton.Click += (_, _) => ShowFavoritesMenu();
         PanSelect.ShareButton.Click += (_, _) => ShareSelected();
         PanSelect.DeleteButton.Click += (_, _) =>
         {
-            var targets = ViewModel
-                .SelectedKeys
-                .Select(key => ViewModel.Entries.FirstOrDefault(entry => entry.path == key))
-                .OfType<LocalComp.LocalCompFile>()
-                .ToList();
+            var targets = ViewModel.GetSelectedEntries();
             var permanent =
                 PanSelect.DeleteButton.LastClickKeyModifiers.HasFlag(KeyModifiers.Shift);
             _ = ViewModel.DeleteAsync(targets, permanent);
@@ -209,7 +207,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
 
     public override void OnNavigatedFrom()
     {
-        UpdateSelection(ViewModel.ClearSelection);
+        UpdateSelection(ViewModel.InvalidateList);
     }
 
     public void Reload() => _ = ReloadAsync();
@@ -254,7 +252,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             };
         }
 
-        BuildList();
+        BuildList(false, false);
         UpdateEmptyState();
     }
 
@@ -263,7 +261,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
         BuildList(false);
     }
 
-    private void BuildList(bool reuseUnchangedRows)
+    private void BuildList(bool reuseUnchangedRows, bool rebuildEntries = true)
     {
         if (_building)
             return;
@@ -273,7 +271,8 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             var previous = reuseUnchangedRows
                 ? PanList.ItemsSource as LocalComp.LocalCompFile[]
                 : null;
-            ViewModel.Rebuild();
+            if (rebuildEntries)
+                ViewModel.Rebuild();
             PanList.IsVisible = ViewModel.VisibleEntries.Count > 0;
             if (previous is null || !previous.SequenceEqual(ViewModel.VisibleEntries))
             {
@@ -352,7 +351,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
             {
                 ViewModel.SetSortMethod(
                     (PageInstanceSavesDatapackViewModel.DatapackSortMethod)index);
-                BuildList();
+                BuildList(false, false);
             });
     }
 
@@ -573,7 +572,7 @@ public partial class PageInstanceSavesDatapack : MyPageRight, IRefreshable, ICom
 
     private bool OnFileDropped(IReadOnlyList<string> paths)
     {
-        if (!ReferenceEquals(PageRouter.CurrentPage, this))
+        if (ViewModel.IsChangingFiles || !ReferenceEquals(PageRouter.CurrentPage, this))
             return false;
         var accepted = paths
             .Where(path => File.Exists(path)

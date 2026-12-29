@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using PCL.Core.App.Localization;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
+using PCL.UI.Controls;
 
 namespace PCL.Views.Pages.Download;
 
@@ -25,14 +26,21 @@ internal sealed class ForgeCardModule(
         new Thickness(20d, 40d, 18d, 15d),
         false);
 
-    public Loading.LoaderBase? GetListLoader(InstallLoaderCardContext context) => context.ForgeLoader;
+    public Loading.LoaderBase? GetListLoader(InstallLoaderCardContext context)
+    {
+        return context.ForgeLoader;
+    }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
-        McInstanceInfo.IsFormatFit(minecraftName)
-        && McVersionComparer.CompareVersionGe(minecraftName, "1.1");
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
+    {
+        return McInstanceInfo.IsFormatFit(minecraftName)
+            && McVersionComparer.CompareVersionGe(minecraftName, "1.1");
+    }
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.Forge?.VersionName;
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.Forge?.VersionName;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -40,16 +48,19 @@ internal sealed class ForgeCardModule(
         if (loaderError is not null)
             return loaderError;
 
-        var rawVersions = GetBaseVersions(context);
-        if (rawVersions.Count == 0)
-            return Lang.Text("Download.Install.State.NoVersion");
-        if (context.Selection.OptiFine is null)
-            return null;
+        var hasVersion = false;
+        foreach (var version in GetBaseVersions(context))
+        {
+            hasVersion = true;
+            if (context.Selection.OptiFine is not { } optiFine
+                || compatibility.IsOptiFineCompatibleWithForge(optiFine, version))
+                return null;
+        }
 
-        return rawVersions.Any(version =>
-            compatibility.IsOptiFineCompatibleWithForge(context.Selection.OptiFine, version))
-            ? null
-            : Lang.Text("Download.Install.Compat.CompatForgeSpecificOnly");
+        return Lang.Text(
+            hasVersion
+                ? "Download.Install.Compat.CompatForgeSpecificOnly"
+                : "Download.Install.State.NoVersion");
     }
 
     public object ComputeBodySignature(InstallLoaderCardContext context)
@@ -76,11 +87,10 @@ internal sealed class ForgeCardModule(
 
         if (versions.Count != 1)
         {
-            var featured = featuredSelector.Select(versions);
-            var recommended = featured.Primary;
-            var fresh = ReferenceEquals(featured.Secondary, recommended)
+            var (recommended, dlForgeVersionEntry) = featuredSelector.Select(versions);
+            var fresh = ReferenceEquals(dlForgeVersionEntry, recommended)
                 ? null
-                : featured.Secondary;
+                : dlForgeVersionEntry;
             if (recommended is not null)
                 body.Children.Add(
                     itemFactory.WrapVirtualRow(() => CreateRow(
@@ -120,7 +130,7 @@ internal sealed class ForgeCardModule(
         selection.Forge = null;
     }
 
-    private static List<GameDownload.DlForgeVersionEntry> GetBaseVersions(
+    private static IEnumerable<GameDownload.DlForgeVersionEntry> GetBaseVersions(
         InstallLoaderCardContext context)
     {
         if (context.ForgeLoader is not { State: LoadState.Finished } loader
@@ -128,12 +138,8 @@ internal sealed class ForgeCardModule(
             || !string.Equals(task.input, context.MinecraftName, StringComparison.Ordinal))
             return [];
 
-        return
-        [
-            .. (task.output ?? [])
-                .Where(version => version.Category is not ("universal" or "client"))
-                .OrderByDescending(version => version)
-        ];
+        return (task.output ?? []).Where(static version =>
+            version.Category is not ("universal" or "client"));
     }
 
     private List<GameDownload.DlForgeVersionEntry> GetFilteredVersions(
@@ -141,15 +147,12 @@ internal sealed class ForgeCardModule(
     {
         var versions = GetBaseVersions(context);
         if (context.Selection.OptiFine is { } optiFine)
-            versions =
-            [
-                .. versions.Where(version =>
-                    compatibility.IsOptiFineCompatibleWithForge(optiFine, version))
-            ];
-        return versions;
+            versions = versions.Where(version =>
+                compatibility.IsOptiFineCompatibleWithForge(optiFine, version));
+        return [.. versions.OrderByDescending(version => version)];
     }
 
-    private UI.Controls.MyListItem CreateRow(
+    private MyListItem CreateRow(
         GameDownload.DlForgeVersionEntry entry,
         InstallLoaderCardContext context,
         string? prefixKey)

@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -16,6 +18,7 @@ namespace PCL.Views.Pages.Select;
 /// <summary>实例选择页右栏：把视图模型的分组渲染为卡片。</summary>
 public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcutTarget
 {
+    private const double RowHeight = 42d;
     private const int NormalDelay = 75;
     private const int QuickDelay = 50;
 
@@ -30,8 +33,11 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
     private DispatcherTimer? _reloadTimer;
 
     /// <summary>仅供 XAML 编译器使用（编译绑定需要无参构造函数）。</summary>
-    [Obsolete("仅供 XAML 编译器使用，请通过依赖注入创建页面。", error: true)]
-    public PageSelectRight() => throw new NotSupportedException();
+    [Obsolete("仅供 XAML 编译器使用，请通过依赖注入创建页面。", true)]
+    public PageSelectRight()
+    {
+        throw new NotSupportedException();
+    }
 
     [ActivatorUtilitiesConstructor]
     public PageSelectRight(PageSelectRightViewModel viewModel)
@@ -202,11 +208,14 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
             ? "lucide/arrow-down-wide-narrow"
             : "lucide/arrow-up-narrow-wide";
         BtnSortDirection.SetLocalizedValue(
-            ToolTip.TipProperty, "Select.Instance.Sort.AscendingOrDescending");
+            ToolTip.TipProperty,
+            "Select.Instance.Sort.AscendingOrDescending");
 
-        BtnShowEmptyCategories.SvgIcon = ViewModel.ShowEmptyCategories ? "lucide/eye" : "lucide/eye-off";
+        BtnShowEmptyCategories.SvgIcon =
+            ViewModel.ShowEmptyCategories ? "lucide/eye" : "lucide/eye-off";
         BtnShowEmptyCategories.SetLocalizedValue(
-            ToolTip.TipProperty, "Select.Instance.Category.EmptyShownOrHidden");
+            ToolTip.TipProperty,
+            "Select.Instance.Category.EmptyShownOrHidden");
     }
 
     private void RenderGroups()
@@ -214,8 +223,9 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         try
         {
             PanMain.Children.Clear();
+            var virtualize = ViewModel.Groups.Sum(group => group.Instances.Count) > 12;
             foreach (var group in ViewModel.Groups)
-                PanMain.Children.Add(CreateGroupCard(group));
+                PanMain.Children.Add(CreateGroupCard(group, virtualize));
 
             if (PanMain.Children is [MyCard { IsSwapped: true } onlyCard])
                 onlyCard.IsSwapped = false;
@@ -230,13 +240,16 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         }
     }
 
-    private MyCard CreateGroupCard(InstanceGroup group)
+    private MyCard CreateGroupCard(InstanceGroup group, bool virtualize)
     {
         var card = new MyCard
         {
             Margin = new Thickness(0d, 0d, 0d, 15d)
         };
-        LocalizedText.TryBind(card, "Title", () => PageSelectRightViewModel.FormatGroupTitle(group));
+        LocalizedText.Bind(
+            card,
+            MyCard.TitleProperty,
+            () => PageSelectRightViewModel.FormatGroupTitle(group));
 
         var stack = new StackPanel
         {
@@ -253,12 +266,25 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
                 case 0:
                     panel.Children.Add(CreateEmptyCategoryHint());
                     break;
-                case > 32:
-                    panel.Children.Add(VirtualizedRows.Create(group.Instances, CreateInstanceItem));
+                case > 1 when virtualize:
+                    panel.Children.Add(
+                        new InstanceRows(this)
+                        {
+                            ClipToBounds = false,
+                            ItemsPanel =
+                                new FuncTemplate<Panel?>(static () => new VirtualizingStackPanel()),
+                            MinHeight = group.Instances.Count * RowHeight,
+                            ItemsSource = group.Instances
+                        });
                     break;
                 default:
                     foreach (var instance in group.Instances)
-                        panel.Children.Add(CreateInstanceItem(instance));
+                    {
+                        var item = CreateInstanceItem();
+                        BindInstance(item, instance);
+                        panel.Children.Add(item);
+                    }
+
                     break;
             }
         };
@@ -302,15 +328,24 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         button.PointerPressed += (_, e) => e.Handled = true;
         button.Click += (_, _) => OpenMenu(
             button,
-            CreateMenuItem("Select.Instance.Category.Rename", "lucide/pencil",
+            CreateMenuItem(
+                "Select.Instance.Category.Rename",
+                "lucide/pencil",
                 () => _ = ViewModel.RenameCategoryAsync(category)),
-            CreateMenuItem("Select.Instance.Category.Delete", "lucide/trash-2",
+            CreateMenuItem(
+                "Select.Instance.Category.Delete",
+                "lucide/trash-2",
                 () => _ = ViewModel.DeleteCategoryAsync(category)));
         return button;
     }
 
-    private static void OpenMenu(Control anchor, params Control[] items) =>
-        new ContextMenu { ItemsSource = items }.Open(anchor);
+    private static void OpenMenu(Control anchor, params Control[] items)
+    {
+        new ContextMenu
+        {
+            ItemsSource = items
+        }.Open(anchor);
+    }
 
     private static MyMenuItem CreateMenuItem(string headerKey, string icon, Action action)
     {
@@ -324,16 +359,50 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         return item;
     }
 
-    private MyListItem CreateInstanceItem(McInstance instance)
+    private sealed class InstanceRows(PageSelectRight page) : ItemsControl
     {
-        var newItem = new MyListItem
+        protected override Type StyleKeyOverride => typeof(ItemsControl);
+
+        protected override Control CreateContainerForItemOverride(
+            object? item,
+            int index,
+            object? recycleKey)
         {
-            Title = instance.Name,
-            Height = 42d,
-            Tag = instance,
+            return page.CreateInstanceItem();
+        }
+
+        protected override void PrepareContainerForItemOverride(
+            Control container,
+            object? item,
+            int index)
+        {
+            if (container is MyListItem row && item is McInstance instance)
+                page.BindInstance(row, instance);
+        }
+    }
+
+    private MyListItem CreateInstanceItem()
+    {
+        var row = new MyListItem
+        {
+            Height = RowHeight,
             Type = MyListItem.CheckType.Clickable
         };
-        LocalizedText.TryBind(newItem, "Info", () => instance.Desc);
+        row.Click += (_, _) => ViewModel.SelectInstance((McInstance)row.Tag!);
+        row.PointerPressed += (_, args) =>
+        {
+            if (args.GetCurrentPoint(row).Properties.IsRightButtonPressed)
+                PageSelectRightViewModel.OpenInstanceSettings((McInstance)row.Tag!);
+        };
+        row.SetDeferredButtons(() => CreateInstanceButtons(row));
+        return row;
+    }
+
+    private void BindInstance(MyListItem row, McInstance instance)
+    {
+        row.Tag = instance;
+        row.Title = instance.Name;
+        LocalizedText.Bind(row, MyListItem.InfoProperty, () => instance.Desc);
 
         var info = instance.Info;
         var tags = new List<string>
@@ -356,11 +425,12 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
             tags.Add("LiteLoader");
         if (info.HasOptiFine)
             tags.Add("OptiFine" + McInstanceInfo.FormatVersion(info.OptiFine));
-        newItem.PlainTags = tags;
+        if (row.PlainTags is not { } previousTags || !tags.SequenceEqual(previousTags))
+            row.PlainTags = tags;
 
         try
         {
-            newItem.Logo = instance.Logo.EndsWith(Path.Combine("PCL", "Logo.png"))
+            row.Logo = instance.Logo.EndsWith(Path.Combine("PCL", "Logo.png"))
                 ? Path.Combine(instance.PathInstance, "PCL", "Logo.png")
                 : instance.Logo;
         }
@@ -371,32 +441,25 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
                 Lang.Text("Select.Instance.Error.IconLoad"),
                 LauncherLogLevel.Hint,
                 userSummary: Lang.Text("Select.Instance.Error.IconLoad"));
-            newItem.Logo = LauncherPaths.ImageRoot + "Blocks/RedstoneBlock.png";
+            row.Logo = LauncherPaths.ImageRoot + "Blocks/RedstoneBlock.png";
         }
 
-        AttachInstanceActions(newItem, instance);
-        return newItem;
+        if (row.Buttons is MyIconButton[] buttons)
+            UpdateInstanceButtons(instance, buttons[0], buttons[^1]);
     }
 
-    private void AttachInstanceActions(MyListItem item, McInstance version)
+    private MyIconButton[] CreateInstanceButtons(MyListItem row)
     {
-        item.Click += (_, _) => ViewModel.SelectInstance(version);
-        item.PointerPressed += (_, args) =>
+        McInstance CurrentInstance()
         {
-            if (args.GetCurrentPoint(item).Properties.IsRightButtonPressed)
-                PageSelectRightViewModel.OpenInstanceSettings(version);
-        };
+            return (McInstance)row.Tag!;
+        }
 
-        var isFavorite = ViewModel.IsFavorite(version);
         var btnStar = new MyIconButton
         {
-            LogoScale = 1.1d,
-            SvgIcon = isFavorite ? "lucide/heart-filled" : "lucide/heart"
+            LogoScale = 1.1d
         };
-        btnStar.SetLocalizedValue(
-            ToolTip.TipProperty,
-            isFavorite ? "Select.Instance.Unfavorite" : "Select.Instance.Favorite");
-        btnStar.Click += (_, _) => ViewModel.ToggleFavorite(version);
+        btnStar.Click += (_, _) => ViewModel.ToggleFavorite(CurrentInstance());
 
         var btnOpenFolder = new MyIconButton
         {
@@ -404,7 +467,8 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
             SvgIcon = "lucide/folder-open"
         };
         btnOpenFolder.SetLocalizedValue(ToolTip.TipProperty, "Select.Instance.OpenFolder");
-        btnOpenFolder.Click += (_, _) => PageSelectRightViewModel.OpenVersionFolder(version);
+        btnOpenFolder.Click +=
+            (_, _) => PageSelectRightViewModel.OpenVersionFolder(CurrentInstance());
 
         var btnDelete = new MyIconButton
         {
@@ -413,27 +477,50 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
         };
         btnDelete.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Delete");
         btnDelete.Click += (_, _) => _ = ViewModel.DeleteVersionAsync(
-            version,
+            CurrentInstance(),
             btnDelete.LastClickKeyModifiers.HasFlag(KeyModifiers.Shift));
 
         var btnSettings = new MyIconButton
         {
-            LogoScale = 1.1d,
-            SvgIcon = version.state == McInstanceState.Error
-                ? "lucide/folder-open"
-                : "lucide/settings"
+            LogoScale = 1.1d
         };
-        btnSettings.SetLocalizedValue(
-            ToolTip.TipProperty,
-            version.state == McInstanceState.Error
-                ? "Common.Action.OpenFolder"
-                : "Select.Instance.Settings");
-        if (version.state == McInstanceState.Error)
-            btnSettings.Click += (_, _) => PageSelectRightViewModel.OpenVersionFolder(version);
-        else
-            btnSettings.Click += (_, _) => PageSelectRightViewModel.OpenInstanceSettings(version);
+        btnSettings.Click += (_, _) =>
+        {
+            var version = CurrentInstance();
+            if (version.state == McInstanceState.Error)
+                PageSelectRightViewModel.OpenVersionFolder(version);
+            else
+                PageSelectRightViewModel.OpenInstanceSettings(version);
+        };
 
-        item.Buttons = [btnStar, btnOpenFolder, btnDelete, btnSettings];
+        UpdateInstanceButtons(CurrentInstance(), btnStar, btnSettings);
+        return [btnStar, btnOpenFolder, btnDelete, btnSettings];
+    }
+
+    private void UpdateInstanceButtons(
+        McInstance instance,
+        MyIconButton btnStar,
+        MyIconButton btnSettings)
+    {
+        var isFavorite = ViewModel.IsFavorite(instance);
+        var starIcon = isFavorite ? "lucide/heart-filled" : "lucide/heart";
+        if (btnStar.SvgIcon != starIcon)
+        {
+            btnStar.SvgIcon = starIcon;
+            var key = isFavorite ? "Select.Instance.Unfavorite" : "Select.Instance.Favorite";
+            btnStar.SetLocalizedValue(ToolTip.TipProperty, key);
+            btnStar.SetLocalizedValue(AutomationProperties.NameProperty, key);
+        }
+
+        var isError = instance.state == McInstanceState.Error;
+        var settingsIcon = isError ? "lucide/folder-open" : "lucide/settings";
+        if (btnSettings.SvgIcon != settingsIcon)
+        {
+            btnSettings.SvgIcon = settingsIcon;
+            var key = isError ? "Common.Action.OpenFolder" : "Select.Instance.Settings";
+            btnSettings.SetLocalizedValue(ToolTip.TipProperty, key);
+            btnSettings.SetLocalizedValue(AutomationProperties.NameProperty, key);
+        }
     }
 
     public static void OpenVersionFolder(McInstance version)

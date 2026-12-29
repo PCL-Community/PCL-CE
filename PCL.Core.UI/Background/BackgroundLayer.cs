@@ -137,9 +137,11 @@ public sealed class BackgroundLayer
 
             try
             {
-                ApplyPresentation();
                 if (result.Status == BackgroundRefreshStatus.Success)
+                {
+                    ApplyPresentation();
                     AnimateContentIn();
+                }
             }
             catch (Exception ex)
             {
@@ -213,11 +215,8 @@ public sealed class BackgroundLayer
     private async Task<BackgroundRefreshResult> LoadContentAsync(
         CancellationToken cancellationToken)
     {
-        await _video.ResetAsync().ConfigureAwait(true);
-        _image.Clear();
-        _surface.Clear();
+        await ClearContentAsync();
         cancellationToken.ThrowIfCancellationRequested();
-        _lastError = null;
 
         var pictures = Path.Combine(Paths.Data, "Pictures");
         var files = await Task.Run(
@@ -226,7 +225,6 @@ public sealed class BackgroundLayer
         if (files.Count == 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ClearContent();
             return new BackgroundRefreshResult(BackgroundRefreshStatus.NoContent);
         }
 

@@ -21,12 +21,12 @@ public class BlacklistValidatorTest
         var validator = new BlacklistValidator(["洛天依", "初音未来"]);
         var result = validator.Validate(input);
         if (!result.IsValid)
-        {
             foreach (var error in result.Errors)
-            {
                 TestContext.WriteLine(error.ErrorMessage);
-            }
-        }
+
         Assert.AreEqual(expected, result.IsValid);
+        Assert.AreEqual(
+            expected ? null : result.Errors[0].ErrorMessage,
+            BlacklistValidator.GetFirstError(input, validator.Blacklist));
     }
 }

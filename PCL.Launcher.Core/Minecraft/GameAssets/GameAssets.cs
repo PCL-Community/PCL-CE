@@ -1,7 +1,8 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using PCL.Core.App.Localization;
-using PCL.Core.IO;
 using PCL.Core.Utils;
+using PCL.Core.Utils.Codecs;
 using PCL.Network;
 
 namespace PCL;
@@ -96,6 +97,30 @@ public static class GameAssets
         return "legacy";
     }
 
+    private static JsonElement _GetProperty(JsonElement node, string name)
+    {
+        if (node.ValueKind != JsonValueKind.Object)
+            return default;
+        if (node.TryGetProperty(name, out var value))
+            return value;
+
+        foreach (var property in node
+                     .EnumerateObject()
+                     .Where(property => string.Equals(
+                         property.Name,
+                         name,
+                         StringComparison.OrdinalIgnoreCase)))
+            return property.Value;
+        return default;
+    }
+
+    private static bool _GetFlag(JsonElement node, string name)
+    {
+        var value = _GetProperty(node, name);
+        return value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
+            && value.Deserialize<bool>(JsonCompat.SerializerOptions);
+    }
+
     internal static string McAssetsHashPrefix(string hash)
     {
         return hash[..2];
@@ -115,64 +140,63 @@ public static class GameAssets
             var mcFolder = GameFolders.mcFolderSelected;
             if (mcFolder is null)
                 throw new InvalidOperationException("尚未选择 Minecraft 文件夹");
-            if (!File.Exists(
-                    Path.Combine(
-                        mcFolder,
-                        "assets",
-                        "indexes",
-                        $"{indexName}.json")))
+            var indexPath = Path.Combine(mcFolder, "assets", "indexes", $"{indexName}.json");
+            if (!File.Exists(indexPath))
                 throw new FileNotFoundException(
                     Lang.Text("Minecraft.Error.AssetIndexNotFound"),
-                    Path.Combine(
-                        mcFolder,
-                        "assets",
-                        "indexes",
-                        $"{indexName}.json"));
-            var result = new List<McAssetsToken>();
-            var json = (JsonObject)LauncherCommon.GetJson(
-                Files.ReadAllTextOrEmpty(
-                    Path.Combine(
-                        mcFolder,
-                        "assets",
-                        "indexes",
-                        $"{indexName}.json")));
+                    indexPath);
 
-            var objects = json["objects"]?.AsObject()
-                ?? throw new InvalidOperationException("资源索引缺少 objects 字段");
-            foreach (var file in objects)
+            var data = File.ReadAllBytes(indexPath);
+            var encoding = EncodingDetector.DetectEncoding(data);
+            var offset = data.AsSpan().StartsWith(encoding.Preamble) ? encoding.Preamble.Length : 0;
+            var options = JsonCompat.DocumentOptions with
             {
-                string localPath;
-                var hash = file.Value?["hash"]?.ToString()
-                    ?? throw new InvalidOperationException($"资源索引项缺少 hash 字段：{file.Key}");
-                if (json["map_to_resources"]?.ToObject<bool>() == true)
-                    localPath = Path.Combine(
-                        mcInstance.PathIndie,
-                        "resources",
-                        file.Key.Replace('/', Path.DirectorySeparatorChar));
-                else if (json["virtual"]?.ToObject<bool>() == true)
-                    localPath = Path.Combine(
-                        mcFolder,
-                        "assets",
-                        "virtual",
-                        "legacy",
-                        file.Key.Replace('/', Path.DirectorySeparatorChar));
-                else
-                    localPath = Path.Combine(
-                        mcFolder,
-                        "assets",
-                        "objects",
-                        McAssetsHashPrefix(hash),
-                        hash);
+                AllowDuplicateProperties = false
+            };
+            using var document = encoding.CodePage == Encoding.UTF8.CodePage
+                ? JsonDocument.Parse(data.AsMemory(offset), options)
+                : JsonDocument.Parse(encoding.GetString(data.AsSpan(offset)), options);
+
+            var index = document.RootElement;
+            var objects = _GetProperty(index, "objects");
+            if (objects.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("资源索引缺少 objects 字段");
+            var count = objects.GetPropertyCount();
+            if (count == 0)
+                return [];
+
+            var result = new List<McAssetsToken>(count);
+
+            var mappedRoot = _GetFlag(index, "map_to_resources")
+                ? Path.Combine(mcInstance.PathIndie, "resources")
+                : _GetFlag(index, "virtual")
+                    ? Path.Combine(mcFolder, "assets", "virtual", "legacy")
+                    : null;
+            var objectsRoot = Path.Combine(mcFolder, "assets", "objects");
+            foreach (var file in objects.EnumerateObject())
+            {
+                var hashElement = _GetProperty(file.Value, "hash");
+                var sizeElement = _GetProperty(file.Value, "size");
+                if (hashElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                    throw new InvalidOperationException($"资源索引项缺少 hash 字段：{file.Name}");
+                if (sizeElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                    throw new InvalidOperationException($"资源索引项缺少 size 字段：{file.Name}");
+
+                var hash = hashElement.ToString();
+                var name = file.Name;
                 result.Add(
                     new McAssetsToken
                     {
-                        localPath = localPath,
-                        sourcePath = file.Key,
+                        localPath = mappedRoot is null
+                            ? Path.Combine(objectsRoot, McAssetsHashPrefix(hash), hash)
+                            : Path.Combine(
+                                mappedRoot,
+                                name.Replace('/', Path.DirectorySeparatorChar)),
+                        sourcePath = name,
                         hash = hash,
-                        size = long.Parse(
-                            file.Value["size"]?.ToString()
-                            ?? throw new InvalidOperationException(
-                                $"资源索引项缺少 size 字段：{file.Key}"))
+                        size = sizeElement.ValueKind == JsonValueKind.Number
+                            ? sizeElement.GetInt64()
+                            : long.Parse(sizeElement.ToString())
                     });
             }
 
@@ -221,8 +245,7 @@ public static class GameAssets
 
                 var file = new FileInfo(token.localPath);
                 if (file.Exists && (token.size == 0L || token.size == file.Length))
-                    continue
-                        ;
+                    continue;
                 var hash = token.hash;
                 result.Add(
                     new DownloadFile(

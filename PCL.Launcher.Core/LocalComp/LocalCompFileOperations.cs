@@ -1,3 +1,4 @@
+using PCL.Core.IO;
 using PCL.Core.Platform;
 
 namespace PCL;
@@ -95,5 +96,162 @@ public static class LocalCompFileOperations
                 .Where(entry => selected.Contains(keySelector(entry)) && entry.Comp is not null)
                 .Select(entry => entry.Comp!)
         ];
+    }
+
+    public sealed class ReplacementBatch(
+        IReadOnlyList<(LocalComp.LocalCompFile Entry, string DownloadPath, string TargetPath)>
+            replacements)
+    {
+        private const string BackupPrefix = ".pcl-";
+
+        private readonly TaskCompletionSource _finished =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private int _claimed;
+
+        public int ReplacedCount { get; private set; }
+
+        public string? RollbackError { get; private set; }
+
+        internal static bool IsBackupFolder(ReadOnlySpan<char> name)
+        {
+            return name.Length == BackupPrefix.Length + 32
+                && name.StartsWith(BackupPrefix, StringComparison.Ordinal)
+                && Guid.TryParseExact(name[BackupPrefix.Length..], "N", out _);
+        }
+
+        public int Apply(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Exchange(ref _claimed, 1) != 0) return 0;
+            try
+            {
+                ReplacedCount = ApplyCore(cancellationToken);
+                return ReplacedCount;
+            }
+            finally
+            {
+                _finished.TrySetResult();
+            }
+        }
+
+        private int ApplyCore(CancellationToken cancellationToken)
+        {
+            var backups = new List<(string Original, string Backup)>();
+            var backupFolders = new HashSet<string>(StringComparer.Ordinal);
+            var backupName = $"{BackupPrefix}{Guid.NewGuid():N}";
+            var committed = false;
+            var installed = new HashSet<string>(replacements.Count, StringComparer.Ordinal);
+            try
+            {
+                foreach (var (entry, downloadPath, targetPath) in replacements)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!File.Exists(downloadPath))
+                        throw new FileNotFoundException(null, downloadPath);
+                    Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+                    Backup(entry.path);
+                    Backup($"{entry.path}.disabled");
+                    Backup($"{entry.path}.old");
+                    Backup(targetPath);
+                }
+
+                foreach (var (_, downloadPath, targetPath) in replacements)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (installed.Contains(targetPath)
+                        && Files.GetFileSha256(downloadPath) is { Length: > 0 } hash
+                        && hash == Files.GetFileSha256(targetPath))
+                    {
+                        File.Delete(downloadPath);
+                        continue;
+                    }
+
+                    File.Move(downloadPath, targetPath);
+                    installed.Add(targetPath);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                committed = true;
+            }
+            finally
+            {
+                if (!committed)
+                {
+                    foreach (var path in installed)
+                        try
+                        {
+                            File.Delete(path);
+                        }
+                        catch (Exception ex)
+                        {
+                            RollbackError ??= ex.Message;
+                            LauncherCommon.Log(ex, $"撤销替换文件 {path} 失败");
+                        }
+
+                    RemoveDownloads();
+                }
+
+                foreach (var (original, backup) in backups)
+                    try
+                    {
+                        if (committed)
+                            DeleteFileToRecycleBin(backup);
+                        else
+                            File.Move(backup, original);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!committed)
+                            RollbackError = $"{ex.Message}{Environment.NewLine}{backup}";
+                        LauncherCommon.Log(ex, $"处理 {original} 的备份 {backup} 失败");
+                    }
+
+                foreach (var folder in backupFolders)
+                    try
+                    {
+                        Directory.Delete(folder);
+                    }
+                    catch (Exception ex)
+                    {
+                        LauncherCommon.Log(ex, $"清理备份目录 {folder} 失败");
+                    }
+            }
+
+            return replacements.Count;
+
+            void Backup(string path)
+            {
+                if (!File.Exists(path)) return;
+                var folder = Path.Combine(Path.GetDirectoryName(path)!, backupName);
+                if (backupFolders.Add(folder))
+                    Directory.CreateDirectory(folder);
+                var backup = Path.Combine(folder, Path.GetFileName(path));
+                File.Move(path, backup);
+                backups.Add((path, backup));
+            }
+        }
+
+        public Task DiscardAsync()
+        {
+            if (Interlocked.Exchange(ref _claimed, 1) == 0)
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        RemoveDownloads();
+                    }
+                    finally
+                    {
+                        _finished.TrySetResult();
+                    }
+                });
+            return _finished.Task;
+        }
+
+        private void RemoveDownloads()
+        {
+            foreach (var replacement in replacements)
+                TryDeleteFile(replacement.DownloadPath);
+        }
     }
 }

@@ -14,7 +14,6 @@ public partial class PageDownloadClient : MyPageRight, IPageView, IRefreshable
         InitializeComponent();
         PanScroll = PanBack;
         VersionList.Initialize(DownloadVersionListMode.SaveOnly, null, false);
-        VersionList.Activate();
         PageLoaderInit(
             Load,
             PanLoad,
@@ -27,7 +26,6 @@ public partial class PageDownloadClient : MyPageRight, IPageView, IRefreshable
     public override void OnNavigatedTo(PageParameter? parameter)
     {
         VersionList.Activate();
-        VersionList.Rebuild();
         PanBack?.ScrollToHome();
     }
 

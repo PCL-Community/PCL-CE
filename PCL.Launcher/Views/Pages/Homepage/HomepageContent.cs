@@ -54,6 +54,7 @@ public static class HomepageSource
     private const int MaxContentLength = 2 * 1024 * 1024;
 
     private static readonly Lock CacheLock = new();
+    private static int _cacheRevision;
 
     public static string CachePath => Path.Combine(Paths.Temp, "Cache", CustomFileCacheName);
 
@@ -63,20 +64,21 @@ public static class HomepageSource
     /// </summary>
     public static void ClearCache()
     {
-        States.UI.SavedHomepageUrl = "";
-        States.UI.SavedHomepageVersion = "";
-        try
+        lock (CacheLock)
         {
-            lock (CacheLock)
+            _cacheRevision++;
+            States.UI.SavedHomepageUrl = "";
+            States.UI.SavedHomepageVersion = "";
+            try
             {
                 var tempPath = CachePath + ".tmp";
                 if (File.Exists(tempPath))
                     File.Delete(tempPath);
             }
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Debug(ex, "Launch", "重置主页缓存状态失败");
+            catch (Exception ex)
+            {
+                LogWrapper.Debug(ex, "Launch", "重置主页缓存状态失败");
+            }
         }
     }
 
@@ -234,38 +236,42 @@ public static class HomepageSource
                 Kind = HomepageSourceKind.Blank
             };
 
-        var cachedUrl = States.UI.SavedHomepageUrl;
-        var cacheExists = File.Exists(CachePath);
-        if (url == cachedUrl && cacheExists)
-            try
+        int revision;
+        string? cached = null;
+        string? cachedVersion = null;
+        lock (CacheLock)
+        {
+            revision = ++_cacheRevision;
+            if (url == States.UI.SavedHomepageUrl && File.Exists(CachePath))
             {
-                string cached;
-                lock (CacheLock)
+                try
                 {
                     cached = File.ReadAllText(CachePath);
+                    cachedVersion = States.UI.SavedHomepageVersion;
                 }
-
-                if (!string.IsNullOrWhiteSpace(cached))
+                catch (Exception ex)
                 {
-                    LogWrapper.Info("Launch", $"[Page] 主页自定义数据来源：联网缓存文件（{url}）");
-                    StartBackgroundRefresh(url, onBackgroundUpdated, false);
-                    return new HomepageContent
-                    {
-                        Kind = HomepageSourceKind.CustomXaml,
-                        SourceText = url,
-                        Xaml = cached,
-                        ContentLength = cached.Length
-                    };
+                    LogWrapper.Debug(ex, "Launch", $"读取主页缓存失败：{url}");
                 }
             }
-            catch (Exception ex)
+        }
+
+        if (!string.IsNullOrWhiteSpace(cached))
+        {
+            LogWrapper.Info("Launch", $"[Page] 主页自定义数据来源：联网缓存文件（{url}）");
+            StartBackgroundRefresh(url, onBackgroundUpdated, revision, cachedVersion);
+            return new HomepageContent
             {
-                LogWrapper.Debug(ex, "Launch", $"读取主页缓存失败：{url}");
-            }
+                Kind = HomepageSourceKind.CustomXaml,
+                SourceText = url,
+                Xaml = cached,
+                ContentLength = cached.Length
+            };
+        }
 
         LogWrapper.Info("Launch", $"[Page] 主页自定义数据来源：联网全新下载（{url}）");
         onNetworkDownload?.Invoke();
-        StartBackgroundRefresh(url, onBackgroundUpdated, true);
+        StartBackgroundRefresh(url, onBackgroundUpdated, revision, null);
         return new HomepageContent
         {
             Kind = HomepageSourceKind.CustomXaml,
@@ -277,19 +283,17 @@ public static class HomepageSource
     private static void StartBackgroundRefresh(
         string url,
         Action<HomepageContent>? onBackgroundUpdated,
-        bool forceDownload)
+        int revision,
+        string? cachedVersion)
     {
         Task.Run(async () =>
         {
             HomepageContent updated;
             try
             {
-                var cachedVersion = States.UI.SavedHomepageVersion;
                 var version = await TryFetchVersionAsync(url).ConfigureAwait(false);
-                if (!forceDownload
-                    && !string.IsNullOrEmpty(version)
-                    && !string.IsNullOrEmpty(cachedVersion)
-                    && version == cachedVersion)
+                if (revision != Volatile.Read(ref _cacheRevision)) return;
+                if (!string.IsNullOrEmpty(version) && version == cachedVersion)
                 {
                     LogWrapper.Info(
                         "Launch",
@@ -312,16 +316,17 @@ public static class HomepageSource
 
                 lock (CacheLock)
                 {
+                    if (revision != _cacheRevision) return;
                     var directory = Path.GetDirectoryName(CachePath);
                     if (!string.IsNullOrEmpty(directory))
                         Directory.CreateDirectory(directory);
                     var tempPath = CachePath + ".tmp";
                     File.WriteAllText(tempPath, content);
                     File.Move(tempPath, CachePath, true);
+                    States.UI.SavedHomepageUrl = url;
+                    States.UI.SavedHomepageVersion = version;
                 }
 
-                States.UI.SavedHomepageUrl = url;
-                States.UI.SavedHomepageVersion = version;
                 LogWrapper.Info(
                     "Launch",
                     $"[Page] 已联网下载主页，内容长度：{content.Length}，来源：{url}");

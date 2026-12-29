@@ -1,36 +1,46 @@
+using System;
 using FluentValidation;
-using FluentValidation.Results;
 using PCL.Core.App.Localization;
 
 namespace PCL.Core.Utils.Validate;
 
-public class IntValidator(
-    int max = int.MaxValue,
-    int min = int.MinValue) : AbstractValidator<string>
+public class IntValidator : AbstractValidator<string>
 {
+    private static readonly (Func<string, int, int, bool> Accepts, Func<int, int, string> Error)[]
+        _Checks =
+        [
+            (static (text, _, _) => text.Length < 9,
+                static (_, _) => Lang.Text("Common.Validate.Int.Unreasonable")),
+            (static (text, _, _) => int.TryParse(text, out _),
+                static (_, _) => Lang.Text("Common.Validate.Int.Invalid")),
+            (static (text, max, _) => int.TryParse(text, out var value) && value <= max,
+                static (max, _) => Lang.Text("Common.Validate.Int.Max", max)),
+            (static (text, _, min) => int.TryParse(text, out var value) && value >= min,
+                static (_, min) => Lang.Text("Common.Validate.Int.Min", min))
+        ];
+
     public IntValidator() : this(int.MaxValue)
     {
     }
 
-    public int Max { get; set; } = max;
-    public int Min { get; set; } = min;
-
-    private void _BuildRules()
+    public IntValidator(int max = int.MaxValue, int min = int.MinValue)
     {
-        RuleFor(x => x)
-            .Must(x => x.Length < 9)
-            .WithMessage(_ => Lang.Text("Common.Validate.Int.Unreasonable"))
-            .Must(x => int.TryParse(x, out _))
-            .WithMessage(_ => Lang.Text("Common.Validate.Int.Invalid"))
-            .Must(x => int.TryParse(x, out var value) && value <= Max)
-            .WithMessage(_ => Lang.Text("Common.Validate.Int.Max", Max))
-            .Must(x => int.TryParse(x, out var value) && value >= Min)
-            .WithMessage(_ => Lang.Text("Common.Validate.Int.Min", Min));
+        Max = max;
+        Min = min;
+
+        var rule = RuleFor(text => text);
+        foreach (var (accepts, error) in _Checks)
+            rule.Must(text => accepts(text, Max, Min)).WithMessage(_ => error(Max, Min));
     }
 
-    protected override bool PreValidate(ValidationContext<string> context, ValidationResult result)
+    public int Max { get; set; }
+    public int Min { get; set; }
+
+    public static string? GetFirstError(string text, int max, int min)
     {
-        _BuildRules();
-        return base.PreValidate(context, result);
+        foreach (var (accepts, error) in _Checks)
+            if (!accepts(text, max, min))
+                return error(max, min);
+        return null;
     }
 }

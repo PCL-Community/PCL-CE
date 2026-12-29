@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
@@ -19,6 +21,8 @@ namespace PCL.Views.Pages.Setup;
 /// </summary>
 public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 {
+    private static readonly string[] InvalidInfoCharacters = ["\"", "\u201c", "\u201d"];
+
     private readonly DispatcherTimer _ramTimer = new()
     {
         Interval = TimeSpan.FromSeconds(1)
@@ -26,13 +30,17 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 
     private MyComboBox? _comboRenderer;
     private MyCheckBox? _disableJlwCheckBox;
+    private bool _hasEntered;
     private bool _isActive;
+    private MyHint? _javaWarning;
+    private MyHint? _memoryWarning;
     private bool _syncing;
 
     public PageSetupLaunch()
     {
         InitializeComponent();
         PanScroll = PanBack;
+        InitializeOptions();
         DataContext = ViewModel;
 
         SliderRamCustom.getHintText = new Func<object, object>(value =>
@@ -40,15 +48,15 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         SliderRamInitialCustom.getHintText = new Func<object, object>(value =>
             $"{Lang.Number(PageSetupLaunchViewModel.GetRamFromTick(Convert.ToInt32(value)), "N1")} GiB");
 
-        TextArgumentInfo.ValidateRules.Add(new BlacklistValidator(["\"", "\u201c", "\u201d"]));
+        TextArgumentInfo.TextValidator = static text =>
+            BlacklistValidator.GetFirstError(text, InvalidInfoCharacters);
         TextArgumentInfo.ValidatedTextChanged += (_, _) =>
         {
             if (!_syncing)
                 ViewModel.TypeInfoText = TextArgumentInfo.Text ?? string.Empty;
         };
-        TextArgumentWindowWidth.ValidateRules.Add(new IntValidator(9999, 1));
-        TextArgumentWindowHeight.ValidateRules.Add(new IntValidator(9999, 1));
-
+        TextArgumentWindowWidth.TextValidator = TextArgumentWindowHeight.TextValidator =
+            static text => IntValidator.GetFirstError(text, 9999, 1);
         RadioRamType0.Check += (_, _) => WriteRamType(0);
         RadioRamType1.Check += (_, _) => WriteRamType(1);
         SliderRamCustom.Change += (_, _) => RefreshRamVisual(false);
@@ -88,11 +96,67 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         Reload();
     }
 
+    private void InitializeOptions()
+    {
+        SetupOption.SetItems(
+            ComboArgumentIndieV2,
+            new SetupOption(
+                "Common.Option.Off",
+                "Setup.Launch.Options.InstanceIsolation.None.ToolTip"),
+            new SetupOption(
+                "Setup.Launch.Options.InstanceIsolation.ModdedOnly",
+                "Setup.Launch.Options.InstanceIsolation.ModdedOnly.ToolTip"),
+            new SetupOption(
+                "Setup.Launch.Options.InstanceIsolation.NonRelease",
+                "Setup.Launch.Options.InstanceIsolation.NonRelease.ToolTip"),
+            new SetupOption("Setup.Launch.Options.InstanceIsolation.ModdedAndNonRelease"),
+            new SetupOption(
+                "Setup.Launch.Options.InstanceIsolation.All",
+                "Setup.Launch.Options.InstanceIsolation.All.ToolTip"));
+        SetupOption.SetItems(
+            ComboArgumentTitle,
+            new SetupOption("Setup.Launch.Options.WindowTitle.SampleFormat"));
+        SetupOption.SetItems(
+            ComboArgumentVisibie,
+            new SetupOption("Setup.Launch.Options.Visibility.CloseImmediately"),
+            new SetupOption(null),
+            new SetupOption("Setup.Launch.Options.Visibility.HideAndCloseOnExit"),
+            new SetupOption("Setup.Launch.Options.Visibility.HideAndReopenOnExit"),
+            new SetupOption("Setup.Launch.Options.Visibility.Minimize"),
+            new SetupOption("Setup.Launch.Options.Visibility.KeepUnchanged"));
+        SetupOption.SetItems(
+            ComboArgumentPriority,
+            new SetupOption("Setup.Launch.Options.Priority.RealTime", Tag: "4"),
+            new SetupOption("Setup.Launch.Options.Priority.High", Tag: "3"),
+            new SetupOption("Setup.Launch.Options.Priority.AboveNormal", Tag: "0"),
+            new SetupOption("Setup.Launch.Options.Priority.Normal", Tag: "1"),
+            new SetupOption("Setup.Launch.Options.Priority.BelowNormal", Tag: "2"));
+        SetupOption.SetItems(
+            ComboArgumentWindowType,
+            new SetupOption("Setup.Launch.Options.WindowSize.Fullscreen"),
+            new SetupOption("Common.Option.Default"),
+            new SetupOption("Setup.Launch.Options.WindowSize.SameAsLauncher"),
+            new SetupOption(
+                "Setup.Launch.Options.WindowSize.Custom",
+                "Setup.Launch.Options.WindowSize.CustomHeightBug.ToolTip"),
+            new SetupOption("Setup.Launch.Options.WindowSize.Maximized"));
+        SetupOption.SetItems(
+            ComboMsAuthType,
+            new SetupOption("Setup.Launch.Options.MsAuth.AuthorizationCode"),
+            new SetupOption("Setup.Launch.Options.MsAuth.DeviceCode"));
+        SetupOption.SetItems(
+            ComboPreferredIpStack,
+            new SetupOption("Setup.Launch.Options.IpStack.Ipv4"),
+            new SetupOption("Setup.Launch.Options.IpStack.JavaDefault"),
+            new SetupOption("Setup.Launch.Options.IpStack.Ipv6"));
+    }
+
     public override void OnNavigatedTo(PageParameter? parameter)
     {
         PanBack.ScrollToHome();
         _isActive = true;
-        Reload();
+        Reload(_hasEntered);
+        _hasEntered = true;
     }
 
     public override void OnNavigatedFrom()
@@ -103,10 +167,19 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
 
     public void Reload()
     {
+        Reload(true);
+    }
+
+    private void Reload(bool readConfig)
+    {
+        using var controlScope = AnimationService.SuspendControl();
         _syncing = true;
         try
         {
-            ViewModel.Reload();
+            if (readConfig)
+                ViewModel.Reload();
+            else
+                ViewModel.RefreshDisplayState();
             RefreshRendererCombo();
             var ramType = Math.Clamp(ViewModel.MemoryAllocationMode, 0, 1);
             (ramType == 0 ? RadioRamType0 : RadioRamType1).SetChecked(true, false);
@@ -179,6 +252,12 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         var previousValue = (int)Config.Launch.LauncherVisibility;
         var selected = ComboArgumentVisibie.SelectedIndex;
         if (selected == previousValue || !IsUserSelecting(ComboArgumentVisibie)) return;
+        if (selected == 1)
+        {
+            ComboArgumentVisibie.SetCurrentValue(ComboBox.SelectedIndexProperty, previousValue);
+            return;
+        }
+
         if (selected != 0)
         {
             ViewModel.VisibilityIndex = selected;
@@ -294,6 +373,28 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
         if (!_isActive || state is null) return;
         SliderRamCustom.MaxValue = state.MaxTick;
         PanRamDisplay.Update(state, animate);
+        if (ViewModel.RamWarnVisible && _javaWarning is null)
+            _javaWarning = AddWarning("Setup.Launch.Memory.Warning.Java32Bit", 0);
+        if (ViewModel.RamTooHighVisible && _memoryWarning is null)
+            _memoryWarning = AddWarning(
+                "Setup.Launch.Memory.Warning.TooMuch",
+                _javaWarning is null ? 0 : 1,
+                30d);
+        _javaWarning?.IsVisible = ViewModel.RamWarnVisible;
+        _memoryWarning?.IsVisible = ViewModel.RamTooHighVisible;
+    }
+
+    private MyHint AddWarning(string key, int index, double height = double.NaN)
+    {
+        var hint = new MyHint
+        {
+            Theme = MyHint.Themes.Yellow,
+            Margin = new Thickness(0, 0, 0, 12),
+            Height = height
+        };
+        hint.SetLocalizedValue(MyHint.TextProperty, key);
+        PanMemory.Children.Insert(index, hint);
+        return hint;
     }
 
     #endregion
@@ -369,4 +470,39 @@ public partial class PageSetupLaunch : MyPageRight, ISetupResetPage
     }
 
     #endregion
+}
+
+internal sealed record SetupOption(
+    string? Key,
+    string? ToolTipKey = null,
+    string? Tag = null)
+{
+    private static readonly FuncDataTemplate<SetupOption> OptionTemplate = new((option, _) =>
+    {
+        if (option?.Key is not { } key) return null;
+        var label = new TextBlock();
+        label.SetLocalizedValue(TextBlock.TextProperty, key);
+        return label;
+    });
+
+    public override string ToString()
+    {
+        return Key is null ? string.Empty : Lang.Text(Key);
+    }
+
+    internal static void SetItems(MyComboBox combo, params SetupOption[] options)
+    {
+        combo.ItemTemplate = OptionTemplate;
+        combo.ContainerPrepared += static (_, args) =>
+        {
+            if (args.Container is not MyComboBoxItem { Content: SetupOption option } item) return;
+            item.IsVisible = item.IsEnabled = option.Key is not null;
+            item.Tag = option.Tag;
+            if (option.ToolTipKey is not null)
+                item.SetLocalizedValue(ToolTip.TipProperty, option.ToolTipKey);
+            else
+                item.ClearValue(ToolTip.TipProperty);
+        };
+        combo.ItemsSource = options;
+    }
 }

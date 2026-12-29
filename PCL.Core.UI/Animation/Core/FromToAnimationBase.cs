@@ -9,7 +9,10 @@ namespace PCL.Core.UI.Animation.Core;
 internal interface IClockSampledAnimation
 {
     bool IsClockFinished { get; }
-    void ArmClock(long startStamp);
+    TimeSpan Duration { get; }
+    TimeSpan Delay { get; }
+    IAnimation RunInParallel(IAnimatable target, long startStamp, TimeSpan activeDuration);
+    bool SampleClock(long now);
 }
 
 public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSampledAnimation
@@ -18,27 +21,46 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
     private double _clockSpanSeconds;
     private long _clockStartStamp;
     private int _currentFrame;
+    private long? _frameStamp;
     private bool _hasPreviousValue;
     private T? _previousValue;
     private T? _startValue;
 
-    public IEasing Easing { get; set; } = new LinearEasing();
+    public IEasing Easing { get; set; } = LinearEasing.Shared;
     public T From { get; set; } = default!;
     public bool HasFrom { get; set; }
     public T? To { get; set; }
     public AnimationValueType ValueType { get; set; } = AnimationValueType.Absolute;
-    public TimeSpan Duration { get; set; }
-    public TimeSpan Delay { get; set; }
     public T? CurrentValue { get; internal set; }
 
     internal bool IsClockFinished { get; private set; }
 
-    void IClockSampledAnimation.ArmClock(long startStamp)
+    /// <summary>
+    /// 按当前驱动方式判断本次动画是否已经走完整个时长。带过冲的缓动（如弹簧）在中途可能返回大于 1 的进度，
+    /// 因此需要判断“动画是否结束”时应使用本属性，而不是比较缓动采样值是否达到 1。 时钟驱动时只认墙钟是否到站；逐帧手动驱动时到达最后一帧即视为结束。
+    /// </summary>
+    protected bool IsSampledProgressFinished =>
+        _clockArmed ? IsClockFinished : CurrentFrame >= TotalFrames - 1;
+
+    public TimeSpan Duration { get; set; }
+    public TimeSpan Delay { get; set; }
+
+    bool IClockSampledAnimation.SampleClock(long now)
     {
-        ArmClock(startStamp);
+        ArmClock(now);
+        _frameStamp = now;
+        return now >= _clockStartStamp;
     }
 
     bool IClockSampledAnimation.IsClockFinished => IsClockFinished;
+
+    IAnimation IClockSampledAnimation.RunInParallel(
+        IAnimatable target,
+        long startStamp,
+        TimeSpan activeDuration)
+    {
+        return RunInParallel(target, startStamp, activeDuration);
+    }
 
     object? IFromToAnimation.CurrentValue
     {
@@ -71,37 +93,7 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
 
     public override IAnimation RunFireAndForget(IAnimatable target)
     {
-        try
-        {
-            var actualTarget = Target ?? target;
-            var clone = Prepare(actualTarget);
-            if (clone.Status == AnimationStatus.Completed)
-                return clone;
-
-            var delay = AnimationService.ScaleDuration(clone.Delay);
-            if (delay <= TimeSpan.Zero)
-            {
-                AnimationService.PushAnimationFireAndForget(clone, actualTarget);
-                return clone;
-            }
-
-            AnimationTaskObserver.Observe(
-                Task.Run(async () =>
-                {
-                    await Task.Delay(delay);
-                    if (clone.Status != AnimationStatus.Canceled)
-                        AnimationService.PushAnimationFireAndForget(clone, actualTarget);
-                }),
-                "延迟启动动画失败");
-
-            return clone;
-        }
-        catch (Exception ex)
-        {
-            LogWrapper.Warn(ex, "Animation", $"启动动画失败：{Name}");
-            Status = AnimationStatus.Completed;
-            return this;
-        }
+        return RunInParallel(target, Stopwatch.GetTimestamp(), TimeSpan.Zero);
     }
 
     public override void Cancel()
@@ -135,6 +127,36 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         return null;
     }
 
+    private IAnimation RunInParallel(IAnimatable target, long startStamp, TimeSpan activeDuration)
+    {
+        try
+        {
+            var actualTarget = Target ?? target;
+            var clone = Prepare(actualTarget);
+            if (clone.Status == AnimationStatus.Completed)
+                return clone;
+
+            var delay = clone.ArmClockWithDelay(startStamp);
+            if (clone.Delay <= activeDuration && string.IsNullOrEmpty(clone.Name))
+                delay = TimeSpan.Zero;
+            AnimationService.PushAnimationFireAndForget(clone, actualTarget, delay);
+            return clone;
+        }
+        catch (Exception ex)
+        {
+            LogWrapper.Warn(ex, "Animation", $"启动动画失败：{Name}");
+            Status = AnimationStatus.Completed;
+            return this;
+        }
+    }
+
+    internal TimeSpan ArmClockWithDelay(long startStamp)
+    {
+        var delay = AnimationService.ScaleDuration(Delay);
+        ArmClock(startStamp + (long)Math.Round(delay.TotalSeconds * Stopwatch.Frequency));
+        return delay;
+    }
+
     internal void ArmClock(long startStamp)
     {
         if (_clockArmed) return;
@@ -161,7 +183,7 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
             return Easing.Ease(1d);
         }
 
-        var elapsed = (Stopwatch.GetTimestamp() - _clockStartStamp)
+        var elapsed = ((_frameStamp ?? Stopwatch.GetTimestamp()) - _clockStartStamp)
             / (double)Stopwatch.Frequency;
         if (elapsed >= _clockSpanSeconds)
         {
@@ -172,18 +194,11 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         return Easing.Ease(elapsed / _clockSpanSeconds);
     }
 
-    /// <summary>
-    ///     按当前驱动方式判断本次动画是否已经走完整个时长。带过冲的缓动（如弹簧）在中途可能返回大于 1 的进度，
-    ///     因此需要判断“动画是否结束”时应使用本属性，而不是比较缓动采样值是否达到 1。
-    ///     时钟驱动时只认墙钟是否到站；逐帧手动驱动时到达最后一帧即视为结束。
-    /// </summary>
-    protected bool IsSampledProgressFinished => _clockArmed ? IsClockFinished : CurrentFrame >= TotalFrames - 1;
-
     private static async Task<IAnimation> RunDelayedAsync(
         FromToAnimationBase<T> animation,
         IAnimatable target)
     {
-        var delay = AnimationService.ScaleDuration(animation.Delay);
+        var delay = animation.ArmClockWithDelay(Stopwatch.GetTimestamp());
         if (delay > TimeSpan.Zero)
             await Task.Delay(delay);
 
@@ -236,6 +251,7 @@ public class FromToAnimationBase<T> : AnimationBase, IFromToAnimation, IClockSam
         IsClockFinished = false;
         _clockSpanSeconds = 0d;
         _clockStartStamp = 0;
+        _frameStamp = null;
 
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(To);

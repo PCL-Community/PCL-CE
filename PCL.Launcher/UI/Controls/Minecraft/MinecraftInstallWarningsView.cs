@@ -6,68 +6,83 @@ namespace PCL.UI.Controls.Minecraft;
 
 public class MinecraftInstallWarningsView : UserControl
 {
-    private readonly MyHint _fabricApi;
-    private readonly MyHint _legacyFabricApi;
-    private readonly MyHint _legacyOptiFabric;
-    private readonly MyHint _modOptiFine;
-    private readonly MyHint _optiFabric;
-    private readonly MyHint _optiFabricOld;
+    private readonly StackPanel _panel = new();
+    private MyHint? _fabricApi;
+    private MyHint? _legacyFabricApi;
+    private MyHint? _legacyOptiFabric;
+    private MyHint? _modOptiFine;
+    private MyHint? _optiFabric;
+    private MyHint? _optiFabricOld;
 
     public MinecraftInstallWarningsView()
     {
-        var panel = new StackPanel();
-        _legacyOptiFabric = CreateHint(
-            "Download.Install.Warning.LegacyOptiFabric",
-            MyHint.Themes.Yellow,
-            new Thickness(0d, 10d, 0d, 0d));
-        _legacyFabricApi = CreateHint(
-            "Download.Install.Warning.LegacyFabricApi",
-            MyHint.Themes.Red,
-            new Thickness(0d, 10d, 0d, 0d));
-        _fabricApi = CreateHint(
-            "Download.Install.Warning.FabricApi",
-            MyHint.Themes.Red,
-            new Thickness(0d, 1d, 0d, 7d));
-        _optiFabric = CreateHint(
-            "Download.Install.Warning.OptiFabric",
-            MyHint.Themes.Red,
-            new Thickness(0d, 1d, 0d, 7d));
-        _optiFabricOld = CreateHint(
-            "Download.Install.Warning.OptiFabricOld",
-            MyHint.Themes.Blue,
-            new Thickness(0d, 1d, 0d, 7d));
-        _modOptiFine = CreateHint(
-            "Download.Install.Warning.ModOptiFine",
-            MyHint.Themes.Blue,
-            new Thickness(0d, 1d, 0d, 7d));
-        panel.Children.Add(_legacyOptiFabric);
-        panel.Children.Add(_legacyFabricApi);
-        panel.Children.Add(_fabricApi);
-        panel.Children.Add(_optiFabric);
-        panel.Children.Add(_optiFabricOld);
-        panel.Children.Add(_modOptiFine);
-        Content = panel;
+        Content = _panel;
     }
 
     internal void SetWarnings(InstallLoaderWarningState flags)
     {
-        _legacyOptiFabric.IsVisible = flags.LegacyOptiFabric;
-        _legacyFabricApi.IsVisible = flags.LegacyFabricApi;
-        _fabricApi.IsVisible = flags.FabricApi;
-        _optiFabric.IsVisible = flags.OptiFabric;
-        _optiFabricOld.IsVisible = flags.OptiFabricOld;
-        _modOptiFine.IsVisible = flags.ModOptiFine;
-    }
+        var index = 0;
+        var legacyMargin = new Thickness(0d, 10d, 0d, 0d);
+        var margin = new Thickness(0d, 1d, 0d, 7d);
+        Update(
+            ref _legacyOptiFabric,
+            flags.LegacyOptiFabric,
+            "Download.Install.Warning.LegacyOptiFabric",
+            MyHint.Themes.Yellow,
+            legacyMargin);
+        Update(
+            ref _legacyFabricApi,
+            flags.LegacyFabricApi,
+            "Download.Install.Warning.LegacyFabricApi",
+            MyHint.Themes.Red,
+            legacyMargin);
+        Update(
+            ref _fabricApi,
+            flags.FabricApi,
+            "Download.Install.Warning.FabricApi",
+            MyHint.Themes.Red,
+            margin);
+        Update(
+            ref _optiFabric,
+            flags.OptiFabric,
+            "Download.Install.Warning.OptiFabric",
+            MyHint.Themes.Red,
+            margin);
+        Update(
+            ref _optiFabricOld,
+            flags.OptiFabricOld,
+            "Download.Install.Warning.OptiFabricOld",
+            MyHint.Themes.Blue,
+            margin);
+        Update(
+            ref _modOptiFine,
+            flags.ModOptiFine,
+            "Download.Install.Warning.ModOptiFine",
+            MyHint.Themes.Blue,
+            margin);
+        return;
 
-    private static MyHint CreateHint(string key, MyHint.Themes theme, Thickness margin)
-    {
-        var hint = new MyHint
+        void Update(
+            ref MyHint? hint,
+            bool visible,
+            string key,
+            MyHint.Themes theme,
+            Thickness hintMargin)
         {
-            Theme = theme,
-            Margin = margin,
-            IsVisible = false
-        };
-        hint.SetLocalizedValue(MyHint.TextProperty, key);
-        return hint;
+            if (hint is null)
+            {
+                if (!visible) return;
+                hint = new MyHint
+                {
+                    Theme = theme,
+                    Margin = hintMargin
+                };
+                hint.SetLocalizedValue(MyHint.TextProperty, key);
+                _panel.Children.Insert(index, hint);
+            }
+
+            hint.IsVisible = visible;
+            index++;
+        }
     }
 }

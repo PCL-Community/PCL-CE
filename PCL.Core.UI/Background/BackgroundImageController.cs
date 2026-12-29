@@ -90,7 +90,7 @@ public sealed class BackgroundImageController(
 
     public void Clear()
     {
-        if (_disposed) return;
+        if (_disposed || _bitmap is null) return;
         DisposeContent();
         try
         {

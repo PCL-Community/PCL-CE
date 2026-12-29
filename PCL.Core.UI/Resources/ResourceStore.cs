@@ -12,33 +12,34 @@ public sealed class ResourceStore : IResourceStore
 
     private const string AssetRoot = "Assets/";
 
+    private static readonly Assembly? EntryAssembly = Assembly.GetEntryAssembly();
+    private static readonly string? EntryAssemblyName = EntryAssembly?.GetName().Name;
+
+    private static readonly string ImageRootUri =
+        $"avares://{EntryAssemblyName ?? "PCL.Launcher"}/{AssetRoot}Images/";
+
     public string GetImageRootUri()
     {
-        var assemblyName = Assembly.GetEntryAssembly()?.GetName().Name ?? "PCL.Launcher";
-        return $"avares://{assemblyName}/{AssetRoot}Images/";
+        return ImageRootUri;
     }
 
     public Stream? GetResourceStream(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
 
-        var assemblyName = Assembly.GetEntryAssembly()?.GetName().Name;
-        if (string.IsNullOrEmpty(assemblyName)) return null;
+        if (EntryAssembly is null || string.IsNullOrEmpty(EntryAssemblyName)) return null;
 
         var normalized = path.Replace('\\', '/').TrimStart('/');
 
         // 入口程序集按 <ManifestRoot><相对路径> 的清单名打包启动链资源（见 PCL.Launcher.csproj）
-        if (Assembly.GetEntryAssembly() is { } entryAssembly)
-        {
-            var candidate = ManifestRoot + normalized.Replace('/', '.');
-            if (entryAssembly.GetManifestResourceStream(candidate) is { } stream)
-                return stream;
-        }
+        var candidate = ManifestRoot + normalized.Replace('/', '.');
+        if (EntryAssembly.GetManifestResourceStream(candidate) is { } stream)
+            return stream;
 
-        if (TryOpenAvares(assemblyName, normalized) is { } direct)
+        if (TryOpenAvares(EntryAssemblyName, normalized) is { } direct)
             return direct;
         if (!normalized.StartsWith(AssetRoot, StringComparison.OrdinalIgnoreCase)
-            && TryOpenAvares(assemblyName, AssetRoot + normalized) is { } asset)
+            && TryOpenAvares(EntryAssemblyName, AssetRoot + normalized) is { } asset)
             return asset;
 
         return null;

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
@@ -22,7 +23,7 @@ public class MyScrollBar : ScrollBar
     private const double ActiveOpacity = 0.35d;
     private const double PressedOpacity = 0.5d;
     private const double MinOverscrollThumbLength = 12d; // 越界缩短后滑块的最短长度（含模板 2px 边距）
-    private static readonly TimeSpan ScrollIdleDelay = TimeSpan.FromMilliseconds(120);
+    private const int ScrollIdleMilliseconds = 120;
 
     /// <summary>动画组名使用的唯一编号。</summary>
     public readonly int Uuid = LauncherCommon.GetUuid();
@@ -31,7 +32,8 @@ public class MyScrollBar : ScrollBar
 
     private bool _isScrolling;
 
-    private readonly DispatcherTimer _scrollIdleTimer = new() { Interval = ScrollIdleDelay };
+    private long _scrollIdleAt;
+    private readonly DispatcherTimer _scrollIdleTimer = new();
 
     private Thumb? _thumb;
 
@@ -43,6 +45,13 @@ public class MyScrollBar : ScrollBar
         IsHitTestVisible = true;
         _scrollIdleTimer.Tick += (_, _) =>
         {
+            var remaining = _scrollIdleAt - Environment.TickCount64;
+            if (remaining > 0)
+            {
+                _scrollIdleTimer.Interval = TimeSpan.FromMilliseconds(remaining);
+                return;
+            }
+
             _scrollIdleTimer.Stop();
             _isScrolling = false;
             RefreshColor();
@@ -52,11 +61,9 @@ public class MyScrollBar : ScrollBar
         PointerExited += (_, _) => RefreshColor();
 
         PropertyChanged += OnPropertyChanged;
-        ActualThemeVariantChanged += (_, _) => RefreshColor();
-        AttachedToVisualTree += (_, _) => RefreshColor();
         ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
 
-        RefreshColor();
+        RefreshColor(false);
     }
 
     /// <summary>按当前指针、拖动与可见状态刷新颜色和透明度。</summary>
@@ -101,7 +108,7 @@ public class MyScrollBar : ScrollBar
     /// <summary>内容越界时按越界比例缩短滑块，滑块贴住所在一端；越界量为正表示底部越界，为 0 时恢复原长。</summary>
     public void SetOverscroll(double overscroll, double viewport)
     {
-        if (_thumb is null || Orientation != Avalonia.Layout.Orientation.Vertical) return;
+        if (_thumb is null || Orientation != Orientation.Vertical) return;
 
         if (overscroll == 0d || viewport <= 0d)
         {
@@ -118,26 +125,16 @@ public class MyScrollBar : ScrollBar
         _thumb.Margin = overscroll > 0d
             ? new Thickness(0d, shrink, 0d, 0d)
             : new Thickness(0d, 0d, 0d, shrink);
-        _KeepVisibleWhileScrolling();
-    }
-
-    // 回弹时逐帧调用，只续期可见状态，不重复触发颜色动画
-    private void _KeepVisibleWhileScrolling()
-    {
-        _scrollIdleTimer.Stop();
-        _scrollIdleTimer.Start();
-        if (_isScrolling) return;
-
-        _isScrolling = true;
-        RefreshColor();
+        NotifyScrolled();
     }
 
     public void NotifyScrolled()
     {
-        _scrollIdleTimer.Stop();
-        _scrollIdleTimer.Start();
+        _scrollIdleAt = Environment.TickCount64 + ScrollIdleMilliseconds;
         if (_isScrolling) return;
         _isScrolling = true;
+        _scrollIdleTimer.Interval = TimeSpan.FromMilliseconds(ScrollIdleMilliseconds);
+        _scrollIdleTimer.Start();
         RefreshColor();
     }
 

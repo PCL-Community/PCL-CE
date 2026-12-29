@@ -14,18 +14,18 @@ public sealed class AutoApiSelector(ICompFileCompatibilityFilter compFilter) : I
         if (string.IsNullOrEmpty(minecraftName))
             return [];
 
-        var selected = new List<InstallLoaderKind>();
+        List<InstallLoaderKind>? selected = null;
 
         if (selection.FabricVersion is not null
             && selection.FabricApi is null
             && !flags.FabricApiHandled)
         {
-            var file = compFilter.FilterCompatible(fabricApiFiles, minecraftName).FirstOrDefault();
+            var file = compFilter.FindLatest(fabricApiFiles, minecraftName);
             if (file is not null)
             {
                 selection.FabricApi = file;
                 flags.FabricApiHandled = true;
-                selected.Add(InstallLoaderKind.FabricApi);
+                (selected ??= []).Add(InstallLoaderKind.FabricApi);
                 LauncherCommon.Log($"[Install] 已自动选择 Fabric API：{file.DisplayName}");
             }
         }
@@ -34,13 +34,12 @@ public sealed class AutoApiSelector(ICompFileCompatibilityFilter compFilter) : I
             && selection.LegacyFabricApi is null
             && !flags.LegacyFabricApiHandled)
         {
-            var file = compFilter.FilterCompatible(legacyFabricApiFiles, minecraftName)
-                .FirstOrDefault();
+            var file = compFilter.FindLatest(legacyFabricApiFiles, minecraftName);
             if (file is not null)
             {
                 selection.LegacyFabricApi = file;
                 flags.LegacyFabricApiHandled = true;
-                selected.Add(InstallLoaderKind.LegacyFabricApi);
+                (selected ??= []).Add(InstallLoaderKind.LegacyFabricApi);
                 LauncherCommon.Log($"[Install] 已自动选择 Legacy Fabric API：{file.DisplayName}");
             }
         }
@@ -51,16 +50,16 @@ public sealed class AutoApiSelector(ICompFileCompatibilityFilter compFilter) : I
             && !flags.OptiFabricHandled
             && McInstanceInfo.VersionToDrop(minecraftName, true) is not (>= 140 and <= 150))
         {
-            var file = compFilter.FilterCompatible(optiFabricFiles, minecraftName).FirstOrDefault();
+            var file = compFilter.FindLatest(optiFabricFiles, minecraftName);
             if (file is not null)
             {
                 selection.OptiFabric = file;
                 flags.OptiFabricHandled = true;
-                selected.Add(InstallLoaderKind.OptiFabric);
+                (selected ??= []).Add(InstallLoaderKind.OptiFabric);
                 LauncherCommon.Log($"[Install] 已自动选择 OptiFabric：{file.DisplayName}");
             }
         }
 
-        return selected;
+        return selected ?? [];
     }
 }

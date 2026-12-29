@@ -25,6 +25,7 @@ public delegate void CommandHandler(CommandLine model, bool isCallback);
 [LifecycleScope("startup", "基本信息", false)]
 public sealed partial class StartupService
 {
+    private static Task<DeviceInfoFacts>? _deviceInfo;
     private static readonly Dictionary<string, CommandLine> _UnhandledCommandMap = [];
     private static readonly ConcurrentDictionary<string, CommandHandler> _HandleCallbackMap = [];
 
@@ -89,15 +90,32 @@ public sealed partial class StartupService
     }
 
 
-    [LifecycleStart]
-    private static void _LogBasicInfo()
+    public static void PrepareDeviceInfo(Task<string> dataPath)
     {
+        _deviceInfo ??= _CollectDeviceInfoAsync(dataPath);
+    }
+
+    private static async Task<DeviceInfoFacts> _CollectDeviceInfoAsync(Task<string> dataPath)
+    {
+        var path = await dataPath.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        return DeviceInfoFactsCollector.Collect(path, includeGpu: false);
+    }
+
+    [LifecycleStart]
+    private static async Task _LogBasicInfoAsync()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+        var pending = _deviceInfo;
+        _deviceInfo = null;
         var info = new StringBuilder();
         var (_, osInfo, _, osArchitecture, processArchitecture, _, _, deviceModel, biosVersion, s,
                 physicalCoreCount, logicalProcessorCount, totalMemoryBytes, availableMemoryBytes, _,
                 timeZoneId, utcOffset, systemUptime, cultureName, uiCultureName, pv6Status,
                 isAdministrator, frameworkDescription, _, _, dataVolume, _, _) =
-            DeviceInfoFactsCollector.Collect(Paths.Data, includeGpu: false);
+            pending is null
+                ? DeviceInfoFactsCollector.Collect(Paths.Data, includeGpu: false)
+                : await pending.ConfigureAwait(false);
 
         AddLine(
             $"版本: {Basics.Metadata.Version} ({DeviceInfoFormat.FormatArchitecture(processArchitecture)})");
@@ -170,8 +188,6 @@ public sealed partial class StartupService
             Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"));
 
         AddLineIfPresent("显示会话: ", GetDisplayProtocol());
-
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
         var encoding = Encoding.GetEncoding(0);
         AddLine($"默认代码页: {encoding.EncodingName} ({encoding.CodePage})");

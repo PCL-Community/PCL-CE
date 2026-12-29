@@ -1,32 +1,40 @@
 using System.Collections.Generic;
-using System.Linq;
 using FluentValidation;
-using FluentValidation.Results;
 using PCL.Core.App.Localization;
 
 namespace PCL.Core.Utils.Validate;
 
-public class BlacklistValidator(List<string> contains) : AbstractValidator<string>
+public class BlacklistValidator : AbstractValidator<string>
 {
     public BlacklistValidator() : this([])
     {
     }
 
-    public List<string> Blacklist { get; set; } = contains;
+    public List<string> Blacklist { get; set; }
 
-    private void _BuildRules()
+    public BlacklistValidator(List<string> contains)
     {
+        Blacklist = contains;
+
         RuleFor(x => x)
             .Custom((input, context) =>
             {
-                foreach (var items in Blacklist.Where(input.Contains))
-                    context.AddFailure(Lang.Text("Common.Validate.Blacklisted", items));
+                foreach (var item in Blacklist)
+                    if (_GetError(input, item) is { } error)
+                        context.AddFailure(error);
             });
     }
 
-    protected override bool PreValidate(ValidationContext<string> context, ValidationResult result)
+    public static string? GetFirstError(string text, IReadOnlyList<string> blacklist)
     {
-        _BuildRules();
-        return base.PreValidate(context, result);
+        foreach (var t in blacklist)
+            if (_GetError(text, t) is { } error)
+                return error;
+        return null;
+    }
+
+    private static string? _GetError(string text, string item)
+    {
+        return text.Contains(item) ? Lang.Text("Common.Validate.Blacklisted", item) : null;
     }
 }

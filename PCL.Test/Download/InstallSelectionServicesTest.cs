@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Composition;
@@ -14,12 +17,46 @@ namespace PCL.Test.Download;
 public sealed class InstallSelectionServicesTest
 {
     [TestMethod]
+    public async Task LoaderCardShowsTheSelectedLogoAndHidesItWhenCleared()
+    {
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var card = new InstallLoaderCard();
+            const string source = "avares://PCL.Launcher/Assets/Images/Blocks/Fabric.png";
+            card.SetLogo(source, 18d, new Thickness(0d, 0d, 7d, 0d));
+
+            Assert.IsNotNull(card.Logo.Parent);
+            Assert.IsTrue(card.Logo.IsVisible);
+            Assert.AreEqual(source, card.Logo.Source);
+            card.SetLogo(null, 18d, default);
+            Assert.IsFalse(card.Logo.IsVisible);
+        });
+    }
+
+    [TestMethod]
     public void GameVersionNormalizer_NormalizesSpecialVersions()
     {
         IGameVersionNormalizer normalizer = new GameVersionNormalizer();
         Assert.AreEqual("20w14infinite", normalizer.Normalize("20w14∞"));
         Assert.AreEqual("1.16_combat-3", normalizer.Normalize("Combat Test 7c"));
         Assert.AreEqual("26.3", normalizer.Normalize("26.3"));
+    }
+
+    [TestMethod]
+    public void LatestApiUsesRawVersionsAndKeepsFirstMatchOnTies()
+    {
+        var filter = new CompFileCompatibilityFilter(new GameVersionNormalizer());
+        var date = new DateTime(2026, 1, 1);
+        var first = CreateCompFile("first", "First", date, "1.16");
+        first.RawGameVersions.Add("Combat Test 7c");
+        var second = CreateCompFile("second", "Second", date, "1.16_combat-3");
+        var other = CreateCompFile("other", "Other", date.AddDays(1), "1.20");
+        Comp.CompFile[] files = [first, other, second];
+
+        Assert.IsTrue(filter.HasCompatible(files, "1.16_combat-3"));
+        Assert.AreSame(first, filter.FindLatest(files, "1.16_combat-3"));
+        Assert.IsFalse(filter.HasCompatible(files, "1.21"));
+        Assert.IsNull(filter.FindLatest(files, "1.21"));
     }
 
     [TestMethod]
@@ -66,7 +103,10 @@ public sealed class InstallSelectionServicesTest
             "Fabric API 0.92.2",
             new DateTime(2024, 6, 1),
             "1.20.1");
-        var selection = new InstallLoaderSelection { FabricVersion = "0.16.10" };
+        var selection = new InstallLoaderSelection
+        {
+            FabricVersion = "0.16.10"
+        };
         var flags = new InstallLoaderAutoSelectFlags();
 
         var first = selector.TryAutoSelect("1.20.1", selection, flags, [apiFile], null, null);

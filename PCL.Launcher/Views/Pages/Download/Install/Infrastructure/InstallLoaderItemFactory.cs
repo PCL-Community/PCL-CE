@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using PCL.Core.App.Localization;
 using PCL.UI.Controls;
@@ -10,6 +11,28 @@ namespace PCL.Views.Pages.Download;
 internal sealed class InstallLoaderItemFactory : IInstallLoaderItemFactory
 {
     private const double RowHeight = 42d;
+
+    public Control CreateVersionList<T>(
+        IReadOnlyList<T> versions,
+        Func<T, string> title,
+        Func<T, string> info,
+        string logoRelativePath,
+        Action<T> select,
+        Action showChangelog) where T : class
+    {
+        return new VersionList<T>(
+            title,
+            info,
+            logoRelativePath,
+            select,
+            () => CreateChangelogButton(showChangelog))
+        {
+            ClipToBounds = false,
+            ItemsPanel = new FuncTemplate<Panel?>(static () => new VirtualizingStackPanel()),
+            MinHeight = versions.Count * RowHeight,
+            ItemsSource = versions
+        };
+    }
 
     public Control WrapVirtualRow(Func<MyListItem> factory)
     {
@@ -28,7 +51,9 @@ internal sealed class InstallLoaderItemFactory : IInstallLoaderItemFactory
         Action onClick,
         IReadOnlyList<MyIconButton>? buttons = null)
     {
-        return CreateItem(entry, () => title, infoFactory, logoRelativePath, onClick, buttons);
+        var item = CreateRow(entry, infoFactory, logoRelativePath, onClick, buttons);
+        item.Title = title;
+        return item;
     }
 
     public MyListItem CreateItem(
@@ -39,18 +64,8 @@ internal sealed class InstallLoaderItemFactory : IInstallLoaderItemFactory
         Action onClick,
         IReadOnlyList<MyIconButton>? buttons = null)
     {
-        var item = new MyListItem
-        {
-            Height = RowHeight,
-            Type = MyListItem.CheckType.Clickable,
-            Logo = $"{LauncherPaths.ImageRoot}{logoRelativePath}",
-            Tag = entry
-        };
+        var item = CreateRow(entry, infoFactory, logoRelativePath, onClick, buttons);
         LocalizedText.Bind(item, MyListItem.TitleProperty, titleFactory);
-        LocalizedText.Bind(item, MyListItem.InfoProperty, infoFactory);
-        if (buttons is not null)
-            item.Buttons = [.. buttons];
-        item.Click += (_, _) => onClick();
         return item;
     }
 
@@ -101,5 +116,66 @@ internal sealed class InstallLoaderItemFactory : IInstallLoaderItemFactory
             LoadState.Waiting or LoadState.Loading => Lang.Text("Download.Install.State.Getting"),
             _ => null
         };
+    }
+
+    private static MyListItem CreateRow(
+        object entry,
+        Func<string> infoFactory,
+        string logoRelativePath,
+        Action onClick,
+        IReadOnlyList<MyIconButton>? buttons)
+    {
+        var item = CreateRow(logoRelativePath);
+        item.Tag = entry;
+        LocalizedText.Bind(item, MyListItem.InfoProperty, infoFactory);
+        if (buttons is not null)
+            item.Buttons = [.. buttons];
+        item.Click += (_, _) => onClick();
+        return item;
+    }
+
+    private static MyListItem CreateRow(string logoRelativePath)
+    {
+        return new MyListItem
+        {
+            Height = RowHeight,
+            Type = MyListItem.CheckType.Clickable,
+            Logo = $"{LauncherPaths.ImageRoot}{logoRelativePath}"
+        };
+    }
+
+    private sealed class VersionList<T>(
+        Func<T, string> title,
+        Func<T, string> info,
+        string logoRelativePath,
+        Action<T> select,
+        Func<MyIconButton> createChangelogButton) : ItemsControl where T : class
+    {
+        protected override Type StyleKeyOverride => typeof(ItemsControl);
+
+        protected override Control CreateContainerForItemOverride(
+            object? item,
+            int index,
+            object? recycleKey)
+        {
+            var row = CreateRow(logoRelativePath);
+            row.Buttons = [createChangelogButton()];
+            row.Click += (_, _) =>
+            {
+                if (row.Tag is T entry) select(entry);
+            };
+            return row;
+        }
+
+        protected override void PrepareContainerForItemOverride(
+            Control container,
+            object? item,
+            int index)
+        {
+            if (container is not MyListItem row || item is not T entry) return;
+            row.Tag = entry;
+            row.Title = title(entry);
+            LocalizedText.Bind(row, MyListItem.InfoProperty, () => info(entry));
+        }
     }
 }

@@ -1,20 +1,18 @@
 <ui:MyPageRight xmlns="https://github.com/avaloniaui"
                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                 xmlns:vm="using:PCL"
+                xmlns:instance="using:PCL.Views.Pages.Instance"
                 xmlns:ui="using:PCL.UI.Controls"
                 xmlns:loc="using:PCL.Core.UI"
                 x:Class="PCL.Views.Pages.Instance.PageInstanceSaves"
                 x:DataType="vm:PageInstanceSavesViewModel"
                 x:CompileBindings="True">
-    <ui:MyScrollViewer x:Name="PanBack"
-                       VerticalScrollBarVisibility="Auto"
-                       HorizontalScrollBarVisibility="Disabled">
-        <Grid>
-            <ui:MyCard x:Name="PanNoWorld"
-                       HorizontalAlignment="Center"
+    <ui:MyPageRight.Resources>
+        <DataTemplate x:Key="EmptyTemplate"
+                      x:DataType="vm:PageInstanceSavesViewModel">
+            <ui:MyCard HorizontalAlignment="Center"
                        VerticalAlignment="Center"
-                       Margin="40"
-                       IsVisible="{Binding ShowNoWorld}">
+                       Margin="40">
                 <Grid Margin="20,17"
                       RowDefinitions="Auto,Auto,Auto,Auto"
                       ColumnDefinitions="*,Auto,Auto,Auto,*">
@@ -32,7 +30,7 @@
                                Margin="10,15,10,5"
                                Classes="EmptyStateDescription"
                                Text="{loc:Loc Instance.Saves.Empty.Message}" />
-                    <ui:MyButton x:Name="BtnEmptyOpen"
+                    <ui:MyButton Command="{Binding OpenFolderCommand}"
                                  Grid.Row="3"
                                  Grid.Column="1"
                                  Height="35"
@@ -42,7 +40,7 @@
                                  HorizontalAlignment="Center"
                                  ColorType="Highlight"
                                  Text="{loc:Loc Instance.Saves.OpenFolder}" />
-                    <ui:MyButton x:Name="BtnEmptyDownload"
+                    <ui:MyButton Command="{Binding DownloadNewCommand}"
                                  Grid.Row="3"
                                  Grid.Column="2"
                                  Height="35"
@@ -51,7 +49,7 @@
                                  Padding="13,0"
                                  HorizontalAlignment="Center"
                                  Text="{loc:Loc Instance.Resource.DownloadNew}" />
-                    <ui:MyButton x:Name="BtnEmptyPaste"
+                    <ui:MyButton Click="Paste_Click"
                                  Grid.Row="3"
                                  Grid.Column="3"
                                  Height="35"
@@ -62,12 +60,12 @@
                                  Text="{loc:Loc Instance.Saves.PasteFile}" />
                 </Grid>
             </ui:MyCard>
-
-            <ui:MyCard x:Name="PanError"
-                       HorizontalAlignment="Center"
+        </DataTemplate>
+        <DataTemplate x:Key="ErrorTemplate"
+                      x:DataType="vm:PageInstanceSavesViewModel">
+            <ui:MyCard HorizontalAlignment="Center"
                        VerticalAlignment="Center"
-                       Margin="40"
-                       IsVisible="False">
+                       Margin="40">
                 <StackPanel Margin="20,17"
                             HorizontalAlignment="Center">
                     <TextBlock Margin="0,0,0,9"
@@ -78,7 +76,7 @@
                     <Rectangle Height="2"
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
-                    <ui:MyButton x:Name="BtnErrorRetry"
+                    <ui:MyButton Click="Retry_Click"
                                  Height="35"
                                  MinWidth="140"
                                  Margin="10,20,10,0"
@@ -88,11 +86,16 @@
                                  Text="{loc:Loc Common.Action.Refresh}" />
                 </StackPanel>
             </ui:MyCard>
-
+        </DataTemplate>
+    </ui:MyPageRight.Resources>
+    <ui:MyScrollViewer x:Name="PanBack"
+                       VerticalScrollBarVisibility="Auto"
+                       HorizontalScrollBarVisibility="Disabled">
+        <Grid x:Name="PanRoot">
             <StackPanel x:Name="PanContent"
                         Orientation="Vertical"
                         Margin="25,10,25,10"
-                        IsVisible="{Binding ShowContent}">
+                        IsVisible="False">
                 <ui:MySearchBox x:Name="SearchBox"
                                 Margin="0,15"
                                 HintText="{loc:Loc Instance.Saves.SearchHint}"
@@ -143,9 +146,10 @@
                                                  Text="{Binding SortText}"
                                                  SvgIcon="lucide/arrow-up-down" />
                         </StackPanel>
-                        <StackPanel x:Name="PanList"
-                                    Margin="20,48,18,22"
-                                    VerticalAlignment="Top" />
+                        <instance:SaveList x:Name="PanList"
+                                           ClipToBounds="False"
+                                           Margin="20,48,18,22"
+                                           VerticalAlignment="Top" />
                     </Grid>
                 </ui:MyCard>
             </StackPanel>
