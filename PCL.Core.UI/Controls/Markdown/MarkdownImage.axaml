@@ -1,0 +1,42 @@
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="using:PCL.Core.UI.Controls.Markdown"
+        x:Class="PCL.Core.UI.Controls.Markdown.MarkdownImage"
+        MinWidth="0"
+        MinHeight="0"
+        MaxHeight="320"
+        Padding="0"
+        HorizontalAlignment="Left"
+        VerticalAlignment="Center"
+        HorizontalContentAlignment="Stretch"
+        VerticalContentAlignment="Stretch"
+        Background="Transparent"
+        BorderBrush="Transparent"
+        BorderThickness="0">
+    <Button.Resources>
+    </Button.Resources>
+    <Grid>
+        <Border x:Name="Placeholder"
+                Padding="12,8"
+                Background="{DynamicResource ColorBrushBg1}"
+                CornerRadius="4">
+            <StackPanel Spacing="3"
+                        VerticalAlignment="Center">
+                <TextBlock x:Name="Caption"
+                           FontSize="{x:Static md:MarkdownStyles.BodySize}"
+                           Foreground="{DynamicResource ColorBrushGray2}"
+                           IsVisible="False"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="Status"
+                           FontSize="{x:Static md:MarkdownStyles.BodySize}"
+                           Foreground="{DynamicResource ColorBrush3}"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Border>
+        <Image x:Name="Thumbnail"
+               Stretch="Uniform"
+               StretchDirection="DownOnly" />
+    </Grid>
+</Button>

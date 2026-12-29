@@ -1,0 +1,57 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:md="using:PCL.Core.UI.Controls.Markdown"
+            x:Class="PCL.Core.UI.Controls.Markdown.MarkdownDisclosure"
+            ClipToBounds="True"
+            Spacing="7">
+    <Button x:Name="Toggle"
+            Padding="0,3"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            AutomationProperties.Name="{Binding Text, ElementName=Summary}"
+            Click="ToggleExpanded">
+        <Button.Theme>
+            <ControlTheme TargetType="Button">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="Transparent"
+                                Cursor="Hand">
+                            <ContentPresenter x:Name="PART_ContentPresenter"
+                                              Padding="{TemplateBinding Padding}"
+                                              CornerRadius="4"
+                                              Content="{TemplateBinding Content}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background"
+                            Value="{DynamicResource ColorBrushBg1}" />
+                </Style>
+                <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background"
+                            Value="{DynamicResource ColorBrush7}" />
+                </Style>
+            </ControlTheme>
+        </Button.Theme>
+        <DockPanel>
+            <ContentControl x:Name="Arrow"
+                            Width="16"
+                            Height="16"
+                            Margin="0,0,5,0"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            IsHitTestVisible="False" />
+            <SelectableTextBlock x:Name="Summary"
+                                 FontSize="{x:Static md:MarkdownStyles.BodySize}"
+                                 FontWeight="Medium"
+                                 Foreground="{DynamicResource ColorBrush2}"
+                                 IsHitTestVisible="False"
+                                 IsTabStop="False"
+                                 LineHeight="{x:Static md:MarkdownStyles.BodyLineHeight}"
+                                 SelectionBrush="{DynamicResource ColorBrushTextBoxSelection}"
+                                 TextWrapping="Wrap" />
+        </DockPanel>
+    </Button>
+</StackPanel>

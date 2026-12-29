@@ -15,8 +15,14 @@
     },
     {
       "name": "Avalonia",
-      "info": "Copyright © Avalonia Team\nLicensed under the MIT License.\nIncludes Avalonia.Desktop, Avalonia.Wayland, Avalonia.Themes.Fluent and Avalonia.Fonts.Inter.",
+      "info": "Copyright © Avalonia Team\nLicensed under the MIT License.\nIncludes Avalonia.Desktop, Avalonia.Wayland, Avalonia.Themes.Fluent and Avalonia.Fonts.Inter.\nAvalonia.Headless (tests only).",
       "website": "https://avaloniaui.net/",
+      "license": "https://licenses.nuget.org/MIT"
+    },
+    {
+      "name": "CodePunk.Highlight.Core",
+      "info": "Copyright © 2025 Neil Gilbert, CodePunk\nLicensed under the MIT License.",
+      "website": "https://github.com/neil-gilbert/CodePunk.Highlight",
       "license": "https://licenses.nuget.org/MIT"
     },
     {
@@ -90,6 +96,12 @@
       "info": "Copyright © HMCL-dev\nLicensed under the Apache-2.0 license.",
       "website": "https://github.com/HMCL-dev/lwjgl-unsafe-agent",
       "license": "https://github.com/HMCL-dev/lwjgl-unsafe-agent/blob/main/LICENSE"
+    },
+    {
+      "name": "Markdig",
+      "info": "Copyright © Alexandre Mutel\nLicensed under the BSD-2-Clause License.",
+      "website": "https://github.com/xoofx/markdig",
+      "license": "https://licenses.nuget.org/BSD-2-Clause"
     },
     {
       "name": "Mesa Loader Windows",

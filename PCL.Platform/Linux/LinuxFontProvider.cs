@@ -9,6 +9,25 @@ internal sealed class LinuxFontProvider(IExternalCommandRunner runner) : IPlatfo
 {
     private readonly Lazy<string?> _desktopFont = new(() => ReadDesktopFont(runner));
 
+    private readonly Lazy<IReadOnlyList<string>> _monospaceFamilies = new(() =>
+    {
+        var preferred = ReadDesktopFont(runner, true);
+        string[] defaults =
+        [
+            "Liberation Mono",
+            "Ubuntu Mono",
+            "Adwaita Mono",
+            "Source Code Pro",
+            "Noto Sans Mono",
+            "DejaVu Sans Mono"
+        ];
+        return string.IsNullOrWhiteSpace(preferred)
+            ? defaults
+            : [.. defaults.Prepend(preferred).Distinct(StringComparer.OrdinalIgnoreCase)];
+    });
+
+    public IReadOnlyList<string> MonospaceFamilies => _monospaceFamilies.Value;
+
     public IReadOnlyList<string> GetFallbackFamilies(LocalizationFontProfile profile)
     {
         return GetFallbackFamilies(profile, _desktopFont.Value);
@@ -106,7 +125,7 @@ internal sealed class LinuxFontProvider(IExternalCommandRunner runner) : IPlatfo
         };
     }
 
-    private static string? ReadDesktopFont(IExternalCommandRunner runner)
+    private static string? ReadDesktopFont(IExternalCommandRunner runner, bool monospace = false)
     {
         var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP")
             ?? Environment.GetEnvironmentVariable("XDG_SESSION_DESKTOP")
@@ -116,7 +135,7 @@ internal sealed class LinuxFontProvider(IExternalCommandRunner runner) : IPlatfo
         {
             if (desktop.Contains("KDE", StringComparison.OrdinalIgnoreCase)
                 || desktop.Contains("Plasma", StringComparison.OrdinalIgnoreCase))
-                return ReadPlasmaFont();
+                return ReadPlasmaFont(monospace);
 
             if (desktop.Contains("GNOME", StringComparison.OrdinalIgnoreCase)
                 || desktop.Contains("Unity", StringComparison.OrdinalIgnoreCase))
@@ -124,7 +143,13 @@ internal sealed class LinuxFontProvider(IExternalCommandRunner runner) : IPlatfo
                 var result = runner
                     .RunAsync(
                         "gsettings",
-                        ["get", "org.gnome.desktop.interface", "font-name"],
+                        [
+                            "get",
+                            "org.gnome.desktop.interface",
+                            monospace
+                                ? "monospace-font-name"
+                                : "font-name"
+                        ],
                         TimeSpan.FromMilliseconds(500))
                     .GetAwaiter()
                     .GetResult();
@@ -140,7 +165,7 @@ internal sealed class LinuxFontProvider(IExternalCommandRunner runner) : IPlatfo
         return null;
     }
 
-    private static string? ReadPlasmaFont()
+    private static string? ReadPlasmaFont(bool monospace)
     {
         var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
         if (string.IsNullOrWhiteSpace(config))
@@ -150,11 +175,12 @@ internal sealed class LinuxFontProvider(IExternalCommandRunner runner) : IPlatfo
         var path = Path.Combine(config, "kdeglobals");
         return !File.Exists(path)
             ? null
-            : ParsePlasmaFont(File.ReadLines(path));
+            : ParsePlasmaFont(File.ReadLines(path), monospace);
     }
 
-    internal static string? ParsePlasmaFont(IEnumerable<string> lines)
+    internal static string? ParsePlasmaFont(IEnumerable<string> lines, bool monospace = false)
     {
+        var key = monospace ? "fixed" : "font";
         var general = false;
         foreach (var raw in lines)
         {
@@ -164,7 +190,7 @@ internal sealed class LinuxFontProvider(IExternalCommandRunner runner) : IPlatfo
             if (!general)
                 continue;
             var separator = line.IndexOf('=');
-            if (separator > 0 && line[..separator].TrimEnd() == "font")
+            if (separator > 0 && line[..separator].TrimEnd() == key)
                 return line[(separator + 1)..].Split(',', 2)[0].Trim();
         }
 

@@ -19,9 +19,6 @@
             --tertiary: #a1a1aa;
             --blue: #0068de;
             --red: #e5484d;
-            --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui,
-                    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-            --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
         }
 
         @media (prefers-color-scheme: dark) {
@@ -37,16 +34,6 @@
                 --blue: #3b8bff;
                 --red: #ff6166;
             }
-        }
-
-        :lang(zh-TW) {
-            --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui,
-                    "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
-        }
-
-        :lang(ja) {
-            --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui,
-                    "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "Noto Sans CJK JP", sans-serif;
         }
 
         *, *::before, *::after {
@@ -70,7 +57,7 @@
             padding: 48px 24px 28px;
             background: var(--bg);
             color: var(--text);
-            font: 15px/1.6 var(--font);
+            font: 15px/1.6 system-ui, sans-serif;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
@@ -213,7 +200,7 @@
             padding: 14px 48px 14px 16px;
             overflow: auto;
             color: var(--secondary);
-            font: 12px/1.65 var(--mono);
+            font: 12px/1.65 monospace;
             white-space: pre;
             scrollbar-width: thin;
         }
@@ -362,6 +349,10 @@
         ["main", "text", "title", "message", "trace", "stacktrace", "copy", "close"].map($);
 
     const format = (template, value) => template.replaceAll("{0}", () => value);
+
+    const fontFamily = (names, fallback) => [...names.map(name => JSON.stringify(name)), fallback].join(", ");
+    document.body.style.fontFamily = fontFamily(page.FontFamilies, "system-ui, sans-serif");
+    stacktrace.style.fontFamily = fontFamily(page.MonospaceFamilies, "ui-monospace, monospace");
 
     if (icon) {
         $("logo").src = icon;

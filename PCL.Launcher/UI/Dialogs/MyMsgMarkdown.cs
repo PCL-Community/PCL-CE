@@ -1,5 +1,6 @@
 using Avalonia;
 using PCL.Core.UI.Dialogs;
+using PCL.UI.Controls;
 
 namespace PCL.UI.Dialogs;
 
@@ -9,6 +10,8 @@ public sealed class MyMsgMarkdown : MyMsgDialogBase
     public MyMsgMarkdown(DialogViewModel dialog) : base(dialog)
     {
         SetBodyPadding(new Thickness(0d, 0d, 7d, 0d));
-        SetBody(MyMsgMarkdownRenderer.Render(dialog.TextContent));
+        var request = (MarkdownDialogRequest)dialog.Request;
+        MarkdownContent.ConfigureHost(this);
+        SetBody(MarkdownContent.Create(request.Content, request.Repository));
     }
 }
