@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -16,6 +17,36 @@ namespace PCL.Test.UI;
 [TestClass]
 public sealed class MarkdownTableTest
 {
+    [TestMethod]
+    public void CopyPreservesEmptyCellsAndRowBoundaries()
+    {
+        var view = new MarkdownView(
+            """
+            | Foo | Bar | Baz |
+            | --- | --- | --- |
+            | x | | z |
+            | | y | z |
+            | | | |
+            | x | y | |
+            """);
+        view.SelectAll();
+        Assert.AreEqual(
+            "Foo\tBar\tBaz\nx\t\tz\n\ty\tz\n\t\t\nx\ty\t",
+            view.SelectedText.ReplaceLineEndings("\n"));
+    }
+
+    [TestMethod]
+    public void PartialSelectionKeepsOnlyTheCellsBetweenItsEndpoints()
+    {
+        var view = new MarkdownView("| Foo | Bar | Baz |\n| --- | --- | --- |\n| | one | two |");
+        var blocks = view.GetLogicalDescendants().OfType<MarkdownText>().ToArray();
+        blocks[1].SelectionStart = 1;
+        blocks[1].SelectionEnd = 3;
+        blocks[2].SelectAll();
+        blocks.Single(b => b.Inlines!.Text == "one").SelectionEnd = 2;
+        Assert.AreEqual("ar\tBaz\n\ton", view.SelectedText.ReplaceLineEndings("\n"));
+    }
+
     [TestMethod]
     [DoNotParallelize]
     public async Task FractionalScalingKeepsScrollbarBelowTheTableOnlyWhenNeeded()

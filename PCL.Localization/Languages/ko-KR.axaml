@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">피드백</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;이 문제에 대해 보고하시겠습니까? 보고하지 않으면 이 문제는 결코 해결되지 않을 수도 있습니다.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;PCL CE를 최신 버전으로 업데이트하면 이 문제를 해결할 수 있을 것입니다.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">제출자: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">유형: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">상세 정보 보기</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">콘텐츠를 얻을 수 없습니다.</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">피드백 목록을 가져오고 있습니다.</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">버그를 보고하려면 “폴더 열기”를 클릭한 다음, Launch-{0}-[숫자열].log 파일 중 오류가 포함된 파일을 업로드해 주세요.&#xA;&#xA;게임이 충돌하는 경우, 일반적으로 시작 프로그램과는 관련이 없습니다. 게임이 충돌했다고 해서 시작 프로그램에 관련된 문제로 보고하지 마세요.</sys:String>

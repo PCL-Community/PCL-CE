@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">建言</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;欲以此事建言乎？人莫之言，則其謬或終不得正矣！</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;試更 PCL CE 至最新版，或可解之。</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">言者：{0}（{1}）</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">類：{0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">閱其詳</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">未得其文</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">方取建言之目</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">欲報啟者之謬，先擊「啟資料夾」。凡名爲 Launch-{0}-[若干數字].log 者，擇其載此謬者上傳。&#xA;&#xA;戲崩多與啟者無涉，勿遽歸咎於啟者。</sys:String>

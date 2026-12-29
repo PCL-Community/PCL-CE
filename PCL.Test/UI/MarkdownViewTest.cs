@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Controls.Markdown;
@@ -24,6 +25,23 @@ namespace PCL.Test.UI;
 [TestClass]
 public sealed class MarkdownViewTest
 {
+    [TestMethod]
+    public void FailedLinkResolutionFallsBackOnlyForItsParagraph()
+    {
+        var document = MarkdownParser.Parse(
+            "**上文**\n\n[详情](https://example.org)\n\n*下文*",
+            false,
+            out var source);
+        var link = document.Descendants<LinkInline>().Single();
+        link.GetDynamicUrl = () => throw new InvalidOperationException();
+        var view = new MarkdownView();
+        view.Content = new MarkdownBlockRenderer(view, null, source).Render(document);
+        view.SelectAll();
+        Assert.AreEqual(
+            "上文\n[详情](https://example.org)\n下文",
+            view.SelectedText.ReplaceLineEndings("\n"));
+    }
+
     [TestMethod]
     public void IssueKeepsSingleLineBreaksWithoutChangingReleaseNotes()
     {
@@ -226,6 +244,29 @@ public sealed class MarkdownViewTest
     }
 
     [TestMethod]
+    [DataRow("- [x] Done", "[x] Done")]
+    [DataRow("3. [x] one\n4. [ ] two", "3. [x] one\n4. [ ] two")]
+    [DataRow("1. - A\n   - B\n2. - C\n   - D", "1. - A\n   - B\n2. - C\n   - D")]
+    [DataRow(
+        "- [x] see\n  ![widget](https://example.org/i.png)\n- [ ] other",
+        "[x] see\n[ ] other")]
+    public void SelectAllIncludesListMarkersAcrossNestedContent(string source, string expected)
+    {
+        var view = new MarkdownView(source);
+        view.SelectAll();
+        Assert.AreEqual(expected, view.SelectedText.ReplaceLineEndings("\n"));
+    }
+
+    [TestMethod]
+    public void PartOfATaskDoesNotCopyItsMarker()
+    {
+        var view = new MarkdownView("- [x] Open settings");
+        var block = view.GetLogicalDescendants().OfType<MarkdownText>().Single();
+        block.SelectionEnd = 4;
+        Assert.AreEqual("Open", view.SelectedText);
+    }
+
+    [TestMethod]
     public void MixedListsKeepParentNumberingAndNestedTaskIndentationWhenCopied()
     {
         var view = new MarkdownView(
@@ -373,6 +414,36 @@ public sealed class MarkdownViewTest
                 }
             },
             CancellationToken.None);
+    }
+
+    [TestMethod]
+    public void SelectionSkipsUnopenedTablesCodeAndNestedDisclosures()
+    {
+        var view = new MarkdownView(
+            """
+            <details><summary>摘要</summary >
+
+            | A | B |
+            |---|---|
+            | x | y |
+
+            ~~~cs
+            hidden
+            ~~~
+
+            <details open><summary>内层</summary>正文</details>
+            </details >
+
+            结尾
+            """);
+        view.SelectAll();
+        Assert.AreEqual("摘要\n结尾", view.SelectedText.ReplaceLineEndings("\n"));
+        var disclosure = view.GetLogicalDescendants().OfType<MarkdownDisclosure>().First();
+        disclosure.Expanded = true;
+        view.SelectAll();
+        Assert.AreEqual(
+            "摘要\nA\tB\nx\ty\nhidden\n内层\n正文\n结尾",
+            view.SelectedText.ReplaceLineEndings("\n"));
     }
 
     [TestMethod]

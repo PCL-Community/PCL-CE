@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Markdig.Extensions.Alerts;
 using Markdig.Extensions.Footnotes;
@@ -10,11 +11,15 @@ using Markdig.Extensions.TaskLists;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using PCL.Core.Logging;
 using static PCL.Core.UI.Controls.Markdown.MarkdownStyles;
 
 namespace PCL.Core.UI.Controls.Markdown;
 
-internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repository)
+internal sealed class MarkdownBlockRenderer(
+    MarkdownView view,
+    string? repository,
+    string source)
 {
     private readonly MarkdownInlineRenderer _inline = new(view, repository);
 
@@ -23,7 +28,7 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
         return Blocks(document);
     }
 
-    private static SelectableTextBlock Label(string text, string color = "ColorBrush2")
+    internal static SelectableTextBlock PlainText(string text, bool accent = false)
     {
         var label = new SelectableTextBlock
         {
@@ -31,10 +36,10 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
             IsTabStop = false,
             FontSize = BodySize,
             LineHeight = BodyLineHeight,
-            FontWeight = FontWeight.Medium,
+            FontWeight = accent ? FontWeight.Medium : FontWeight.Normal,
             TextWrapping = TextWrapping.Wrap
         };
-        BindResource(label, TextBlock.ForegroundProperty, color);
+        BindResource(label, TextBlock.ForegroundProperty, accent ? "ColorBrush2" : "ColorBrush1");
         BindResource(
             label,
             SelectableTextBlock.SelectionBrushProperty,
@@ -48,7 +53,24 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
         var afterHeading = false;
         foreach (var block in blocks)
         {
-            var child = block switch
+            var child = RenderBlock(block);
+            if (child is null) continue;
+            var gap = panel.Children.Count == 0 ? 0 :
+                afterHeading ? 5 :
+                block is HeadingBlock ? 16 : spacing;
+            child.Margin = new Thickness(0, gap, 0, 0);
+            panel.Children.Add(child);
+            afterHeading = block is HeadingBlock;
+        }
+
+        return panel;
+    }
+
+    private Control? RenderBlock(Block block)
+    {
+        try
+        {
+            return block switch
             {
                 HeadingBlock heading => Heading(heading),
                 ParagraphBlock { Inline: { } content } => _inline.Render(content),
@@ -67,16 +89,14 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
                 LeafBlock { Inline: { } content } => _inline.Render(content),
                 _ => null
             };
-            if (child is null) continue;
-            var gap = panel.Children.Count == 0 ? 0 :
-                afterHeading ? 5 :
-                block is HeadingBlock ? 16 : spacing;
-            child.Margin = new Thickness(0, gap, 0, 0);
-            panel.Children.Add(child);
-            afterHeading = block is HeadingBlock;
         }
-
-        return panel;
+        catch (Exception ex) when (block.Span.Start >= 0
+                                   && block.Span.End < source.Length
+                                   && block.Span.Start <= block.Span.End)
+        {
+            LogWrapper.Debug(ex, "Markdown", $"渲染 {block.GetType().Name} 失败");
+            return PlainText(source[block.Span.Start..(block.Span.End + 1)]);
+        }
     }
 
     private Control Heading(HeadingBlock block)
@@ -129,41 +149,59 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
         {
             var index = grid.RowDefinitions.Count;
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var first = (item.FirstOrDefault() as ParagraphBlock)?.Inline?.FirstChild;
+            var task = (item.FirstOrDefault() as ParagraphBlock)?.Inline?.FirstChild as TaskList;
+            var prefix = task switch
+            {
+                { Checked: true } => "[x]",
+                { Checked: false } => "[ ]",
+                _ => "-"
+            };
             Control marker;
-            if (first is TaskList task)
+            if (list.IsOrdered)
             {
-                marker = TaskMarker(task.Checked);
-            }
-            else if (!list.IsOrdered)
-            {
-                marker = Icon("lucide/dot", "ColorBrushGray2", BodyLineHeight);
-                marker.Margin = new Thickness(-3, 0, -3, 0);
-            }
-            else
-            {
+                var number = $"{start + index}.";
+                prefix = task is null ? number : $"{number} {prefix}";
                 var text = new TextBlock
                 {
-                    Text = $"{start + index}.",
+                    Text = number,
                     FontSize = BodySize,
                     LineHeight = BodyLineHeight,
                     MinWidth = 15,
                     TextAlignment = TextAlignment.Right
                 };
                 BindResource(text, TextBlock.ForegroundProperty, "ColorBrushGray2");
-                marker = text;
+                marker = task is null
+                    ? text
+                    : new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 6,
+                        Children =
+                        {
+                            text,
+                            TaskMarker(task.Checked)
+                        }
+                    };
+            }
+            else if (task is not null)
+            {
+                marker = TaskMarker(task.Checked);
+            }
+            else
+            {
+                marker = Icon("lucide/dot", "ColorBrushGray2", BodyLineHeight);
+                marker.Margin = new Thickness(-3, 0, -3, 0);
             }
 
             marker.VerticalAlignment = VerticalAlignment.Top;
             var body = Blocks(item, list.IsLoose ? 8 : 4);
-            if (body.Children.FirstOrDefault() is MarkdownText paragraph)
+            var textBlock =
+                body.GetLogicalDescendants().OfType<SelectableTextBlock>().FirstOrDefault();
+            if (textBlock is not null)
             {
-                var prefix = first is TaskList check
-                    ? check.Checked ? "[x]" : "[ ]"
-                    : list.IsOrdered
-                        ? $"{start + index}."
-                        : "-";
-                paragraph.ListMarker = prefix.PadLeft(prefix.Length + indent);
+                if (view.ListMarkers.TryGetValue(textBlock, out var nested))
+                    prefix += " " + nested.TrimStart();
+                view.ListMarkers[textBlock] = new string(' ', indent) + prefix;
             }
 
             Grid.SetRow(marker, index);
@@ -181,6 +219,7 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
         var marker = done
             ? Icon("lucide/square-check")
             : Icon("lucide/square", "ColorBrushGray4");
+        marker.VerticalAlignment = VerticalAlignment.Top;
         marker.Margin = new Thickness(-1, (BodyLineHeight - marker.Height) / 2, -1, 0);
         BindResource(
             marker,
@@ -262,8 +301,7 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
         var inline = content.ToArray();
         var end = Array.FindIndex(
             inline,
-            node => node is HtmlInline html
-                && html.Tag.Equals("</summary>", StringComparison.OrdinalIgnoreCase));
+            node => node is HtmlInline html && MarkdownParser.IsClosingTag(html.Tag, "summary"));
         if (end < 0)
             return new MarkdownDisclosure("", Blocks(details), details.Open);
 
@@ -282,7 +320,7 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
 
     private Control Footnotes(FootnoteGroup notes)
     {
-        var title = Label("");
+        var title = PlainText("", true);
         BindResource(title, TextBlock.TextProperty, "Markdown.Footnotes");
         var result = new StackPanel
         {
@@ -295,7 +333,7 @@ internal sealed class MarkdownBlockRenderer(MarkdownView view, string? repositor
         };
         foreach (var note in notes.OfType<Footnote>())
         {
-            var number = Label($"{note.Order}.");
+            var number = PlainText($"{note.Order}.", true);
             var row = new DockPanel
             {
                 Children =

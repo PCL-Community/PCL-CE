@@ -106,13 +106,10 @@ internal sealed partial class MarkdownInlineRenderer(MarkdownView view, string? 
                     var value = literal.Content.ToString();
                     if (literal.PreviousSibling is TaskList)
                         value = value.TrimStart();
-                    if (format.Code
-                        || format.Link != null
-                        || literal.Parent is LinkInline
-                        || literal.IsFirstCharacterEscaped)
+                    if (format.Code || format.Link != null || literal.Parent is LinkInline)
                         Write(value, format);
                     else
-                        References(value);
+                        References(value, literal.IsFirstCharacterEscaped);
                     break;
                 }
 
@@ -328,15 +325,16 @@ internal sealed partial class MarkdownInlineRenderer(MarkdownView view, string? 
 
         return;
 
-        void References(string text)
+        void References(string text, bool escaped)
         {
             var offset = 0;
             foreach (Match match in EmailPattern().Matches(text))
             {
-                if (AllowedLink($"mailto:{match.Value}") is not { } url)
+                if ((escaped && match.Index == 0)
+                    || AllowedLink($"mailto:{match.Value}") is not { } url)
                     continue;
 
-                GitHubReferences(text[offset..match.Index]);
+                GitHubReferences(text[offset..match.Index], escaped && offset == 0);
                 Write(
                     match.Value,
                     format with
@@ -346,14 +344,15 @@ internal sealed partial class MarkdownInlineRenderer(MarkdownView view, string? 
                 offset = match.Index + match.Length;
             }
 
-            GitHubReferences(text[offset..]);
+            GitHubReferences(text[offset..], escaped && offset == 0);
         }
 
-        void GitHubReferences(string text)
+        void GitHubReferences(string text, bool escaped)
         {
             var offset = 0;
             foreach (Match match in MarkdownParser.ReferencePattern().Matches(text))
             {
+                if (escaped && match.Index == 0) continue;
                 var url = MarkdownParser.ReferenceUrl(match, repository);
                 if (url is null)
                     continue;
@@ -384,7 +383,13 @@ internal sealed partial class MarkdownInlineRenderer(MarkdownView view, string? 
             if (style.Italic)
                 run.FontStyle = FontStyle.Italic;
             if (style.Strike)
-                run.TextDecorations = _strikethrough ??= [new TextDecoration { Location = TextDecorationLocation.Strikethrough }];
+                run.TextDecorations = _strikethrough ??=
+                [
+                    new TextDecoration
+                    {
+                        Location = TextDecorationLocation.Strikethrough
+                    }
+                ];
             if (style.Baseline is { } baseline)
             {
                 run.BaselineAlignment = baseline;

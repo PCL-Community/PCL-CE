@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Media;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Markdig.Syntax;
 using PCL.Core.Logging;
@@ -25,10 +25,10 @@ public sealed partial class MarkdownView : ContentControl
         {
             if (content.Length <= 512_000)
             {
-                var document = MarkdownParser.Parse(content, isGitHubIssue);
+                var document = MarkdownParser.Parse(content, isGitHubIssue, out var source);
                 if (!document.Descendants().Skip(12_000).Any())
                 {
-                    Content = new MarkdownBlockRenderer(this, repository).Render(document);
+                    Content = new MarkdownBlockRenderer(this, repository, source).Render(document);
                     return;
                 }
             }
@@ -36,17 +36,11 @@ public sealed partial class MarkdownView : ContentControl
         catch (Exception ex)
         {
             LogWrapper.Debug(ex, "Markdown", "Markdown rendering failed");
+            Anchors.Clear();
+            ListMarkers.Clear();
         }
 
-        var fallback = new SelectableTextBlock
-        {
-            Text = content,
-            FontSize = MarkdownStyles.BodySize,
-            LineHeight = MarkdownStyles.BodyLineHeight,
-            TextWrapping = TextWrapping.Wrap
-        };
-        MarkdownStyles.BindResource(fallback, TextBlock.ForegroundProperty, "ColorBrush1");
-        Content = fallback;
+        Content = MarkdownBlockRenderer.PlainText(content);
     }
 
     internal Dictionary<string, Anchor> Anchors { get; } = new(StringComparer.Ordinal);
@@ -61,7 +55,7 @@ public sealed partial class MarkdownView : ContentControl
                 return;
 
             var (target, offset) = anchor;
-            foreach (var disclosure in target.GetVisualAncestors().OfType<MarkdownDisclosure>())
+            foreach (var disclosure in target.GetLogicalAncestors().OfType<MarkdownDisclosure>())
                 disclosure.Expanded = true;
             UpdateLayout();
             if (target.Focusable) target.Focus();

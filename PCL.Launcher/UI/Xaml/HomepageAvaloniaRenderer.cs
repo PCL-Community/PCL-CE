@@ -129,6 +129,7 @@ public static class HomepageAvaloniaRenderer
     {
         var lines = text.Split('\n');
         var first = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        if (first == 0) return text;
         var last = Array.FindLastIndex(lines, line => !string.IsNullOrWhiteSpace(line));
         var indent = lines[first].Length - lines[first].TrimStart(' ', '\t').Length;
         for (var i = first + 1; i <= last && indent > 0; i++)

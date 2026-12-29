@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Geri bildirimlerinizi gönderin</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Yorum bırakmak ister misiniz? Rapor olmadan bu sorun çözülemeyebilir.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;PCL CE’yi en son sürüme güncellemek, bu sorunu çözebilir.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Gönderen: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Tip: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Ayrıntılar</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">İçeriği görüntüleyemiyoruz</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Yorum listesi yükleniyor…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Bir sorunu bildirmek için "Klasör Aç"'ı tıklayıp, "Yükleme-{0}-[sayı].log" dosyasından hata içeren log dosyasını yükleyin.&#xA;&#xA;Oyunların çökmesi genellikle başlatıcıyla ilgili değildir. Lütfen sadece oyun çöktüğü için başlatıcıyla ilgili geri bildirimlerde bulunmayın.</sys:String>

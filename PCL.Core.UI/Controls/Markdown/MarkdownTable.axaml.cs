@@ -1,6 +1,8 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Markdig.Extensions.Tables;
 
@@ -31,10 +33,6 @@ internal sealed partial class MarkdownTable : Border
                     _ => TextAlignment.Left
                 };
                 var content = renderCell((TableCell)row[column], row.IsHeader, alignment);
-                if (column > 0
-                    && content is StackPanel panel
-                    && panel.Children.FirstOrDefault() is MarkdownText text)
-                    text.ContinuesTableRow = true;
                 content.VerticalAlignment = VerticalAlignment.Center;
                 var cell = new Border
                 {
@@ -50,6 +48,35 @@ internal sealed partial class MarkdownTable : Border
                 Cells.Children.Add(cell);
             }
         }
+    }
+
+    public string GetSelectedText(bool fromStart, bool throughEnd)
+    {
+        var columns = _widths.Length;
+        var values = new string?[Cells.RowDefinitions.Count * columns];
+        var start = fromStart ? 0 : values.Length;
+        var end = throughEnd ? values.Length - 1 : -1;
+        foreach (var cell in Cells.Children)
+        {
+            var index = Grid.GetRow(cell) * columns + Grid.GetColumn(cell);
+            foreach (var block in cell.GetLogicalDescendants().OfType<SelectableTextBlock>())
+            {
+                if (block.SelectionStart == block.SelectionEnd) continue;
+                var text = block.SelectedText.Replace("\uFFFC", "");
+                values[index] = values[index] is { } previous ? previous + " " + text : text;
+                start = Math.Min(start, index);
+                end = Math.Max(end, index);
+            }
+        }
+
+        var result = new StringBuilder();
+        for (var i = start; i <= end; i++)
+        {
+            if (i > start) result.Append(i % columns == 0 ? Environment.NewLine : "\t");
+            result.Append(values[i]);
+        }
+
+        return result.ToString();
     }
 
     protected override Size MeasureOverride(Size availableSize)

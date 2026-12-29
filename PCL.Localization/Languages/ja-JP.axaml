@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">フィードバック</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;この問題を報告しますか？報告しないと解決されないままになるかもしれません。</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;PCL CE を最新版に更新すると解決する場合があります。</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">投稿者：{0}（{1}）</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">種類：{0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">詳細</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">内容を取得できません</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">読み込み中…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">不具合を報告するには「フォルダーを開く」を押し、Launch-{0}-[数字の列].log のうちエラーを含むファイルをアップロードしてください。&#xA;&#xA;ゲームのクラッシュは通常ランチャーとは無関係です。クラッシュしただけでランチャーの不具合として報告するのはお控えください。</sys:String>

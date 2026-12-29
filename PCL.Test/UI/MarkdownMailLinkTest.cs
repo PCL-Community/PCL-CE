@@ -9,6 +9,22 @@ namespace PCL.Test.UI;
 public sealed class MarkdownMailLinkTest
 {
     [TestMethod]
+    [DataRow(@"复现渠道\_GitHub #42 和 @foo 或 name@example.com")]
+    [DataRow(@"\#17 \@skip #42 和 @foo 或 name@example.com")]
+    public void EscapesOnlyAffectTheEscapedReference(string source)
+    {
+        var view = new MarkdownView(source, true, "owner/repo");
+        var block = view.GetLogicalDescendants().OfType<MarkdownText>().Single();
+        var text = block.Inlines!.Text!;
+        Assert.AreSequenceEqual(
+            ["#42", "@foo", "name@example.com"],
+            block
+                .LinkRanges(0, text.Length)
+                .Select(range => text.Substring(range.Start, range.Length))
+                .ToArray());
+    }
+
+    [TestMethod]
     public void MailLinksPreserveLabelsAndExcludeCodeAndPunctuation()
     {
         var view = new MarkdownView(

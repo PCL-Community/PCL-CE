@@ -17,34 +17,52 @@ public sealed partial class MarkdownView
     private Point _scrollPoint;
     private IDisposable? _scrollTimer;
 
+    internal Dictionary<SelectableTextBlock, string> ListMarkers { get; } = [];
+
     private IEnumerable<SelectableTextBlock> TextBlocks =>
         this
             .GetLogicalDescendants()
             .OfType<SelectableTextBlock>()
-            .Where(block => block.IsEffectivelyVisible);
+            .Where(block => block.IsEffectivelyVisible
+                && !block
+                    .GetLogicalAncestors()
+                    .Any(parent => parent is Visual { IsVisible: false }));
 
     internal string SelectedText
     {
         get
         {
+            var blocks = TextBlocks.ToArray();
+            var first = Array.FindIndex(
+                blocks,
+                block => block.SelectionStart != block.SelectionEnd);
+            if (first < 0) return "";
+            var last = Array.FindLastIndex(
+                blocks,
+                block => block.SelectionStart != block.SelectionEnd);
+            var all = blocks.All(block =>
+                Math.Abs(block.SelectionEnd - block.SelectionStart) == TextLength(block));
             var result = new StringBuilder();
-            var selected = TextBlocks
-                .Where(block => block.SelectionStart != block.SelectionEnd)
-                .ToArray();
-            foreach (var block in selected)
+            for (var i = first; i <= last; i++)
             {
-                var text = block.SelectedText;
-                if (text.Length == 0)
-                    continue;
-                if (result.Length > 0)
-                    result.Append(
-                        block is MarkdownText { ContinuesTableRow: true }
-                            ? "\t"
-                            : Environment.NewLine);
-                if (selected.Length > 1
+                var block = blocks[i];
+                if (block.SelectionStart == block.SelectionEnd) continue;
+                if (result.Length > 0) result.AppendLine();
+                if ((all || first != last)
                     && Math.Min(block.SelectionStart, block.SelectionEnd) == 0
-                    && block is MarkdownText { ListMarker: { } marker })
+                    && ListMarkers.TryGetValue(block, out var marker))
                     result.Append(marker).Append(' ');
+                if (block.FindLogicalAncestorOfType<MarkdownTable>() is { } table)
+                {
+                    var fromStart = all || i > first;
+                    while (i < last
+                           && blocks[i + 1].FindLogicalAncestorOfType<MarkdownTable>() == table)
+                        i++;
+                    result.Append(table.GetSelectedText(fromStart, all || i < last));
+                    continue;
+                }
+
+                var text = block.SelectedText;
                 result.Append(block is MarkdownText ? text.Replace("\uFFFC", "") : text);
             }
 

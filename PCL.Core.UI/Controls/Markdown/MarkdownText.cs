@@ -22,8 +22,6 @@ internal sealed class MarkdownText(MarkdownView view) : SelectableTextBlock
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
 
     public MarkdownView.Anchor CurrentAnchor => new(this, _position);
-    public string? ListMarker { get; set; }
-    public bool ContinuesTableRow { get; set; }
 
     public void AddRun(Run run, string? url, bool code)
     {

@@ -22,6 +22,22 @@ namespace PCL.Test.UI;
 public sealed class MyMarkdownTest
 {
     [TestMethod]
+    public async Task InlineCDataKeepsMarkdownCodeIndentation()
+    {
+        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
+        await session.Dispatch(
+            () =>
+            {
+                var panel = Render(
+                    "<pclcontrols:MyMarkdown><![CDATA[    **literal**]]></pclcontrols:MyMarkdown>");
+                var markdown = (MyMarkdown)panel.Children.Single();
+                Assert.HasCount(1, markdown.GetLogicalDescendants().OfType<MarkdownCodeBlock>());
+                Assert.AreEqual("**literal**", Read(markdown));
+            },
+            CancellationToken.None);
+    }
+
+    [TestMethod]
     public async Task HomepagePreservesMarkdownAttributesAndIndentedBody()
     {
         await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));

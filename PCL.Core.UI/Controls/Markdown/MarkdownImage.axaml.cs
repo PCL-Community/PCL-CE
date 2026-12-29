@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
@@ -10,16 +11,15 @@ using SkiaSharp;
 
 namespace PCL.Core.UI.Controls.Markdown;
 
-internal sealed partial class MarkdownImage : Button
+internal sealed partial class MarkdownImage : Grid
 {
     private static readonly SemaphoreSlim Downloads = new(3);
+    private readonly Func<CancellationToken, Task<byte[]>> _download;
     private readonly Size _hint;
     private readonly bool _inline;
     private readonly Action? _onClick;
-    private readonly Uri _source;
     private CancellationTokenSource? _loading;
     private byte[]? _original;
-    private Flyout? _preview;
 
     public MarkdownImage(
         Uri source,
@@ -27,11 +27,14 @@ internal sealed partial class MarkdownImage : Button
         int? width = null,
         int? height = null,
         bool inline = false,
-        Action? onClick = null)
+        Action? onClick = null,
+        Func<CancellationToken, Task<byte[]>>? download = null)
     {
         InitializeComponent();
-        _source = source;
+        _download = download ?? (token => DownloadAsync(source, token));
         _onClick = onClick;
+        if (onClick is not null)
+            OpenLink.Content = MarkdownStyles.Icon("lucide/arrow-up-right");
         _inline = inline;
         _hint = new Size(
             width is > 0 ? width.Value : double.PositiveInfinity,
@@ -48,13 +51,13 @@ internal sealed partial class MarkdownImage : Button
 
         if (!string.IsNullOrWhiteSpace(alt))
         {
-            AutomationProperties.SetName(this, alt);
+            AutomationProperties.SetName(ImageAction, alt);
             Caption.Text = alt;
             Caption.IsVisible = !inline;
         }
     }
 
-    protected override Type StyleKeyOverride => typeof(Button);
+    private FlyoutBase Preview => FlyoutBase.GetAttachedFlyout(this)!;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -93,10 +96,11 @@ internal sealed partial class MarkdownImage : Button
         LayoutUpdated -= LoadWhenVisible;
         _loading?.Cancel();
         _loading = null;
-        _preview?.Hide();
-        _preview = null;
+        Preview.Hide();
+        ReleasePreview();
         _original = null;
-        if (_onClick is null) ClearValue(ToolTip.TipProperty);
+        ImageAction.ClearValue(ToolTip.TipProperty);
+        OpenLink.IsVisible = false;
         var bitmap = Thumbnail.Source as Bitmap;
         Thumbnail.Source = null;
         Placeholder.IsVisible = true;
@@ -109,10 +113,10 @@ internal sealed partial class MarkdownImage : Button
         using var cancellation = new CancellationTokenSource();
         _loading = cancellation;
         MarkdownStyles.BindResource(Status, TextBlock.TextProperty, "Markdown.Image.Loading");
-        Focusable = false;
+        ImageAction.Focusable = false;
         try
         {
-            var (bitmap, original) = await DownloadAsync(_source, _inline, cancellation.Token);
+            var (bitmap, original) = await LoadBitmapAsync(cancellation.Token);
             if (cancellation.IsCancellationRequested)
             {
                 bitmap.Dispose();
@@ -122,8 +126,11 @@ internal sealed partial class MarkdownImage : Button
             if (_onClick is null) _original = original;
             Thumbnail.Source = bitmap;
             Placeholder.IsVisible = false;
-            if (_onClick is null)
-                MarkdownStyles.BindResource(this, ToolTip.TipProperty, "Markdown.Image.Expand");
+            OpenLink.IsVisible = false;
+            MarkdownStyles.BindResource(
+                ImageAction,
+                ToolTip.TipProperty,
+                _onClick is null ? "Markdown.Image.Expand" : "Markdown.Image.OpenLink");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -133,36 +140,41 @@ internal sealed partial class MarkdownImage : Button
             if (cancellation.IsCancellationRequested) return;
             LogWrapper.Debug("UI.Markdown", $"图片加载失败 ({ex.GetType().Name})");
             MarkdownStyles.BindResource(Status, TextBlock.TextProperty, "Markdown.Image.Retry");
+            MarkdownStyles.BindResource(ImageAction, ToolTip.TipProperty, "Markdown.Image.Retry");
+            OpenLink.IsVisible = _onClick is not null;
         }
         finally
         {
             if (_loading == cancellation)
             {
                 _loading = null;
-                Focusable = true;
+                ImageAction.Focusable = true;
                 InvalidateMeasure();
             }
         }
     }
 
-    private static async Task<(Bitmap, byte[]?)> DownloadAsync(
+    private static async Task<byte[]> DownloadAsync(
         Uri source,
-        bool inline,
         CancellationToken cancellationToken)
     {
         if (!source.IsAbsoluteUri || source.Scheme is not ("http" or "https"))
             throw new InvalidDataException();
 
+        using var client = NetworkService.GetClient();
+        client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
+        client.Timeout = TimeSpan.FromSeconds(20);
+        return await client.GetByteArrayAsync(source, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(Bitmap, byte[]?)> LoadBitmapAsync(CancellationToken cancellationToken)
+    {
         await Downloads.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            using var client = NetworkService.GetClient();
-            client.MaxResponseContentBufferSize = 10 * 1024 * 1024;
-            client.Timeout = TimeSpan.FromSeconds(20);
-            var bytes =
-                await client.GetByteArrayAsync(source, cancellationToken).ConfigureAwait(false);
+            var bytes = await _download(cancellationToken).ConfigureAwait(false);
             return await Task
-                .Run(() => Decode(bytes, inline), cancellationToken)
+                .Run(() => Decode(bytes, _inline), cancellationToken)
                 .ConfigureAwait(false);
         }
         finally
@@ -191,9 +203,14 @@ internal sealed partial class MarkdownImage : Button
         return (thumbnail, bytes);
     }
 
-    protected override void OnClick()
+    private void OpenTarget(object? sender, RoutedEventArgs e)
     {
-        if (_loading is not null || _preview is not null)
+        _onClick?.Invoke();
+    }
+
+    private void ActivateImage(object? sender, RoutedEventArgs e)
+    {
+        if (_loading is not null || Preview.IsOpen)
             return;
         if (Thumbnail.Source is not Bitmap thumbnail)
             _ = LoadAsync();
@@ -217,14 +234,13 @@ internal sealed partial class MarkdownImage : Button
             }
 
             if (cancellation.IsCancellationRequested || !IsEffectivelyVisible) return;
-            _preview = (Flyout)Resources["Preview"]!;
-            var scroll = (ScrollViewer)_preview.Content!;
-            scroll.MaxWidth = owner.ClientSize.Width * 0.9;
-            scroll.MaxHeight = owner.ClientSize.Height * 0.9;
-            scroll.Offset = default;
-            scroll.DataContext = original ?? thumbnail;
-            _preview.ShowAt(owner);
+            PreviewContent.MaxWidth = owner.ClientSize.Width * 0.9;
+            PreviewContent.MaxHeight = owner.ClientSize.Height * 0.9;
+            PreviewScroll.Offset = default;
+            FullImage.Source = original ?? thumbnail;
             original = null;
+            Preview.ShowAt(owner);
+            if (!Preview.IsOpen) ReleasePreview();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -232,11 +248,7 @@ internal sealed partial class MarkdownImage : Button
         catch (Exception ex)
         {
             LogWrapper.Debug("UI.Markdown", $"图片预览失败 ({ex.GetType().Name})");
-            if (_loading == cancellation)
-            {
-                if (_preview?.Content is ScrollViewer scroll) scroll.DataContext = null;
-                _preview = null;
-            }
+            if (_loading == cancellation) ReleasePreview();
         }
         finally
         {
@@ -247,15 +259,18 @@ internal sealed partial class MarkdownImage : Button
 
     private void ClosePreview(object? sender, RoutedEventArgs e)
     {
-        _preview?.Hide();
+        Preview.Hide();
     }
 
     private void PreviewClosed(object? sender, EventArgs e)
     {
-        if (sender is not Flyout { Content: ScrollViewer scroll }) return;
-        var bitmap = scroll.DataContext as Bitmap;
-        scroll.DataContext = null;
+        ReleasePreview();
+    }
+
+    private void ReleasePreview()
+    {
+        var bitmap = FullImage.Source as Bitmap;
+        FullImage.Source = null;
         if (bitmap != Thumbnail.Source) bitmap?.Dispose();
-        _preview = null;
     }
 }

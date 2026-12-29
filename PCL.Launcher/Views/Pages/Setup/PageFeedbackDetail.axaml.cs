@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Navigation;
@@ -11,6 +14,8 @@ namespace PCL.Views.Pages.Setup;
 
 public partial class PageFeedbackDetail : MyPageRight
 {
+    private readonly ConditionalWeakTable<FeedbackDetailParameter, ReadingState> _states = new();
+    private ReadingState? _reading;
     private Uri? _url;
 
     public PageFeedbackDetail()
@@ -24,7 +29,11 @@ public partial class PageFeedbackDetail : MyPageRight
         {
             if (_url is not null) Basics.OpenPath(_url.AbsoluteUri);
         };
-        Unloaded += (_, _) => Description.Child = null;
+        Unloaded += (_, _) =>
+        {
+            Description.Child = null;
+            _reading = null;
+        };
     }
 
     private void ArrangeHeader(double width)
@@ -39,9 +48,10 @@ public partial class PageFeedbackDetail : MyPageRight
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
-        PanBack.ScrollToHome();
         if (parameter is not FeedbackDetailParameter detail)
         {
+            PanBack.ScrollToHome();
+            _reading = null;
             _url = null;
             IssueHeader.IsVisible = false;
             Description.Child = Message("Setup.Feedback.LoadFailed");
@@ -72,9 +82,42 @@ public partial class PageFeedbackDetail : MyPageRight
         TimeAndType.IsVisible = CreatedGroup.IsVisible || TypeGroup.IsVisible;
         Metadata.IsVisible =
             IssueStatus.IsVisible || AuthorGroup.IsVisible || TimeAndType.IsVisible;
-        Description.Child = string.IsNullOrWhiteSpace(item.Content)
-            ? Message("Setup.Feedback.Detail.Empty")
-            : MarkdownContent.Create(item.Content, PageSetupFeedbackViewModel.Repository, true);
+        if (!_states.TryGetValue(detail, out var state))
+        {
+            PanBack.ScrollToHome();
+            state = new ReadingState(
+                string.IsNullOrWhiteSpace(item.Content)
+                    ? Message("Setup.Feedback.Detail.Empty")
+                    : MarkdownContent.Create(
+                        item.Content,
+                        PageSetupFeedbackViewModel.Repository,
+                        true));
+            _states.Add(detail, state);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (ReferenceEquals(_reading, state) && IsEffectivelyVisible)
+                        PanBack.Offset = state.Offset;
+                },
+                DispatcherPriority.Input);
+        }
+
+        _reading = state;
+        Description.Child = state.Content;
+    }
+
+    public override void OnNavigatedFrom()
+    {
+        if (_reading is not null) _reading.Offset = PanBack.Offset;
+    }
+
+    private sealed class ReadingState(Control content)
+    {
+        public Control Content { get; } = content;
+        public Vector Offset { get; set; }
     }
 
     private static TextBlock Message(string key)

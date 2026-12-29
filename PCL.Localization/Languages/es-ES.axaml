@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Enviar comentarios</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;¿Quieres informar del problema? Si no lo comunicas, puede que no se resuelva.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Actualizar PCL CE a la última versión podría resolver el problema.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Enviado por {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Tipo: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Detalles</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">No se ha podido obtener el contenido</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Cargando la lista de incidencias…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Para informar de un error, pulsa «Abrir carpeta» y adjunta el archivo Launch-{0}-[número].log que contenga el error.&#xA;&#xA;Los cierres inesperados del juego no suelen tener relación con el lanzador. No abras una incidencia sobre el lanzador solo porque el juego se haya cerrado.</sys:String>

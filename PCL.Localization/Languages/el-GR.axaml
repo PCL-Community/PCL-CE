@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Αποστολή σχολίων</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Θα θέλατε να στείλετε σχόλια; Χωρίς αναφορά, αυτό το πρόβλημα μπορεί να μην επιλυθεί.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Η ενημέρωση της PCL CE στην τελευταία έκδοση μπορεί να λύσει αυτό το πρόβλημα.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Υποβολή: {0}  ( {1} )</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Τύπος: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Λεπτομέρειες</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Αδυναμία λήψης περιεχομένου</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Φόρτωση λίστας σχολίων…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Για να αναφέρετε ένα λάθος, κάντε κλικ στο Φάκελο Ανοικτού και αποστείλτε το αρχείο log που περιέχει την απόδοση από την Εκκίνηση-{0}-[αριθμό].log.&#xA;&#xA;Οι αποτυχίες του παιχνιδιού δεν συνδέονται συνήθως με το εκκινητή. Δεν υποβάλλετε αναφορά για το εκκινητή μόνο γιατί το παιχνίδι έχασε.</sys:String>

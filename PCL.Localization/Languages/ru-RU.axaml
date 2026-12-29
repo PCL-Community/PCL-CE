@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Присылайте свои отзывы/мнения</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Хотели бы вы отправить свои отзывы? Без отчета о проблеме это не удастся решить.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Обновление PCL CE до последней версии может решить эту проблему.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Представитель: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Тип: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Детали</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Не удается получить содержимое</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Загружается список отзывов…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Чтобы сообщить о баге, нажмите кнопку «Открыть папку» и загрузите файл журнала с информацией о ошибке. Файл должен иметь расширение Launch-{0}-[number.log].&#xA;&#xA;Обрывы игры, как правило, не связаны с лаунчером. Пожалуйста, не сообщайте о лаунчере только потому, что игра оборвалась.</sys:String>
