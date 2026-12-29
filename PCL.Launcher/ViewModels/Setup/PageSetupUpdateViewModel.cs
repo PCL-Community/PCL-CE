@@ -16,174 +16,263 @@ namespace PCL;
 /// <summary>设置页面中「更新」页的视图模型（基于 APIv3）。</summary>
 public partial class PageSetupUpdateViewModel : ViewModelBase
 {
-    private readonly Dictionary<(string ReleaseId, string Locale), Task<string?>> _notes = [];
+    private readonly Dictionary<(string ReleaseId, string Locale), Task<ApiV3ReleaseNotesResponse?>> _notes = [];
     private bool _attached;
-    private string? _changelogLocale;
-    private string _changelogSummary = string.Empty;
     private bool _checking;
-
-    private object?[] _descArgs = [];
-    private string _descKey = "Setup.Update.Checking";
-    private string? _descOverride;
-    private object?[] _externalUpdateButtonArgs = [];
+    private string? _changelogLocale;
     private string? _externalUpdateButtonKey;
-    private bool _hasStatusText;
-
-    private UpdateReleaseInfo? _latestRelease;
+    private object?[] _externalUpdateButtonArgs = [];
+    private UpdateSnapshot _snapshot = new(UpdateStage.Checking);
+    private UpdateSnapshot? _previousResult;
+    private int _notesRevision;
+    private int _copyRevision;
+    private CancellationTokenSource? _repositoryDialog;
+    private UpdateSnapshot DisplayedSnapshot => _previousResult ?? _snapshot;
+    private UpdateReleaseInfo? DisplayedRelease => SelectRelease(DisplayedSnapshot);
     private RepositoryPackage? _package;
+    private SystemRepositoryStatus? Repository => DisplayedSnapshot.RepositoryStatus;
+    private UpdateTarget Target => _snapshot.Target ?? UpdateManager.Target;
+    public string? PackageManager => Target.PackageFormat switch
+    {
+        "deb" => "APT",
+        "rpm" => "RPM",
+        _ => null
+    };
+    public string VersionText => $"PCL CE {VersionNameFormat(DisplayedRelease?.VersionName ?? LauncherCommon.VersionBaseName)}";
 
-    private SystemRepositoryStatus? _repository;
-    private UpdateSnapshot? _repositorySnapshot;
-    private UpdateButtonState _updateButtonState = UpdateButtonState.Install;
-    private double _updateProgress;
-
-    [ObservableProperty] public partial bool ChangelogDetailEnabled { get; set; } = true;
+    internal static UpdateReleaseInfo? SelectRelease(UpdateSnapshot snapshot) =>
+        snapshot.Stage switch
+        {
+            UpdateStage.UpdateAvailable or UpdateStage.PackageManagerUpdateAvailable
+                or UpdateStage.ManualInstall or UpdateStage.ReadOnlyLocation or UpdateStage.Downloading
+                or UpdateStage.Verifying or UpdateStage.ReadyToInstall or UpdateStage.Failed
+                or UpdateStage.InvalidStaging or UpdateStage.InstallFailed => snapshot.Release,
+            UpdateStage.Unsupported => snapshot.UnavailableRelease,
+            UpdateStage.UpToDate when snapshot.RepositoryStatus?.Action is RepositoryAction.Install
+                or RepositoryAction.Restart => snapshot.Release,
+            _ => null
+        };
 
     [ObservableProperty] public partial bool ChannelEnabled { get; set; } = true;
-
-    [ObservableProperty] public partial bool CheckAgainEnabled { get; set; } = true;
-
-    [ObservableProperty] public partial string CurrentVersionText { get; set; } = string.Empty;
-
-    [ObservableProperty] public partial bool ShowCheckCard { get; set; }
-
-    [ObservableProperty] public partial bool ShowUpdateCard { get; set; }
-
     [ObservableProperty] public partial bool UpdateButtonEnabled { get; set; } = true;
+    private static int ModeOffset => UpdateManager.SupportsInAppUpdate ? 0 : 2;
 
     [ObservableProperty]
-    public partial int UpdateModeIndex { get; set; } = Math.Clamp(
-        (int)UpdateManager.EffectiveUpdateMode,
-        0,
-        3);
+    public partial int UpdateModeIndex { get; set; } = (int)UpdateManager.EffectiveUpdateMode - ModeOffset;
 
-    [ObservableProperty] public partial string UpdateNameText { get; set; } = string.Empty;
+    public bool ShowProgress => _snapshot.Stage is UpdateStage.Downloading or UpdateStage.Verifying;
+    public double Progress => Math.Clamp(_snapshot.Progress, 0d, 1d);
 
-    public string InstallProblem =>
-        UpdateManager.Snapshot.Stage switch
+    private bool ShowInstall =>
+        !Target.IsPackageManaged && DisplayedSnapshot.Release is not null
+        && DisplayedSnapshot switch
         {
-            UpdateStage.InvalidStaging => Lang.Text("Setup.Update.InvalidStaging"),
-            UpdateStage.InstallFailed => Lang.Text("Setup.Update.InstallFailed"),
-            _ => string.Empty
+            { Stage: UpdateStage.ManualInstall } => DisplayedSnapshot.ManualInstaller is not null,
+            { Stage: UpdateStage.InstallFailed } => DisplayedSnapshot.CanRetryInstall,
+            { Stage: UpdateStage.Failed } => Target.SupportsInAppSelfUpdate,
+            _ => DisplayedSnapshot.Stage is UpdateStage.UpdateAvailable or UpdateStage.Downloading
+                or UpdateStage.Verifying or UpdateStage.ReadyToInstall or UpdateStage.InvalidStaging
         };
 
-    public string ChangelogText =>
-        !ShowUpdateCard
-            ? Lang.Text("Setup.Update.Changelog.Placeholder")
-            : string.IsNullOrWhiteSpace(_changelogSummary)
-                ? Lang.Text("Setup.Update.Changelog.Empty")
-                : _changelogSummary;
+    public bool ShowInstallAction => ShowInstall && _snapshot.Stage != UpdateStage.Verifying;
 
-    public string CurrentDescText =>
-        !string.IsNullOrWhiteSpace(_descOverride)
-            ? _descOverride
-            : _hasStatusText
-                ? Lang.Text(_descKey, _descArgs)
-                : string.Empty;
+    public bool ShowCheckAgain => !ShowInstall && !ShowRecheckLink && !RestartRequired
+        && !ShowProgress && Target.InstallMode != UpdateInstallMode.Unsupported;
 
-    public string? LatestChangelog { get; private set; }
+    public bool ShowRecheckLink => HasRepositoryAction
+        || DisplayedSnapshot.Stage is UpdateStage.UpdateAvailable or UpdateStage.ManualInstall && ShowInstall;
+
+    public string CheckAgainText => DisplayedSnapshot.Stage == UpdateStage.Failed
+        || Repository?.Action == RepositoryAction.Unknown
+        ? Lang.Text("Setup.Update.ButtonText.Retry")
+        : Lang.Text("Setup.Update.ButtonText.CheckAgain");
+
+    public bool CheckAgainEnabled => !_checking && !_snapshot.IsBusy;
+
+    public string StatusText => _snapshot switch
+    {
+        { InspectingRepository: true } => Lang.Text("Setup.Update.StatusText.Repository.Checking", PackageManager),
+        { Stage: UpdateStage.Checking } => Lang.Text("Setup.Update.StatusText.Checking"),
+        { Stage: UpdateStage.Idle } => Lang.Text("Setup.Update.StatusText.RecheckBeforeInstall"),
+        { Stage: UpdateStage.Paused } => string.IsNullOrWhiteSpace(_snapshot.Error)
+            ? Lang.Text("Setup.Update.StatusText.Paused")
+            : Lang.Text("Setup.Update.StatusText.PausedWithReason", _snapshot.Error),
+        { Stage: UpdateStage.Failed } => ShowInstall
+            ? DownloadError
+            : Lang.Text("Setup.Update.StatusText.CheckFailed"),
+        { Stage: UpdateStage.ReadOnlyLocation } => Target.InstallMode == UpdateInstallMode.MacAppBundle
+            ? Lang.Text("Setup.Update.StatusText.Mac.Move")
+            : Lang.Text("Setup.Update.StatusText.ReadOnly"),
+        _ when Target.IsPackageManaged => RepositoryStatusText,
+        { Stage: UpdateStage.UpToDate } => Lang.Text("Setup.Update.StatusText.Latest"),
+        { Stage: UpdateStage.ManualInstall, ManualInstaller: null } => Lang.Text("Setup.Update.StatusText.Mac.Unavailable"),
+        { Stage: UpdateStage.ManualInstall, Error: not null } =>
+            DownloadError,
+        { Stage: UpdateStage.ManualInstall } => Lang.Text("Setup.Update.StatusText.Mac.Available"),
+        { Stage: UpdateStage.Downloading } => Lang.Text(
+            "Setup.Update.StatusText.Downloading", Lang.Number(Progress, "P0")),
+        { Stage: UpdateStage.Verifying } => Lang.Text("Setup.Update.StatusText.Verifying"),
+        { Stage: UpdateStage.ReadyToInstall } => Lang.Text("Setup.Update.StatusText.Ready"),
+        { Stage: UpdateStage.InvalidStaging } => Lang.Text("Setup.Update.StatusText.InvalidStaging"),
+        { Stage: UpdateStage.InstallFailed } => Lang.Text("Setup.Update.StatusText.InstallFailed"),
+        { Stage: UpdateStage.Unsupported } => Target.InstallMode == UpdateInstallMode.Unsupported
+            ? Lang.Text("Setup.Update.StatusText.ManualOnly")
+            : Lang.Text("Setup.Update.StatusText.Unsupported"),
+        _ => Lang.Text("Setup.Update.StatusText.Available")
+    };
+
+    private string DownloadError => _snapshot.VerificationFailed
+        ? Lang.Text("Setup.Update.StatusText.VerificationFailed")
+        : Lang.Text("Setup.Update.StatusText.DownloadFailed");
 
     public string UpdateButtonText =>
-        _externalUpdateButtonKey is { } externalKey
-            ? Lang.Text(externalKey, _externalUpdateButtonArgs)
-            : _updateButtonState switch
+        _externalUpdateButtonKey is { } key
+            ? Lang.Text(key, _externalUpdateButtonArgs)
+            : DisplayedSnapshot.Stage switch
             {
-                UpdateButtonState.Progress => Lang.Text(
-                    "Setup.Update.CancelProgress",
-                    Lang.Number(_updateProgress, "P0")),
-                UpdateButtonState.Verifying => Lang.Text("Setup.Update.Verifying"),
-                UpdateButtonState.RestartInstall => Lang.Text("Setup.Update.RestartInstall"),
-                UpdateButtonState.PackageManager => Lang.Text("Setup.Update.PackageManager"),
-                _ => Lang.Text("Setup.Update.Install")
+                UpdateStage.Downloading => Lang.Text("Setup.Update.ButtonText.CancelDownload"),
+                UpdateStage.Verifying => Lang.Text("Setup.Update.ButtonText.Install"),
+                UpdateStage.ReadyToInstall => Lang.Text("Setup.Update.ButtonText.RestartInstall"),
+                UpdateStage.ManualInstall => Lang.Text("Setup.Update.ButtonText.Mac.Download"),
+                UpdateStage.InvalidStaging or UpdateStage.Failed => Lang.Text("Setup.Update.ButtonText.DownloadAgain"),
+                UpdateStage.InstallFailed => Lang.Text("Setup.Update.ButtonText.RetryInstall"),
+                _ => Lang.Text("Setup.Update.ButtonText.Install")
             };
-
-    private UpdateButtonState DefaultActionButtonState =>
-        UpdateManager.Target.IsPackageManaged
-            ? UpdateButtonState.PackageManager
-            : UpdateButtonState.Install;
-
-    public bool ShowRepository => UpdateManager.Target.IsPackageManaged;
-
-    public bool ShowCheckAgain =>
-        !ShowRepository && UpdateManager.Target.InstallMode != UpdateInstallMode.Unsupported;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RepositoryActionText))]
-    public partial bool ShowRepositorySteps { get; set; }
+    [NotifyPropertyChangedFor(nameof(CopyCommandText))]
+    public partial bool CommandCopied { get; private set; }
 
-    public string RepositoryCommand => _repository?.Command ?? string.Empty;
-    public bool HasRepositoryAction => !string.IsNullOrEmpty(RepositoryCommand);
-    public string RepositoryUrl => _package?.BaseUrl ?? string.Empty;
+    public string CopyCommandText => CommandCopied
+        ? Lang.Text("Setup.Update.ButtonText.Repository.Copied")
+        : Lang.Text(ConfirmDowngrade ? "Setup.Update.ButtonText.Repository.ConfirmDowngrade" : "Setup.Update.ButtonText.Repository.CopyCommand");
 
-    public string RepositoryKeys =>
-        _package is null
-            ? string.Empty
-            : string.Join(
-                Environment.NewLine,
-                _package.Fingerprints.Concat(_package.PackageFingerprints).Distinct());
+    private static bool IsRepositoryStale(UpdateSnapshot snapshot) =>
+        snapshot.IsStale || snapshot.Release?.ExpiresAt <= DateTimeOffset.UtcNow;
 
-    public string RepositoryTitle =>
-        Lang.Text(
-            "Setup.Update.Repository.Title",
-            UpdateManager.Target.PackageFormat == "deb" ? "APT" : "RPM");
+    internal void CheckRepositoryExpiry()
+    {
+        if (_attached && !DisplayedSnapshot.IsStale && IsRepositoryStale(DisplayedSnapshot))
+            ApplySnapshot(_snapshot with { IsStale = true });
+    }
 
-    public string RepositoryDescription =>
-        _repositorySnapshot switch
+    public bool ShowRepositoryInfo => _package is not null && !IsRepositoryStale(DisplayedSnapshot)
+        && DisplayedSnapshot.Stage is UpdateStage.UpToDate or UpdateStage.PackageManagerUpdateAvailable;
+
+    internal static bool HasCommand(UpdateSnapshot snapshot) =>
+        !IsRepositoryStale(snapshot) && snapshot is
         {
-            { InspectingRepository: true } => Lang.Text("Setup.Update.Repository.Checking"),
-            { Stage: UpdateStage.Checking } => Lang.Text("Setup.Update.Checking"),
-            { Stage: UpdateStage.Failed } => Lang.Text("Setup.Update.Repository.CheckFailed"),
-            { Stage: UpdateStage.Paused } => Lang.Text("Setup.Update.Paused"),
-            { Stage: UpdateStage.Unsupported, RepositoryStatus: null } =>
-                Lang.Text("Setup.Update.Repository.Unavailable"),
-            { IsStale: true } => Lang.Text("Setup.Update.Repository.Stale"),
-            { RepositoryStatus: null } or null => Lang.Text("Setup.Update.Repository.NotChecked"),
-            _ => _repository?.Action switch
-            {
-                RepositoryAction.ManagedExternally => Lang.Text("Setup.Update.Repository.External"),
-                RepositoryAction.Install => Lang.Text(
-                    "Setup.Update.Repository.Install",
-                    _repository.InstalledVersion,
-                    _package?.PackageVersion),
-                RepositoryAction.Current => Lang.Text(
-                    "Setup.Update.Repository.Current",
-                    ChannelName(_repository.ActiveChannel),
-                    _repository.InstalledVersion),
-                RepositoryAction.Restart => Lang.Text(
-                    "Setup.Update.Repository.Restart",
-                    _repository.InstalledVersion),
-                RepositoryAction.Refresh => Lang.Text(
-                    "Setup.Update.Repository.Refresh",
-                    _package?.PackageVersion),
-                RepositoryAction.SwitchChannel => Lang.Text(
-                    "Setup.Update.Repository.Switch",
-                    ChannelName(_repository.ActiveChannel),
-                    ChannelName(_package?.Channel)),
-                RepositoryAction.Configure when _repository.ActiveChannel is not null =>
-                    Lang.Text("Setup.Update.Repository.Reconfigure"),
-                RepositoryAction.Configure => Lang.Text("Setup.Update.Repository.Configure"),
-                RepositoryAction.Unavailable => Lang.Text("Setup.Update.Repository.Unavailable"),
-                _ => Lang.Text("Setup.Update.Repository.Unknown")
-            }
-        };
+            InspectingRepository: false,
+            Stage: UpdateStage.PackageManagerUpdateAvailable or UpdateStage.UpToDate,
+            RepositoryStatus: { Action: RepositoryAction.Install or RepositoryAction.Refresh
+                or RepositoryAction.SwitchChannel or RepositoryAction.Configure, Command: { } command }
+        } && !string.IsNullOrWhiteSpace(command);
 
-    public string RepositoryActionText =>
-        ShowRepositorySteps
-            ? Lang.Text("Setup.Update.Repository.Collapse")
-            : _repository?.Action switch
-            {
-                RepositoryAction.Install => Lang.Text("Setup.Update.Repository.Update"),
-                RepositoryAction.Refresh => Lang.Text("Setup.Update.Repository.Sync"),
-                RepositoryAction.SwitchChannel => Lang.Text("Setup.Update.Repository.Change"),
-                _ => Lang.Text("Setup.Update.Repository.Manage")
-            };
+    private bool HasRepositoryAction => ShowRepositoryInfo && HasCommand(DisplayedSnapshot);
+    public bool RestartRequired => ShowRepositoryInfo && Repository?.Action == RepositoryAction.Restart;
+    public bool ConfirmDowngrade => HasRepositoryAction && Repository!.MayDowngrade;
+    public bool ShowCommand => HasRepositoryAction && !ConfirmDowngrade;
+    public string RepositoryCommand => ShowCommand ? Repository!.Command! : string.Empty;
+    public string RepositoryTitle => Lang.Text("Setup.Update.Repository.Title", PackageManager);
+    public bool ShowTools => ShowChangelog || ShowRecheckLink || ShowRepositoryInfo;
 
-    private static async Task<string?> LoadChangelogAsync(string releaseId, string locale)
+    private string RepositoryStatusText => _snapshot switch
+    {
+        _ when IsRepositoryStale(_snapshot) => Lang.Text("Setup.Update.StatusText.Repository.Stale"),
+        { Stage: UpdateStage.Unsupported } => Lang.Text(
+            "Setup.Update.StatusText.PackageManager.Unavailable", ChannelName(ApiV3Options.ToChannelSlug(_snapshot.Channel)), Target.Arch),
+        _ => Repository?.Action switch
+        {
+            RepositoryAction.ManagedExternally => Lang.Text("Setup.Update.StatusText.Repository.External"),
+            RepositoryAction.Install when Repository.MayDowngrade => Lang.Text("Setup.Update.StatusText.Repository.Older"),
+            RepositoryAction.Install => Lang.Text("Setup.Update.StatusText.Available"),
+            RepositoryAction.Current => Lang.Text("Setup.Update.StatusText.Latest"),
+            RepositoryAction.Restart => Lang.Text("Setup.Update.StatusText.Repository.Restart"),
+            RepositoryAction.Refresh => Lang.Text("Setup.Update.StatusText.Repository.Refresh"),
+            RepositoryAction.SwitchChannel => Lang.Text("Setup.Update.StatusText.Repository.Switch", ChannelName(_package?.Channel)),
+            RepositoryAction.Configure when Repository.ActiveChannel is not null =>
+                Lang.Text("Setup.Update.StatusText.Repository.Reconfigure"),
+            RepositoryAction.Configure => Lang.Text("Setup.Update.StatusText.Repository.Configure"),
+            RepositoryAction.Unavailable => Lang.Text("Setup.Update.StatusText.Repository.Unavailable", PackageManager),
+            _ => Lang.Text("Setup.Update.StatusText.Repository.Unknown")
+        }
+    };
+
+    private async Task<DialogResult> ShowRepositoryDialogAsync(MarkdownDialogRequest request)
+    {
+        if (_repositoryDialog is not null) return DialogResult.Cancel;
+        using var source = new CancellationTokenSource();
+        _repositoryDialog = source;
+        try
+        {
+            return await Dialog.ShowAsync(request, source.Token);
+        }
+        finally
+        {
+            _repositoryDialog = null;
+        }
+    }
+
+    public async Task ShowRepositoryInfoAsync()
+    {
+        if (!CheckAgainEnabled || _package is not { } package || !ShowRepositoryInfo) return;
+
+        var address = Repository?.Action is RepositoryAction.Configure or RepositoryAction.SwitchChannel
+            ? Lang.Text("Setup.Update.Repository.NewAddress")
+            : Lang.Text("Setup.Update.Repository.Address");
+        var keys = string.Join('\n', package.Fingerprints.Concat(package.PackageFingerprints).Distinct());
+        await ShowRepositoryDialogAsync(
+            new MarkdownDialogRequest
+            {
+                Title = RepositoryTitle,
+                Content = $"{address}\n```\n{package.BaseUrl}\n```\n\n{Lang.Text("Setup.Update.Repository.Key")}\n```\n{keys}\n```",
+                Buttons = DialogButtons.Close
+            });
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DescriptionParagraphs))]
+    public partial string Description { get; private set; } = string.Empty;
+
+    public string[] DescriptionParagraphs =>
+        Description.ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChangelog))]
+    [NotifyPropertyChangedFor(nameof(ShowTools))]
+    [NotifyPropertyChangedFor(nameof(ChangelogText))]
+    public partial string? ChangelogUrl { get; private set; }
+
+    public bool ShowChangelog => ChangelogUrl is not null;
+
+    public string ChangelogText => ChangelogUrl?.Contains("/commits/", StringComparison.Ordinal) == true
+        ? Lang.Text("Setup.Update.ButtonText.Changelog.Commits")
+        : DisplayedRelease is null
+            ? Lang.Text("Setup.Update.ButtonText.Changelog.View")
+            : Lang.Text("Setup.Update.ButtonText.Changelog.Details");
+
+    internal static string? GetChangelogUrl(string version, string? commit, bool githubPublished)
+    {
+        const string repository = "https://github.com/PCL-Community/PCL-CE";
+        var nightly = ApiV3Options.InstalledChannel(version) == UpdateChannel.Nightly;
+        if (githubPublished && !nightly)
+            return $"{repository}/releases/tag/v{Uri.EscapeDataString(version.TrimStart('v', 'V'))}";
+
+        if (commit is { Length: 40 } && commit.All(char.IsAsciiHexDigit)
+            && (!nightly || version.EndsWith("." + commit[..12], StringComparison.OrdinalIgnoreCase)))
+            return $"{repository}/commits/{commit}";
+
+        var hash = version.AfterLast(".");
+        return nightly && hash.Length == 12 && hash.All(char.IsAsciiHexDigit)
+            ? $"{repository}/commits/{hash}"
+            : null;
+    }
+
+    private static async Task<ApiV3ReleaseNotesResponse?> LoadChangelogAsync(string releaseId, string locale)
     {
         try
         {
-            return (await UpdateManager.Client.GetReleaseNotesAsync(releaseId, locale))
-                .NotesMarkdown;
+            return await UpdateManager.Client.GetReleaseNotesAsync(releaseId, locale);
         }
         catch (Exception ex)
         {
@@ -192,8 +281,22 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         }
     }
 
-    private async Task<string?> GetChangelogAsync(string id, string locale)
+    private async Task RefreshChangelogAsync()
     {
+        var revision = ++_notesRevision;
+        var locale = LocalizationService.CurrentLanguage.Code;
+        _changelogLocale = locale;
+        var release = DisplayedRelease;
+        var version = release?.VersionName ?? Basics.VersionName;
+        var commit = release is null ? Basics.Metadata.Version.Commit : release.Commit;
+        var id = release is null ? Basics.Metadata.Version.ReleaseId : release.ReleaseId;
+        var localized = release?.NotesLocale == locale;
+        Description = release is null ? string.Empty : localized
+            ? release.Description
+            : UpdateReleaseInfo.GetDescription(release.FallbackChangelog, commit);
+        ChangelogUrl = GetChangelogUrl(version, commit, release?.GitHubPublished == true);
+        if (localized || string.IsNullOrEmpty(id) || _snapshot.Stage == UpdateStage.Checking) return;
+
         var key = (id, locale);
         if (!_notes.TryGetValue(key, out var task))
         {
@@ -202,47 +305,14 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         }
 
         var notes = await task;
-        if (string.IsNullOrWhiteSpace(notes))
-        {
-            if (_notes.GetValueOrDefault(key) == task) _notes.Remove(key);
-            return null;
-        }
-
-        return notes;
-    }
-
-    private void SetChangelog(string? content)
-    {
-        LatestChangelog = content;
-        _changelogSummary = ExtractSummary(content);
-        OnPropertyChanged(nameof(ChangelogText));
-        OnPropertyChanged(nameof(LatestChangelog));
-    }
-
-    private async Task RefreshChangelogAsync()
-    {
-        var release = _latestRelease;
-        var locale = LocalizationService.CurrentLanguage.Code;
-        _changelogLocale = locale;
-        if (release?.ReleaseId is not { Length: > 0 } id)
-        {
-            SetChangelog(release?.FallbackChangelog);
+        if (notes is null && _notes.GetValueOrDefault(key) == task) _notes.Remove(key);
+        if (!_attached || revision != _notesRevision || notes is null
+            || notes.Version != version || notes.VersionCode != (release?.VersionCode ?? Basics.VersionCode))
             return;
-        }
 
-        if (release.NotesLocale is { } original
-            && !string.IsNullOrWhiteSpace(release.LocalizedNotesMarkdown))
-            _notes[(id, original)] = Task.FromResult<string?>(release.LocalizedNotesMarkdown);
-        if (release.NotesLocale == locale)
-        {
-            SetChangelog(release.EffectiveChangelog);
-            return;
-        }
-
-        SetChangelog(release.FallbackChangelog);
-        var notes = await GetChangelogAsync(id, locale);
-        if (_attached && ReferenceEquals(_latestRelease, release) && _changelogLocale == locale)
-            SetChangelog(notes ?? release.FallbackChangelog);
+        if (release is not null && !string.IsNullOrWhiteSpace(notes.NotesMarkdown))
+            Description = UpdateReleaseInfo.GetDescription(notes.NotesMarkdown, commit);
+        ChangelogUrl = GetChangelogUrl(version, commit, notes.GitHubPublished);
     }
 
     protected override void OnLanguageChanged()
@@ -263,68 +333,65 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
     {
         if (!_attached) return;
         _attached = false;
+        _repositoryDialog?.Cancel();
+        _notesRevision++;
+        _copyRevision++;
+        CommandCopied = false;
         UpdateManager.SnapshotChanged -= OnSnapshotChanged;
         _changelogLocale = null;
     }
 
-    partial void OnShowUpdateCardChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ChangelogText));
-    }
-
     partial void OnUpdateModeIndexChanged(int value)
     {
-        if (value >= 0 && UpdateManager.SupportsInAppUpdate)
-            Config.Update.UpdateMode = (LauncherAutoUpdateBehavior)value;
+        if (value < 0 || value + ModeOffset > 3) return;
+        Config.Update.UpdateMode = (LauncherAutoUpdateBehavior)(value + ModeOffset);
     }
 
     public void Reload()
     {
-        CurrentVersionText = $"PCL CE {VersionNameFormat(LauncherCommon.VersionBaseName)}";
-        UpdateModeIndex = Math.Clamp((int)UpdateManager.EffectiveUpdateMode, 0, 3);
-        SetUpdateButtonState(DefaultActionButtonState);
-        UpdateButtonEnabled = true;
+        UpdateModeIndex = (int)UpdateManager.EffectiveUpdateMode - ModeOffset;
     }
 
     public void SyncFromCurrentSnapshot()
     {
-        ApplySnapshot(UpdateManager.Snapshot, false);
+        ApplySnapshot(UpdateManager.Snapshot);
     }
 
     public async Task CheckUpdateAsync()
     {
         if (_checking) return;
+        if (UpdateManager.IsDownloading)
+        {
+            SyncFromCurrentSnapshot();
+            return;
+        }
+
         _checking = true;
-        ChannelEnabled = false;
-        ShowUpdateCard = false;
-        ShowCheckCard = true;
-        SetStatusText("Setup.Update.Checking");
-        CheckAgainEnabled = false;
+        var channel = ApiV3Options.SelectedChannel;
+        ApplySnapshot(new UpdateSnapshot(UpdateStage.Checking, UpdateManager.Target, channel));
         try
         {
-            var snapshot = await UpdateManager.CheckForUpdateAsync(ApiV3Options.SelectedChannel);
-            ApplySnapshot(snapshot, true);
+            var snapshot = await UpdateManager.CheckForUpdateAsync(channel);
+            ApplySnapshot(snapshot);
         }
         catch (Exception ex)
         {
-            LauncherCommon.Log(
-                ex,
-                Lang.Text("Setup.Update.Error.NetworkFailed"),
-                LauncherLogLevel.Hint,
-                userSummary: Lang.Text("Setup.Update.Error.NetworkFailed"));
-            SetStatusText("Setup.Update.CheckFailed");
+            LogWrapper.Debug(ex, "Update", "检查更新失败");
+            ApplySnapshot(new UpdateSnapshot(UpdateStage.Failed, UpdateManager.Target, channel));
         }
         finally
         {
             _checking = false;
-            ChannelEnabled = !UpdateManager.IsDownloading;
-            CheckAgainEnabled = true;
+            ChannelEnabled = !_snapshot.IsBusy;
+            OnPropertyChanged(nameof(CheckAgainEnabled));
         }
     }
 
     /// <summary>点击安装：等待重启时直接重启安装，否则按平台更新模式触发下载或外部引导。</summary>
     public async Task StartUpdateAsync()
     {
+        if (_snapshot.Stage == UpdateStage.Checking || !ShowInstallAction
+            || !ReferenceEquals(_snapshot, UpdateManager.Snapshot)) return;
         if (UpdateManager.IsDownloading)
         {
             UpdateManager.Engine.CancelDownload();
@@ -333,33 +400,28 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
 
         if (UpdateManager.Snapshot.Stage == UpdateStage.ManualInstall)
         {
+            var selectedRelease = _snapshot;
             var dialog = await Dialog.ShowAsync(
                 new TextDialogRequest
                 {
-                    Title = UpdateNameText,
-                    Content = Lang.Text("Setup.Update.Mac.Description"),
+                    Title = VersionText,
+                    Content = Lang.Text("Setup.Update.Dialog.Mac.ManualInstall.Message"),
                     Buttons = DialogButtons.From(
-                        DialogButton.Create(Lang.Text("Setup.Update.Mac.Download")),
+                        DialogButton.Create(Lang.Text("Setup.Update.ButtonText.Mac.Download")),
                         DialogButton.Create(Lang.Text("Common.Action.Cancel")))
                 });
             if (dialog.Button != 1
-                || UpdateManager.Snapshot.Stage != UpdateStage.ManualInstall) return;
+                || !ReferenceEquals(selectedRelease, UpdateManager.Snapshot)) return;
         }
 
         var target = UpdateManager.Target;
-        if (target.IsPackageManaged)
-        {
-            ShowRepositorySteps = HasRepositoryAction;
-            return;
-        }
-
         if (target.IsAppTranslocated)
         {
             await Dialog.ShowAsync(
                 new TextDialogRequest
                 {
-                    Title = Lang.Text("Setup.Update.AppTranslocated.Title"),
-                    Content = Lang.Text("Setup.Update.AppTranslocated.Message"),
+                    Title = Lang.Text("Setup.Update.Dialog.AppTranslocated.Title"),
+                    Content = Lang.Text("Setup.Update.Dialog.AppTranslocated.Message"),
                     Buttons = DialogButtons.Ok,
                     IsWarn = true
                 });
@@ -376,63 +438,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
 
         UpdateButtonEnabled = false;
         var snapshot = await UpdateManager.DownloadAndStageAsync();
-        ApplySnapshot(snapshot, true);
-    }
-
-    public async Task ShowChangelogAsync(bool currentVersion = false)
-    {
-        ChangelogDetailEnabled = false;
-        try
-        {
-            var releaseId = currentVersion
-                ? Basics.Metadata.Version.ReleaseId
-                : _latestRelease?.ReleaseId;
-            var locale = LocalizationService.CurrentLanguage.Code;
-            var content = releaseId is { Length: > 0 }
-                ? await GetChangelogAsync(releaseId, locale)
-                : null;
-            if (LocalizationService.CurrentLanguage.Code != locale) return;
-            if (!currentVersion
-                || (_latestRelease?.VersionName == Basics.VersionName
-                    && (string.IsNullOrEmpty(releaseId) || _latestRelease.ReleaseId == releaseId)))
-                content ??= LatestChangelog;
-            if (string.IsNullOrWhiteSpace(content))
-            {
-                await Dialog.ShowAsync(
-                    new TextDialogRequest
-                    {
-                        Title = Lang.Text("Setup.Update.Changelog.Title"),
-                        Content = Lang.Text("Setup.Update.Changelog.Unavailable"),
-                        Buttons = DialogButtons.Ok
-                    });
-                return;
-            }
-
-            await Dialog.ShowAsync(
-                new MarkdownDialogRequest
-                {
-                    Title = Lang.Text("Setup.Update.Changelog.Title"),
-                    Content = content,
-                    Buttons = DialogButtons.Ok
-                });
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(
-                ex,
-                "查看更新日志失败",
-                LauncherLogLevel.Feedback,
-                userSummary: Lang.Text("Setup.Error.OperationFailed"));
-        }
-        finally
-        {
-            ChangelogDetailEnabled = true;
-        }
-    }
-
-    public Task ShowCurrentChangelogAsync()
-    {
-        return ShowChangelogAsync(true);
+        ApplySnapshot(snapshot);
     }
 
     /// <summary>切换更新通道；返回 false 表示用户取消，调用方需要把下拉恢复原值。</summary>
@@ -491,6 +497,7 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
                                 "Setup.Update.Channel.Dev.FinalConfirm.Message",
                                 confirmText),
                             ValidateRules = [validator],
+                            ShowErrorsOnSubmitOnly = true,
                             Buttons = DialogButtons.From(
                                 DialogButton.Create(
                                     Lang.Text("Setup.Update.Channel.Dev.FinalConfirm.Submit")),
@@ -533,286 +540,136 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         LauncherCommon.RunInUi(() =>
         {
             if (_attached && ReferenceEquals(snapshot, UpdateManager.Snapshot))
-                ApplySnapshot(snapshot, false);
+                ApplySnapshot(snapshot);
         });
     }
 
-    private void ApplySnapshot(UpdateSnapshot snapshot, bool showFailureHint)
+    internal void ApplySnapshot(UpdateSnapshot snapshot)
     {
-        ApplyRepository(snapshot);
-        OnPropertyChanged(nameof(InstallProblem));
-        ChannelEnabled = !_checking
-            && snapshot.Stage is not
-                (UpdateStage.Checking or UpdateStage.Downloading or UpdateStage.Verifying);
-        if (!ReferenceEquals(_latestRelease, snapshot.Release)
+        if (!ReferenceEquals(_snapshot, snapshot))
+        {
+            _repositoryDialog?.Cancel();
+            _copyRevision++;
+            CommandCopied = false;
+        }
+
+        var progressOnly = _snapshot.Stage == snapshot.Stage && ShowProgress
+            && ReferenceEquals(_snapshot.Release, snapshot.Release);
+        var previousManager = PackageManager;
+        var previousRelease = DisplayedRelease;
+        var previousStage = _snapshot.Stage;
+        _previousResult = snapshot.Stage == UpdateStage.Checking
+            && snapshot.Channel == _snapshot.Channel && snapshot.Target == _snapshot.Target
+            && !IsRepositoryStale(DisplayedSnapshot) && (ShowCheckAgain || ShowRecheckLink)
+            ? DisplayedSnapshot : null;
+        _snapshot = snapshot;
+        if (previousManager != PackageManager) OnPropertyChanged(nameof(PackageManager));
+        OnPropertyChanged(nameof(Progress));
+        if (progressOnly)
+        {
+            OnPropertyChanged(nameof(StatusText));
+            return;
+        }
+
+        _externalUpdateButtonKey = null;
+        ChannelEnabled = !_checking && !snapshot.IsBusy;
+        UpdateButtonEnabled = snapshot.Stage is not (UpdateStage.Checking or UpdateStage.Verifying);
+        _package = Target.IsPackageManaged
+            ? DisplayedSnapshot.Release?.RepositoryPackages?.SingleOrDefault(pkg =>
+                pkg.Repository == (Target.PackageFormat == "deb" ? "apt" : "rpm"))
+            : null;
+        if (!ReferenceEquals(previousRelease, DisplayedRelease)
+            || previousStage == UpdateStage.Checking && snapshot.Stage != UpdateStage.Checking
             || _changelogLocale != LocalizationService.CurrentLanguage.Code)
-        {
-            _latestRelease = snapshot.Release;
-            UpdateNameText = _latestRelease is null
-                ? string.Empty
-                : "PCL CE " + VersionNameFormat(_latestRelease.VersionName);
             _ = RefreshChangelogAsync();
-        }
 
-        switch (snapshot.Stage)
-        {
-            case UpdateStage.Checking:
-            {
-                ShowUpdateCard = false;
-                ShowCheckCard = true;
-                SetStatusText("Setup.Update.Checking");
-                break;
-            }
-
-            case UpdateStage.UpToDate:
-            {
-                ShowUpdateCard = false;
-                ShowCheckCard = true;
-                SetStatusText("Setup.Update.Latest");
-                break;
-            }
-
-            case UpdateStage.Paused:
-            {
-                ShowUpdateCard = false;
-                ShowCheckCard = true;
-                if (!string.IsNullOrWhiteSpace(snapshot.Error))
-                    SetStatusText("Setup.Update.PausedWithReason", snapshot.Error);
-                else
-                    SetStatusText("Setup.Update.Paused");
-                break;
-            }
-
-            case UpdateStage.ManualInstall:
-            {
-                ShowUpdateCard = snapshot.ManualInstaller is not null;
-                ShowCheckCard = !ShowUpdateCard;
-                if (ShowUpdateCard)
-                {
-                    SetExternalUpdateButtonText("Setup.Update.Mac.Download");
-                    UpdateButtonEnabled = true;
-                    if (showFailureHint && snapshot.Error is not null)
-                        HintService.Show(Hints.Error(snapshot.Error));
-                }
-                else
-                {
-                    SetStatusText("Setup.Update.Mac.Unavailable");
-                }
-
-                break;
-            }
-
-            case UpdateStage.Idle:
-            {
-                if (!ShowUpdateCard) break;
-                ShowUpdateCard = false;
-                ShowCheckCard = true;
-                SetStatusText("Setup.Update.RecheckBeforeInstall");
-                break;
-            }
-
-            case UpdateStage.InvalidStaging:
-            case UpdateStage.InstallFailed:
-            {
-                ShowUpdateCard = true;
-                ShowCheckCard = false;
-                SetExternalUpdateButtonText(
-                    snapshot.Stage == UpdateStage.InvalidStaging
-                        ? "Setup.Update.DownloadAgain"
-                        : "Setup.Update.RetryInstall");
-                UpdateButtonEnabled = true;
-                break;
-            }
-
-            case UpdateStage.UpdateAvailable:
-            case UpdateStage.PackageManagerUpdateAvailable:
-            {
-                ShowUpdateCard = true;
-                ShowCheckCard = false;
-                SetUpdateButtonState(DefaultActionButtonState);
-                UpdateButtonEnabled = true;
-                break;
-            }
-
-            case UpdateStage.Downloading:
-            {
-                ShowUpdateCard = true;
-                ShowCheckCard = false;
-                SetUpdateProgress(snapshot.Progress);
-                UpdateButtonEnabled = true;
-                break;
-            }
-
-            case UpdateStage.Verifying:
-            {
-                ShowUpdateCard = true;
-                ShowCheckCard = false;
-                SetUpdateButtonState(UpdateButtonState.Verifying);
-                UpdateButtonEnabled = false;
-                break;
-            }
-
-            case UpdateStage.ReadyToInstall:
-            {
-                ShowUpdateCard = true;
-                ShowCheckCard = false;
-                SetUpdateButtonState(UpdateButtonState.RestartInstall);
-                UpdateButtonEnabled = true;
-                break;
-            }
-
-            case UpdateStage.ReadOnlyLocation:
-            {
-                ShowUpdateCard = false;
-                ShowCheckCard = true;
-                SetStatusText(
-                    snapshot.Target?.InstallMode == UpdateInstallMode.MacAppBundle
-                        ? "Setup.Update.Mac.Move"
-                        : "Setup.Update.ReadOnly");
-                break;
-            }
-
-            case UpdateStage.Unsupported:
-            {
-                ShowUpdateCard = false;
-                ShowCheckCard = true;
-                if (snapshot.Target is { IsPackageManaged: true } target)
-                    SetStatusText(
-                        "Setup.Update.PackageManager.Unavailable",
-                        target.PackageFormat.ToUpperInvariant(),
-                        target.Arch);
-                else
-                    SetStatusText(
-                        UpdateManager.Target.InstallMode == UpdateInstallMode.Unsupported
-                            ? "Setup.Update.ManualOnly"
-                            : "Setup.Update.Unsupported");
-                break;
-            }
-
-            case UpdateStage.Failed:
-            {
-                if (showFailureHint && !ShowRepository)
-                {
-                    var message = string.IsNullOrWhiteSpace(snapshot.Error)
-                        ? Lang.Text("Setup.Update.Error.NetworkFailed")
-                        : snapshot.Error;
-                    HintService.Show(Hints.Error(message));
-                }
-
-                if (_latestRelease is not null && ShowUpdateCard)
-                {
-                    SetUpdateButtonState(DefaultActionButtonState);
-                    UpdateButtonEnabled = true;
-                }
-                else
-                {
-                    ShowUpdateCard = false;
-                    ShowCheckCard = true;
-                    SetStatusText("Setup.Update.CheckFailed");
-                }
-
-                break;
-            }
-        }
+        OnPropertyChanged(nameof(VersionText));
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(ShowProgress));
+        OnPropertyChanged(nameof(ShowCheckAgain));
+        OnPropertyChanged(nameof(CheckAgainEnabled));
+        OnPropertyChanged(nameof(ShowInstallAction));
+        OnPropertyChanged(nameof(UpdateButtonText));
+        OnPropertyChanged(nameof(CheckAgainText));
+        OnPropertyChanged(nameof(ShowRecheckLink));
+        OnPropertyChanged(nameof(ShowTools));
+        OnPropertyChanged(nameof(ChangelogText));
+        OnPropertyChanged(nameof(ShowRepositoryInfo));
+        OnPropertyChanged(nameof(RestartRequired));
+        OnPropertyChanged(nameof(ConfirmDowngrade));
+        OnPropertyChanged(nameof(CopyCommandText));
+        OnPropertyChanged(nameof(ShowCommand));
+        OnPropertyChanged(nameof(RepositoryCommand));
     }
 
     private static string ChannelName(string? slug)
     {
         return slug switch
         {
-            "stable" => Lang.Text("Setup.Update.Repository.Release"),
-            "beta" => Lang.Text("Setup.Update.Repository.Beta"),
-            "nightly" => Lang.Text("Setup.Update.Repository.Nightly"),
-            _ => Lang.Text("Setup.Update.Repository.None")
+            "stable" => Lang.Text("Setup.Update.StatusText.Channel.Release"),
+            "beta" => Lang.Text("Setup.Update.StatusText.Channel.Beta"),
+            "nightly" => Lang.Text("Setup.Update.StatusText.Channel.Nightly"),
+            _ => Lang.Text("Setup.Update.StatusText.Channel.None")
         };
-    }
-
-    private void ApplyRepository(UpdateSnapshot snapshot)
-    {
-        if (!ShowRepository) return;
-        _repositorySnapshot = snapshot;
-        CheckAgainEnabled = !snapshot.IsBusy;
-        _repository = snapshot.RepositoryStatus;
-        _package = snapshot.Release?.RepositoryPackages?.SingleOrDefault(pkg =>
-            pkg.Repository == (snapshot.Target?.PackageFormat == "deb" ? "apt" : "rpm"));
-        if (!HasRepositoryAction) ShowRepositorySteps = false;
-        OnPropertyChanged(nameof(RepositoryDescription));
-        OnPropertyChanged(nameof(RepositoryActionText));
-        OnPropertyChanged(nameof(HasRepositoryAction));
-        OnPropertyChanged(nameof(RepositoryCommand));
-        OnPropertyChanged(nameof(RepositoryUrl));
-        OnPropertyChanged(nameof(RepositoryKeys));
     }
 
     public async Task CopyRepositoryCommandAsync()
     {
-        if (_repository is not { Command: { } command } status || _package is null)
+        if (!CheckAgainEnabled || !HasCommand(_snapshot)
+            || Repository is not { Command: { } command } status || _package is null)
             return;
 
+        var snapshot = _snapshot;
         if (status.MayDowngrade)
         {
-            var result = await Dialog.ShowAsync(
-                new TextDialogRequest
+            var result = await ShowRepositoryDialogAsync(
+                new MarkdownDialogRequest
                 {
-                    Title = Lang.Text("Setup.Update.PackageManager.Title"),
+                    Title = Lang.Text("Setup.Update.Dialog.Repository.Downgrade.Title"),
                     Content = Lang.Text(
-                        "Setup.Update.Repository.Downgrade",
+                        "Setup.Update.Dialog.Repository.Downgrade.Message",
                         status.InstalledVersion,
-                        _package.PackageVersion),
+                        _package.PackageVersion) + $"\n\n```\n{command}\n```",
                     Buttons = DialogButtons.From(
-                        DialogButton.Create(Lang.Text("Setup.Update.PackageManager.CopyCommand")),
+                        DialogButton.Create(Lang.Text("Setup.Update.ButtonText.Repository.CopyCommand")),
                         DialogButton.Create(Lang.Text("Common.Action.Cancel"))),
                     IsWarn = true
                 });
             if (result.Button != 1) return;
         }
 
-        if (!ReferenceEquals(status, UpdateManager.Snapshot.RepositoryStatus))
+        if (!_attached || !HasRepositoryAction || !ReferenceEquals(snapshot, UpdateManager.Snapshot)
+            || !ReferenceEquals(snapshot, _snapshot))
             return;
 
         try
         {
             var clipboard = ApplicationRuntime.GetRequiredService<IClipboardService>();
-            await clipboard.SetTextAsync(command);
-            HintService.Show(Hints.Success(Lang.Text("Setup.Update.Repository.Copied")));
+            if (!await clipboard.SetTextAsync(command))
+            {
+                CommandCopied = false;
+                HintService.Show(Hints.Error(Lang.Text("Setup.Update.Hint.Repository.CopyFailed")));
+                return;
+            }
+            if (!_attached || !ReferenceEquals(snapshot, _snapshot)) return;
+            var revision = ++_copyRevision;
+            CommandCopied = true;
+            await Task.Delay(1600);
+            if (_copyRevision == revision) CommandCopied = false;
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(
                 ex,
-                Lang.Text("Setup.Update.PackageManager.CopyFailed"),
+                Lang.Text("Setup.Update.Hint.Repository.CopyFailed"),
                 LauncherLogLevel.Hint);
         }
-    }
-
-    private void SetStatusText(string key, params object?[] args)
-    {
-        _descOverride = null;
-        _descKey = key;
-        _descArgs = args;
-        _hasStatusText = true;
-        OnPropertyChanged(nameof(CurrentDescText));
     }
 
     public void SetExternalUpdateButtonText(string textKey, params object?[] args)
     {
         _externalUpdateButtonKey = textKey;
         _externalUpdateButtonArgs = args;
-        OnPropertyChanged(nameof(UpdateButtonText));
-    }
-
-    private void SetUpdateButtonState(UpdateButtonState state)
-    {
-        _externalUpdateButtonKey = null;
-        _updateButtonState = state;
-        OnPropertyChanged(nameof(UpdateButtonText));
-    }
-
-    private void SetUpdateProgress(double progress)
-    {
-        _externalUpdateButtonKey = null;
-        _updateButtonState = UpdateButtonState.Progress;
-        _updateProgress = Math.Clamp(progress, 0.0, 1.0);
         OnPropertyChanged(nameof(UpdateButtonText));
     }
 
@@ -825,46 +682,5 @@ public partial class PageSetupUpdateViewModel : ViewModelBase
         str = str.BeforeLast("-");
         add = add.Replace(".", " ").Replace("beta", "Beta").Replace("rc", "RC");
         return $"{str} {add}";
-    }
-
-    private static string ExtractSummary(string? changelog)
-    {
-        if (string.IsNullOrWhiteSpace(changelog)) return string.Empty;
-        const string startTag = "<summary>";
-        const string endTag = "</summary>";
-        var start = changelog.IndexOf(startTag, StringComparison.OrdinalIgnoreCase);
-        if (start >= 0)
-        {
-            start += startTag.Length;
-            var end = changelog.IndexOf(endTag, start, StringComparison.OrdinalIgnoreCase);
-            if (end >= 0)
-                return changelog[start..end].Trim();
-        }
-
-        var lines = changelog
-            .Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var summaryLines = new List<string>(4);
-        foreach (var line in lines)
-        {
-            var cleaned = line.TrimStart('#', ' ');
-            if (string.IsNullOrWhiteSpace(cleaned))
-                continue;
-            summaryLines.Add(cleaned);
-            if (summaryLines.Count >= 4)
-                break;
-        }
-
-        var summary = string.Join('\n', summaryLines);
-        return summary.Length > 240 ? summary[..240].TrimEnd() + "…" : summary;
-    }
-
-    private enum UpdateButtonState
-    {
-        Install,
-        PackageManager,
-        Verifying,
-        RestartInstall,
-        Progress
     }
 }

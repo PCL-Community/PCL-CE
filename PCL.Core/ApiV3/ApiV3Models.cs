@@ -79,6 +79,8 @@ public sealed record ApiV3ReleaseNotesResponse
     public IReadOnlyList<string> AvailableLocales { get; init; } = [];
 
     [JsonPropertyName("notesMarkdown")] public string NotesMarkdown { get; init; } = string.Empty;
+
+    [JsonPropertyName("githubPublished")] public bool GitHubPublished { get; init; }
 }
 
 /// <summary>公开公告分页响应。</summary>

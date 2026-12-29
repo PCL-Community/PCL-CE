@@ -225,7 +225,8 @@ internal sealed class ManifestSignatureVerifier(
             Commit: index.Commit,
             Files: index.Files,
             RepositoryPackages: selected.RepositoryPackages,
-            Repositories: selected.Repositories);
+            Repositories: selected.Repositories,
+            ExpiresAt: head.ExpiresAt);
     }
 
     private static bool _VersionMatches(string version, string channel, string commit)

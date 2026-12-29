@@ -1,8 +1,12 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.Updates;
 using PCL.Navigation;
+using PCL.UI;
 using PCL.UI.Controls;
 
 namespace PCL.Views.Pages.Setup;
@@ -20,29 +24,69 @@ public partial class PageSetupUpdate : MyPageRight
     {
         InitializeComponent();
         PanScroll = PanBack;
+        if (!UpdateManager.SupportsInAppUpdate)
+        {
+            ComboSystemUpdateMode.Items.RemoveAt(0);
+            ComboSystemUpdateMode.Items.RemoveAt(0);
+        }
+
+        var repositoryExpiry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        repositoryExpiry.Tick += (_, _) => ViewModel.CheckRepositoryExpiry();
         DataContext = ViewModel;
+        RefreshRepositoryTag();
+        ViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(ViewModel.PackageManager) or null or "")
+                RefreshRepositoryTag();
+            if (args.PropertyName is nameof(ViewModel.ShowRepositoryInfo))
+                repositoryExpiry.IsEnabled = IsLoaded && ViewModel.ShowRepositoryInfo;
+            if (args.PropertyName is nameof(ViewModel.CommandCopied))
+            {
+                BtnRepositoryCopy.SvgIcon = ViewModel.CommandCopied ? "lucide/check" : "lucide/copy";
+                BtnDowngrade.MinWidth = ViewModel.CommandCopied ? BtnDowngrade.Bounds.Width : 0;
+            }
+        };
+        VersionHeader.SizeChanged += (_, _) => ArrangeVersionActions();
+        VersionActions.SizeChanged += (_, _) => ArrangeVersionActions();
+        RepositoryTag.SizeChanged += (_, _) => ArrangeVersionActions();
+        VersionName.SizeChanged += (_, _) => ArrangeVersionActions();
         InitializeUpdateSources();
-        BtnRepositoryCheck.Click += async (_, _) => await ViewModel.CheckUpdateAsync();
-        BtnRepositoryAction.Click += (_, _) =>
-            ViewModel.ShowRepositorySteps = !ViewModel.ShowRepositorySteps;
+        BtnRepositoryInfo.Click += async (_, _) => await ViewModel.ShowRepositoryInfoAsync();
+        BtnRestart.Click += (_, _) =>
+        {
+            if (ViewModel.RestartRequired && UpdateManager.Snapshot.RepositoryStatus?.Action
+                == PCL.Core.Platform.RepositoryAction.Restart)
+                UiInteraction.Restart();
+        };
+        BtnDowngrade.Click += async (_, _) => await ViewModel.CopyRepositoryCommandAsync();
         BtnRepositoryCopy.Click += async (_, _) => await ViewModel.CopyRepositoryCommandAsync();
 
         ComboSystemUpdateChannel.SelectionChanged += async (_, _) =>
             await OnChannelChangedAsync();
         BtnCheckAgain.Click += async (_, _) => await ViewModel.CheckUpdateAsync();
-        BtnChangelog.Click += async (_, _) => await ViewModel.ShowCurrentChangelogAsync();
-        BtnChangelogDetail.Click += async (_, _) => await ViewModel.ShowChangelogAsync();
+        BtnRecheck.Click += async (_, _) => await ViewModel.CheckUpdateAsync();
+        BtnChangelog.Click += (_, _) =>
+        {
+            if (ViewModel.ChangelogUrl is { } url) UiInteraction.OpenWebsite(url);
+        };
         BtnUpdate.Click += async (_, _) => await ViewModel.StartUpdateAsync();
-        ComboSystemUpdateMode.IsEnabled = UpdateManager.SupportsInAppUpdate;
         Loaded += async (_, _) =>
         {
             ViewModel.Attach();
-            if (_loaded) return;
+            if (_loaded)
+            {
+                ViewModel.SyncFromCurrentSnapshot();
+                return;
+            }
             _loaded = true;
             Reload();
             await ViewModel.CheckUpdateAsync();
         };
-        Unloaded += (_, _) => ViewModel.Detach();
+        Unloaded += (_, _) =>
+        {
+            repositoryExpiry.Stop();
+            ViewModel.Detach();
+        };
     }
 
     public PageSetupUpdateViewModel ViewModel { get; } = new();
@@ -78,6 +122,28 @@ public partial class PageSetupUpdate : MyPageRight
 
     public override void OnNavigatedFrom()
     {
+    }
+
+    private void RefreshRepositoryTag()
+    {
+        TagPanelHelper.FillPlain(
+            RepositoryTag,
+            ViewModel.PackageManager is null ? [] : [ViewModel.RepositoryTitle]);
+        if (RepositoryTag.Children is [Border { Child: TextBlock label }])
+            label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("ColorBrushGray2"));
+    }
+
+    private void ArrangeVersionActions()
+    {
+        var titleWidth = VersionName.DesiredSize.Width + RepositoryTag.DesiredSize.Width;
+        var narrow = VersionActions.Bounds.Width > 0 && VersionHeader.Bounds.Width - VersionActions.Bounds.Width
+            < 74 + Math.Max(265, titleWidth);
+        Grid.SetColumnSpan(VersionDetails, narrow ? 2 : 1);
+        Grid.SetRow(VersionActions, narrow ? 1 : 0);
+        Grid.SetColumn(VersionActions, narrow ? 1 : 2);
+        Grid.SetColumnSpan(VersionActions, narrow ? 2 : 1);
+        VersionActions.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        VersionActions.Margin = narrow ? new Thickness(0, 10, 0, 0) : default;
     }
 
     private void Reload()

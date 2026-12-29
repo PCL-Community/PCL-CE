@@ -234,7 +234,8 @@ public sealed class UpdateEngine : IDisposable
                             Target,
                             Channel,
                             IsStale: verified.IsStale,
-                            RepositoryStatus: repositoryStatus));
+                            RepositoryStatus: repositoryStatus,
+                            UnavailableRelease: newer ? release : null));
             }
 
             var pending = _client.StateStore.GetPendingInstall(_currentExecutablePathProvider());
@@ -267,11 +268,13 @@ public sealed class UpdateEngine : IDisposable
                             locale,
                             cancellationToken)
                         .ConfigureAwait(false);
-                    if (!string.IsNullOrWhiteSpace(notes.NotesMarkdown))
+                    if (notes.Version == release.VersionName
+                        && notes.VersionCode == release.VersionCode)
                         release = release with
                         {
                             LocalizedNotesMarkdown = notes.NotesMarkdown,
-                            NotesLocale = locale
+                            NotesLocale = locale,
+                            GitHubPublished = notes.GitHubPublished
                         };
                 }
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -455,7 +458,12 @@ public sealed class UpdateEngine : IDisposable
                         return _SetSnapshot(new UpdateSnapshot(UpdateStage.Idle, Target, Channel));
                     ApplicationRuntime.GetRequiredService<IShellLauncher>().OpenPath(destination);
                     opened = true;
-                    return _SetSnapshot(initial);
+                    return _SetSnapshot(
+                        initial with
+                        {
+                            Error = null,
+                            VerificationFailed = false
+                        });
                 }
                 finally
                 {
@@ -563,18 +571,26 @@ public sealed class UpdateEngine : IDisposable
         catch (Exception ex)
         {
             LogWrapper.Debug(ex, "Update", "下载或校验更新失败");
+            var verificationFailed = ex is InvalidDataException
+                or ApiV3SecurityException
+                or InvalidOperationException
+                {
+                    InnerException: InvalidDataException or ApiV3SecurityException
+                };
             if (initial.Stage == UpdateStage.ManualInstall)
                 return _SetSnapshot(
                     initial with
                     {
-                        Error = ex.Message
+                        Error = ex.Message,
+                        VerificationFailed = verificationFailed
                     });
             return _SetSnapshot(
                 Snapshot with
                 {
                     Stage = UpdateStage.Failed,
                     Progress = 0d,
-                    Error = ex.Message
+                    Error = ex.Message,
+                    VerificationFailed = verificationFailed
                 });
         }
         finally
@@ -875,7 +891,7 @@ public sealed class UpdateEngine : IDisposable
             Target,
             Channel,
             release,
-            Progress: 1d,
+            1d,
             PendingInstall: pending);
     }
 

@@ -40,6 +40,60 @@ public sealed class AnnouncementDialogTests
         };
 
     [TestMethod]
+    public async Task StartupOpensOnlyTheSelectedAnnouncement()
+    {
+        var other = Announcement with
+        {
+            Id = "other",
+            Title = "Event",
+            Pinned = false
+        };
+        var dialogs = new Dialogs(new DialogResult(1, SelectedIndex: 1), DialogResult.Cancel);
+        var readId = await UpdateUiBridge.ShowStartupAnnouncementsAsync(
+            [Announcement, other],
+            dialogs,
+            _ => Assert.Fail());
+
+        Assert.AreEqual(other.Id, readId);
+        Assert.HasCount(2, dialogs.Requests);
+        var list = (SelectDialogRequest)dialogs.Requests[0];
+        Assert.AreEqual(Announcement.Title, list.Options[0].Text);
+        Assert.AreEqual(other.Title, list.Options[1].Text);
+        Assert.AreEqual(other.Title, dialogs.Requests[1].Title);
+    }
+
+    [TestMethod]
+    public async Task DeferringStartupAnnouncementsLeavesThemAllUnread()
+    {
+        var dialogs = new Dialogs(new DialogResult(2, SelectedIndex: 0));
+        var readId = await UpdateUiBridge.ShowStartupAnnouncementsAsync(
+            [
+                Announcement, Announcement with
+                {
+                    Id = "other"
+                }
+            ],
+            dialogs,
+            _ => Assert.Fail());
+
+        Assert.IsNull(readId);
+        Assert.HasCount(1, dialogs.Requests);
+    }
+
+    [TestMethod]
+    public async Task SingleStartupAnnouncementOpensDirectly()
+    {
+        var dialogs = new Dialogs(DialogResult.Cancel);
+        var readId = await UpdateUiBridge.ShowStartupAnnouncementsAsync(
+            [Announcement],
+            dialogs,
+            _ => Assert.Fail());
+
+        Assert.AreEqual(Announcement.Id, readId);
+        Assert.IsInstanceOfType<MarkdownDialogRequest>(dialogs.Requests[0]);
+    }
+
+    [TestMethod]
     public async Task LastActionIsAvailableWithoutEmbeddingItsLabelInMarkdown()
     {
         var dialogs = new Dialogs(new DialogResult(1), new DialogResult(1, SelectedIndex: 2));
@@ -57,6 +111,41 @@ public sealed class AnnouncementDialogTests
         Assert.AreEqual("support.example.org", menu.Options[2].Description);
         Assert.HasCount(1, opened);
         Assert.AreEqual("https://support.example.org/help", opened[0]);
+    }
+
+    [TestMethod]
+    [DataRow(1, true)]
+    [DataRow(2, false)]
+    public async Task SingleLinkShowsTheDestinationAndOpensOnlyOnConfirmation(
+        int confirmation,
+        bool expectedOpen)
+    {
+        var action = Announcement.Actions[2];
+        var announcement = Announcement with
+        {
+            Actions = [action]
+        };
+        var dialogs = new Dialogs(new DialogResult(1), new DialogResult(confirmation));
+        var opened = new List<string>();
+
+        Assert.IsTrue(
+            await UpdateUiBridge.ShowAnnouncementDialogAsync(
+                announcement,
+                dialogs,
+                opened.Add));
+
+        var prompt = (TextDialogRequest)dialogs.Requests[1];
+        Assert.Contains(action.Label, prompt.Content);
+        Assert.Contains(action.Url, prompt.Content);
+        if (expectedOpen)
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    action.Url
+                },
+                opened);
+        else
+            Assert.IsEmpty(opened);
     }
 
     [TestMethod]

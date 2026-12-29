@@ -172,6 +172,8 @@ public sealed class StartupEffects(
             LogWrapper.Warn(ex, "UI", "窗口进场动画失败，直接显示窗口");
         }
 
+        return;
+
         void Finish()
         {
             _finishWindowAnimation = null;
@@ -328,7 +330,7 @@ public sealed class StartupEffects(
             await DialogService.Instance.ShowAsync(
                 new TextDialogRequest
                 {
-                    Title = Lang.Text("Main.ExistingData.Title"),
+                    Title = Lang.Text("Main.ExistingData.FailedTitle"),
                     Content = Lang.Text("Main.ExistingData.Failed", Paths.Data),
                     Buttons = DialogButtons.Ok
                 });

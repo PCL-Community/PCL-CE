@@ -6,6 +6,8 @@ using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.ApiV3;
+using PCL.Core.App.Localization;
+using PCL.Core.UI.Game;
 
 namespace PCL.Test.ApiV3;
 
@@ -13,6 +15,70 @@ namespace PCL.Test.ApiV3;
 public sealed class LobbyRefreshTests
 {
     public TestContext TestContext { get; set; }
+
+    [TestMethod]
+    public void MaintenanceSurvivesConfigurationFailureAndRecoveryNeedsBothServices()
+    {
+        var maintenance = new LobbyHealthSnapshot(
+            LobbyHealthState.Maintenance,
+            null,
+            null,
+            null,
+            []);
+        var failure = new LobbyNotice(LobbyConfigurationState.Failed, maintenance);
+        Assert.IsFalse(failure.CanJoin);
+        Assert.AreEqual(Lang.Text("Tools.GameLink.LobbyStatus.Maintenance"), failure.Message);
+
+        var ready = maintenance with
+        {
+            State = LobbyHealthState.Operational
+        };
+        var stillWaiting = failure with
+        {
+            Health = ready
+        };
+        Assert.IsFalse(stillWaiting.CanJoin);
+        Assert.AreEqual(
+            Lang.Text("Tools.GameLink.LobbyStatus.ConnectFailed"),
+            stillWaiting.Message);
+
+        var recovered = stillWaiting with
+        {
+            Configuration = LobbyConfigurationState.Ready
+        };
+        Assert.IsTrue(recovered.CanJoin);
+        Assert.AreEqual(string.Empty, recovered.Message);
+        Assert.IsNull(recovered.Details);
+    }
+
+    [TestMethod]
+    public void RefreshFailurePreservesBlockingStatusAndKeepsDiagnosticsOutOfBanner()
+    {
+        var health = new LobbyHealthSnapshot(
+            LobbyHealthState.Unavailable,
+            "heartbeat_timeout",
+            null,
+            null,
+            [])
+        {
+            RefreshFailed = true
+        };
+        var notice = new LobbyNotice(LobbyConfigurationState.Ready, health);
+        Assert.IsFalse(notice.CanJoin);
+        Assert.AreEqual(Lang.Text("Tools.GameLink.LobbyStatus.Unavailable"), notice.Message);
+        Assert.Contains(Lang.Text("Tools.GameLink.LobbyStatus.Timeout"), notice.Details!);
+        Assert.Contains(Lang.Text("Tools.GameLink.LobbyStatus.RefreshFailed"), notice.Details!);
+
+        var degraded = notice with
+        {
+            Health = health with
+            {
+                State = LobbyHealthState.Degraded
+            }
+        };
+        Assert.IsTrue(degraded.CanJoin);
+        Assert.AreEqual(Lang.Text("Tools.GameLink.LobbyStatus.Degraded"), degraded.Message);
+    }
 
     [TestMethod]
     public async Task ConcurrentJoinsShareObservationAndManualRetrySeesRecovery()

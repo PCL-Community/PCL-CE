@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,6 +35,8 @@ public interface IUpdateUi
         Action? button3Action = null);
 
     Task<bool> ShowAnnouncementDialogAsync(ApiV3AnnouncementItem announcement);
+
+    Task<string?> ShowStartupAnnouncementsAsync(IReadOnlyList<ApiV3AnnouncementItem> unread);
 
     void ShowHint(string text, UpdateHintSeverity severity = UpdateHintSeverity.Info);
 
@@ -179,10 +182,13 @@ public static class UpdateManager
                     UpdateUi.Current?.ShowHint(
                         Snapshot.Stage switch
                         {
-                            UpdateStage.Unsupported => Lang.Text("Setup.Update.Unsupported"),
-                            UpdateStage.ReadOnlyLocation => Lang.Text("Setup.Update.ReadOnly"),
-                            UpdateStage.InvalidStaging => Lang.Text("Setup.Update.InvalidStaging"),
-                            _ => Lang.Text("Setup.Update.RecheckBeforeInstall")
+                            UpdateStage.Unsupported => Lang.Text(
+                                "Setup.Update.StatusText.Unsupported"),
+                            UpdateStage.ReadOnlyLocation => Lang.Text(
+                                "Setup.Update.StatusText.ReadOnly"),
+                            UpdateStage.InvalidStaging => Lang.Text(
+                                "Setup.Update.StatusText.InvalidStaging"),
+                            _ => Lang.Text("Setup.Update.StatusText.RecheckBeforeInstall")
                         });
                 return;
             }
@@ -195,7 +201,7 @@ public static class UpdateManager
             LogWrapper.Debug(ex, "Update", "启动更新替换进程失败");
             if (exitCurrentApp)
                 UpdateUi.Current?.ShowHint(
-                    Lang.Text("Setup.Update.ConfirmOnline"),
+                    Lang.Text("Setup.Update.Hint.ConfirmOnline"),
                     UpdateHintSeverity.Error);
         }
     }
@@ -205,17 +211,12 @@ public static class UpdateManager
         try
         {
             var unread = await Announcements.FetchUnreadAnnouncementsAsync().ConfigureAwait(false);
-            if (unread.Count == 0)
+            if (unread.Count == 0 || UpdateUi.Current is not { } ui)
                 return;
 
-            foreach (var item in unread)
-            {
-                if (UpdateUi.Current is not { } ui
-                    || !await ui.ShowAnnouncementDialogAsync(item).ConfigureAwait(false))
-                    break;
-
-                AnnouncementManager.MarkAsShown([item.Id]);
-            }
+            var shownId = await ui.ShowStartupAnnouncementsAsync(unread).ConfigureAwait(false);
+            if (shownId is not null)
+                AnnouncementManager.MarkAsShown([shownId]);
         }
         catch (Exception ex)
         {
@@ -246,8 +247,8 @@ public static class UpdateManager
             {
                 UpdateUi.Current?.ShowHint(
                     snapshot.Stage == UpdateStage.InvalidStaging
-                        ? Lang.Text("Setup.Update.InvalidStaging")
-                        : Lang.Text("Setup.Update.InstallFailed"),
+                        ? Lang.Text("Setup.Update.StatusText.InvalidStaging")
+                        : Lang.Text("Setup.Update.StatusText.InstallFailed"),
                     UpdateHintSeverity.Error);
                 return;
             }
@@ -256,19 +257,28 @@ public static class UpdateManager
             {
                 UpdateUi.Current?.ShowHint(
                     Target.InstallMode == UpdateInstallMode.MacAppBundle
-                        ? Lang.Text("Setup.Update.Mac.Move")
-                        : Lang.Text("Setup.Update.ReadOnly"));
+                        ? Lang.Text("Setup.Update.StatusText.Mac.Move")
+                        : Lang.Text("Setup.Update.StatusText.ReadOnly"));
                 return;
             }
 
             if (snapshot is
                 {
                     Stage: UpdateStage.PackageManagerUpdateAvailable or UpdateStage.ManualInstall,
-                    Release: { } pkgRelease
+                    Release: { } externalRelease
                 })
             {
-                UpdateUi.Current?.ShowHint(
-                    Lang.Text("Update.Available", Basics.VersionName, pkgRelease.VersionName));
+                if (snapshot.IsStale
+                    || snapshot is { Stage: UpdateStage.ManualInstall, ManualInstaller: null }
+                    || snapshot.RepositoryStatus is { MayDowngrade: true }
+                        or { Action: RepositoryAction.Current or RepositoryAction.Unavailable })
+                    return;
+
+                if (snapshot.RepositoryStatus?.Action == RepositoryAction.Restart)
+                    UpdateUi.Current?.ShowHint(
+                        Lang.Text("Update.RestartRequired", externalRelease.VersionName));
+                else
+                    _ShowUpdatePrompt(externalRelease.VersionName);
                 return;
             }
 
@@ -278,14 +288,7 @@ public static class UpdateManager
 
             if (behavior == LauncherAutoUpdateBehavior.AnnounceOnly)
             {
-                if (UpdateUi.Current?.ShowMessageBox(
-                        Lang.Text("Update.Available", Basics.VersionName, release.VersionName),
-                        Lang.Text("Update.Action"),
-                        Lang.Text("Update.Action"),
-                        Lang.Text("Common.Action.Cancel"))
-                    == 1)
-                    UpdateUi.Current?.NavigateSetupUpdate();
-
+                _ShowUpdatePrompt(release.VersionName);
                 return;
             }
 
@@ -295,12 +298,26 @@ public static class UpdateManager
 
             if (behavior == LauncherAutoUpdateBehavior.DownloadAndAnnounce)
                 UpdateUi.Current?.ShowHint(
-                    Lang.Text("Setup.Update.RestartInstall"),
+                    Lang.Text("Update.RestartRequired", release.VersionName),
                     UpdateHintSeverity.Success);
         }
         catch (Exception ex)
         {
             LogWrapper.Warn(ex, "Update", "自动检查或下载 APIv3 更新失败");
         }
+    }
+
+    private static void _ShowUpdatePrompt(string versionName)
+    {
+        if (UpdateUi.Current is not { } ui)
+            return;
+
+        var result = ui.ShowMessageBox(
+            Lang.Text("Update.Available", Basics.VersionName, versionName),
+            Lang.Text("Update.Title"),
+            Lang.Text("Update.Action"),
+            Lang.Text("Update.Later"));
+        if (result == 1)
+            ui.NavigateSetupUpdate();
     }
 }

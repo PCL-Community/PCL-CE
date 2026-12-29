@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Text.Json.Serialization;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
@@ -61,6 +62,11 @@ public sealed record UpdateTarget(
             or UpdateInstallMode.MacAppBundle
         && !IsAppTranslocated;
 
+    public bool SupportsMirrorChyan =>
+        Platform == "windows"
+        && InstallMode == UpdateInstallMode.SingleFile
+        && Arch is "x64" or "arm64";
+
     public bool IsPackageManaged => InstallMode == UpdateInstallMode.PackageManagerOnly;
 
     public LauncherAutoUpdateBehavior ResolveUpdateMode(LauncherAutoUpdateBehavior configured)
@@ -94,12 +100,49 @@ public sealed record UpdateReleaseInfo(
     IReadOnlyList<ApiV3FeedKey>? SparkleKeys = null,
     IReadOnlyList<RepositoryPackage>? RepositoryPackages = null,
     IReadOnlyList<string>? Repositories = null,
-    string? NotesLocale = null)
+    string? NotesLocale = null,
+    bool GitHubPublished = false,
+    DateTimeOffset? ExpiresAt = null)
 {
     public string EffectiveChangelog =>
         !string.IsNullOrWhiteSpace(LocalizedNotesMarkdown)
             ? LocalizedNotesMarkdown
             : FallbackChangelog;
+
+    public string Description => GetDescription(EffectiveChangelog, Commit);
+
+    public static string GetDescription(string? notes, string? commit = null)
+    {
+        const string start = "<summary>";
+        const string end = "</summary>";
+        if (string.IsNullOrWhiteSpace(notes)) return string.Empty;
+        var text = notes.Trim();
+        if (text.StartsWith(start, StringComparison.OrdinalIgnoreCase))
+        {
+            var close = text.IndexOf(end, start.Length, StringComparison.OrdinalIgnoreCase);
+            return close < 0
+                ? string.Empty
+                : WebUtility.HtmlDecode(text[start.Length..close].Trim());
+        }
+
+        if (commit is { Length: 40 } && text == $"Commit {commit}") return string.Empty;
+        foreach (var raw in text.AsSpan().EnumerateLines())
+        {
+            var line = raw.TrimStart();
+            if (line is ['#' or '>' or '<' or '|', ..]
+                or ['-' or '+' or '*', ' ' or '\t', ..]
+                or ['!', '[', ..]
+                or ['`', '`', '`', ..]
+                or ['~', '~', '~', ..]
+                or ['-', '-', '-', ..])
+                return string.Empty;
+            var number = line.IndexOfAnyExceptInRange('0', '9');
+            if (number > 0 && line[number..] is ['.' or ')', ' ' or '\t', ..])
+                return string.Empty;
+        }
+
+        return text;
+    }
 }
 
 /// <summary>更新引擎实时状态快照。</summary>
@@ -115,7 +158,9 @@ public sealed record UpdateSnapshot(
     ApiV3PendingInstallState? PendingInstall = null,
     bool NativeReady = false,
     ApiV3ReleaseFile? ManualInstaller = null,
-    bool InspectingRepository = false)
+    bool InspectingRepository = false,
+    bool VerificationFailed = false,
+    UpdateReleaseInfo? UnavailableRelease = null)
 {
     public bool IsReadyToInstall =>
         Stage == UpdateStage.ReadyToInstall && (PendingInstall is not null || NativeReady);

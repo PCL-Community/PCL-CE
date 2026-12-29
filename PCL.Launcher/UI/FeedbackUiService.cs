@@ -108,10 +108,7 @@ public static class FeedbackUiService
                         {
                             Title = Lang.Text("Setup.Feedback.Unavailable.Title"),
                             Content = Lang.Text(messageKey),
-                            Buttons = DialogButtons.From(
-                                DialogButton.Create(Lang.Text(actionKey)),
-                                DialogButton.Create(Lang.Text("Common.Action.Cancel"))),
-                            IsWarn = true
+                            Buttons = DialogButtons.Create(actionKey, "Common.Action.Cancel")
                         })
                     .ConfigureAwait(true);
                 if (unavailable.IsConfirmed)

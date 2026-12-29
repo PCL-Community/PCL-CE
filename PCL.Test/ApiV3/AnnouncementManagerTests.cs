@@ -74,12 +74,15 @@ public sealed class AnnouncementManagerTests
             });
         Assert.IsTrue(pinned.Read);
         Assert.IsFalse(secondPage.Read);
+        Assert.IsTrue(pinned.HasTags);
+        Assert.IsTrue(secondPage.HasTags);
         feed.MarkRead(
             new HashSet<string>
             {
                 "second"
             });
         Assert.IsTrue(secondPage.Read);
+        Assert.IsFalse(secondPage.HasTags);
         Assert.IsTrue(pinned.Read);
     }
 

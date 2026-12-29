@@ -11,40 +11,58 @@ namespace PCL.Core.UI.Controls;
 
 public sealed partial class AnnouncementRow : ObservableObject
 {
-    private readonly ApiV3AnnouncementItem _item;
-
     public AnnouncementRow(ApiV3AnnouncementItem item, bool read)
     {
-        _item = item;
+        Item = item;
         Read = read;
         OpenCommand = new AsyncRelayCommand(OpenAsync);
     }
 
-    public string Id => _item.Id;
-    public string Title => _item.Title;
-    public string Info => _item.PublishedAt.ToLocalTime().ToString("g");
+    public ApiV3AnnouncementItem Item { get; }
+    public string Id => Item.Id;
 
-    public string[] Tags =>
-        _item.Pinned
-            ? [Lang.Text("Setup.Update.Announcement.Pinned"), ReadLabel]
-            : [ReadLabel];
+    public string Title =>
+        string.IsNullOrWhiteSpace(Item.Title)
+            ? Lang.Text("Setup.Update.Announcement.Title")
+            : Item.Title.Trim();
 
-    private string ReadLabel =>
+    public string Info => Lang.Date(Item.PublishedAt.ToLocalTime(), "g");
+
+    public string PublishedTime
+    {
+        get
+        {
+            var local = Item.PublishedAt.ToLocalTime();
+            return local.Year == DateTimeOffset.Now.Year
+                ? $"{Lang.Date(local, "M")} {Lang.Date(local, "t")}"
+                : Info;
+        }
+    }
+
+    public bool HasTags => Item.Pinned || !Read;
+
+    public string ReadLabel =>
         Read
             ? Lang.Text("Setup.Update.Announcement.Read")
             : Lang.Text("Setup.Update.Announcement.Unread");
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Tags))]
+    [NotifyPropertyChangedFor(nameof(HasTags))]
+    [NotifyPropertyChangedFor(nameof(ReadLabel))]
     public partial bool Read { get; set; }
 
     public IAsyncRelayCommand OpenCommand { get; }
 
     private async Task OpenAsync()
     {
-        if (UpdateUi.Current is not { } ui || !await ui.ShowAnnouncementDialogAsync(_item))
-            return;
-        AnnouncementManager.MarkAsShown([_item.Id]);
+        if (UpdateUi.Current is { } ui && await ui.ShowAnnouncementDialogAsync(Item))
+            MarkRead();
+    }
+
+    public void MarkRead()
+    {
+        if (Read) return;
+        AnnouncementManager.MarkAsShown([Id]);
         Read = AnnouncementManager.GetShowedAnnouncementIds().Contains(Id);
     }
 }
@@ -62,6 +80,7 @@ public sealed partial class AnnouncementFeedViewModel : ObservableObject
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool HasNext { get; set; }
     [ObservableProperty] public partial string Message { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool MoreFailed { get; set; }
 
     public void MarkRead(IReadOnlySet<string> read)
     {
@@ -123,6 +142,7 @@ public sealed partial class AnnouncementFeedViewModel : ObservableObject
 
             _cursor = page.NextCursor;
             HasNext = !string.IsNullOrWhiteSpace(_cursor) && _cursors.Add(_cursor);
+            MoreFailed = false;
             Message = Rows.Count == 0 ? Lang.Text("Setup.Update.Announcement.Empty") : string.Empty;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -133,7 +153,12 @@ public sealed partial class AnnouncementFeedViewModel : ObservableObject
             if (!request.IsCancellationRequested)
             {
                 LogWrapper.Debug(ex, "ApiV3", "加载公告失败");
-                Message = Lang.Text("Setup.Update.Announcement.Failed");
+                MoreFailed = !reset;
+                Message = MoreFailed
+                    ? Lang.Text("Setup.Update.Announcement.MoreFailed")
+                    : Rows.Count > 0
+                        ? Lang.Text("Setup.Update.Announcement.RefreshFailed")
+                        : Lang.Text("Setup.Update.Announcement.Failed");
             }
         }
         finally

@@ -209,6 +209,27 @@ public sealed class ApiV3ClientAndRollbackTests
     }
 
     [TestMethod]
+    public async Task DownloadRetryDistinguishesBadContentFromUnavailableMirror()
+    {
+        using var feed = new Feed();
+        feed.PublishNightly(new string('a', 40));
+        using var engine = feed.NightlyEngine(new string('b', 40));
+        var token = TestContext.CancellationToken;
+        await engine.CheckForUpdateAsync(cancellationToken: token);
+
+        feed.Asset = [.. "oops"u8];
+        var invalid = await engine.DownloadAndStageAsync(token);
+        Assert.AreEqual(UpdateStage.Failed, invalid.Stage);
+        Assert.IsTrue(invalid.VerificationFailed);
+        feed.Asset = null;
+        var unavailable = await engine.DownloadAndStageAsync(token);
+        Assert.AreEqual(UpdateStage.Failed, unavailable.Stage);
+        Assert.IsFalse(unavailable.VerificationFailed);
+        feed.Asset = [.. "test"u8];
+        Assert.IsTrue((await engine.DownloadAndStageAsync(token)).IsReadyToInstall);
+    }
+
+    [TestMethod]
     [DataRow(UpdateStage.Paused)]
     [DataRow(UpdateStage.Unsupported)]
     public async Task WithdrawnTargetAfterDownloadBlocksInstallEvenWithoutAnotherUserCheck(
@@ -572,6 +593,8 @@ public sealed class ApiV3ClientAndRollbackTests
         {
             Assert.AreEqual(UpdateStage.Unsupported, result.Stage, result.Error);
             Assert.IsNull(result.Release);
+            Assert.AreEqual(Release.Version, result.UnavailableRelease?.VersionName);
+            Assert.IsNotNull(result.UnavailableRelease?.ExpiresAt);
             return;
         }
 
@@ -579,6 +602,7 @@ public sealed class ApiV3ClientAndRollbackTests
         Assert.AreEqual(
             wrongNotes ? Release.Changes : "本地化更新日志",
             result.Release!.EffectiveChangelog);
+        Assert.AreEqual(!wrongNotes, result.Release.GitHubPublished);
         Assert.AreEqual(1, feed.Heads);
     }
 
@@ -699,6 +723,7 @@ public sealed class ApiV3ClientAndRollbackTests
 
         internal readonly DirectoryInfo Root = Directory.CreateTempSubdirectory("pcl-apiv3-");
         private readonly HttpClient _http;
+        internal byte[]? Asset = [.. "test"u8];
         internal ChannelHead Current = Head(Release);
 
         internal byte[]? Delegation;
@@ -722,13 +747,13 @@ public sealed class ApiV3ClientAndRollbackTests
                 Clock);
         }
 
+        internal string Executable => Path.Combine(Root.FullName, "PCL.exe");
+
         public void Dispose()
         {
             _http.Dispose();
             Root.Delete(true);
         }
-
-        internal string Executable => Path.Combine(Root.FullName, "PCL.exe");
 
         internal void PublishNightly(string commit)
         {
@@ -763,10 +788,12 @@ public sealed class ApiV3ClientAndRollbackTests
         private HttpResponseMessage Respond(HttpRequestMessage request)
         {
             if (request.RequestUri!.AbsoluteUri == WindowsTarget.Url)
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new ByteArrayContent("test"u8.ToArray())
-                };
+                return Asset is null
+                    ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                    : new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new ByteArrayContent(Asset)
+                    };
 
             var path = request.RequestUri.AbsolutePath;
             if (path == $"{Prefix}/channels/{Current.Channel}/head")
@@ -801,7 +828,8 @@ public sealed class ApiV3ClientAndRollbackTests
                         releaseId = WrongNotes ? Guid.NewGuid() : Current.ReleaseId,
                         Index.Version,
                         Index.VersionCode,
-                        notesMarkdown = "本地化更新日志"
+                        notesMarkdown = "本地化更新日志",
+                        githubPublished = true
                     });
 
             return new HttpResponseMessage(HttpStatusCode.NotFound);

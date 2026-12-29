@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
 using PCL.Core.Updates;
 
@@ -13,8 +14,28 @@ public partial class PageSetupUpdate
 {
     private void InitializeUpdateSources()
     {
+        EditMirrorChyanKey.Click += (_, _) =>
+        {
+            MirrorChyanEditor.IsVisible = true;
+            RefreshUpdateSources();
+            MirrorChyanKey.Focus();
+        };
+        CancelMirrorChyanKey.Click += (_, _) => CloseMirrorEditor();
         SaveMirrorChyanKey.Click += (_, _) => ChangeKey(MirrorChyanKey.Text ?? string.Empty);
-        ClearMirrorChyanKey.Click += (_, _) => ChangeKey(string.Empty);
+        ClearMirrorChyanKey.Click += async (_, _) =>
+        {
+            var answer = await ViewModel.Dialog.ShowAsync(
+                new TextDialogRequest
+                {
+                    Title = Lang.Text("Setup.Update.MirrorChyan.RemoveTitle"),
+                    Content = Lang.Text("Setup.Update.MirrorChyan.RemoveMessage"),
+                    Buttons = DialogButtons.From(
+                        DialogButton.Create(Lang.Text("Common.Action.Delete")),
+                        DialogButton.Create(Lang.Text("Common.Action.Cancel"))),
+                    IsWarn = true
+                });
+            if (answer.Button == 1) ChangeKey(string.Empty);
+        };
         MirrorChyanKey.TextChanged += (_, _) =>
             SaveMirrorChyanKey.IsEnabled = !string.IsNullOrWhiteSpace(MirrorChyanKey.Text);
         Announcements.ShouldLoad = () => !CardAnnouncements.IsSwapped;
@@ -33,13 +54,21 @@ public partial class PageSetupUpdate
             UpdateArtifactDownloader.MirrorChyanStatusChanged -= RefreshUpdateSources;
             LocalizationService.LanguageChanged -= RefreshUpdateSources;
             MirrorChyanKey.Text = string.Empty;
+            MirrorChyanEditor.IsVisible = false;
         };
+    }
+
+    private void CloseMirrorEditor()
+    {
+        MirrorChyanEditor.IsVisible = false;
+        MirrorChyanKey.Text = string.Empty;
+        RefreshUpdateSources();
     }
 
     private void ChangeKey(string key)
     {
         if (UpdateArtifactDownloader.SetMirrorChyanKey(key))
-            MirrorChyanKey.Text = string.Empty;
+            CloseMirrorEditor();
         else
             HintService.Show(Hints.Error(Lang.Text("Setup.Error.OperationFailed")));
     }
@@ -52,7 +81,7 @@ public partial class PageSetupUpdate
             return;
         }
 
-        CardMirrorChyan.IsVisible = UpdateManager.Target.Platform == "windows";
+        CardMirrorChyan.IsVisible = UpdateManager.Target.SupportsMirrorChyan;
         if (!CardMirrorChyan.IsVisible) return;
 
         var enabled = !string.IsNullOrWhiteSpace(Config.Update.MirrorChyanKey);
@@ -60,10 +89,10 @@ public partial class PageSetupUpdate
         SaveMirrorChyanKey.IsEnabled = !string.IsNullOrWhiteSpace(MirrorChyanKey.Text);
         ClearMirrorChyanKey.IsVisible = enabled;
 
-        MirrorChyanKey.HintText = Lang.Text(
-            enabled
-                ? "Setup.Update.MirrorChyan.Replace"
-                : "Setup.Update.MirrorChyan.Input");
+        MirrorChyanActions.IsVisible = !MirrorChyanEditor.IsVisible;
+        EditMirrorChyanKey.Text = enabled
+            ? Lang.Text("Setup.Update.MirrorChyan.Replace")
+            : Lang.Text("Setup.Update.MirrorChyan.Add");
 
         MirrorChyanStatus.Text =
             (ApiV3Options.SelectedChannel, UpdateArtifactDownloader.MirrorChyanStatus) switch

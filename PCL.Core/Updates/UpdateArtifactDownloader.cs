@@ -239,7 +239,7 @@ public sealed partial class UpdateArtifactDownloader(
         CancellationToken cancellationToken,
         bool privateDownload = false)
     {
-        Exception? lastException = null;
+        Exception? failure = null;
         var client = _httpClientFactory();
         var buffer = new byte[81920];
 
@@ -326,14 +326,14 @@ public sealed partial class UpdateArtifactDownloader(
                                            or InvalidDataException
                                            or UriFormatException)
             {
-                lastException = ex;
+                if (failure is not InvalidDataException) failure = ex;
                 if (!privateDownload)
                     LogWrapper.Debug(ex, "Update", "从镜像下载更新失败，尝试下一镜像");
                 _TryDeleteFile(destinationPath);
             }
         }
 
-        throw new InvalidOperationException("所有更新下载镜像均失败", lastException);
+        throw new InvalidOperationException("所有更新下载镜像均失败", failure);
     }
 
     public static StagedUpdateArtifact StageVerifiedArtifact(

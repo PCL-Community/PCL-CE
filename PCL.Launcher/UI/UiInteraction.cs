@@ -383,6 +383,14 @@ public sealed class UpdateUiBridge : IUpdateUi
             UiInteraction.OpenWebsite);
     }
 
+    public Task<string?> ShowStartupAnnouncementsAsync(IReadOnlyList<ApiV3AnnouncementItem> unread)
+    {
+        return ShowStartupAnnouncementsAsync(
+            unread,
+            DialogService.Instance,
+            UiInteraction.OpenWebsite);
+    }
+
     public void ShowHint(string text, UpdateHintSeverity severity = UpdateHintSeverity.Info)
     {
         var type = severity switch
@@ -433,6 +441,55 @@ public sealed class UpdateUiBridge : IUpdateUi
         });
     }
 
+    internal static async Task<string?> ShowStartupAnnouncementsAsync(
+        IReadOnlyList<ApiV3AnnouncementItem> unread,
+        IDialogService dialogs,
+        Action<string> openWebsite)
+    {
+        if (unread.Count == 0) return null;
+        var selected = unread[0];
+        if (unread.Count > 1)
+        {
+            var list = new SelectDialogRequest
+            {
+                Title = Lang.Text("Setup.Update.Announcement.UnreadTitle"),
+                Options = unread
+                    .Select(item =>
+                    {
+                        var date = Lang.Date(item.PublishedAt.ToLocalTime(), "g");
+                        return new DialogOption
+                        {
+                            Text = AnnouncementTitle(item),
+                            Description = item.Pinned
+                                ? $"{Lang.Text("Setup.Update.Announcement.Pinned")}  {date}"
+                                : date
+                        };
+                    })
+                    .ToList(),
+                Buttons = DialogButtons.Create(
+                    "Setup.Update.Announcement.ReadNow",
+                    "Setup.Update.Announcement.ReadLater")
+            };
+            var choice = await dialogs.ShowAsync(list).ConfigureAwait(false);
+            if (!choice.IsConfirmed
+                || choice.SelectedIndex is not { } index
+                || (uint)index >= unread.Count)
+                return null;
+            selected = unread[index];
+        }
+
+        var shown = await ShowAnnouncementDialogAsync(selected, dialogs, openWebsite)
+            .ConfigureAwait(false);
+        return shown ? selected.Id : null;
+    }
+
+    private static string AnnouncementTitle(ApiV3AnnouncementItem announcement)
+    {
+        return string.IsNullOrWhiteSpace(announcement.Title)
+            ? Lang.Text("Setup.Update.Announcement.Title")
+            : announcement.Title.Trim();
+    }
+
     internal static async Task<bool> ShowAnnouncementDialogAsync(
         ApiV3AnnouncementItem announcement,
         IDialogService dialogs,
@@ -449,37 +506,54 @@ public sealed class UpdateUiBridge : IUpdateUi
             {
                 Text = action.Label.Trim(),
                 Description = url.IdnHost,
+                SvgIcon = "lucide/external-link",
                 Tag = url.AbsoluteUri
             }).ToList();
 
-        var title = string.IsNullOrWhiteSpace(announcement.Title)
-            ? Lang.Text("Setup.Update.Announcement.Title")
-            : announcement.Title;
-        var markdown = string.IsNullOrWhiteSpace(announcement.BodyMarkdown)
-            ? title
-            : announcement.BodyMarkdown;
-
-        var result = await dialogs
-            .ShowAsync(
-                new MarkdownDialogRequest
-                {
-                    Title = title,
-                    Content = markdown,
-                    Buttons = links.Count == 0
-                        ? DialogButtons.Ok
-                        : DialogButtons.Create(
-                            "Setup.Update.Announcement.Links",
-                            "Common.Action.Close")
-                })
-            .ConfigureAwait(false);
+        var title = AnnouncementTitle(announcement);
+        var buttons = links.Count switch
+        {
+            0 => DialogButtons.Close,
+            1 => DialogButtons.Create("Setup.Update.Announcement.Link", "Common.Action.Close"),
+            _ => DialogButtons.Create("Setup.Update.Announcement.Links", "Common.Action.Close")
+        };
+        DialogRequest notice = string.IsNullOrWhiteSpace(announcement.BodyMarkdown)
+            ? new TextDialogRequest
+            {
+                Title = Lang.Text("Setup.Update.Announcement.Title"),
+                Content = title,
+                Buttons = buttons
+            }
+            : new MarkdownDialogRequest
+            {
+                Title = title,
+                Content = announcement.BodyMarkdown,
+                Buttons = buttons
+            };
+        var result = await dialogs.ShowAsync(notice).ConfigureAwait(false);
         if (!result.IsConfirmed || links.Count == 0)
             return result.Button != 0;
+
+        if (links.Count == 1 && links[0].Tag is string singleUrl)
+        {
+            var confirm = await dialogs
+                .ShowAsync(
+                    new TextDialogRequest
+                    {
+                        Title = Lang.Text("Setup.Update.Announcement.ConfirmLink"),
+                        Content = $"{links[0].Text}\n{singleUrl}",
+                        Buttons = DialogButtons.Create("Common.Action.Open", "Common.Action.Cancel")
+                    })
+                .ConfigureAwait(false);
+            if (confirm.IsConfirmed) openWebsite(singleUrl);
+            return true;
+        }
 
         var choice = await dialogs
             .ShowAsync(
                 new SelectDialogRequest
                 {
-                    Title = title,
+                    Title = Lang.Text("Setup.Update.Announcement.ChooseLink"),
                     Options = links,
                     Buttons = DialogButtons.Create("Common.Action.Open", "Common.Action.Cancel")
                 })

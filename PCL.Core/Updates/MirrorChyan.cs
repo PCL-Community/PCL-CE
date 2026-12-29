@@ -48,11 +48,7 @@ public sealed partial class UpdateArtifactDownloader
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
-        if (target is not
-            {
-                Platform: "windows", InstallMode: UpdateInstallMode.SingleFile,
-                Arch: "x64" or "arm64"
-            }
+        if (!target.SupportsMirrorChyan
             || release.Channel is not ("stable" or "beta")
             || release.AssetFormat != ApiV3AssetFormats.SingleFile
             || release.Files is not { Count: > 0 } files)
