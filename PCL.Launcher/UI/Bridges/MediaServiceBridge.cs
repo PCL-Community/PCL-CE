@@ -59,6 +59,11 @@ public sealed class MediaServiceBridge : IMediaService, IDisposable
         _media.RefreshMusic(showHint, isFirstLoad);
     }
 
+    public Task RefreshMusicAsync(bool showHint, bool isFirstLoad = false)
+    {
+        return _media.RefreshMusicAsync(showHint, isFirstLoad);
+    }
+
     public void ClearMusic()
     {
         _media.ClearMusic();

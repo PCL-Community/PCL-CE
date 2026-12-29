@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">貼簿中之案</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">貼記世之資料夾未果</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">已貼資料夾凡 {0} 所</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">急趨</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">速啟</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">重整存檔之頁未果</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">存檔之目（{0}）</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">無此屏畫！</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">啟屏畫未成！</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">啟屏畫之資料夾</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">急趨</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">伴樂已盡除！</sys:String>
     <sys:String x:Key="Music.Hint.Playing">方奏：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">伴樂既重整：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">復奏：{0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">錄出誌案</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">誌既存！</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">啟誌之資料夾</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">司誌</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">暫存之誌（{0}）</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">暫存而未出之誌</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE 爲君啟戲凡 {0} 次矣。</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">觀啟戲之數</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">一窺伺服器</sys:String>
-    <sys:String x:Key="Tools.Test.Title">百寶匣</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">請先擇外觀！</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">擇外觀</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">擇外觀圖</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">小像大小：</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">小像大小</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">因外觀製小像</sys:String>
 
     <!-- Tools.Test.Clean -->

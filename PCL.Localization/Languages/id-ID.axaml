@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Simpan file yang ada di clipboard</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Gagal menempel folder dunia tersimpan</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Telah dipasang {0} folder.</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Tindakan cepat/terburu-buru</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Lancar/cepat</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Gagal memperbarui antarmuka dunia tersimpan</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Menyimpan daftar ({0})</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">File tangkapan layar tidak ditemukan!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Tidak berhasil membuka tangkapan layar.</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Buka folder berisi tangkapan layar</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Tindakan cepat/terburu-buru</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">Musik latar telah dimatikan!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Dimainkan oleh: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">Musik latar telah diperbarui: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Memainkan kembali: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">File log ekspor</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Catatan log berhasil disimpan!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Buka folder log</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Operasi log</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Log-log yang disimpan sementara ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Catatan yang disimpan sementara, yang belum dikeluarkan.</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE telah merilis game-game untuk Anda sebanyak {0} kali.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">Lihat jumlah peluncuran</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Periksa servernya</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Utilitas</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Silakan pilih skin terlebih dahulu!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Pilih skin</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Pilih file skin</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Ukuran avatar:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Ukuran avatar</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Penghasil avatar skin</sys:String>
 
     <!-- Tools.Test.Clean -->

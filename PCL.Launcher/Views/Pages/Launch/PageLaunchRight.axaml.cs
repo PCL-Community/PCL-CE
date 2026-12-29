@@ -346,15 +346,14 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
                     Theme = MyHint.Themes.Yellow
                 };
                 hint.SetLocalizedValue(MyHint.TextProperty, "Launch.Homepage.Preset.Unavailable");
-                var settings = new MyButton
+                var settings = new MyIconTextButton
                 {
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Margin = new Thickness(0, 10, 0, 15),
-                    Height = 35,
-                    Padding = new Thickness(13, 0)
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Margin = new Thickness(0, 12, -12, 15),
+                    SvgIcon = "lucide/settings"
                 };
                 settings.SetLocalizedValue(
-                    MyButton.TextProperty,
+                    MyIconTextButton.TextProperty,
                     "Launch.Homepage.Preset.OpenSettings");
                 settings.Click += (_, _) => PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUi);
                 _panCustom.Children.Add(hint);

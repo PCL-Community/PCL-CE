@@ -38,6 +38,14 @@
             <Setter Property="IconBrush"
                     Value="{DynamicResource ColorBrush1}" />
         </Style>
+        <Style Selector="StackPanel.MediaOptions ui|MyCheckBox">
+            <Setter Property="MinHeight"
+                    Value="22" />
+        </Style>
+        <Style Selector="StackPanel.MediaOptions ui|MyCheckBox TextBlock">
+            <Setter Property="TextWrapping"
+                    Value="Wrap" />
+        </Style>
     </ui:MyPageRight.Styles>
     <ui:MyScrollViewer x:Name="PanBack"
                        HorizontalScrollBarVisibility="Disabled"
@@ -278,14 +286,11 @@
                             <TextBlock FontSize="13"
                                        TextWrapping="Wrap"
                                        Text="{loc:Loc Setup.Ui.Basic.BlueHint}" />
-                            <ui:MyButton x:Name="BtnLauncherDonate"
-                                         Height="35"
-                                         MinWidth="140"
-                                         Margin="0,9,0,0"
-                                         Padding="13,0"
-                                         HorizontalAlignment="Center"
-                                         ColorType="Highlight"
-                                         Text="{loc:Loc Setup.Ui.Basic.GetSnapshot}" />
+                            <ui:MyIconTextButton x:Name="BtnLauncherDonate"
+                                                 Margin="0,9,0,0"
+                                                 ColorType="Highlight"
+                                                 SvgIcon="lucide/hand-heart"
+                                                 Text="{loc:Loc Setup.Ui.Basic.GetSnapshot}" />
                         </StackPanel>
                     </Border>
 
@@ -371,12 +376,14 @@
 
             <ui:MyCard x:Name="CardBackground"
                        Margin="0,0,0,15"
+                       Container.Name="ActionCard"
+                       Container.Sizing="Width"
                        Title="{Binding BackgroundTitle}">
-                <StackPanel Margin="25,40,25,20">
+                <StackPanel Classes="MediaOptions"
+                            Margin="25,40,25,15">
                     <Grid x:Name="PanBackgroundSuit"
                           Height="28"
-                          Margin="0,0,0,10"
-                          IsVisible="{Binding BackgroundSuitVisible}">
+                          Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"
                                               SharedSizeGroup="Name" />
@@ -405,8 +412,7 @@
                     </Grid>
                     <Grid x:Name="PanBackgroundOpacity"
                           Height="22"
-                          Margin="0,0,0,7"
-                          IsVisible="{Binding BackgroundOpacityVisible}">
+                          Margin="0,0,0,7">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"
                                               SharedSizeGroup="Name" />
@@ -423,8 +429,7 @@
                     </Grid>
                     <Grid x:Name="PanBackgroundBlur"
                           Height="22"
-                          Margin="0,0,0,10"
-                          IsVisible="{Binding BackgroundBlurVisible}">
+                          Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"
                                               SharedSizeGroup="Name" />
@@ -440,16 +445,13 @@
                                      ToolTip.Tip="{loc:Loc Setup.Ui.Background.Blur.ToolTip}" />
                     </Grid>
                     <ui:MyCheckBox x:Name="CheckAutoPauseVideo"
-                                   Height="22"
                                    Margin="-1,0,0,8"
                                    Text="{loc:Loc Setup.Ui.Background.PauseVideo}"
                                    ToolTip.Tip="{loc:Loc Setup.Ui.Background.PauseVideo.ToolTip}"
                                    DataContext="{StaticResource BackgroundFfmpegSettings}"
                                    x:DataType="bg:BackgroundFfmpegSettings"
-                                   Checked="{Binding AutoPauseVideo, Mode=TwoWay}"
-                                   IsVisible="{Binding HasBackgroundContent}" />
+                                   Checked="{Binding AutoPauseVideo, Mode=TwoWay}" />
                     <ui:MyCheckBox x:Name="CheckHardwareAcceleration"
-                                   Height="22"
                                    Margin="-1,0,0,8"
                                    Text="{loc:Loc Setup.Ui.Background.HardwareAcceleration}"
                                    ToolTip.Tip="{loc:Loc Setup.Ui.Background.HardwareAcceleration.ToolTip}"
@@ -457,12 +459,10 @@
                                    x:DataType="bg:BackgroundFfmpegSettings"
                                    Checked="{Binding HardwareAcceleration, Mode=TwoWay}" />
                     <ui:MyCheckBox x:Name="CheckBackgroundColorful"
-                                   Height="22"
                                    Margin="-1,0,0,8"
                                    Text="{loc:Loc Setup.Ui.Background.ColorOverlay}" />
                     <Grid x:Name="PanBackgroundFfmpeg"
                           Height="28"
-                          Margin="0,0,0,10"
                           DataContext="{StaticResource BackgroundFfmpegSettings}"
                           x:DataType="bg:BackgroundFfmpegSettings">
                         <Grid.ColumnDefinitions>
@@ -493,50 +493,37 @@
                                      Text="{loc:Loc Setup.Ui.Background.Ffmpeg.Detect}"
                                      Command="{Binding DetectCommand}" />
                     </Grid>
-                    <Grid Height="35"
-                          Margin="0,2,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                        </Grid.ColumnDefinitions>
-                        <ui:MyButton x:Name="BtnBackgroundOpen"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Common.Action.OpenFolder}"
-                                     ToolTip.Tip="{loc:Loc Setup.Ui.Background.OpenFolder.ToolTip}" />
-                        <ui:MyButton x:Name="BtnBackgroundRefresh"
-                                     Grid.Column="1"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Setup.Ui.Background.Refresh}"
-                                     ToolTip.Tip="{loc:Loc Setup.Ui.Background.Refresh.ToolTip}" />
-                        <ui:MyButton x:Name="BtnBackgroundClear"
-                                     Grid.Column="2"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     ColorType="Red"
-                                     IsVisible="{Binding BackgroundClearVisible}"
-                                     IsEnabled="{Binding BackgroundClearEnabled}"
-                                     Text="{loc:Loc Setup.Ui.Background.Clear}" />
-                    </Grid>
+                    <StackPanel Classes="AdaptiveActions"
+                                Margin="0,12,-17,0">
+                        <ui:MyIconTextButton x:Name="BtnBackgroundOpen"
+                                             SvgIcon="lucide/folder-open"
+                                             Text="{loc:Loc Common.Action.OpenFolder}"
+                                             ToolTip.Tip="{loc:Loc Setup.Ui.Background.OpenFolder.ToolTip}" />
+                        <ui:MyIconTextButton x:Name="BtnBackgroundRefresh"
+                                             SvgIcon="lucide/rotate-cw"
+                                             Text="{loc:Loc Setup.Ui.Background.Refresh}"
+                                             ToolTip.Tip="{loc:Loc Setup.Ui.Background.Refresh.ToolTip}" />
+                        <ui:MyIconTextButton x:Name="BtnBackgroundClear"
+                                             ColorType="Red"
+                                             IsEnabled="{Binding BackgroundClearEnabled}"
+                                             SvgIcon="lucide/trash-2"
+                                             ToolTip.ShowOnDisabled="True"
+                                             ToolTip.Tip="{loc:Loc Setup.Ui.Background.Clear}"
+                                             Text="{loc:Loc Setup.Ui.Background.Clear}" />
+                    </StackPanel>
                 </StackPanel>
             </ui:MyCard>
 
             <ui:MyCard x:Name="CardMusic"
                        Margin="0,0,0,15"
+                       Container.Name="ActionCard"
+                       Container.Sizing="Width"
                        Title="{Binding MusicTitle}">
-                <StackPanel Margin="25,42,25,20">
+                <StackPanel Classes="MediaOptions"
+                            Margin="25,40,25,15">
                     <Grid x:Name="PanMusicVolume"
                           Height="22"
-                          Margin="0,0,0,10"
-                          IsVisible="{Binding MusicVolumeVisible}">
+                          Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"
                                               SharedSizeGroup="Name" />
@@ -551,63 +538,38 @@
                                      ValueByKey="10"
                                      Value="{Binding MusicVolume, Mode=TwoWay}" />
                     </Grid>
-                    <StackPanel x:Name="PanMusicDetail"
-                                Margin="-1,0,0,3"
-                                IsVisible="{Binding MusicDetailVisible}">
+                    <StackPanel Margin="-1,0,0,0"
+                                Spacing="5">
                         <ui:MyCheckBox x:Name="CheckMusicRandom"
-                                       Height="22"
-                                       Margin="0,0,0,5"
                                        Text="{loc:Loc Setup.Ui.Music.Shuffle}" />
                         <ui:MyCheckBox x:Name="CheckMusicAuto"
-                                       Height="22"
-                                       Margin="0,0,0,5"
                                        Text="{loc:Loc Setup.Ui.Music.AutoStart}" />
                         <ui:MyCheckBox x:Name="CheckMusicStart"
-                                       Height="22"
-                                       Margin="0,0,0,5"
                                        Text="{loc:Loc Setup.Ui.Music.StartInGame}" />
                         <ui:MyCheckBox x:Name="CheckMusicStop"
-                                       Height="22"
-                                       Margin="0,0,0,5"
                                        Text="{loc:Loc Setup.Ui.Music.StopInGame}" />
                         <ui:MyCheckBox x:Name="CheckMusicSMTC"
-                                       Height="22"
-                                       Margin="0,0,0,5"
                                        Text="{loc:Loc Setup.Ui.Music.Smtc}"
                                        ToolTip.Tip="{loc:Loc Setup.Ui.Music.Smtc.ToolTip}" />
                     </StackPanel>
-                    <Grid Height="35">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                        </Grid.ColumnDefinitions>
-                        <ui:MyButton x:Name="BtnMusicOpen"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Common.Action.OpenFolder}"
-                                     ToolTip.Tip="{loc:Loc Setup.Ui.Music.OpenFolder.ToolTip}" />
-                        <ui:MyButton x:Name="BtnMusicRefresh"
-                                     Grid.Column="1"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Setup.Ui.Music.Refresh}"
-                                     ToolTip.Tip="{loc:Loc Setup.Ui.Music.Refresh.ToolTip}" />
-                        <ui:MyButton x:Name="BtnMusicClear"
-                                     Grid.Column="2"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     ColorType="Red"
-                                     IsVisible="{Binding MusicClearVisible}"
-                                     IsEnabled="{Binding MusicClearEnabled}"
-                                     Text="{loc:Loc Setup.Ui.Music.Clear}" />
-                    </Grid>
+                    <StackPanel Classes="AdaptiveActions"
+                                Margin="0,12,-17,0">
+                        <ui:MyIconTextButton x:Name="BtnMusicOpen"
+                                             SvgIcon="lucide/folder-open"
+                                             Text="{loc:Loc Common.Action.OpenFolder}"
+                                             ToolTip.Tip="{loc:Loc Setup.Ui.Music.OpenFolder.ToolTip}" />
+                        <ui:MyIconTextButton x:Name="BtnMusicRefresh"
+                                             SvgIcon="lucide/rotate-cw"
+                                             Text="{loc:Loc Setup.Ui.Music.Refresh}"
+                                             ToolTip.Tip="{loc:Loc Setup.Ui.Music.Refresh.ToolTip}" />
+                        <ui:MyIconTextButton x:Name="BtnMusicClear"
+                                             ColorType="Red"
+                                             IsEnabled="{Binding MusicClearEnabled}"
+                                             SvgIcon="lucide/trash-2"
+                                             ToolTip.ShowOnDisabled="True"
+                                             ToolTip.Tip="{loc:Loc Setup.Ui.Music.Clear}"
+                                             Text="{loc:Loc Setup.Ui.Music.Clear}" />
+                    </StackPanel>
                 </StackPanel>
             </ui:MyCard>
 
@@ -674,24 +636,17 @@
                                       MaxLength="100"
                                       Text="{Binding LogoText, Mode=TwoWay}" />
                     </Grid>
-                    <Grid x:Name="PanLogoChange"
-                          Height="35"
-                          Margin="0,14,0,5"
-                          ColumnDefinitions="Auto,Auto"
-                          IsVisible="False">
-                        <ui:MyButton x:Name="BtnLogoChange"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Setup.Ui.Logo.ChangeImage}" />
-                        <ui:MyButton x:Name="BtnLogoDelete"
-                                     Grid.Column="1"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     ColorType="Red"
-                                     Text="{loc:Loc Setup.Ui.Logo.ClearImage}" />
-                    </Grid>
+                    <WrapPanel x:Name="PanLogoChange"
+                               Classes="CardActions"
+                               IsVisible="False">
+                        <ui:MyIconTextButton x:Name="BtnLogoChange"
+                                             SvgIcon="lucide/image-up"
+                                             Text="{loc:Loc Setup.Ui.Logo.ChangeImage}" />
+                        <ui:MyIconTextButton x:Name="BtnLogoDelete"
+                                             ColorType="Red"
+                                             SvgIcon="lucide/trash-2"
+                                             Text="{loc:Loc Setup.Ui.Logo.ClearImage}" />
+                    </WrapPanel>
                 </StackPanel>
             </ui:MyCard>
 
@@ -725,44 +680,30 @@
                                IsVisible="False"
                                Text="{loc:Loc Setup.Ui.Homepage.MigrationWarning}" />
                     <ui:MyHint x:Name="HintCustom"
-                               Margin="0,15,0,-4"
+                               Margin="0,15,0,0"
                                Theme="Blue"
                                IsVisible="False" />
                     <ui:MyHint x:Name="HintCustomWarn"
-                               Margin="0,15,0,6"
+                               Margin="0,11,0,0"
                                Theme="Yellow"
                                CanClose="True"
                                IsVisible="False"
                                RelativeSetup="HintCustomWarn"
                                Text="{loc:Loc Setup.Ui.Homepage.NetWarning}" />
-                    <Grid x:Name="PanCustomLocal"
-                          Height="35"
-                          Margin="0,10,0,5"
-                          ColumnDefinitions="Auto,Auto,Auto"
-                          IsVisible="False">
-                        <ui:MyButton x:Name="BtnCustomRefresh"
-                                     Grid.Column="0"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     HorizontalAlignment="Left"
-                                     ColorType="Highlight"
-                                     Text="{loc:Loc Setup.Ui.Homepage.Refresh}" />
-                        <ui:MyButton x:Name="BtnCustomTutorial"
-                                     Grid.Column="1"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     HorizontalAlignment="Left"
-                                     Text="{loc:Loc Setup.Ui.Homepage.Tutorial}" />
-                        <ui:MyButton x:Name="BtnCustomFolder"
-                                     Grid.Column="2"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     HorizontalAlignment="Left"
-                                     Text="{loc:Loc Common.Action.OpenFolder}" />
-                    </Grid>
+                    <WrapPanel x:Name="PanCustomLocal"
+                               Classes="CardActions"
+                               IsVisible="False">
+                        <ui:MyIconTextButton x:Name="BtnCustomRefresh"
+                                             ColorType="Highlight"
+                                             SvgIcon="lucide/rotate-cw"
+                                             Text="{loc:Loc Setup.Ui.Homepage.Refresh}" />
+                        <ui:MyIconTextButton x:Name="BtnCustomTutorial"
+                                             SvgIcon="lucide/book-open"
+                                             Text="{loc:Loc Setup.Ui.Homepage.Tutorial}" />
+                        <ui:MyIconTextButton x:Name="BtnCustomFolder"
+                                             SvgIcon="lucide/folder-open"
+                                             Text="{loc:Loc Common.Action.OpenFolder}" />
+                    </WrapPanel>
                     <Grid x:Name="PanCustomNet"
                           Margin="0,10,0,5"
                           IsVisible="False">

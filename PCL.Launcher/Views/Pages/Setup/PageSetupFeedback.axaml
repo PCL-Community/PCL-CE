@@ -24,30 +24,15 @@
         <StackPanel Margin="25,25,25,25">
             <ui:MyCard x:Name="PanInfo"
                        Title="{loc:Loc Setup.Feedback.Submit.Title}">
-                <StackPanel Margin="20,40,18,22">
+                <StackPanel Margin="20,40,20,15">
                     <TextBlock TextWrapping="Wrap"
                                Text="{loc:Loc Setup.Feedback.Submit.Description}" />
-                    <Grid Height="35"
-                          Margin="0,15,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                            <ColumnDefinition Width="Auto"
-                                              SharedSizeGroup="Button" />
-                        </Grid.ColumnDefinitions>
-                        <ui:MyButton x:Name="BtnManageOpen"
-                                     Grid.Column="0"
-                                     MinWidth="140"
-                                     Margin="0,0,20,0"
-                                     Padding="13,0"
-                                     HorizontalAlignment="Left"
-                                     ColorType="Highlight"
-                                     Text="{loc:Loc Setup.Feedback.Submit.Open}" />
-                    </Grid>
+                    <ui:MyIconTextButton x:Name="BtnManageOpen"
+                                         Margin="0,12,-12,0"
+                                         HorizontalAlignment="Right"
+                                         ColorType="Highlight"
+                                         SvgIcon="lucide/message-circle"
+                                         Text="{loc:Loc Setup.Feedback.Submit.Open}" />
                 </StackPanel>
             </ui:MyCard>
 

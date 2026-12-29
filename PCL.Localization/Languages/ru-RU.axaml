@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Подготовленный файл для клипборда</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Не удалось вставить папку сохранения</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Прикреплено {0} папок.</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Быстрые действия</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Быстрое запуск</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Не удалось обновить интерфейс сохранения</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Список сохраненных файлов: ({0})</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">Файл с кадрами не найден!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Не удалось получить скриншот.</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Открыть папку с снимками экрана</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Быстрые действия</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">Фоновая музыка прекратилась!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Играет: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">Фоновая музыка обновлена: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Перепросмотр: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">Файл журнала экспорта</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Данные были успешно сохранены!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Открыть папку с логами</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Операции логи</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Временно сохраненные логи ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Временно сохраненные логи, которые еще не были выведены на экран.</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE уже выпустил игры для вас {0} раз.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">Посмотреть количество запусков</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Проверьте сервер</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Утилиты</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Сначала выберите скин!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Выбрать скин</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Выбрать файл скина</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Размер изображения Аватара:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Размер изображения Аватара</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Генератор аватарки скина</sys:String>
 
     <!-- Tools.Test.Clean -->

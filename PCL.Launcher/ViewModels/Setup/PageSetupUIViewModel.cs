@@ -16,17 +16,11 @@ public sealed record HomepagePresetOption(string Id, LocalizationTextSource Name
 /// <summary>界面个性化设置页的视图模型。</summary>
 public partial class PageSetupUIViewModel : ViewModelBase
 {
-    private int _backgroundCount;
-
     [ObservableProperty] private bool _darkCustomVisible;
 
     private bool _forceShowFeatureHide;
-    private bool _hasBackground;
-    private bool _hasMusic;
 
     [ObservableProperty] private bool _lightCustomVisible;
-
-    private int _musicCount;
 
     private bool _reloading;
 
@@ -36,21 +30,21 @@ public partial class PageSetupUIViewModel : ViewModelBase
     public partial int BackgroundBlur { get; set; } =
         Config.Preference.Background.WallpaperBlurRadius;
 
-    [ObservableProperty] public partial bool BackgroundBlurVisible { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BackgroundTitle), nameof(BackgroundClearEnabled))]
+    public partial int BackgroundCount { get; set; }
 
-    [ObservableProperty] public partial bool BackgroundClearEnabled { get; set; } = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BackgroundClearEnabled))]
+    public partial bool IsClearingBackground { get; set; }
 
-    [ObservableProperty] public partial bool BackgroundClearVisible { get; set; }
+    public bool BackgroundClearEnabled => BackgroundCount > 0 && !IsClearingBackground;
 
     [ObservableProperty]
     public partial int BackgroundOpacity { get; set; } =
         Config.Preference.Background.WallpaperOpacity;
 
-    [ObservableProperty] public partial bool BackgroundOpacityVisible { get; set; }
-
     [ObservableProperty] public partial int BackgroundSuitSelectedIndex { get; set; }
-
-    [ObservableProperty] public partial bool BackgroundSuitVisible { get; set; }
 
     [ObservableProperty]
     public partial int BlurRadius { get; set; } = Config.Preference.Blur.Radius;
@@ -92,24 +86,26 @@ public partial class PageSetupUIViewModel : ViewModelBase
 
     [ObservableProperty] public partial string LogoText { get; set; } = string.Empty;
 
-    [ObservableProperty] public partial bool MusicClearEnabled { get; set; } = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MusicTitle), nameof(MusicClearEnabled))]
+    public partial int MusicCount { get; set; }
 
-    [ObservableProperty] public partial bool MusicClearVisible { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MusicClearEnabled))]
+    public partial bool IsClearingMusic { get; set; }
 
-    [ObservableProperty] public partial bool MusicDetailVisible { get; set; }
+    public bool MusicClearEnabled => MusicCount > 0 && !IsClearingMusic;
 
     [ObservableProperty]
     public partial int MusicVolume { get; set; } = Config.Preference.Music.Volume;
-
-    [ObservableProperty] public partial bool MusicVolumeVisible { get; set; }
 
     [ObservableProperty] public partial bool ShowDarkMode { get; set; }
 
     [ObservableProperty] public partial bool ShowLightMode { get; set; } = true;
 
     public string BackgroundTitle =>
-        _hasBackground
-            ? Lang.Text("Setup.Ui.Background.TitleWithCount", _backgroundCount)
+        BackgroundCount > 0
+            ? Lang.Text("Setup.Ui.Background.TitleWithCount", BackgroundCount)
             : Lang.Text("Setup.Ui.Background.TitleDefault");
 
     public string FeatureHideTitle =>
@@ -118,8 +114,8 @@ public partial class PageSetupUIViewModel : ViewModelBase
             : Lang.Text("Setup.Ui.FeatureHide.Title");
 
     public string MusicTitle =>
-        _hasMusic
-            ? Lang.Text("Setup.Ui.Music.TitleWithCount", _musicCount)
+        MusicCount > 0
+            ? Lang.Text("Setup.Ui.Music.TitleWithCount", MusicCount)
             : Lang.Text("Setup.Ui.Music.Title");
 
     partial void OnLightColorSelectedIndexChanged(int value)
@@ -362,27 +358,6 @@ public partial class PageSetupUIViewModel : ViewModelBase
     public void ShowLauncherHint()
     {
         LauncherHideVisible = OperatingSystem.IsWindows();
-    }
-
-    public void ApplyBackgroundState(bool show, int count)
-    {
-        BackgroundOpacityVisible = show;
-        BackgroundBlurVisible = show;
-        BackgroundSuitVisible = show;
-        BackgroundClearVisible = show;
-        _hasBackground = show;
-        _backgroundCount = count;
-        OnPropertyChanged(nameof(BackgroundTitle));
-    }
-
-    public void ApplyMusicState(bool hasMusic, int count)
-    {
-        MusicVolumeVisible = hasMusic;
-        MusicDetailVisible = hasMusic;
-        MusicClearVisible = hasMusic;
-        _hasMusic = hasMusic;
-        _musicCount = count;
-        OnPropertyChanged(nameof(MusicTitle));
     }
 
     public void ApplyFeatureHideState(bool forceShow, bool functionHidden)

@@ -14,9 +14,9 @@ namespace PCL.Views.Pages.Instance;
 public partial class PageInstanceSetup : MyPageRight
 {
     private readonly DispatcherTimer _ramTimer;
-    private MyButton _btnAuthLock = null!;
-    private MyButton _btnLittleSkin = null!;
-    private MyButton _btnNewProfile = null!;
+    private MyIconTextButton _btnAuthLock = null!;
+    private MyIconTextButton _btnLittleSkin = null!;
+    private MyIconTextButton _btnNewProfile = null!;
     private MyCheckBox _checkDebugLog4J = null!;
     private MyCheckBox _checkDisableAssets = null!;
     private MyCheckBox _checkDisableJlw = null!;

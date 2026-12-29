@@ -24,17 +24,11 @@ public partial class PageToolsGameLink : MyPageRight
     private const string EasyTierUrl = "https://easytier.cn/";
     private const string PysioUrl = "https://pysio.online/";
 
-    private readonly MyButton _btnClearCode;
-    private readonly MyButton _btnCreate;
     private readonly MyButton _btnEulaAgree;
     private readonly MyTextButton _btnEulaStop;
     private readonly MyIconTextButton _btnFinishCopy;
     private readonly MyIconTextButton _btnFinishCopyIp;
     private readonly MyIconTextButton _btnFinishExit;
-    private readonly MyButton _btnInputPort;
-    private readonly MyButton _btnJoin;
-    private readonly MyButton _btnPasteCode;
-    private readonly MyButton _btnRefreshWorlds;
     private readonly MyHint _hintAnnounce;
     private readonly MyLoading _load;
     private readonly MyLoadingStateSimulator _loadState = new();
@@ -49,12 +43,6 @@ public partial class PageToolsGameLink : MyPageRight
         _load = this.FindControl<MyLoading>("Load")!;
         _hintAnnounce = this.FindControl<MyHint>("HintAnnounce")!;
         _txtJoinCode = this.FindControl<MyTextBox>("TxtJoinCode")!;
-        _btnCreate = this.FindControl<MyButton>("BtnCreate")!;
-        _btnJoin = this.FindControl<MyButton>("BtnJoin")!;
-        _btnInputPort = this.FindControl<MyButton>("BtnInputPort")!;
-        _btnRefreshWorlds = this.FindControl<MyButton>("BtnRefreshWorlds")!;
-        _btnClearCode = this.FindControl<MyButton>("BtnClearCode")!;
-        _btnPasteCode = this.FindControl<MyButton>("BtnPasteCode")!;
         _btnEulaAgree = this.FindControl<MyButton>("BtnEulaAgree")!;
         _btnEulaStop = this.FindControl<MyTextButton>("BtnEulaStop")!;
         _btnFinishCopy = this.FindControl<MyIconTextButton>("BtnFinishCopy")!;
@@ -75,16 +63,17 @@ public partial class PageToolsGameLink : MyPageRight
                 _ = ViewModel.RetryInitializeAsync();
         };
 
-        _btnCreate.Click += (_, _) => _ = ViewModel.CreateLobbyAsync();
-        _btnJoin.Click += (_, _) => _ = ViewModel.JoinLobbyAsync();
-        _btnInputPort.Click += (_, _) => _ = ViewModel.InputManualPortAsync();
-        _btnRefreshWorlds.Click += (_, _) => _ = ViewModel.RefreshWorldsAsync();
-        _btnClearCode.Click += (_, _) =>
+        BtnCreate.Click += (_, _) => _ = ViewModel.CreateLobbyAsync();
+        BtnJoin.Click += (_, _) => _ = ViewModel.JoinLobbyAsync();
+        BtnInputPort.Click += (_, _) => _ = ViewModel.InputManualPortAsync();
+        BtnRefreshWorlds.Click += (_, _) => _ = ViewModel.RefreshWorldsAsync();
+        PanJoinCodeActions.PointerPressed += (_, e) => e.Handled = true;
+        BtnClearCode.Click += (_, _) =>
         {
             _txtJoinCode.Text = string.Empty;
             ViewModel.JoinCode = string.Empty;
         };
-        _btnPasteCode.Click += (_, _) => _ = _PasteLobbyCodeAsync();
+        BtnPasteCode.Click += (_, _) => _ = _PasteLobbyCodeAsync();
         _btnEulaAgree.Click += (_, _) => ViewModel.AgreeEula();
         _btnEulaStop.Click += (_, _) => _ = ViewModel.RevokeEulaAsync();
         _btnFinishCopy.Click += (_, _) => _ = _CopyLobbyCodeAsync();

@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Coller le fichier du clipboard</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Échec de coller le dossier de sauvegarde</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Les {0} dossiers ont été enregistrés.</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Des actions rapides</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Lancement rapide</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Échec de la mise à jour de l'interface des sauvegardes</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Liste des fichiers à sauvegarder : ({0})</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">Le fichier d’écran n’a pas été trouvé.</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Échec à obtenir une image d’écran.</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Ouvrez le dossier des captures d’écran</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Des actions rapides</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">La musique de fond a été désactivée !</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Jouant : {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">La musique de fond a été réapprovisionnée : {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Replay : {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">Exporter le fichier de journal</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Le journal d’activités a été enregistré avec succès !</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Ouvrir le dossier des journaux</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Opérations de log</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Les fichiers de logs stockés temporairement ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Les fichiers de logs qui ont été stockés temporairement et qui n’ont pas encore été affichés.</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE a déjà lancé des jeux pour vous {0} fois.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">Voir le nombre de lancement</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Vérifier le serveur</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Utilitaires</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Veuillez d’abord choisir une peau !</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Choisir un skin</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Choisir un fichier de skin</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Taille de l’Avatar :</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Taille de l’Avatar</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Générateur de skin d'avatars</sys:String>
 
     <!-- Tools.Test.Clean -->

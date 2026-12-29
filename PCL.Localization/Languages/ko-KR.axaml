@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">클립보드 파일 붙이기</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">세계 폴더를 붙여넣지 못했습니다.</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">{0}개의 폴더를 붙여넣었습니다.</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">빠른 조작</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">빠른 시작</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">세계 화면을 새로 고치지 못했습니다.</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">저장 데이터 ({0})</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">스크린샷 파일이 존재하지 않습니다!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">스크린샷을 열지 못했습니다.</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">스크린샷 폴더를 열어주세요.</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">빠른 조작</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">배경 음악이 삭제되었습니다!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">재생 중: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">배경 음악이 업데이트되었습니다: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">다시 재생: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">로그 파일 내보내기</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">로그 저장이 성공했습니다!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">로그 파일 디렉터리 열기</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">로그 작업</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">임시로 저장된 로그 ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">임시로 저장된 미출력 로그</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE가 이미 당신을 위해 {0} 번이나 게임을 실행해 주었습니다.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">시작 횟수 확인하기</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">서버 정보</sys:String>
-    <sys:String x:Key="Tools.Test.Title">유틸리티</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">먼저 스킨을 선택해 주세요!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">스킨 선택</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">스킨 파일 선택</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">아바타 크기:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">아바타 크기</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">스킨 아바타 생성기</sys:String>
 
     <!-- Tools.Test.Clean -->

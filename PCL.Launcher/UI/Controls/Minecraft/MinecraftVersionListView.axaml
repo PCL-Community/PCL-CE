@@ -15,13 +15,11 @@
                           HorizontalAlignment="Center"
                           IsVisible="False"
                           Text="{loc:Loc Download.Version.LoadingList}" />
-            <ui:MyButton x:Name="BtnRetry"
-                         MinWidth="120"
-                         Height="35"
-                         Padding="13,0"
-                         HorizontalAlignment="Left"
-                         IsVisible="False"
-                         Text="{loc:Loc Launch.Homepage.LoadFailed.Retry}" />
+            <ui:MyIconTextButton x:Name="BtnRetry"
+                                 HorizontalAlignment="Center"
+                                 IsVisible="False"
+                                 SvgIcon="lucide/rotate-cw"
+                                 Text="{loc:Loc Launch.Homepage.LoadFailed.Retry}" />
         </StackPanel>
         <StackPanel x:Name="PanVersions" />
     </StackPanel>

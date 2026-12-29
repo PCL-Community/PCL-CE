@@ -73,19 +73,15 @@
                                HorizontalAlignment="Stretch"
                                Fill="{DynamicResource ColorBrush3}" />
                     <TextBlock x:Name="LabEmptyContent"
-                               Margin="10,15,10,5"
                                Text="{Binding EmptyContent}"
                                Classes="EmptyStateDescription" />
-                    <ui:MyButton x:Name="BtnEmptyDownload"
-                                 Height="35"
-                                 MinWidth="140"
-                                 Padding="13,0"
-                                 Margin="0,10,0,0"
-                                 HorizontalAlignment="Center"
-                                 ColorType="Highlight"
-                                 Command="{Binding DownloadPageCommand}"
-                                 IsVisible="{Binding IsDownloadVisible}"
-                                 Text="{loc:Loc Select.Instance.Empty.Download}" />
+                    <ui:MyIconTextButton x:Name="BtnEmptyDownload"
+                                         Margin="0,14,0,0"
+                                         ColorType="Highlight"
+                                         Command="{Binding DownloadPageCommand}"
+                                         IsVisible="{Binding IsDownloadVisible}"
+                                         SvgIcon="lucide/download"
+                                         Text="{loc:Loc Select.Instance.Empty.Download}" />
                 </StackPanel>
             </ui:MyCard>
 

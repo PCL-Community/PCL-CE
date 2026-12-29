@@ -1,7 +1,7 @@
 using PCL.Core.App;
 using PCL.Core.App.Configuration;
-using PCL.Core.App.Media;
 using PCL.Core.App.Localization;
+using PCL.Core.App.Media;
 using PCL.Core.Logging;
 using PCL.Core.UI.Hints;
 
@@ -247,14 +247,19 @@ public sealed class MediaPlaybackService : IMediaService, IDisposable
 
     public void RefreshMusic(bool showHint, bool isFirstLoad = false)
     {
+        _ = RefreshMusicAsync(showHint, isFirstLoad);
+    }
+
+    public Task RefreshMusicAsync(bool showHint, bool isFirstLoad = false)
+    {
         long generation;
         lock (_sync)
         {
-            if (_disposed) return;
+            if (_disposed) return Task.CompletedTask;
             generation = ++_generation;
         }
 
-        _ = Task.Run(() => RefreshMusicCore(generation, showHint, isFirstLoad));
+        return Task.Run(() => RefreshMusicCore(generation, showHint, isFirstLoad));
     }
 
     public void ClearMusic()
@@ -293,13 +298,11 @@ public sealed class MediaPlaybackService : IMediaService, IDisposable
         try
         {
             int count;
-            bool hadBackend;
             string? next;
 
             lock (_sync)
             {
                 if (_disposed || generation != _generation) return;
-                hadBackend = _backend is not null;
                 EnsureListLocked(true);
                 count = _all?.Count ?? 0;
                 if (count == 0)
@@ -317,11 +320,7 @@ public sealed class MediaPlaybackService : IMediaService, IDisposable
             if (count == 0)
             {
                 StopBackend();
-                if (showHint)
-                    HintService.Show(
-                        hadBackend
-                            ? Hints.Success(Lang.Text("Music.Hint.Cleared"))
-                            : Hints.Error(Lang.Text("Music.Error.NotDetected")));
+                if (showHint) HintService.Show(Hints.Error(Lang.Text("Music.Error.NotDetected")));
                 return;
             }
 
@@ -331,7 +330,7 @@ public sealed class MediaPlaybackService : IMediaService, IDisposable
                 return;
             }
 
-            if (StartPlay(next, isFirstLoad, generation) && showHint)
+            if (StartPlay(next, isFirstLoad, generation, showHint) && showHint)
                 HintService.Show(
                     Hints.Success(
                         Lang.Text("Music.Hint.Refreshed", Path.GetFileName(next)),
@@ -392,20 +391,24 @@ public sealed class MediaPlaybackService : IMediaService, IDisposable
         }
     }
 
-    private bool StartPlay(string path, bool isFirstLoad, long generation)
+    private bool StartPlay(
+        string path,
+        bool isFirstLoad,
+        long generation,
+        bool showHint = false)
     {
         IMusicBackend? backend;
         lock (_sync)
         {
             if (_disposed || generation != _generation) return false;
             backend = EnsureBackendLocked();
-            if (backend is null)
-            {
-                _current = null;
-                return false;
-            }
+            _current = backend is null ? null : path;
+        }
 
-            _current = path;
+        if (backend is null)
+        {
+            if (showHint) HintService.Show(Hints.Error(Lang.Text("Music.Error.OperationFailed")));
+            return false;
         }
 
         var volume = ReadVolume();

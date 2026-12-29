@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Pegar archivo del portapapeles</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">No se ha podido pegar la carpeta de la partida</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Carpetas pegadas: {0}</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Acciones rápidas</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Inicio rápido</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">No se ha podido actualizar la vista de partidas</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Partidas ({0})</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">No se encuentra el archivo de la captura</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">No se ha podido abrir la captura</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Abrir carpeta de capturas</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Acciones rápidas</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">Se ha borrado la música de fondo</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Reproduciendo: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">Música de fondo actualizada: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Repitiendo: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">Exportar archivo de registro</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Registro guardado</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Abrir carpeta</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Gestionar registros</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Registros temporales ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Registros temporales pendientes de escritura</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">Has iniciado el juego {0} veces con PCL CE.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">N.º de inicios</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Consultar servidor</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Utilidades</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Selecciona primero un aspecto.</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Elegir aspecto</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Seleccionar archivo de aspecto</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Tamaño del avatar:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Tamaño del avatar</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Crear un avatar a partir de un aspecto</sys:String>
 
     <!-- Tools.Test.Clean -->

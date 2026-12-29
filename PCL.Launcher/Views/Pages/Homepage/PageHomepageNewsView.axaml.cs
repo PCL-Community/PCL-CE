@@ -19,7 +19,6 @@ public partial class PageHomepageNewsView : UserControl
 {
     private const double EstimatedCardHeight = 360d;
     private readonly TextBlock _labError;
-    private readonly StackPanel _panError;
     private readonly MyCard _panLoad;
     private readonly WaterfallPanel _panNews;
     private readonly NewsViewModel _viewModel;
@@ -30,10 +29,9 @@ public partial class PageHomepageNewsView : UserControl
     {
         InitializeComponent();
         _panNews = this.FindControl<WaterfallPanel>("PanNews")!;
-        _panError = this.FindControl<StackPanel>("PanError")!;
         _labError = this.FindControl<TextBlock>("LabError")!;
         _panLoad = this.FindControl<MyCard>("PanLoad")!;
-        this.FindControl<MyTextButton>("BtnRetry")!.Click += (_, _) => Reload();
+        BtnRetry.Click += (_, _) => Reload();
 
         _viewModel = new NewsViewModel();
         _viewModel.NewsItems.CollectionChanged += (_, _) => ScheduleRebuild();
@@ -70,7 +68,7 @@ public partial class PageHomepageNewsView : UserControl
     {
         var error = _viewModel.ErrorMessage;
         _panLoad.IsVisible = _viewModel.IsLoading;
-        _panError.IsVisible = !string.IsNullOrEmpty(error);
+        PanError.IsVisible = !string.IsNullOrEmpty(error);
         _labError.Text = error ?? "";
     }
 

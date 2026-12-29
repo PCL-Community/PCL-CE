@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Arquivo do clipboard</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Falha ao colar a pasta do mundo salvo</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Foram pastas {0}</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Ações rápidas</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Lançamento rápido</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Falha ao atualizar a interface de mundo salvo</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Lista de arquivos salvos ({0})</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">Arquivo de captura de tela não foi encontrado!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Não foi possível abrir a captura de tela.</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Abra a pasta de capturas de tela</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Ações rápidas</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">A música de fundo foi desativada!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Tocando: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">A música de fundo foi atualizada: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Reprodução: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">Exportar arquivo de log</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">O log foi salvo com sucesso!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Pasta de logfiles aberta</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Operações de log</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Registros armazenados temporariamente ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Registros armazenados temporariamente, que ainda não foram exportados.</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">A PCL CE lançou jogos para você {0} vezes.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">Ver o número de lançamentos</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Verifique o servidor</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Utilitários</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Por favor, selecione um skin primeiro!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Selecionar skin</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Selecionar arquivo de skin</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Tamanho do avatar:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Tamanho do avatar</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Gerador de avatar de skin</sys:String>
 
     <!-- Tools.Test.Clean -->

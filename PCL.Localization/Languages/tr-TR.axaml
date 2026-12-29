@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Kopyala yapıştır dosyası</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Kaydetme klasörünü yapıştırmak başarısız oldu</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">{0} adet klasör yapıştırıldı.</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Hızlı hareketler</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Hızlı başlatma</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Kaydetme arayüzü yenilenemedi</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Kurtarma listesi ({0})</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">Ekran görüntüsü dosyası bulunamadı!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Ekran görüntüsünü açamadım!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Ekran görüntüleri klasörünü açın</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Hızlı hareketler</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">Arka plan müzikleri artık duyulmuyor!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Oynayan: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">Arka plan müzikleri yenilendi: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Tekrar oynatma: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">İhracat günlüğü dosyası</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Log kaydı başarıyla yapıldı!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Açık log klasörü</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Log işlemleri</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Geçici olarak saklanan günlükler ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Geçici olarak saklanan ve henüz çıktıya aktarılmamış olan günlükler.</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE, sizin için {0} kez oyunlar yayınladı.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">İlanların sayısını görüntüleyin</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Sunucuyu kontrol edin</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Yardımcı araçlar</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Lütfen önce bir dış görünüm seçin!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Dış görünüm seç</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Dış görünüm dosyası seç</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Avatar boyutu:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Avatar boyutu</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Dış görünüm avatara üretici</sys:String>
 
     <!-- Tools.Test.Clean -->

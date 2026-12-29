@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">貼り付け</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">セーブフォルダーを貼り付けられませんでした</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">フォルダーを {0} 個貼り付けました</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">操作</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">起動</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">セーブデータ画面の更新に失敗しました</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">セーブデータ（{0}）</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">スクリーンショットが見つかりません</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">スクリーンショットを開けませんでした</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">保存先を開く</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">操作</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">BGM をクリアしました</sys:String>
     <sys:String x:Key="Music.Hint.Playing">再生中：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">BGM を更新しました：{0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">最初から再生：{0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">ログファイルを出力</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">ログを保存しました</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">フォルダーを開く</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">操作</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">一時保存中のログ（{0}）</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">一時保存中の未出力ログ</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE でゲームを {0} 回起動しました。</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">起動回数</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">サーバー情報</sys:String>
-    <sys:String x:Key="Tools.Test.Title">ツールボックス</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">先にスキンを選択してください</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">スキンを選択</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">スキンを選択</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">サイズ：</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">サイズ</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">アバターの作成</sys:String>
 
     <!-- Tools.Test.Clean -->

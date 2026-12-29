@@ -115,39 +115,29 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
     {
         var labIntro = new TextBlock
         {
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0d, 0d, 0d, 11d)
+            TextWrapping = TextWrapping.Wrap
         };
         LocalizedText.Bind(
             labIntro,
             TextBlock.TextProperty,
             () => Lang.Text(metadata.DescriptionKey));
 
-        var btnWebsite = new MyButton
+        var btnWebsite = new MyIconTextButton
         {
-            MinWidth = 140d,
-            Padding = new Thickness(13d, 0d, 13d, 0d),
-            Margin = new Thickness(0d, 0d, 20d, 0d),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            ColorType = MyButton.ColorState.Highlight
+            Margin = new Thickness(0d, 12d, -12d, 0d),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            ColorType = MyIconTextButton.ColorState.Highlight,
+            SvgIcon = "lucide/external-link"
         };
-        btnWebsite.SetLocalizedValue(MyButton.TextProperty, "Download.Version.OpenWebsite");
+        btnWebsite.SetLocalizedValue(MyIconTextButton.TextProperty, "Download.Version.OpenWebsite");
         btnWebsite.Click += (_, _) => LauncherUi.Interaction?.OpenWebsite(metadata.WebsiteUrl);
-
-        var buttonGrid = new Grid
-        {
-            Height = 35d,
-            ColumnDefinitions = new ColumnDefinitions("Auto")
-        };
-        buttonGrid.ColumnDefinitions[0].SharedSizeGroup = "Button";
-        buttonGrid.Children.Add(btnWebsite);
 
         var tipStack = new StackPanel
         {
-            Margin = new Thickness(25d, 40d, 15d, 20d)
+            Margin = new Thickness(25d, 40d, 25d, 15d)
         };
         tipStack.Children.Add(labIntro);
-        tipStack.Children.Add(buttonGrid);
+        tipStack.Children.Add(btnWebsite);
 
         var cardTip = new MyCard
         {
@@ -155,7 +145,6 @@ internal sealed class PageDownloadLoaderPage : MyPageRight, IPageView, IRefresha
         };
         cardTip.SetLocalizedValue(MyCard.TitleProperty, metadata.TitleKey);
         cardTip.Children.Add(tipStack);
-        Grid.SetIsSharedSizeScope(cardTip, true);
         return cardTip;
     }
 

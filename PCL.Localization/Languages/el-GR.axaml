@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Επικόλληση αρχείου προχείρου</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Αποτυχία επικόλλησης φακέλου αποθήκευσης</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Επικολλημένος {0}  φάκελος(οι)</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Γρήγορα βήματα</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Γρήγορη εκκίνηση</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Αποτυχία στην ανανέωση του εργαστηρίου του αποθηκευμένου</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Αποθήκευση λίστας ( {0} )</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">Το αρχείο στιγμιότυπου δε βρέθηκε!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Αποτυχία ανοίγματος στιγμιότυπου!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Άνοιγμα φακέλου στιγμιότυπων</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Γρήγορα βήματα</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">Η μουσική στο παρασκήνιο εκκαθαρίστηκε!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Αναπαραγωγή: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">Ανανεωμένη μουσική παρασκηνίου: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Επανάληψη: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">Εξαγωγή αρχείου καταγραφής</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Η καταγραφή αποθηκεύτηκε επιτυχώς!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Άνοιγμα φάκελου log</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Λειτουργίες καταγραφής</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Προσωρινά αποθηκευμένα αρχεία καταγραφής ( {0} )</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Προσωρινά αποθηκευμένα αρχεία καταγραφής που δεν έχουν έξοδο</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">Ο εκκινητής έχει εκκινήσει παιχνίδια για σένα {0} φορές.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">Προβολή καταμέτρησης εκτόξευσης</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Ελέγχω διακομιστή</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Βοηθήματα</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Επιλέξτε πρώτα μια εμφάνιση!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Επιλογή εμφάνισης</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Επιλογή αρχείου εμφάνισης</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Μέγεθος Avatar:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Μέγεθος Avatar</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Δημιουργός εικόνας εμφάνισης</sys:String>
 
     <!-- Tools.Test.Clean -->

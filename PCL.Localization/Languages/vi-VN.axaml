@@ -1281,7 +1281,6 @@
     <sys:String x:Key="Instance.Saves.PasteFile">Sao chép tệp tin từ clipboard</sys:String>
     <sys:String x:Key="Instance.Saves.PasteFolderFailed">Không thể dán thư mục bản lưu</sys:String>
     <sys:String x:Key="Instance.Saves.PastedCount">Đã dán {0} thư mục.</sys:String>
-    <sys:String x:Key="Instance.Saves.QuickActions">Hành động nhanh chóng</sys:String>
     <sys:String x:Key="Instance.Saves.QuickPlay">Khởi động nhanh</sys:String>
     <sys:String x:Key="Instance.Saves.RefreshUiFailed">Thất bại khi cập nhật giao diện bản lưu</sys:String>
     <sys:String x:Key="Instance.Saves.SaveListTitle">Lưu danh sách ({0}).</sys:String>
@@ -1385,7 +1384,6 @@
     <sys:String x:Key="Instance.Screenshot.FileNotFound">Tệp hình chụp màn hình không được tìm thấy!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFailed">Không thể mở hình chụp màn hình được!</sys:String>
     <sys:String x:Key="Instance.Screenshot.OpenFolder">Mở thư mục chứa các ảnh chụp màn hình</sys:String>
-    <sys:String x:Key="Instance.Screenshot.QuickActions">Hành động nhanh chóng</sys:String>
 
     <!-- Instance.Server -->
 
@@ -2382,7 +2380,6 @@
 
     <!-- Music -->
 
-    <sys:String x:Key="Music.Hint.Cleared">Nhạc nền đã được tắt rồi!</sys:String>
     <sys:String x:Key="Music.Hint.Playing">Chơi: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Refreshed">Nhạc nền được cập nhật: {0}</sys:String>
     <sys:String x:Key="Music.Hint.Replaying">Tái phát: {0}</sys:String>
@@ -3015,7 +3012,6 @@
     <sys:String x:Key="Setup.Log.ExportSaveTitle">Tệp log xuất khẩu</sys:String>
     <sys:String x:Key="Setup.Log.ExportSuccess">Lịch sử hoạt động được lưu trữ thành công!</sys:String>
     <sys:String x:Key="Setup.Log.OpenDirectory">Mở thư mục ghi nhật ký</sys:String>
-    <sys:String x:Key="Setup.Log.Operations">Thao tác nhật ký</sys:String>
     <sys:String x:Key="Setup.Log.TempStored">Các bản ghi nhật ký được lưu trữ tạm thời ({0})</sys:String>
     <sys:String x:Key="Setup.Log.TempUnoutput">Các bản ghi nhật ký được lưu trữ tạm thời, chưa được xuất ra.</sys:String>
 
@@ -3699,7 +3695,6 @@
     <sys:String x:Key="Tools.Test.LaunchCount.Message">PCL CE đã phát hành các trò chơi dành cho bạn {0} lần.</sys:String>
     <sys:String x:Key="Tools.Test.LaunchCount.Title">Xem số lượng lần kích hoạt</sys:String>
     <sys:String x:Key="Tools.Test.ServerQuery.Title">Kiểm tra máy chủ</sys:String>
-    <sys:String x:Key="Tools.Test.Title">Tiện ích</sys:String>
 
     <!-- Tools.Test.Achievement -->
 
@@ -3726,7 +3721,7 @@
     <sys:String x:Key="Tools.Test.Avatar.SelectFirst">Hãy chọn một trang phục trước!</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkin">Chọn trang phục</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.SelectSkinFile">Chọn tệp trang phục</sys:String>
-    <sys:String x:Key="Tools.Test.Avatar.Size">Kích thước Avatar:</sys:String>
+    <sys:String x:Key="Tools.Test.Avatar.Size">Kích thước Avatar</sys:String>
     <sys:String x:Key="Tools.Test.Avatar.Title">Tạo trang phục avatar</sys:String>
 
     <!-- Tools.Test.Clean -->

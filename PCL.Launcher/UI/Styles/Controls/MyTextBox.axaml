@@ -42,9 +42,11 @@
                 <ControlTemplate>
                     <DataValidationErrors>
                         <Grid RowDefinitions="*,Auto">
-                            <Panel Grid.Row="0"
-                                   MinHeight="28">
+                            <Grid Grid.Row="0"
+                                  ColumnDefinitions="*,Auto"
+                                  MinHeight="28">
                                 <Border x:Name="PART_BorderElement"
+                                        Grid.ColumnSpan="2"
                                         Background="{TemplateBinding Background}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}"
@@ -107,7 +109,11 @@
                                         </TextBlock.IsVisible>
                                     </TextBlock>
                                 </Border>
-                            </Panel>
+
+                                <ContentPresenter Grid.Column="1"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding InnerRightContent}" />
+                            </Grid>
 
                             <TextBlock Name="PART_Error"
                                        Grid.Row="1"

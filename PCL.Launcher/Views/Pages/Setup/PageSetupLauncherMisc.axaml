@@ -14,7 +14,7 @@
                        Title="{loc:Loc Setup.Misc.System.Title}">
                 <Grid Margin="25,40,25,16"
                       ColumnDefinitions="Auto,*"
-                      RowDefinitions="28,9,28,5,20,8,Auto">
+                      RowDefinitions="28,9,28,5,Auto,Auto">
                     <TextBlock Grid.Row="0"
                                VerticalAlignment="Center"
                                Margin="0,0,25,0"
@@ -40,45 +40,34 @@
                                  MaxValue="29"
                                  ToolTip.Tip="{loc:Loc Setup.Misc.System.MaxLogLines.ToolTip}" />
 
-                    <Grid Grid.Row="4"
-                          Grid.ColumnSpan="2"
-                          ColumnDefinitions="Auto,Auto,Auto,Auto">
+                    <WrapPanel Grid.Row="4"
+                               Grid.ColumnSpan="2"
+                               ItemSpacing="20"
+                               LineSpacing="6">
                         <ui:MyCheckBox x:Name="CheckSystemDisableHardwareAcceleration"
-                                       Grid.Column="0"
-                                       Margin="0,0,20,0"
                                        Text="{loc:Loc Setup.Misc.System.DisableHardwareAcceleration}" />
                         <ui:MyCheckBox x:Name="CheckSystemTelemetry"
-                                       Grid.Column="1"
                                        IsEnabled="{Binding TelemetryEnabled}"
                                        Text="{loc:Loc Setup.Misc.System.Telemetry}"
                                        ToolTip.Tip="{loc:Loc Setup.Misc.System.Telemetry.ToolTip}" />
-                    </Grid>
+                    </WrapPanel>
 
-                    <WrapPanel Grid.Row="6"
+                    <WrapPanel Grid.Row="5"
                                Grid.ColumnSpan="2"
-                               Margin="0,0,0,-10"
-                               ItemHeight="45">
-                        <ui:MyButton x:Name="BtnSystemSettingExp"
-                                     MinWidth="140"
-                                     Margin="0,0,20,10"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Setup.Misc.System.ExportSettings}" />
-                        <ui:MyButton x:Name="BtnSystemSettingImp"
-                                     MinWidth="140"
-                                     Margin="0,0,20,10"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Setup.Misc.System.ImportSettings}" />
-                        <ui:MyButton x:Name="BtnSystemStopUsingPclCe"
-                                     MinWidth="140"
-                                     Margin="0,0,20,10"
-                                     Padding="13,0"
-                                     ColorType="Red"
-                                     Text="{loc:Loc Setup.Misc.System.StopUsingPclCe}" />
-                        <ui:MyButton x:Name="BtnSystemResetHints"
-                                     MinWidth="140"
-                                     Margin="0,0,0,10"
-                                     Padding="13,0"
-                                     Text="{loc:Loc Setup.Misc.System.ResetHints}" />
+                               Classes="CardActions">
+                        <ui:MyIconTextButton x:Name="BtnSystemSettingExp"
+                                             SvgIcon="lucide/file-output"
+                                             Text="{loc:Loc Setup.Misc.System.ExportSettings}" />
+                        <ui:MyIconTextButton x:Name="BtnSystemSettingImp"
+                                             SvgIcon="lucide/file-input"
+                                             Text="{loc:Loc Setup.Misc.System.ImportSettings}" />
+                        <ui:MyIconTextButton x:Name="BtnSystemStopUsingPclCe"
+                                             ColorType="Red"
+                                             SvgIcon="lucide/trash-2"
+                                             Text="{loc:Loc Setup.Misc.System.StopUsingPclCe}" />
+                        <ui:MyIconTextButton x:Name="BtnSystemResetHints"
+                                             SvgIcon="lucide/rotate-ccw"
+                                             Text="{loc:Loc Setup.Misc.System.ResetHints}" />
                     </WrapPanel>
                 </Grid>
             </ui:MyCard>
