@@ -61,11 +61,8 @@ public sealed class McVersionTimelineStore
         McVersionTimeline? updatedTimeline = null;
         lock (_syncLock)
         {
-            if (fetchedVersions.Count != _cacheLineCount)
-            {
-                _WriteCacheLocked(fetchedVersions);
+            if (fetchedVersions.Count != _cacheLineCount && _TryWriteCacheLocked(fetchedVersions))
                 _cacheLineCount = fetchedVersions.Count;
-            }
 
             var targetVersions = fetchedVersions.Count >= _embeddedVersions.Count
                 ? fetchedVersions
@@ -139,22 +136,33 @@ public sealed class McVersionTimelineStore
         return new McVersionTimeline(selected);
     }
 
-    private void _WriteCacheLocked(IReadOnlyList<string> versions)
+    private bool _TryWriteCacheLocked(IReadOnlyList<string> versions)
     {
-        var directory = Path.GetDirectoryName(_cachePath);
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
-
         var tempPath = $"{_cachePath}.{Guid.NewGuid():N}.tmp";
         try
         {
+            var directory = Path.GetDirectoryName(_cachePath);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
             File.WriteAllText(tempPath, McVersionListGenerator.FormatLines(versions), new UTF8Encoding(false));
             File.Move(tempPath, _cachePath, overwrite: true);
+            return true;
         }
-        finally
+        catch (Exception ex)
         {
-            if (File.Exists(tempPath))
-                File.Delete(tempPath);
+            LogWrapper.Warn(ex, "McVersion", "写入权威 MC 版本列表缓存失败，仅在内存中更新当前时间线");
+            try
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
+            catch
+            {
+                // 忽略清理临时文件失败
+            }
+
+            return false;
         }
     }
 
