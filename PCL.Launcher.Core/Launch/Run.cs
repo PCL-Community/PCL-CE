@@ -272,7 +272,7 @@ public static partial class GameLaunch
 
         var useLegacyRegionCase = _ShouldUseLegacyMinecraftLanguageCode(info);
         var languageCode = shouldUseLauncherLanguage
-            ? LocalizationService.CurrentLanguage.Code
+            ? LocalizationService.CurrentLanguage.CultureName
             : currentLanguage;
         return _NormalizeMinecraftLanguageCode(languageCode, useLegacyRegionCase);
     }

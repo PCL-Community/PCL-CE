@@ -4,6 +4,11 @@ public interface IInstanceCategoryStore
 {
     IReadOnlyList<InstanceCategory> LoadCategories();
 
+    bool ContainsCategory(string id)
+    {
+        return LoadCategories().Any(category => category.Id == id);
+    }
+
     void SaveCategories(IReadOnlyList<InstanceCategory> categories);
 
     /// <summary>原始归属，可能引用已删除的分类。</summary>

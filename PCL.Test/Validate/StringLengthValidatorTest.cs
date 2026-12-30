@@ -10,6 +10,18 @@ public class StringLengthValidatorTest
     public TestContext TestContext { get; set; }
 
     [TestMethod]
+    public void BothLengthBoundsAreInclusive()
+    {
+        var validator = new StringLengthValidator(1, 3);
+        Assert.IsTrue(validator.Validate("abc").IsValid);
+        Assert.IsFalse(validator.Validate("abcd").IsValid);
+
+        validator.Min = 3;
+        Assert.IsTrue(validator.Validate("abc").IsValid);
+        Assert.IsFalse(validator.Validate("ab").IsValid);
+    }
+
+    [TestMethod]
     [DataRow("关注洛天依谢谢喵", true)]
     [DataRow("关注初音未来谢谢喵", true)]
     [DataRow("初始之音响彻未来 华风夏韵洛水天依 初音未来洛天依", true)]
@@ -20,12 +32,9 @@ public class StringLengthValidatorTest
         var validator = new StringLengthValidator(0, 30);
         var result = validator.Validate(input);
         if (!result.IsValid)
-        {
             foreach (var error in result.Errors)
-            {
                 TestContext.WriteLine(error.ErrorMessage);
-            }
-        }
+
         Assert.AreEqual(expected, result.IsValid);
     }
 }

@@ -40,12 +40,12 @@ public partial class PageLoginProfileViewModel : ViewModelBase
     {
         LauncherCommon.Log("[Profile] 刷新档案列表");
         var profiles = await RunAsync(ct => ProfileService.IsLoaded
-            ? Task.FromResult(ProfileService.Profiles.ToList())
+            ? Task.FromResult(ProfileService.Profiles)
             : Task.Run(
                 () =>
                 {
                     ProfileService.Load();
-                    return ProfileService.Profiles.ToList();
+                    return ProfileService.Profiles;
                 },
                 ct));
         if (profiles is null)

@@ -29,6 +29,7 @@
                    Text="{loc:Loc Launch.Account.Profile.RequireMicrosoftHint}" />
 
         <ui:MyScrollViewer Grid.Row="3"
+                           IsVisible="{Binding !ShowCreateHint}"
                            MaxHeight="300"
                            Margin="10,0,10,0">
             <StackPanel x:Name="PanProfiles" />

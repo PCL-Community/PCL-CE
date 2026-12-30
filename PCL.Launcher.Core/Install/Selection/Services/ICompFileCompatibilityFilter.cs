@@ -7,6 +7,16 @@ public interface ICompFileCompatibilityFilter
         IEnumerable<Comp.CompFile>? files,
         string? minecraftName);
 
+    bool HasCompatible(IEnumerable<Comp.CompFile>? files, string? minecraftName)
+    {
+        return FilterCompatible(files, minecraftName).Count > 0;
+    }
+
+    Comp.CompFile? FindLatest(IEnumerable<Comp.CompFile>? files, string? minecraftName)
+    {
+        return FilterCompatible(files, minecraftName).FirstOrDefault();
+    }
+
     string FormatFabricApiTitle(Comp.CompFile file, string? minecraftName);
 
     string FormatSelectedFabricApi(Comp.CompFile file, string? minecraftName);

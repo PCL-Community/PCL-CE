@@ -11,6 +11,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(RuntimeIdentifier)' != '' and ('$(Configuration)' == 'Release' or '$(Configuration)' == 'Beta')">true</PublishReadyToRun>
         <TieredPGO Condition="'$(TieredPGO)' == '' and '$(PublishReadyToRun)' == 'true'">false</TieredPGO>
+        <PublishReadyToRunCrossgen2ExtraArgs Condition="'$(PublishReadyToRun)' == 'true' and '$(PublishReadyToRunCrossgen2ExtraArgs)' == ''">--compilebubblegenerics;--opt-cross-module:*;--non-local-generics-module:*</PublishReadyToRunCrossgen2ExtraArgs>
         <LangVersion>15.0</LangVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
@@ -69,6 +70,7 @@
         <ProjectReference Include="..\PCL.Launcher.Core\PCL.Launcher.Core.csproj" />
         <ProjectReference Include="..\PCL.Platform\PCL.Platform.csproj" />
     </ItemGroup>
+    <Import Project="UiPrecompilation.targets" />
     <Target Name="SelectLauncherReadyToRunAssemblies"
             AfterTargets="ComputeResolvedFilesToPublishList"
             Condition="'$(PublishReadyToRun)' == 'true'">
@@ -76,7 +78,7 @@
             <_LauncherILOnly Include="@(ResolvedFileToPublish->'%(Filename)%(Extension)')"
                     Condition="'%(ResolvedFileToPublish.Extension)' == '.dll'" />
             <_LauncherILOnly Remove="PCL.Launcher.dll;PCL.Launcher.Core.dll;PCL.Core.dll;PCL.Core.UI.dll;PCL.Platform.dll" />
-            <_LauncherILOnly Remove="Avalonia.Base.dll;Avalonia.Controls.dll;Avalonia.Markup.Xaml.dll;Avalonia.Skia.dll;Avalonia.X11.dll;Avalonia.Wayland.dll;Avalonia.Win32.dll;Avalonia.Native.dll;SkiaSharp.dll" />
+            <_LauncherILOnly Remove="@(_UiAssembly)" />
             <PublishReadyToRunExclude Include="@(_LauncherILOnly)" />
         </ItemGroup>
     </Target>

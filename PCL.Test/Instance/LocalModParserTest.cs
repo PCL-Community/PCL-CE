@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using PCL.Core.Minecraft.ModParser;
 
 namespace PCL.Test.Instance;
 
@@ -37,38 +36,38 @@ public sealed class LocalModParserTest
     {
         var nestedBytes = BuildZipBytes(
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "bundled-lib",
-                  "version": "2.1.0",
-                  "name": "Bundled Library",
-                  "provides": ["bundled-alias"]
-                }
-                """));
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "bundled-lib",
+                                  "version": "2.1.0",
+                                  "name": "Bundled Library",
+                                  "provides": ["bundled-alias"]
+                                }
+                                """));
 
         var modPath = Path.Combine(_root, "root-fabric.jar");
         WriteZip(
             modPath,
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "rootmod",
-                  "version": "1.2.3",
-                  "name": "Root Fabric Mod",
-                  "description": "Tests JiJ parsing",
-                  "authors": ["Alice", { "name": "Bob" }],
-                  "contact": { "homepage": "https://example.com/rootmod" },
-                  "depends": {
-                    "fabricloader": ">=0.16.0",
-                    "minecraft": "1.21.1",
-                    "bundled-lib": "*",
-                    "external-api": ">=1.0.0"
-                  },
-                  "jars": [
-                    { "file": "META-INF/jars/bundled-lib-2.1.0.jar" }
-                  ]
-                }
-                """),
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "rootmod",
+                                  "version": "1.2.3",
+                                  "name": "Root Fabric Mod",
+                                  "description": "Tests JiJ parsing",
+                                  "authors": ["Alice", { "name": "Bob" }],
+                                  "contact": { "homepage": "https://example.com/rootmod" },
+                                  "depends": {
+                                    "fabricloader": ">=0.16.0",
+                                    "minecraft": "1.21.1",
+                                    "bundled-lib": "*",
+                                    "external-api": ">=1.0.0"
+                                  },
+                                  "jars": [
+                                    { "file": "META-INF/jars/bundled-lib-2.1.0.jar" }
+                                  ]
+                                }
+                                """),
             ("META-INF/jars/bundled-lib-2.1.0.jar", nestedBytes));
 
         var file = new LocalComp.LocalCompFile(modPath);
@@ -98,28 +97,28 @@ public sealed class LocalModParserTest
         WriteZip(
             modPath,
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "multimod",
-                  "version": "1.0.0-fabric",
-                  "name": "MultiMod Fabric",
-                  "depends": { "fabric-api": "*" }
-                }
-                """),
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "multimod",
+                                  "version": "1.0.0-fabric",
+                                  "name": "MultiMod Fabric",
+                                  "depends": { "fabric-api": "*" }
+                                }
+                                """),
             ("META-INF/neoforge.mods.toml", """
-                [[mods]]
-                modId="multimod"
-                version="1.0.0-neoforge"
-                displayName="MultiMod NeoForge"
-                [[dependencies.multimod]]
-                modId="neoforge"
-                type="required"
-                versionRange="[21.1,)"
-                [[dependencies.multimod]]
-                modId="architectury"
-                type="required"
-                versionRange="[13.0,)"
-                """));
+                                            [[mods]]
+                                            modId="multimod"
+                                            version="1.0.0-neoforge"
+                                            displayName="MultiMod NeoForge"
+                                            [[dependencies.multimod]]
+                                            modId="neoforge"
+                                            type="required"
+                                            versionRange="[21.1,)"
+                                            [[dependencies.multimod]]
+                                            modId="architectury"
+                                            type="required"
+                                            versionRange="[13.0,)"
+                                            """));
 
         var fabricView = new LocalComp.LocalCompFile(modPath);
         fabricView.Load([Comp.CompLoaderType.Fabric]);
@@ -139,34 +138,34 @@ public sealed class LocalModParserTest
     {
         var nestedBytes = BuildZipBytes(
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "mixinextras",
-                  "version": "0.4.1",
-                  "provides": ["mixinextras-alias"]
-                }
-                """));
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "mixinextras",
+                                  "version": "0.4.1",
+                                  "provides": ["mixinextras-alias"]
+                                }
+                                """));
         WriteZip(
             Path.Combine(_root, "parent.jar"),
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "parentmod",
-                  "version": "1.0.0",
-                  "jars": [{ "file": "META-INF/jars/mixinextras.jar" }]
-                }
-                """),
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "parentmod",
+                                  "version": "1.0.0",
+                                  "jars": [{ "file": "META-INF/jars/mixinextras.jar" }]
+                                }
+                                """),
             ("META-INF/jars/mixinextras.jar", nestedBytes));
 
         WriteZip(
             Path.Combine(_root, "disabled.jar.disabled"),
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "disabledmod",
-                  "version": "1.0.0"
-                }
-                """));
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "disabledmod",
+                                  "version": "1.0.0"
+                                }
+                                """));
 
         var installed = CompDependency.ScanInstalledMods(_root);
 
@@ -181,25 +180,25 @@ public sealed class LocalModParserTest
     {
         var nestedBytes = BuildZipBytes(
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "jij-submod",
-                  "version": "0.9.0",
-                  "name": "Special Embedded Lib"
-                }
-                """));
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "jij-submod",
+                                  "version": "0.9.0",
+                                  "name": "Special Embedded Lib"
+                                }
+                                """));
         var modPath = Path.Combine(_root, "host-mod.jar");
         WriteZip(
             modPath,
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "hostmod",
-                  "version": "2.0.0",
-                  "name": "Host Mod",
-                  "jars": [{ "file": "META-INF/jars/jij-submod.jar" }]
-                }
-                """),
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "hostmod",
+                                  "version": "2.0.0",
+                                  "name": "Host Mod",
+                                  "jars": [{ "file": "META-INF/jars/jij-submod.jar" }]
+                                }
+                                """),
             ("META-INF/jars/jij-submod.jar", nestedBytes));
 
         var entry = new LocalComp.LocalCompFile(modPath);
@@ -213,7 +212,8 @@ public sealed class LocalModParserTest
         Assert.HasCount(1, searchResults);
 
         var infoLines = PageInstanceCompResourceViewModel.BuildInfoLines(entry);
-        Assert.IsTrue(infoLines.Any(line => line.Contains("Special Embedded Lib", StringComparison.Ordinal)));
+        Assert.IsTrue(
+            infoLines.Any(line => line.Contains("Special Embedded Lib", StringComparison.Ordinal)));
     }
 
     [TestMethod]
@@ -228,17 +228,37 @@ public sealed class LocalModParserTest
             WriteIcon([1, 2, 3, 4], stamp);
             var length = new FileInfo(path).Length;
 
-            first = LocalArchiveIconExtractor.TryExtractIcon(path, isModArchive: false);
+            first = LocalArchiveIconExtractor.TryExtractIcon(path, false);
             Assert.IsNotNull(first);
-            Assert.AreEqual(first, LocalArchiveIconExtractor.TryExtractIcon(path, isModArchive: false));
+            Assert.AreEqual(first, LocalArchiveIconExtractor.TryExtractIcon(path, false));
 
-            WriteIcon([4, 3, 2, 1], stamp.AddMinutes(1));
+            File.WriteAllBytes(first, [1]);
+            Assert.AreEqual(first, LocalArchiveIconExtractor.TryExtractIcon(path, false));
+            CollectionAssert.AreEqual(
+                new byte[]
+                {
+                    1,
+                    2,
+                    3,
+                    4
+                },
+                File.ReadAllBytes(first));
+
+            WriteIcon([4, 3, 2, 1], stamp);
             Assert.AreEqual(length, new FileInfo(path).Length);
 
-            second = LocalArchiveIconExtractor.TryExtractIcon(path, isModArchive: false);
+            second = LocalArchiveIconExtractor.TryExtractIcon(path, false);
             Assert.IsNotNull(second);
             Assert.AreNotEqual(first, second);
-            CollectionAssert.AreEqual(new byte[] { 4, 3, 2, 1 }, File.ReadAllBytes(second));
+            CollectionAssert.AreEqual(
+                new byte[]
+                {
+                    4,
+                    3,
+                    2,
+                    1
+                },
+                File.ReadAllBytes(second));
         }
         finally
         {
@@ -263,13 +283,13 @@ public sealed class LocalModParserTest
         WriteZip(
             modPath,
             ("META-INF/neoforge.mods.toml", """
-                [[mods]]
-                modId="logotest"
-                logoFile = "assets/logo.png" # inline comment
-                """),
+                                            [[mods]]
+                                            modId="logotest"
+                                            logoFile = "assets/logo.png" # inline comment
+                                            """),
             ("assets/logo.png", iconBytes));
 
-        var extracted = LocalArchiveIconExtractor.TryExtractIcon(modPath, isModArchive: true);
+        var extracted = LocalArchiveIconExtractor.TryExtractIcon(modPath, true);
         try
         {
             Assert.IsNotNull(extracted);
@@ -289,28 +309,28 @@ public sealed class LocalModParserTest
         WriteZip(
             dualPath,
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "dualmod",
-                  "version": "1.0.0-fabric",
-                  "name": "DualMod Fabric",
-                  "depends": { "fabric-api": "*" }
-                }
-                """),
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "dualmod",
+                                  "version": "1.0.0-fabric",
+                                  "name": "DualMod Fabric",
+                                  "depends": { "fabric-api": "*" }
+                                }
+                                """),
             ("quilt.mod.json", """
-                {
-                  "schema_version": 1,
-                  "quilt_loader": {
-                    "group": "com.example",
-                    "id": "dualmod",
-                    "version": "1.0.0-quilt",
-                    "metadata": { "name": "DualMod Quilt" },
-                    "depends": [
-                      { "id": "quilted_fabric_api", "versions": "*" }
-                    ]
-                  }
-                }
-                """));
+                               {
+                                 "schema_version": 1,
+                                 "quilt_loader": {
+                                   "group": "com.example",
+                                   "id": "dualmod",
+                                   "version": "1.0.0-quilt",
+                                   "metadata": { "name": "DualMod Quilt" },
+                                   "depends": [
+                                     { "id": "quilted_fabric_api", "versions": "*" }
+                                   ]
+                                 }
+                               }
+                               """));
 
         var quiltView = new LocalComp.LocalCompFile(dualPath);
         quiltView.Load([Comp.CompLoaderType.Quilt]);
@@ -323,13 +343,13 @@ public sealed class LocalModParserTest
         WriteZip(
             fabricOnlyPath,
             ("fabric.mod.json", """
-                {
-                  "schemaVersion": 1,
-                  "id": "fabriconly",
-                  "version": "2.0.0-fabric",
-                  "name": "Fabric Only"
-                }
-                """));
+                                {
+                                  "schemaVersion": 1,
+                                  "id": "fabriconly",
+                                  "version": "2.0.0-fabric",
+                                  "name": "Fabric Only"
+                                }
+                                """));
 
         var fallbackView = new LocalComp.LocalCompFile(fabricOnlyPath);
         fallbackView.Load([Comp.CompLoaderType.Quilt]);
@@ -344,30 +364,30 @@ public sealed class LocalModParserTest
         WriteZip(
             modPath,
             ("META-INF/mods.toml", """
-                [[mods]]
-                modId="clienttest"
-                version="1.0.0"
-                displayName="Client Test"
-                [[dependencies.clienttest]]
-                modId="forge"
-                mandatory=true
-                versionRange="[47,)"
-                [[dependencies.clienttest]]
-                modId="server_only_dep"
-                mandatory=true
-                versionRange="[1.0,)"
-                side="SERVER"
-                [[dependencies.clienttest]]
-                modId="client_dep"
-                mandatory=true
-                versionRange="[2.0,)"
-                side="CLIENT"
-                [[dependencies.clienttest]]
-                modId="both_dep"
-                mandatory=true
-                versionRange="[3.0,)"
-                side="BOTH"
-                """));
+                                   [[mods]]
+                                   modId="clienttest"
+                                   version="1.0.0"
+                                   displayName="Client Test"
+                                   [[dependencies.clienttest]]
+                                   modId="forge"
+                                   mandatory=true
+                                   versionRange="[47,)"
+                                   [[dependencies.clienttest]]
+                                   modId="server_only_dep"
+                                   mandatory=true
+                                   versionRange="[1.0,)"
+                                   side="SERVER"
+                                   [[dependencies.clienttest]]
+                                   modId="client_dep"
+                                   mandatory=true
+                                   versionRange="[2.0,)"
+                                   side="CLIENT"
+                                   [[dependencies.clienttest]]
+                                   modId="both_dep"
+                                   mandatory=true
+                                   versionRange="[3.0,)"
+                                   side="BOTH"
+                                   """));
 
         var file = new LocalComp.LocalCompFile(modPath);
         file.Load([Comp.CompLoaderType.Forge]);
@@ -387,7 +407,8 @@ public sealed class LocalModParserTest
         var file = new LocalComp.LocalCompFile(packPath);
         file.Load();
 
-        var updated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var updated =
+            new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         file.OnCompUpdate += _ => updated.TrySetResult(true);
 
         var initialLogo = file.GetLogo();
@@ -410,12 +431,14 @@ public sealed class LocalModParserTest
     }
 
     private static void WriteZip(string path, params (string Name, object Content)[] entries)
-        => File.WriteAllBytes(path, BuildZipBytes(entries));
+    {
+        File.WriteAllBytes(path, BuildZipBytes(entries));
+    }
 
     private static byte[] BuildZipBytes(params (string Name, object Content)[] entries)
     {
         using var ms = new MemoryStream();
-        using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, true))
         {
             foreach (var (name, content) in entries)
             {

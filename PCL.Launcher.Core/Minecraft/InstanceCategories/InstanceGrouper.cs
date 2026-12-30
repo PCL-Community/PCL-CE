@@ -10,61 +10,80 @@ public sealed class InstanceGrouper(IInstanceCategoryService categories) : IInst
 {
     public IReadOnlyList<InstanceGroup> Group(IReadOnlyList<McInstance> instances, bool showHidden)
     {
-        var entries = instances
-            .Select(instance => new Entry(
-                instance,
-                categories.GetPlacement(instance),
-                categories.IsFavorite(instance)))
-            .ToList();
-
         if (showHidden)
         {
-            List<McInstance> hidden = [.. Select(entries, entry => entry.Placement == InstancePlacement.Hidden)];
+            List<McInstance> hidden =
+                [.. instances.Where(i => categories.GetPlacement(i) == InstancePlacement.Hidden)];
             return hidden.Count == 0
                 ? []
-                : [new InstanceGroup("hidden", InstanceGroupKind.Hidden, hidden, TitleKey: "Select.Instance.Card.Hidden")];
+                :
+                [
+                    new InstanceGroup(
+                        "hidden",
+                        InstanceGroupKind.Hidden,
+                        hidden,
+                        TitleKey: "Select.Instance.Card.Hidden")
+                ];
         }
 
-        var visible = entries.Where(entry => entry.Placement != InstancePlacement.Hidden).ToList();
-        List<McInstance> favorites = [.. Select(visible, entry => entry.IsFavorite)];
-        var others = visible.Where(entry => !entry.IsFavorite).ToList();
-        var autoGroups = InstanceAutoClassifier.Classify(
-            [.. Select(others, entry => entry.Placement == InstancePlacement.Auto)]);
+        List<McInstance> favorites = [];
+        List<McInstance> automatic = [];
+        var others = new List<(McInstance Instance, string Placement)>(instances.Count);
+        foreach (var instance in instances)
+        {
+            var placement = categories.GetPlacement(instance);
+            if (placement == InstancePlacement.Hidden)
+                continue;
+            if (categories.IsFavorite(instance))
+            {
+                favorites.Add(instance);
+                continue;
+            }
+
+            if (placement == InstancePlacement.Auto)
+                automatic.Add(instance);
+            others.Add((instance, placement));
+        }
+
+        var autoGroups = InstanceAutoClassifier.Classify(automatic);
+        var membersByGroup = new Dictionary<string, List<McInstance>>(StringComparer.Ordinal);
+        foreach (var (instance, placement) in others)
+        {
+            var key = placement == InstancePlacement.Auto ? autoGroups[instance].Key : placement;
+            if (!membersByGroup.TryGetValue(key, out var members))
+                membersByGroup.Add(key, members = []);
+            members.Add(instance);
+        }
 
         List<InstanceGroup> groups = [];
         if (favorites.Count > 0)
-            groups.Add(new InstanceGroup(
-                "favorites",
-                InstanceGroupKind.Favorites,
-                favorites,
-                TitleKey: "Select.Instance.Card.Favorites"));
-        groups.AddRange(categories.Categories
-            .Select(category => new InstanceGroup(
+            groups.Add(
+                new InstanceGroup(
+                    "favorites",
+                    InstanceGroupKind.Favorites,
+                    favorites,
+                    TitleKey: "Select.Instance.Card.Favorites"));
+        groups.AddRange(
+            categories.Categories.Select(category => new InstanceGroup(
                 category.Id,
                 InstanceGroupKind.Custom,
-                [.. Select(others, entry => entry.Placement == category.Id)],
+                membersByGroup.GetValueOrDefault(category.Id) ?? [],
                 category)));
-        groups.AddRange(BuiltInInstanceGroup.All.Select(group =>
+        foreach (var group in BuiltInInstanceGroup.All)
         {
-            List<McInstance> members =
-            [
-                .. Select(others, entry => entry.Placement == group.Key
-                    || autoGroups.GetValueOrDefault(entry.Instance) == group)
-            ];
-            return new InstanceGroup(
-                group.Key,
-                InstanceGroupKind.BuiltIn,
-                members,
-                TitleKey: InstanceAutoClassifier.TitleKey(group, members))
-            {
-                IsCollapsedByDefault = group.IsCollapsedByDefault
-            };
-        }));
-        return [.. groups.Where(group => group.Kind == InstanceGroupKind.Custom || group.Instances.Count > 0)];
+            if (!membersByGroup.TryGetValue(group.Key, out var members))
+                continue;
+            groups.Add(
+                new InstanceGroup(
+                    group.Key,
+                    InstanceGroupKind.BuiltIn,
+                    members,
+                    TitleKey: InstanceAutoClassifier.TitleKey(group, members))
+                {
+                    IsCollapsedByDefault = group.IsCollapsedByDefault
+                });
+        }
+
+        return groups;
     }
-
-    private static IEnumerable<McInstance> Select(IEnumerable<Entry> entries, Func<Entry, bool> predicate) =>
-        entries.Where(predicate).Select(entry => entry.Instance);
-
-    private readonly record struct Entry(McInstance Instance, string Placement, bool IsFavorite);
 }

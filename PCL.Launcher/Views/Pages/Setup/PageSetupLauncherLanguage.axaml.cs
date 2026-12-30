@@ -11,6 +11,8 @@ namespace PCL.Views.Pages.Setup;
 
 public partial class PageSetupLauncherLanguage : MyPageRight, ISetupResetPage
 {
+    private string? _displayLanguage;
+    private string? _formatCulture;
     private bool _loaded;
 
     public PageSetupLauncherLanguage()
@@ -78,8 +80,15 @@ public partial class PageSetupLauncherLanguage : MyPageRight, ISetupResetPage
         ViewModel.IsSynchronizing = true;
         try
         {
-            ReloadLanguageCombo();
-            ReloadFormatCultureCombo();
+            var language = LocalizationService.CurrentLanguage.Code;
+            var formatCulture = Config.Preference.Localization.FormatCulture;
+            if (ComboUiLanguage.ItemCount == 0)
+                LoadLanguageCombo();
+            if (_displayLanguage != language || _formatCulture != formatCulture)
+                ReloadFormatCultureCombo();
+
+            _displayLanguage = language;
+            _formatCulture = formatCulture;
             ViewModel.Reload();
         }
         finally
@@ -94,14 +103,11 @@ public partial class PageSetupLauncherLanguage : MyPageRight, ISetupResetPage
             Dispatcher.UIThread.Post(Reload);
     }
 
-    private void ReloadLanguageCombo()
+    private void LoadLanguageCombo()
     {
-        ComboUiLanguage.Items.Clear();
-        var autoLanguage = LocalizationService.ResolveLanguage(LocalizationService.Auto);
         var autoItem = new MyComboBoxItem
         {
-            Tag = LocalizationService.Auto,
-            FontFamily = LaunchFonts.BuildRepresentativeFontFamily(autoLanguage)
+            Tag = LocalizationService.Auto
         };
         autoItem.Bind(
             ContentControl.ContentProperty,
@@ -109,20 +115,33 @@ public partial class PageSetupLauncherLanguage : MyPageRight, ISetupResetPage
             {
                 Source = ViewModel
             });
+        SetPreviewFont(autoItem, LocalizationService.ResolveLanguage(LocalizationService.Auto));
         ComboUiLanguage.Items.Add(autoItem);
         foreach (var language in LocalizationService.SupportedLanguages)
-            ComboUiLanguage.Items.Add(
-                new MyComboBoxItem
-                {
-                    Content = language.NativeName,
-                    Tag = language.Code,
-                    FontFamily = LaunchFonts.BuildRepresentativeFontFamily(language)
-                });
+        {
+            var item = new MyComboBoxItem
+            {
+                Content = language.NativeName,
+                Tag = language.Code
+            };
+            SetPreviewFont(item, language);
+            ComboUiLanguage.Items.Add(item);
+        }
 
         var configValue = PageSetupLauncherLanguageViewModel.NormalizeConfigValue(
             Config.Preference.Localization.Language);
         ComboUiLanguage.SelectedIndex =
             PageSetupLauncherLanguageViewModel.ResolveLanguageIndex(configValue);
+    }
+
+    private static void SetPreviewFont(MyComboBoxItem item, LocalizationLanguage language)
+    {
+        if (language.FontProfile == LocalizationService.CurrentLanguage.FontProfile)
+            item.FontFamily = LaunchFonts.BuildRepresentativeFontFamily(language);
+        else
+            Dispatcher.UIThread.Post(
+                () => item.FontFamily = LaunchFonts.BuildRepresentativeFontFamily(language),
+                DispatcherPriority.ApplicationIdle);
     }
 
     private void ReloadFormatCultureCombo()

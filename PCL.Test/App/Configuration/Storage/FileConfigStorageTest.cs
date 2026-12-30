@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Configuration.Storage;
 using PCL.Core.Utils.Secret;
@@ -42,6 +43,62 @@ public class FileConfigStorageTest
         {
             release.Set();
             storage.Stop();
+        }
+
+        Assert.AreEqual("new", provider.Get<string>("preset"));
+    }
+
+    [TestMethod]
+    public void FirstInvalidReadRemovesOnlyTheCorruptValueOnStop()
+    {
+        var provider = new TestFileProvider();
+        provider.Set("broken", "invalid");
+        provider.Set("good", 42);
+        var storage = new FileConfigStorage(provider);
+        try
+        {
+            Assert.IsTrue(storage.GetValue<int>("good", out var value));
+            Assert.AreEqual(42, value);
+            Assert.IsFalse(storage.GetValue<int>("broken", out _));
+            Assert.IsFalse(storage.Exists("broken"));
+        }
+        finally
+        {
+            storage.Stop();
+        }
+
+        Assert.IsFalse(provider.Exists("broken"));
+        Assert.AreEqual(42, provider.Get<int>("good"));
+    }
+
+    [TestMethod]
+    public async Task StopRespectsTimeoutWhileProviderIsApplyingWrite()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var synced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var provider = new TestFileProvider
+        {
+            OnSet = () =>
+            {
+                started.SetResult();
+                release.Wait(TimeSpan.FromSeconds(30));
+            },
+            OnSync = synced.SetResult
+        };
+        var storage = new FileConfigStorage(provider, TimeSpan.Zero);
+        try
+        {
+            storage.SetValue("preset", "new");
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            await Task.Run(storage.Stop).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.IsFalse(synced.Task.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+            storage.Stop();
+            await synced.Task.WaitAsync(TimeSpan.FromSeconds(5));
         }
 
         Assert.AreEqual("new", provider.Get<string>("preset"));
@@ -262,7 +319,13 @@ public class FileConfigStorageTest
 
         public T Get<T>(string key) => (T)_values[key]!;
 
-        public void Set<T>(string key, T value) => _values[key] = value;
+        public Action? OnSet { get; init; }
+
+        public void Set<T>(string key, T value)
+        {
+            OnSet?.Invoke();
+            _values[key] = value;
+        }
 
         public bool Exists(string key) => _values.ContainsKey(key);
 

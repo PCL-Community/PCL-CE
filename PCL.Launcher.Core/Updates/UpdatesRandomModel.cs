@@ -47,9 +47,17 @@ public class UpdatesRandomModel : IUpdateSource // 社区自己的更新系统�
             .IsLatest(channel, arch, currentVersion, currentVersionCode);
     }
 
+    public bool SupportsAnnouncements => _sources.ElementAt(_randIndex).SupportsAnnouncements;
+
     public VersionAnnouncementDataModel GetAnnouncementList()
     {
-        return _sources.ElementAt(_randIndex).GetAnnouncementList();
+        return GetAnnouncementListAsync().GetAwaiter().GetResult();
+    }
+
+    public Task<VersionAnnouncementDataModel> GetAnnouncementListAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return _sources.ElementAt(_randIndex).GetAnnouncementListAsync(cancellationToken);
     }
 
     public List<Loading.LoaderBase> GetDownloadLoader(

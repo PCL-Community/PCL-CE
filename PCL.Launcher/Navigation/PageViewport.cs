@@ -9,16 +9,6 @@ internal sealed class PageViewport : Control
 {
     private readonly HashSet<Control> _retained = [];
 
-    public void Prepare(Control page)
-    {
-        if (page.Parent is not null) return;
-        LogicalChildren.Add(page);
-        _retained.Add(page);
-        foreach (var child in page.GetLogicalDescendants())
-            if (child is Control control and (MyComboBox or MyTextBox))
-                control.ApplyTemplate();
-    }
-
     public Control? Content
     {
         get;
@@ -42,6 +32,41 @@ internal sealed class PageViewport : Control
 
             InvalidateMeasure();
         }
+    }
+
+    public void Prepare(Control page)
+    {
+        if (page.Parent is not null) return;
+        LogicalChildren.Add(page);
+        _retained.Add(page);
+        PrepareInputs(page);
+    }
+
+    private static void PrepareInputs(ILogical node)
+    {
+        switch (node)
+        {
+            case Control { IsVisible: false }:
+                return;
+            case Control control and (MyComboBox or MyTextBox):
+                control.ApplyTemplate();
+                return;
+        }
+
+        var children = node.LogicalChildren;
+        foreach (var t in children)
+            PrepareInputs(t);
+    }
+
+    public void RetainContent()
+    {
+        if (Content is { } content) _retained.Add(content);
+    }
+
+    public void Release(Control page)
+    {
+        if (_retained.Remove(page) && !ReferenceEquals(Content, page))
+            LogicalChildren.Remove(page);
     }
 
     protected override Size MeasureOverride(Size availableSize)

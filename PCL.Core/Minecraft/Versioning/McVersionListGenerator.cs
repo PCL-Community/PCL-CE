@@ -2,16 +2,47 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
 using PCL.Core.Utils;
 
 namespace PCL.Core.Minecraft.Versioning;
 
 /// <summary>
-/// 权威版本清单纯数据构建器（无网络与磁盘 I/O）：
-/// 负责合并主源与 UVMC 清单、去重、按 UTC 发布时间升序排列（同时间戳按自然版本号破平）以及文本行序列化/反序列化。
+/// 权威 Minecraft 版本清单生成器：双源原子拉取（官方/镜像站 + UVMC）、合并去重、按 UTC 发布时间升序排列。
 /// </summary>
-public static class McVersionTimelineBuilder
+public static class McVersionListGenerator
 {
+    public const string MojangManifestV2Url = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    public const string MojangManifestUrl = "https://launchermeta.mojang.com/mc/game/version_manifest.json";
+    public const string BmclapiManifestUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest.json";
+
+    public const string UvmcOfficialManifestUrl = "https://zkitefly.github.io/unlisted-versions-of-minecraft/version_manifest.json";
+    public const string UvmcMirrorManifestUrl = "https://alist.8mi.tech/d/mirror/unlisted-versions-of-minecraft/Auto/version_manifest.json";
+
+    public static IReadOnlyList<string> GetPrimaryUrls(bool preferMirror = false) => preferMirror
+        ? [BmclapiManifestUrl, MojangManifestV2Url, MojangManifestUrl]
+        : [MojangManifestV2Url, MojangManifestUrl, BmclapiManifestUrl];
+
+    public static IReadOnlyList<string> GetUvmcUrls(bool preferMirror = false) => preferMirror
+        ? [UvmcMirrorManifestUrl, UvmcOfficialManifestUrl]
+        : [UvmcOfficialManifestUrl, UvmcMirrorManifestUrl];
+
+    /// <summary>
+    /// 并行拉取主源与 UVMC 清单并生成有序版本列表；任一源全部地址均失败时抛出异常。
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> FetchAsync(
+        Func<string, CancellationToken, Task<string>> fetchTextAsync,
+        bool preferMirror = false,
+        CancellationToken cancellationToken = default)
+    {
+        var primaryTask = _FetchFirstAsync(GetPrimaryUrls(preferMirror), "Official/Mirror", fetchTextAsync, cancellationToken);
+        var uvmcTask = _FetchFirstAsync(GetUvmcUrls(preferMirror), "UVMC", fetchTextAsync, cancellationToken);
+
+        await Task.WhenAll(primaryTask, uvmcTask).ConfigureAwait(false);
+        return BuildFromManifests(await primaryTask.ConfigureAwait(false), await uvmcTask.ConfigureAwait(false));
+    }
+
     public static IReadOnlyList<string> BuildFromManifests(JsonObject primaryManifest, JsonObject uvmcManifest)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -44,7 +75,33 @@ public static class McVersionTimelineBuilder
             if (line.Length > 0)
                 result.Add(line);
         }
+
         return result;
+    }
+
+    private static async Task<JsonObject> _FetchFirstAsync(
+        IReadOnlyList<string> urls,
+        string sourceLabel,
+        Func<string, CancellationToken, Task<string>> fetchTextAsync,
+        CancellationToken cancellationToken)
+    {
+        Exception? lastError = null;
+        foreach (var url in urls)
+        {
+            try
+            {
+                var text = await fetchTextAsync(url, cancellationToken).ConfigureAwait(false);
+                return (JsonObject)JsonCompat.ParseNode(text);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lastError = ex;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"获取 {sourceLabel} 版本清单失败（已尝试：{string.Join(", ", urls)}）。",
+            lastError);
     }
 
     private static void _CollectEntries(
@@ -64,8 +121,7 @@ public static class McVersionTimelineBuilder
             if (string.IsNullOrEmpty(id) || !seen.Add(id))
                 continue;
 
-            var releaseTimeText = obj["releaseTime"]?.GetValue<string>();
-            entries.Add((id, _ParseReleaseTimeUtc(releaseTimeText)));
+            entries.Add((id, _ParseReleaseTimeUtc(obj["releaseTime"]?.GetValue<string>())));
         }
     }
 

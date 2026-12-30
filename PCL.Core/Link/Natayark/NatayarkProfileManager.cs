@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
@@ -34,7 +35,37 @@ public static class NatayarkProfileManager
 {
     private const string LogModule = "Link";
 
-    private static Task? _getNaidData;
+    private static readonly ProfileRequest _Request = new();
+
+    internal sealed class ProfileRequest
+    {
+        private readonly Lock _gate = new();
+        private Task? _running;
+
+        public Task RunAsync(Func<Task> request, Func<Task>? retry)
+        {
+            lock (_gate)
+            {
+                if (_running is { IsCompleted: false }) return _running;
+                return _running = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await request().ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (retry is not null && _IsInvalidAccessToken(ex))
+                    {
+                        await retry().ConfigureAwait(false);
+                    }
+                });
+            }
+        }
+    }
+
+    private static bool _IsInvalidAccessToken(Exception ex)
+    {
+        return ex is not OperationCanceledException && ex.Message.Contains("invalid access token");
+    }
 
     public static NaidUser NaidProfile { get; private set; } = new();
 
@@ -44,19 +75,21 @@ public static class NatayarkProfileManager
         NaidProfile = new NaidUser();
     }
 
-    public static async Task GetNaidDataAsync(
+    public static Task GetNaidDataAsync(
         string token,
         bool isRefresh = false,
         bool isRetry = false,
         ushort port = 0)
     {
-        if (_getNaidData is not null && !_getNaidData.IsCompleted)
-        {
-            await _getNaidData;
-            return;
-        }
+        return _Request.RunAsync(
+            () => FetchAsync(token, isRefresh, isRetry, port),
+            isRetry ? null : () => FetchAsync(States.Link.NaidRefreshToken, true, true, 0));
 
-        _getNaidData = Task.Run(async () =>
+        static async Task FetchAsync(
+            string token,
+            bool isRefresh,
+            bool isRetry,
+            ushort port)
         {
             try
             {
@@ -68,7 +101,7 @@ public static class NatayarkProfileManager
                     + $"&{(isRefresh ? "refresh_token" : "code")}={token}"
                     + (isRefresh ? "" : $"&redirect_uri=http://localhost:{port}/callback");
 
-                var httpContent = new StringContent(
+                using var httpContent = new StringContent(
                     requestData,
                     Encoding.UTF8,
                     "application/x-www-form-urlencoded");
@@ -128,14 +161,9 @@ public static class NatayarkProfileManager
                 }
                 else
                 {
-                    if (ex.Message.Contains("invalid access token"))
+                    if (_IsInvalidAccessToken(ex))
                     {
                         WarnLog(Lang.Text("Tools.GameLink.Natayark.TokenInvalid"));
-                        await Task
-                            .Delay(TimeSpan.FromMilliseconds(50))
-                            .ConfigureAwait(false); // 搁这让电脑休息半秒吗
-                        await GetNaidDataAsync(States.Link.NaidRefreshToken, true, true)
-                            .ConfigureAwait(false);
                     }
                     else if (ex.Message.Contains("invalid_grant"))
                     {
@@ -163,8 +191,6 @@ public static class NatayarkProfileManager
                     HintWrapper.Show(msg, HintTheme.Error);
                 }
             }
-        });
-
-        await _getNaidData;
+        }
     }
 }

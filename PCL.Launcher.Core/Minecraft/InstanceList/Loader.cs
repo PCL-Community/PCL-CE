@@ -27,8 +27,8 @@ public static partial class InstanceList
             ?? throw new InvalidOperationException("实例列表加载器输入为空");
         try
         {
-            var folderList = _GetInstanceFolderNames(path);
-            if (folderList.Count == 0)
+            var folderList = _GetInstanceFolders(path);
+            if (folderList.Length == 0)
             {
                 if (loader.IsAborted)
                     return;
@@ -46,22 +46,27 @@ public static partial class InstanceList
                         "InstanceCache"))
                 == folderListCheck;
 
-            var result = useCache ? LoadMcInstancesFromCache(path) : null;
+            var result = useCache ? LoadMcInstancesFromCache(folderList) : null;
+            if (loader.IsAborted)
+                return;
             if (result is null)
             {
                 mcInstanceListForceRefresh = false;
                 LauncherCommon.Log("[Minecraft] 文件夹列表变更或缓存无效，重载所有实例");
-                result = LoadMcInstancesWithoutCache(path);
+                result = LoadMcInstancesWithoutCache(folderList);
+                if (loader.IsAborted)
+                    return;
                 Ini.Write(
                     Path.Combine(path, "PCL.ini"),
                     "InstanceCache",
                     folderListCheck.ToString());
             }
 
+            var ordered = OrderForDisplay(result);
             if (loader.IsAborted)
                 return;
 
-            Instances = OrderForDisplay(result);
+            Instances = ordered;
             _isFirstMcInstanceListLoad = false;
 
             _SelectInstanceAfterLoad(path);
@@ -74,6 +79,8 @@ public static partial class InstanceList
         }
         catch (Exception ex)
         {
+            if (loader.IsAborted)
+                return;
             Ini.Write(
                 Path.Combine(path, "PCL.ini"),
                 "InstanceCache",
@@ -86,7 +93,7 @@ public static partial class InstanceList
         }
     }
 
-    private static List<string> _GetInstanceFolderNames(string path)
+    private static DirectoryInfo[] _GetInstanceFolders(string path)
     {
         var versionsPath = Path.Combine(path, "versions");
         if (!Directory.Exists(versionsPath))
@@ -94,12 +101,7 @@ public static partial class InstanceList
 
         try
         {
-            return
-            [
-                .. new DirectoryInfo(versionsPath)
-                    .GetDirectories()
-                    .Select(folder => folder.Name)
-            ];
+            return new DirectoryInfo(versionsPath).GetDirectories();
         }
         catch (Exception ex)
         {
@@ -117,10 +119,10 @@ public static partial class InstanceList
         LauncherCommon.Log("[Minecraft] 未找到可用 Minecraft 实例");
     }
 
-    private static int _GetInstanceCacheCheck(List<string> folderList)
+    private static int _GetInstanceCacheCheck(DirectoryInfo[] folderList)
     {
         var folderListHash = LauncherCommon.GetHash(
-            $"{McInstanceCacheVersion}#{string.Join("#", folderList)}");
+            $"{McInstanceCacheVersion}#{string.Join("#", folderList.Select(folder => folder.Name))}");
         return folderListHash % (int.MaxValue - 1);
     }
 

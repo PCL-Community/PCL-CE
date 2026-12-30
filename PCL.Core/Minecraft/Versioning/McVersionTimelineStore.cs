@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -13,13 +12,8 @@ using PCL.Core.Logging;
 namespace PCL.Core.Minecraft.Versioning;
 
 /// <summary>
-/// 权威 Minecraft 版本列表存储与刷新管理器。
-/// 负责内嵌兜底列表加载、本地缓存读写与在线刷新更新：
-/// <list type="bullet">
-/// <item>启动时立即加载本地缓存；若缓存不存在或行数少于内嵌兜底列表，则使用内嵌列表。</item>
-/// <item>刷新时必须同时获取主源（官方/镜像站）和 UVMC，任一失败视为整次获取失败，继续沿用当前缓存/内嵌列表。</item>
-/// <item>获取成功且结果行数与本地缓存不一致时更新本地缓存；若新列表行数少于内嵌兜底列表，活跃时间线回退使用内嵌列表。</item>
-/// </list>
+/// 权威 Minecraft 版本列表存储与刷新管理器：
+/// 启动时优先读本地缓存（不足内嵌行数时用内嵌兜底）；联网拉取成功后长度与缓存不一致即更新缓存。
 /// </summary>
 public sealed class McVersionTimelineStore
 {
@@ -33,7 +27,6 @@ public sealed class McVersionTimelineStore
     private volatile McVersionTimeline _current;
     private Task<bool>? _inFlightRefresh;
 
-    /// <summary>默认全局实例，缓存于 <see cref="Paths.SharedLocalData"/>。</summary>
     public static McVersionTimelineStore Default { get; } = new(
         Path.Combine(Paths.SharedLocalData, "Cache", "mc-versions.txt"),
         LoadEmbeddedVersions());
@@ -45,73 +38,22 @@ public sealed class McVersionTimelineStore
         _current = _LoadInitialTimeline();
     }
 
-    /// <summary>当前生效的权威版本时间线快照。</summary>
     public McVersionTimeline Current => _current;
 
-    /// <summary>内嵌兜底列表的行数。</summary>
-    public int EmbeddedCount => _embeddedVersions.Count;
-
-    /// <summary>当前本地缓存文件的行数（不存在时为 0）。</summary>
-    public int CacheLineCount
-    {
-        get
-        {
-            lock (_syncLock)
-                return _cacheLineCount;
-        }
-    }
-
-    /// <summary>活跃版本时间线被更新为新版本列表后触发。</summary>
     public event Action<McVersionTimeline>? TimelineUpdated;
 
-    /// <summary>
-    /// 读取编译内嵌在入口程序集（<c>PCL.Launcher</c>）中的兜底版本清单；
-    /// 在测试宿主等非入口场景下回退扫描已加载程序集（与 <see cref="Basics.Metadata"/> 一致）。
-    /// </summary>
     public static IReadOnlyList<string> LoadEmbeddedVersions()
     {
         using var stream = _OpenEmbeddedStream()
             ?? throw new InvalidOperationException($"未找到内嵌 MC 版本清单资源：{EmbeddedResourceName}");
         using var reader = new StreamReader(stream, Encoding.UTF8);
-        return McVersionTimelineBuilder.ParseLines(reader.ReadToEnd());
+        return McVersionListGenerator.ParseLines(reader.ReadToEnd());
     }
 
-    private static Stream? _OpenEmbeddedStream()
-    {
-        var stream = Basics.GetResourceStream(EmbeddedResourcePath)
-            ?? Assembly.GetEntryAssembly()?.GetManifestResourceStream(EmbeddedResourceName)
-            ?? typeof(McVersionTimelineStore).Assembly.GetManifestResourceStream(EmbeddedResourceName);
-        if (stream is not null)
-            return stream;
+    public bool ApplyManifests(JsonObject primaryManifest, JsonObject uvmcManifest) =>
+        ApplyVersions(McVersionListGenerator.BuildFromManifests(primaryManifest, uvmcManifest));
 
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            stream = assembly.GetManifestResourceStream(EmbeddedResourceName);
-            if (stream is not null)
-                return stream;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// 从已同时获取成功的主源清单与 UVMC 清单生成版本列表并尝试更新缓存与内存快照。
-    /// 任一清单为 <see langword="null"/> 时直接视为失败返回 <see langword="false"/>。
-    /// </summary>
-    public bool TryApplyManifests(JsonObject? primaryManifest, JsonObject? uvmcManifest)
-    {
-        if (primaryManifest is null || uvmcManifest is null)
-            return false;
-
-        var versions = McVersionTimelineBuilder.BuildFromManifests(primaryManifest, uvmcManifest);
-        return ApplyFetchedVersions(versions);
-    }
-
-    /// <summary>
-    /// 应用一次完整拉取生成的版本列表：
-    /// 若行数与本地缓存不一致则更新缓存；并按缓存与内嵌兜底规则更新活跃时间线。
-    /// </summary>
-    public bool ApplyFetchedVersions(IReadOnlyList<string> fetchedVersions)
+    public bool ApplyVersions(IReadOnlyList<string> fetchedVersions)
     {
         if (fetchedVersions.Count == 0)
             return false;
@@ -145,14 +87,9 @@ public sealed class McVersionTimelineStore
         return true;
     }
 
-    /// <summary>
-    /// 异步从主源（官方/镜像站）与 UVMC 拉取最新清单并尝试更新缓存与活跃时间线。
-    /// 任一源获取失败则整次获取视为失败，返回 <see langword="false"/> 并保留现有缓存/内嵌列表。
-    /// </summary>
     public Task<bool> RefreshAsync(
         Func<string, CancellationToken, Task<string>> fetchTextAsync,
-        McVersionSourcePreference primaryPreference = McVersionSourcePreference.OfficialFirst,
-        McVersionSourcePreference uvmcPreference = McVersionSourcePreference.OfficialFirst,
+        bool preferMirror = false,
         bool force = false,
         CancellationToken cancellationToken = default)
     {
@@ -161,41 +98,23 @@ public sealed class McVersionTimelineStore
             if (!force && _inFlightRefresh is { IsCompleted: false } existing)
                 return existing;
 
-            var task = _RefreshCoreAsync(fetchTextAsync, primaryPreference, uvmcPreference, cancellationToken);
+            var task = _RefreshCoreAsync(fetchTextAsync, preferMirror, cancellationToken);
             _inFlightRefresh = task;
             return task;
         }
     }
 
-    public Task<bool> RefreshAsync(
-        HttpClient httpClient,
-        McVersionSourcePreference primaryPreference = McVersionSourcePreference.OfficialFirst,
-        McVersionSourcePreference uvmcPreference = McVersionSourcePreference.OfficialFirst,
-        bool force = false,
-        CancellationToken cancellationToken = default)
-    {
-        return RefreshAsync(
-            async (url, ct) => await httpClient.GetStringAsync(url, ct).ConfigureAwait(false),
-            primaryPreference,
-            uvmcPreference,
-            force,
-            cancellationToken);
-    }
-
     private async Task<bool> _RefreshCoreAsync(
         Func<string, CancellationToken, Task<string>> fetchTextAsync,
-        McVersionSourcePreference primaryPreference,
-        McVersionSourcePreference uvmcPreference,
+        bool preferMirror,
         CancellationToken cancellationToken)
     {
         try
         {
-            var result = await McVersionManifestFetcher.FetchAsync(
-                fetchTextAsync,
-                primaryPreference,
-                uvmcPreference,
-                cancellationToken).ConfigureAwait(false);
-            return ApplyFetchedVersions(result.Versions);
+            var versions = await McVersionListGenerator
+                .FetchAsync(fetchTextAsync, preferMirror, cancellationToken)
+                .ConfigureAwait(false);
+            return ApplyVersions(versions);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -209,11 +128,10 @@ public sealed class McVersionTimelineStore
         IReadOnlyList<string>? cacheVersions = null;
         if (File.Exists(_cachePath))
         {
-            cacheVersions = McVersionTimelineBuilder.ParseLines(File.ReadAllText(_cachePath, Encoding.UTF8));
+            cacheVersions = McVersionListGenerator.ParseLines(File.ReadAllText(_cachePath, Encoding.UTF8));
             _cacheLineCount = cacheVersions.Count;
         }
 
-        // 缓存行数少于内嵌列表时使用内嵌列表兜底
         var selected = cacheVersions is not null && cacheVersions.Count >= _embeddedVersions.Count
             ? cacheVersions
             : _embeddedVersions;
@@ -230,7 +148,7 @@ public sealed class McVersionTimelineStore
         var tempPath = $"{_cachePath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(tempPath, McVersionTimelineBuilder.FormatLines(versions), new UTF8Encoding(false));
+            File.WriteAllText(tempPath, McVersionListGenerator.FormatLines(versions), new UTF8Encoding(false));
             File.Move(tempPath, _cachePath, overwrite: true);
         }
         finally
@@ -238,6 +156,23 @@ public sealed class McVersionTimelineStore
             if (File.Exists(tempPath))
                 File.Delete(tempPath);
         }
+    }
+
+    private static Stream? _OpenEmbeddedStream()
+    {
+        var stream = Basics.GetResourceStream(EmbeddedResourcePath)
+            ?? Assembly.GetEntryAssembly()?.GetManifestResourceStream(EmbeddedResourceName);
+        if (stream is not null)
+            return stream;
+
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            stream = assembly.GetManifestResourceStream(EmbeddedResourceName);
+            if (stream is not null)
+                return stream;
+        }
+
+        return null;
     }
 
     private static bool _SequenceEquals(IReadOnlyList<string> left, IReadOnlyList<string> right)

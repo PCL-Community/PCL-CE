@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.App;
@@ -12,6 +13,7 @@ namespace PCL.UI.Controls;
 internal static class LaunchFonts
 {
     public const string ApplicationFontKey = "LaunchFontFamily";
+    public const string MonospaceFontKey = "LaunchMonospaceFontFamily";
     internal const string EmbeddedFontUri = "avares://PCL.Launcher/Assets/Fonts#PCL English";
 
     private static readonly Dictionary<LocalizationFontProfile, string[]> Fallbacks = [];
@@ -29,12 +31,12 @@ internal static class LaunchFonts
 
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() =>
-                application.Resources[ApplicationFontKey] = ForCurrentLanguage());
+            Dispatcher.UIThread.Post(InstallGlobalFont);
             return;
         }
 
         application.Resources[ApplicationFontKey] = ForCurrentLanguage();
+        application.Resources[MonospaceFontKey] = new MonospaceFont();
     }
 
     /// <summary>按当前 UI 语言重新生成默认字体链，供语言切换后刷新。</summary>
@@ -116,6 +118,11 @@ internal static class LaunchFonts
             families = families.Prepend(EmbeddedFontUri);
         }
 
+        return ParseFamily(families);
+    }
+
+    private static FontFamily ParseFamily(IEnumerable<string> families)
+    {
         var chain = string.Join(", ", families);
         if (chain.Length == 0)
             return FontFamily.Default;
@@ -149,6 +156,21 @@ internal static class LaunchFonts
             foreach (var family in available)
                 SourceHanMetrics.Prepare(family);
             return Fallbacks[profile] = available;
+        }
+    }
+
+    private sealed class MonospaceFont : IDeferredContent
+    {
+        public object Build(IServiceProvider? serviceProvider)
+        {
+            var provider = ApplicationRuntime.GetService<IPlatformFontProvider>();
+            var candidates = provider?.MonospaceFamilies ?? [];
+            var families = candidates
+                .Where(IsAvailable)
+                .DefaultIfEmpty("monospace")
+                .Concat(GetFallbacks(LocalizationService.CurrentLanguage.FontProfile))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            return ParseFamily(families);
         }
     }
 }

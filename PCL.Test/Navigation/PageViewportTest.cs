@@ -40,6 +40,27 @@ public sealed class PageViewportTest
     }
 
     [TestMethod]
+    public void EvictionReleasesPreparedPagesWithoutDetachingTheVisiblePageEarly()
+    {
+        var viewport = new PageViewport();
+        var visible = new Border();
+        var pending = new Border();
+        viewport.Prepare(visible);
+        viewport.Content = visible;
+        viewport.Prepare(pending);
+
+        viewport.Release(pending);
+        Assert.IsNull(pending.Parent);
+        viewport.Release(visible);
+        Assert.AreSame(viewport, visible.Parent);
+        Assert.AreSame(visible, viewport.GetVisualChildren().Single());
+
+        viewport.Content = new Border();
+        Assert.IsNull(visible.Parent);
+        Assert.IsNull(visible.GetVisualParent());
+    }
+
+    [TestMethod]
     public void ReturningToACachedPageRestoresOnlyItsVisualParent()
     {
         var viewport = new PageViewport();

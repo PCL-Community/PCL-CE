@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -13,6 +14,7 @@ public sealed partial class MyCompItem : Grid
 
     private readonly int _uuid = LauncherCommon.GetUuid();
     private bool _isMouseDown;
+    private int _textRevision;
     private string? _stateLast;
 
     public MyCompItem()
@@ -52,9 +54,9 @@ public sealed partial class MyCompItem : Grid
         Cursor = new Cursor(StandardCursorType.Hand);
         ApplyLogo(project);
         Tags = viewModel.Tags;
-        ApplyStatsVisibility(viewModel);
+        ApplyText();
         BtnDownload.IsVisible = viewModel.ShowDownloadButton;
-        BtnFavorite.SvgIcon = viewModel.FavoriteIcon;
+        ApplyFavoriteIcon();
         BtnFavorite.IsVisible = viewModel.ShowFavoriteButton;
         UpdatePanButtons();
 
@@ -88,7 +90,13 @@ public sealed partial class MyCompItem : Grid
             _stateLast = null;
             RefreshColor();
         };
-        ViewModel.ClickRequested += _ => Click?.Invoke(this);
+        AttachedToVisualTree += (_, _) =>
+        {
+            ViewModel.PropertyChanged += OnViewModelChanged;
+            ViewModel.ClickRequested += OnClickRequested;
+            if (_textRevision != ViewModel.TextRevision)
+                ApplyText();
+        };
     }
 
     public Comp.CompProject Project { get; }
@@ -100,11 +108,7 @@ public sealed partial class MyCompItem : Grid
     /// <summary>标签列表，内容为本地化资源键。</summary>
     public IEnumerable<string>? Tags
     {
-        set =>
-            TagPanelHelper.FillLocalized(
-                PanTags,
-                value,
-                new SolidColorBrush(Color.FromRgb(134, 134, 134)));
+        set => TagPanelHelper.FillLocalized(PanTags, value);
     }
 
     public bool ShowDownloadBtn
@@ -135,34 +139,50 @@ public sealed partial class MyCompItem : Grid
             PanButtons.Opacity = 0d;
     }
 
-    private void ApplyStatsVisibility(MyCompItemViewModel viewModel)
+    private void OnClickRequested(MyCompItemViewModel _)
     {
-        var showVersion = viewModel.ShowVersion && !string.IsNullOrEmpty(viewModel.VersionText);
-        var showDownload = viewModel.ShowDownload && !string.IsNullOrEmpty(viewModel.DownloadText);
-        var showTime = viewModel.ShowTime && !string.IsNullOrEmpty(viewModel.TimeText);
-        var showSource = viewModel.ShowSource && !string.IsNullOrEmpty(viewModel.SourceText);
-
-        SvgIconVersion.IsVisible = showVersion;
-        LabVersion.IsVisible = showVersion;
-        SvgIconDownload.IsVisible = showDownload;
-        LabDownload.IsVisible = showDownload;
-        SvgIconTime.IsVisible = showTime;
-        LabTime.IsVisible = showTime;
-        SvgIconSource.IsVisible = showSource;
-        LabSource.IsVisible = showSource;
-
-        var columns = PanStats.ColumnDefinitions;
-        SetStatColumns(columns, 0, showVersion);
-        SetStatColumns(columns, 3, showDownload);
-        SetStatColumns(columns, 6, showTime);
-        SetStatColumns(columns, 9, showSource);
+        Click?.Invoke(this);
     }
 
-    private static void SetStatColumns(ColumnDefinitions columns, int start, bool show)
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        columns[start].Width = show ? GridLength.Auto : new GridLength(0d);
-        columns[start + 1].Width = show ? GridLength.Auto : new GridLength(0d);
-        columns[start + 2].Width = show
+        if (string.IsNullOrEmpty(e.PropertyName))
+            ApplyText();
+    }
+
+    private void ApplyText()
+    {
+        _textRevision = ViewModel.TextRevision;
+        var (title, subtitle) = ViewModel.Titles;
+        LabTitle.Text = title;
+        LabTitleRaw.Text = subtitle;
+        LabTitleRaw.IsVisible = !string.IsNullOrEmpty(subtitle);
+        LabInfo.Text = ViewModel.DescriptionText;
+        ApplyStat(0, SvgIconVersion, LabVersion, ViewModel.ShowVersion, ViewModel.VersionText);
+        ApplyStat(3, SvgIconDownload, LabDownload, ViewModel.ShowDownload, ViewModel.DownloadText);
+        ApplyStat(6, SvgIconTime, LabTime, ViewModel.ShowTime, ViewModel.TimeText);
+        ApplyStat(9, SvgIconSource, LabSource, ViewModel.ShowSource, ViewModel.SourceText);
+    }
+
+    private void ApplyStat(
+        int start,
+        Control icon,
+        TextBlock label,
+        bool show,
+        string text)
+    {
+        label.Text = text;
+        var visible = show && !string.IsNullOrEmpty(text);
+        if (label.IsVisible == visible)
+            return;
+
+        icon.IsVisible = visible;
+        label.IsVisible = visible;
+        var columns = PanStats.ColumnDefinitions;
+        var width = visible ? GridLength.Auto : new GridLength(0d);
+        columns[start].Width = width;
+        columns[start + 1].Width = width;
+        columns[start + 2].Width = visible
             ? new GridLength(0.25d, GridUnitType.Star)
             : new GridLength(0d);
     }
@@ -172,7 +192,17 @@ public sealed partial class MyCompItem : Grid
     public void RefreshFavoriteStatus()
     {
         ViewModel.RefreshFavoriteStatus();
+        ApplyFavoriteIcon();
+    }
+
+    internal void ApplyFavoriteIcon()
+    {
         BtnFavorite.SvgIcon = ViewModel.FavoriteIcon;
+    }
+
+    internal void UnloadLogo()
+    {
+        PathLogo.Unload();
     }
 
     private void Button_MouseDown(object? sender, PointerPressedEventArgs e)
@@ -216,10 +246,11 @@ public sealed partial class MyCompItem : Grid
             : "Idle";
         if ((_stateLast ?? string.Empty) == stateNew)
             return;
+        var initialIdle = _stateLast is null && stateNew == "Idle";
         _stateLast = stateNew;
 
         var time = stateNew == "Idle" ? 180 : 120;
-        if (!ContainerAnimation.CanAnimate(this))
+        if (initialIdle || !ContainerAnimation.CanAnimate(this))
         {
             ApplyColorStateInstant(stateNew);
             return;
@@ -324,6 +355,11 @@ public sealed partial class MyCompItem : Grid
         AnimationService.CancelAnimationByName("CompItem Color " + _uuid);
         _isMouseDown = false;
         _stateLast = null;
+        if (ViewModel is not null)
+        {
+            ViewModel.PropertyChanged -= OnViewModelChanged;
+            ViewModel.ClickRequested -= OnClickRequested;
+        }
         base.OnDetachedFromVisualTree(e);
     }
 

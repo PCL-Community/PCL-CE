@@ -1,0 +1,49 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="using:PCL.Core.UI.Controls.Markdown"
+        x:Class="PCL.Core.UI.Controls.Markdown.MarkdownCodeBlock"
+        Background="{DynamicResource ColorBrushBg1}"
+        BorderBrush="{DynamicResource ColorBrushGray6}"
+        BorderThickness="1"
+        CornerRadius="6">
+    <StackPanel>
+        <Border Padding="12,4,6,4"
+                BorderBrush="{DynamicResource ColorBrushGray6}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto,Auto"
+                  ColumnSpacing="4">
+                <TextBlock x:Name="LanguageLabel"
+                           VerticalAlignment="Center"
+                           FontSize="{x:Static md:MarkdownStyles.BodySize}"
+                           Foreground="{DynamicResource ColorBrushGray2}"
+                           TextTrimming="CharacterEllipsis" />
+                <ContentControl x:Name="WrapAction"
+                                Grid.Column="1"
+                                VerticalAlignment="Center" />
+                <Border x:Name="WrapOutline"
+                        Grid.Column="1"
+                        Height="27"
+                        VerticalAlignment="Center"
+                        BorderBrush="{DynamicResource ColorBrush2}"
+                        BorderThickness="1"
+                        CornerRadius="13.5"
+                        IsHitTestVisible="False"
+                        IsVisible="False" />
+                <ContentControl x:Name="CopyAction"
+                                Grid.Column="2"
+                                VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <md:MarkdownHorizontalScrollViewer x:Name="CodeScroll">
+            <SelectableTextBlock x:Name="CodeText"
+                                 Padding="12,9"
+                                 FontFamily="{DynamicResource LaunchMonospaceFontFamily}"
+                                 FontSize="{x:Static md:MarkdownStyles.BodySize}"
+                                 Foreground="{DynamicResource ColorBrush1}"
+                                 LineHeight="{x:Static md:MarkdownStyles.BodyLineHeight}"
+                                 SelectionBrush="{DynamicResource ColorBrushTextBoxSelection}"
+                                 SelectionForegroundBrush="{x:Null}"
+                                 TextWrapping="NoWrap" />
+        </md:MarkdownHorizontalScrollViewer>
+    </StackPanel>
+</Border>

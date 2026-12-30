@@ -5,8 +5,8 @@ using CompLoaderType = PCL.Comp.CompLoaderType;
 namespace PCL;
 
 /// <summary>
-/// 基于 <see cref="PCL.Core.Minecraft.ModParser"/> 的本地模组与 Jar-in-Jar 解析服务。
-/// 负责集中配置解析器、并发批量解析以及将 <see cref="JarNode"/> 投影为启动器所需的模组摘要信息。
+/// 基于 <see cref="PCL.Core.Minecraft.ModParser" /> 的本地模组与 Jar-in-Jar 解析服务。
+/// 负责集中配置解析器、并发批量解析以及将 <see cref="JarNode" /> 投影为启动器所需的模组摘要信息。
 /// </summary>
 public static class LocalModParser
 {
@@ -22,14 +22,18 @@ public static class LocalModParser
 
     /// <summary>解析单个本地模组文件（含 JiJ 树）。</summary>
     public static JarNode Parse(string path, CancellationToken cancellationToken = default)
-        => FullParser.Parse(path, cancellationToken);
+    {
+        return FullParser.Parse(path, cancellationToken);
+    }
 
     /// <summary>并发批量解析多个本地模组文件（含 JiJ 树），单文件失败不会中断整批解析。</summary>
     public static Task<IReadOnlyList<JarParseResult>> ParseManyAsync(
         IEnumerable<string> paths,
         int? maxDegreeOfParallelism = null,
         CancellationToken cancellationToken = default)
-        => FullParser.ParseManyAsync(paths, maxDegreeOfParallelism, cancellationToken);
+    {
+        return FullParser.ParseManyAsync(paths, maxDegreeOfParallelism, cancellationToken);
+    }
 
     /// <summary>从多个模组声明中选择最符合当前实例加载器的主模组。</summary>
     public static ModInfo? SelectPrimaryMod(
@@ -38,6 +42,9 @@ public static class LocalModParser
     {
         if (mods.Count == 0)
             return null;
+
+        if (mods.Count == 1)
+            return mods[0];
 
         if (preferredLoaders is { Count: > 0 })
         {
@@ -50,7 +57,8 @@ public static class LocalModParser
 
             foreach (var preferred in preferredLoaders)
             {
-                var compatible = mods.FirstOrDefault(mod => MatchesLoaderCompatible(mod.Loader, preferred));
+                var compatible =
+                    mods.FirstOrDefault(mod => MatchesLoaderCompatible(mod.Loader, preferred));
                 if (compatible is not null)
                     return compatible;
             }
@@ -59,7 +67,7 @@ public static class LocalModParser
         return mods.FirstOrDefault(static mod => !string.IsNullOrWhiteSpace(mod.Name)) ?? mods[0];
     }
 
-    /// <summary>将解析得到的 <see cref="JarNode"/> 投影为本地资源展示与依赖检查所需的摘要。</summary>
+    /// <summary>将解析得到的 <see cref="JarNode" /> 投影为本地资源展示与依赖检查所需的摘要。</summary>
     public static ParsedModSummary Summarize(
         JarNode jar,
         IReadOnlyList<CompLoaderType>? preferredLoaders = null)
@@ -81,21 +89,29 @@ public static class LocalModParser
                 links,
                 []);
 
-        var modId = SanitizeModId(primary.Id)
-            ?? jar.Mods.Select(static mod => SanitizeModId(mod.Id)).FirstOrDefault(static id => id is not null);
-        var name = SanitizeName(primary.Name)
-            ?? jar.Mods.Select(static mod => SanitizeName(mod.Name)).FirstOrDefault(static n => n is not null);
-        var version = SanitizeVersion(primary.Version)
-            ?? jar.Mods.Select(static mod => SanitizeVersion(mod.Version)).FirstOrDefault(static v => v is not null);
-        var description = TrimOrNull(primary.Description)
-            ?? jar.Mods.Select(static mod => TrimOrNull(mod.Description)).FirstOrDefault(static d => d is not null);
-        var authors = JoinAuthors(primary.Authors)
-            ?? jar.Mods.Select(static mod => JoinAuthors(mod.Authors)).FirstOrDefault(static a => a is not null);
-        var url = SanitizeHttpUrl(primary.Url)
-            ?? jar.Mods.Select(static mod => SanitizeHttpUrl(mod.Url)).FirstOrDefault(static u => u is not null);
+        var modId = GetModId(jar.Mods, primary);
+        var name = SanitizeName(primary.Name);
+        var version = SanitizeVersion(primary.Version);
+        var description = TrimOrNull(primary.Description);
+        var authors = JoinAuthors(primary.Authors);
+        var url = SanitizeHttpUrl(primary.Url);
+        for (var i = 0; i < jar.Mods.Count; i++)
+        {
+            var other = jar.Mods[i];
+            if (ReferenceEquals(other, primary))
+                continue;
+
+            name ??= SanitizeName(other.Name);
+            version ??= SanitizeVersion(other.Version);
+            description ??= TrimOrNull(other.Description);
+            authors ??= JoinAuthors(other.Authors);
+            url ??= SanitizeHttpUrl(other.Url);
+        }
 
         var externalDeps = CollectExternalDependencies(jar, primary, links);
-        var loaders = jar.Mods.Select(static mod => mod.Loader).Distinct().ToArray();
+        var loaders = jar.Mods.Count == 1
+            ? [primary.Loader]
+            : jar.Mods.Select(static mod => mod.Loader).Distinct().ToArray();
 
         return new ParsedModSummary(
             primary,
@@ -110,32 +126,41 @@ public static class LocalModParser
             loaders);
     }
 
-    public static CompLoaderType ToCompLoaderType(ModLoader loader) => loader switch
+    public static CompLoaderType ToCompLoaderType(ModLoader loader)
     {
-        ModLoader.Fabric or ModLoader.LegacyFabric => CompLoaderType.Fabric,
-        ModLoader.Quilt => CompLoaderType.Quilt,
-        ModLoader.Forge => CompLoaderType.Forge,
-        ModLoader.NeoForge => CompLoaderType.NeoForge,
-        ModLoader.LiteLoader => CompLoaderType.LiteLoader,
-        _ => CompLoaderType.Any
-    };
+        return loader switch
+        {
+            ModLoader.Fabric or ModLoader.LegacyFabric => CompLoaderType.Fabric,
+            ModLoader.Quilt => CompLoaderType.Quilt,
+            ModLoader.Forge => CompLoaderType.Forge,
+            ModLoader.NeoForge => CompLoaderType.NeoForge,
+            ModLoader.LiteLoader => CompLoaderType.LiteLoader,
+            _ => CompLoaderType.Any
+        };
+    }
 
-    public static string ToLoaderName(ModLoader loader) => loader switch
+    public static string ToLoaderName(ModLoader loader)
     {
-        ModLoader.Fabric => "Fabric",
-        ModLoader.LegacyFabric => "LegacyFabric",
-        ModLoader.Quilt => "Quilt",
-        ModLoader.Forge => "Forge",
-        ModLoader.NeoForge => "NeoForge",
-        ModLoader.LiteLoader => "LiteLoader",
-        _ => loader.ToString()
-    };
+        return loader switch
+        {
+            ModLoader.Fabric => "Fabric",
+            ModLoader.LegacyFabric => "LegacyFabric",
+            ModLoader.Quilt => "Quilt",
+            ModLoader.Forge => "Forge",
+            ModLoader.NeoForge => "NeoForge",
+            ModLoader.LiteLoader => "LiteLoader",
+            _ => loader.ToString()
+        };
+    }
 
-    public static string ToDisplayName(ModLoader loader) => loader switch
+    public static string ToDisplayName(ModLoader loader)
     {
-        ModLoader.LegacyFabric => "Legacy Fabric",
-        _ => ToLoaderName(loader)
-    };
+        return loader switch
+        {
+            ModLoader.LegacyFabric => "Legacy Fabric",
+            _ => ToLoaderName(loader)
+        };
+    }
 
     public static string FormatJarInJarSource(JarInJarSource source)
     {
@@ -154,28 +179,39 @@ public static class LocalModParser
         return string.Join("/", parts);
     }
 
-    private static bool MatchesLoaderExact(ModLoader modLoader, CompLoaderType compLoader) => compLoader switch
+    private static bool MatchesLoaderExact(ModLoader modLoader, CompLoaderType compLoader)
     {
-        CompLoaderType.Fabric => modLoader is ModLoader.Fabric or ModLoader.LegacyFabric,
-        CompLoaderType.Quilt => modLoader == ModLoader.Quilt,
-        CompLoaderType.Forge => modLoader == ModLoader.Forge,
-        CompLoaderType.NeoForge => modLoader == ModLoader.NeoForge,
-        CompLoaderType.LiteLoader => modLoader == ModLoader.LiteLoader,
-        _ => false
-    };
+        return compLoader switch
+        {
+            CompLoaderType.Fabric => modLoader is ModLoader.Fabric or ModLoader.LegacyFabric,
+            CompLoaderType.Quilt => modLoader == ModLoader.Quilt,
+            CompLoaderType.Forge => modLoader == ModLoader.Forge,
+            CompLoaderType.NeoForge => modLoader == ModLoader.NeoForge,
+            CompLoaderType.LiteLoader => modLoader == ModLoader.LiteLoader,
+            _ => false
+        };
+    }
 
-    private static bool MatchesLoaderCompatible(ModLoader modLoader, CompLoaderType compLoader) => compLoader switch
+    private static bool MatchesLoaderCompatible(ModLoader modLoader, CompLoaderType compLoader)
     {
-        CompLoaderType.Quilt => modLoader is ModLoader.Fabric or ModLoader.LegacyFabric,
-        _ => false
-    };
+        return compLoader switch
+        {
+            CompLoaderType.Quilt => modLoader is ModLoader.Fabric or ModLoader.LegacyFabric,
+            _ => false
+        };
+    }
 
-    private static bool CanLoadUnder(ModLoader modLoader, ModLoader primaryLoader) => primaryLoader switch
+    private static bool CanLoadUnder(ModLoader modLoader, ModLoader primaryLoader)
     {
-        ModLoader.Quilt => modLoader is ModLoader.Quilt or ModLoader.Fabric or ModLoader.LegacyFabric,
-        ModLoader.NeoForge => modLoader is ModLoader.NeoForge or ModLoader.Forge,
-        _ => modLoader == primaryLoader,
-    };
+        return primaryLoader switch
+        {
+            ModLoader.Quilt => modLoader is ModLoader.Quilt
+                or ModLoader.Fabric
+                or ModLoader.LegacyFabric,
+            ModLoader.NeoForge => modLoader is ModLoader.NeoForge or ModLoader.Forge,
+            _ => modLoader == primaryLoader
+        };
+    }
 
     private static Dictionary<string, string?> CollectExternalDependencies(
         JarNode root,
@@ -215,6 +251,17 @@ public static class LocalModParser
         }
 
         return deps;
+    }
+
+    internal static string? GetModId(IReadOnlyList<ModInfo> mods, ModInfo? primary)
+    {
+        if (primary is null) return null;
+        var id = SanitizeModId(primary.Id);
+        for (var i = 0; id is null && i < mods.Count; i++)
+            if (!ReferenceEquals(mods[i], primary))
+                id = SanitizeModId(mods[i].Id);
+
+        return id;
     }
 
     private static string? SanitizeModId(string? value)
@@ -282,7 +329,9 @@ public static class LocalModParser
         if (authors.Count == 0)
             return null;
 
-        var valid = authors.Where(static a => !string.IsNullOrWhiteSpace(a)).Select(static a => a.Trim());
+        var valid = authors
+            .Where(static a => !string.IsNullOrWhiteSpace(a))
+            .Select(static a => a.Trim());
         var joined = string.Join(", ", valid);
         return joined.Length == 0 ? null : joined;
     }
@@ -295,16 +344,18 @@ public static class LocalModParser
         var trimmed = url.Trim();
         return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
             && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-            ? trimmed
-            : null;
+                ? trimmed
+                : null;
     }
 
     private static bool IsPlaceholder(string value)
-        => value.Contains("${", StringComparison.Ordinal)
+    {
+        return value.Contains("${", StringComparison.Ordinal)
             || (value.StartsWith('@') && value.EndsWith('@'));
+    }
 }
 
-/// <summary>从 <see cref="JarNode"/> 投影出的本地模组摘要信息。</summary>
+/// <summary>从 <see cref="JarNode" /> 投影出的本地模组摘要信息。</summary>
 public sealed record ParsedModSummary(
     ModInfo? PrimaryMod,
     string? ModId,

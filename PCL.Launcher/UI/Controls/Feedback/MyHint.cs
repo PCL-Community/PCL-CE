@@ -31,9 +31,10 @@ public class MyHint : Border
         AvaloniaProperty.Register<MyHint, string>(nameof(Text), string.Empty);
 
     private static int _uuidSeed;
-    private readonly MyIconButton _btnClose;
-
+    private readonly Grid _grid;
     private readonly TextBlock _labText;
+    private MyIconButton? _btnClose;
+    private Color _foreground;
 
     public int Uuid = Interlocked.Increment(ref _uuidSeed);
     private bool _isClosing;
@@ -43,8 +44,6 @@ public class MyHint : Border
 
     public MyHint()
     {
-        using var controlScope = AnimationService.SuspendControl();
-
         CornerRadius = new CornerRadius(2d);
         BorderThickness = new Thickness(3d, 0d, 0d, 0d);
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -60,44 +59,22 @@ public class MyHint : Border
             TextWrapping = TextWrapping.Wrap
         };
 
-        _btnClose = new MyIconButton
-        {
-            Name = "BtnClose",
-            Theme = MyIconButton.Themes.Custom,
-            SvgIcon = "lucide/x",
-            Width = 20d,
-            Height = 20d,
-            Margin = new Thickness(0d, 0d, 8d, 0d),
-            VerticalAlignment = VerticalAlignment.Center,
-            IsVisible = false,
-            Focusable = false,
-            Cursor = new Cursor(StandardCursorType.Hand)
-        };
-        _btnClose.SetLocalizedValue(ToolTip.TipProperty, "Common.Hint.DoNotShowAgain");
-        _btnClose.Click += (_, _) => _OnCloseClick();
-
-        var grid = new Grid
+        _grid = new Grid
         {
             MinHeight = 32d,
             UseLayoutRounding = true
         };
-        grid.ColumnDefinitions = new ColumnDefinitions("*,Auto");
-        grid.Children.Add(_labText);
-        Grid.SetColumn(_btnClose, 1);
-        grid.Children.Add(_btnClose);
-
-        Child = grid;
+        _grid.Children.Add(_labText);
+        Child = _grid;
         FeedbackTheme.AttachStyles(this);
 
-        UpdateUi();
-        Loaded += (_, _) =>
+        AttachedToVisualTree += (_, _) =>
         {
-            UpdateUi();
             _unwatchTheme?.Invoke();
             _unwatchTheme = FeedbackTheme.WatchTheme(this, UpdateUi);
-            _OnLoaded();
         };
-        Unloaded += (_, _) =>
+        Loaded += (_, _) => _OnLoaded();
+        DetachedFromVisualTree += (_, _) =>
         {
             _unwatchTheme?.Invoke();
             _unwatchTheme = null;
@@ -127,29 +104,38 @@ public class MyHint : Border
 
         var tone = ThemeService.CurrentTone;
         var background = NColor.FromHsl2(hue, 90d, tone.L7 * 100d);
-        var foreground = NColor.FromHsl2(hue, 90d, tone.L2 * 100d);
+        _foreground = NColor.FromHsl2(hue, 90d, tone.L2 * 100d);
 
-        var time = ThemeTransition.DurationMilliseconds;
-        FeedbackAnimation.ApplyBrush(
-            this,
-            BackgroundProperty,
-            new SolidColorBrush(background),
-            time,
-            ThemeColorKey + " Background");
-        FeedbackAnimation.ApplyBrush(
-            this,
-            BorderBrushProperty,
-            new SolidColorBrush(foreground),
-            time,
-            ThemeColorKey + " Border");
-        FeedbackAnimation.ApplyBrush(
-            _labText,
-            TextBlock.ForegroundProperty,
-            new SolidColorBrush(foreground),
-            time,
-            ThemeColorKey + " Text");
-        _btnClose.Foreground = new SolidColorBrush(foreground);
-        _btnClose.RefreshAnim();
+        if (!IsLoaded)
+        {
+            Background = new SolidColorBrush(background);
+            BorderBrush = new SolidColorBrush(_foreground);
+            _labText.Foreground = new SolidColorBrush(_foreground);
+        }
+        else
+        {
+            const int time = ThemeTransition.DurationMilliseconds;
+            FeedbackAnimation.ApplyBrush(
+                this,
+                BackgroundProperty,
+                new SolidColorBrush(background),
+                time,
+                ThemeColorKey + " Background");
+            FeedbackAnimation.ApplyBrush(
+                this,
+                BorderBrushProperty,
+                new SolidColorBrush(_foreground),
+                time,
+                ThemeColorKey + " Border");
+            FeedbackAnimation.ApplyBrush(
+                _labText,
+                TextBlock.ForegroundProperty,
+                new SolidColorBrush(_foreground),
+                time,
+                ThemeColorKey + " Text");
+        }
+
+        _btnClose?.Foreground = new SolidColorBrush(_foreground);
 
         // 读取 HasBorder 会按当前上边框判断是否补齐其余三边
         HasBorder = HasBorder;
@@ -187,8 +173,11 @@ public class MyHint : Border
         get => _theme;
         set
         {
+            if (_theme == value)
+                return;
             _theme = value;
-            UpdateUi();
+            if (_unwatchTheme is not null)
+                UpdateUi();
         }
     }
 
@@ -219,8 +208,40 @@ public class MyHint : Border
 
     public bool CanClose
     {
-        get => _btnClose.IsVisible;
-        set => _btnClose.IsVisible = value;
+        get => _btnClose?.IsVisible == true;
+        set
+        {
+            if (_btnClose is not null)
+            {
+                _btnClose.IsVisible = value;
+                return;
+            }
+
+            if (!value)
+                return;
+
+            using var controlScope = AnimationService.SuspendControl();
+            _btnClose = new MyIconButton
+            {
+                Name = "BtnClose",
+                Theme = MyIconButton.Themes.Custom,
+                SvgIcon = "lucide/x",
+                Width = 20d,
+                Height = 20d,
+                Margin = new Thickness(0d, 0d, 8d, 0d),
+                VerticalAlignment = VerticalAlignment.Center,
+                Focusable = false,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            _btnClose.SetLocalizedValue(ToolTip.TipProperty, "Common.Hint.DoNotShowAgain");
+            _btnClose.Click += (_, _) => _OnCloseClick();
+            if (_unwatchTheme is not null)
+                _btnClose.Foreground = new SolidColorBrush(_foreground);
+
+            _grid.ColumnDefinitions = new ColumnDefinitions("*,Auto");
+            Grid.SetColumn(_btnClose, 1);
+            _grid.Children.Add(_btnClose);
+        }
     }
 
     /// <summary>
@@ -244,7 +265,7 @@ public class MyHint : Border
         if (!string.IsNullOrEmpty(RelativeSetup)
             && ConfigService.TryGetConfigItemNoType(RelativeSetup, out var item))
             // 写入与默认值相反的值，使“关闭提示”与 _OnLoaded 的判断保持一致
-            item.SetValueNoType(item.DefaultValueNoType is bool defaultValue ? !defaultValue : true);
+            item.SetValueNoType(item.DefaultValueNoType is not true);
 
         Close();
     }

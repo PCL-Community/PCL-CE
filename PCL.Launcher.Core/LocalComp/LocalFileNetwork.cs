@@ -38,9 +38,9 @@ public static partial class LocalComp
         } = null!;
 
         public bool CanUpdate =>
-            !Config.Preference.Hide.FunctionModUpdate
-            && !IsUpdateDisabled
-            && ChangelogUrls.Count != 0;
+            ChangelogUrls.Count != 0
+            && !Config.Preference.Hide.FunctionModUpdate
+            && !IsUpdateDisabled;
 
         private static bool IsUpdateDisabled =>
             LauncherState.SelectedInstance is { } instance
@@ -75,9 +75,7 @@ public static partial class LocalComp
 
         public event OnCompUpdateEventHandler? OnCompUpdate;
 
-        /// <summary>
-        ///     将网络信息保存为 Json。
-        /// </summary>
+        /// <summary>将网络信息保存为 Json。</summary>
         public JsonObject ToJson()
         {
             var json = new JsonObject();
@@ -97,9 +95,7 @@ public static partial class LocalComp
             return json;
         }
 
-        /// <summary>
-        ///     从 Json 中读取网络信息。
-        /// </summary>
+        /// <summary>从 Json 中读取网络信息。</summary>
         public void FromJson(JsonObject json)
         {
             CompLoaded = json[nameof(CompLoaded)]?.ToObject<bool>() ?? false;

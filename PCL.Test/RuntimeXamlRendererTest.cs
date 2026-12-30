@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.UI.Xaml;
 
@@ -13,10 +15,15 @@ namespace PCL.Test;
 public sealed class RuntimeXamlRendererTest
 {
     [TestMethod]
-    public void RendersContentControlTemplateAndTextBoxTemplate()
+    public async Task RendersContentControlTemplateAndTextBoxTemplate()
+    {
+        await Dispatcher.UIThread.InvokeAsync(VerifyTemplates);
+    }
+
+    private static void VerifyTemplates()
     {
         const string xaml =
-            /* language=XAML */
+            /* language=AXAML */
             """
             <StackPanel>
             <StackPanel.Resources>
@@ -72,10 +79,15 @@ public sealed class RuntimeXamlRendererTest
     }
 
     [TestMethod]
-    public void RendersExtendedControls()
+    public async Task RendersExtendedControls()
+    {
+        await Dispatcher.UIThread.InvokeAsync(VerifyExtendedControls);
+    }
+
+    private static void VerifyExtendedControls()
     {
         const string xaml =
-            /* language=XAML */
+            /* language=AXAML */
             """
             <StackPanel>
                 <ItemsControl>

@@ -4,7 +4,6 @@ using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Navigation;
 using PCL.Platform;
-using PCL.UI.Controls;
 using PCL.UI.SystemIntegration;
 using PCL.Views.Pages;
 using PCL.Views.Pages.Download;
@@ -73,6 +72,7 @@ public static class LauncherServiceRegistration
         services.AddTransient<PageLogLeft>();
         services.AddTransient<PageLogRight>();
         services.AddTransient<PageHelpDetail>();
+        services.AddTransient<PageFeedbackDetail>();
         services.AddTransient<PageDownloadCompDetail>();
         services.AddTransient<PageSetupLeftViewModel>();
         services.AddTransient<PageSetupJavaViewModel>();

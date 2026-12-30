@@ -12,8 +12,6 @@ public partial class PageDownloadInstallViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool HasNoFolder { get; set; }
 
-    [ObservableProperty] public partial string InstanceName { get; set; } = "";
-
     [ObservableProperty] public partial bool IsConfigStageVisible { get; set; }
 
     [LocalizedProperty("Download.Install.StartDownload")]

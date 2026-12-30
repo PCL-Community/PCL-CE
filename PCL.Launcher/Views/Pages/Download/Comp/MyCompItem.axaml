@@ -1,13 +1,10 @@
 <Grid xmlns="https://github.com/avaloniaui"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:comp="using:PCL.Views.Pages.Download"
-      xmlns:vm="using:PCL"
       xmlns:ui="using:PCL.UI.Controls"
       xmlns:svg="using:PCL.UI.Controls.SvgIcon"
       xmlns:loc="using:PCL.Core.UI"
       x:Class="PCL.Views.Pages.Download.MyCompItem"
-      x:DataType="vm:MyCompItemViewModel"
-      x:CompileBindings="True"
       x:Name="PanBack"
       Height="{x:Static comp:MyCompItem.RowHeight}"
       RenderTransformOrigin="0.5,0.5"
@@ -64,6 +61,7 @@
                                RadiusY="6" />
         </Border.Clip>
         <ui:MyImage x:Name="PathLogo"
+                    DecodeWidth="128"
                     CornerRadius="6"
                     FallbackSource="avares://PCL.Launcher/Assets/Images/Icons/NoIcon.png"
                     Stretch="Uniform"
@@ -78,16 +76,13 @@
         <TextBlock x:Name="LabTitle"
                    TextTrimming="WordEllipsis"
                    FontSize="14"
-                   Text="{Binding ViewModel.TitleText, ElementName=PanBack}"
                    Foreground="{DynamicResource ColorBrush1}" />
         <TextBlock x:Name="LabTitleRaw"
                    TextTrimming="WordEllipsis"
                    FontSize="12"
-                   Text="{Binding ViewModel.SubTitleText, ElementName=PanBack}"
                    Foreground="{DynamicResource ColorBrushGray1}"
                    Opacity="0.4"
-                   VerticalAlignment="Center"
-                   IsVisible="{Binding ViewModel.SubTitleVisible, ElementName=PanBack}" />
+                   VerticalAlignment="Center" />
     </DockPanel>
 
     <DockPanel Grid.Row="2"
@@ -102,7 +97,6 @@
         <TextBlock x:Name="LabInfo"
                    VerticalAlignment="Center"
                    Margin="0,0,3,0.5"
-                   Text="{Binding ViewModel.DescriptionText, ElementName=PanBack}"
                    TextTrimming="CharacterEllipsis"
                    FontSize="12"
                    Foreground="{DynamicResource ColorBrushGray3}"
@@ -150,7 +144,6 @@
                    VerticalAlignment="Center"
                    FontSize="12"
                    TextTrimming="WordEllipsis"
-                   Text="{Binding ViewModel.VersionText, ElementName=PanBack}"
                    Foreground="{DynamicResource ColorBrushGray3}" />
 
         <svg:SvgIcon x:Name="SvgIconDownload"
@@ -166,7 +159,6 @@
                    Margin="5,0,2,0"
                    VerticalAlignment="Center"
                    FontSize="12"
-                   Text="{Binding ViewModel.DownloadText, ElementName=PanBack}"
                    Foreground="{DynamicResource ColorBrushGray4}" />
 
         <svg:SvgIcon x:Name="SvgIconTime"
@@ -183,7 +175,6 @@
                    Margin="5,0,2,0"
                    VerticalAlignment="Center"
                    FontSize="12"
-                   Text="{Binding ViewModel.TimeText, ElementName=PanBack}"
                    Foreground="{DynamicResource ColorBrushGray4}" />
 
         <svg:SvgIcon x:Name="SvgIconSource"
@@ -199,7 +190,6 @@
                    Margin="5,0,2,0"
                    VerticalAlignment="Center"
                    FontSize="12"
-                   Text="{Binding ViewModel.SourceText, ElementName=PanBack}"
                    Foreground="{DynamicResource ColorBrushGray4}" />
     </Grid>
 

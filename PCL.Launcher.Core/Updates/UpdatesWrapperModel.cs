@@ -17,12 +17,7 @@ public class UpdatesWrapperModel : IUpdateSource
     public string SourceName
     {
         get => _versionSource?.SourceName ?? "";
-        set
-        {
-            if (_versionSource is null)
-                return;
-            _versionSource.SourceName = value;
-        }
+        set => _versionSource?.SourceName = value;
     }
 
     public bool IsAvailable()
@@ -35,44 +30,21 @@ public class UpdatesWrapperModel : IUpdateSource
         foreach (var item in _sources)
             try
             {
-                item.RefreshCache();
+                if (!item.IsAvailable() || !item.RefreshCache()) continue;
                 _versionSource = item;
-                break;
+                return true;
             }
             catch (Exception ex)
             {
                 LauncherCommon.Log(ex, $"[Update] {item.SourceName} 暂不可用");
             }
 
-        return _versionSource is not null;
+        return false;
     }
 
     public VersionDataModel GetLatestVersion(UpdateSourceChannel channel, UpdateArch arch)
     {
-        foreach (var item in _sources)
-            try
-            {
-                if (_versionSource is not null)
-                    try
-                    {
-                        return _versionSource.GetLatestVersion(channel, arch);
-                    }
-                    catch (Exception ex)
-                    {
-                        LauncherCommon.Log(ex, $"[Update] 缓存的版本源 {_versionSource.SourceName} 不可用");
-                    }
-
-                var ret = item.GetLatestVersion(channel, arch);
-                _versionSource = item;
-                return ret;
-            }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, $"[Update] {item.SourceName} 无法获取最新版本信息");
-            }
-
-        LauncherCommon.Log("[Update] 错误！所有的版本源都无法使用！");
-        throw new Exception(Lang.Text("Update.Task.GetVersionInfoFailed"));
+        return QueryVersion(source => source.GetLatestVersion(channel, arch));
     }
 
     public bool IsLatest(
@@ -81,59 +53,38 @@ public class UpdatesWrapperModel : IUpdateSource
         SemVer currentVersion,
         int currentVersionCode)
     {
-        foreach (var item in _sources)
-            try
-            {
-                if (_versionSource is not null)
-                    try
-                    {
-                        return _versionSource.IsLatest(
-                            channel,
-                            arch,
-                            currentVersion,
-                            currentVersionCode);
-                    }
-                    catch (Exception ex)
-                    {
-                        LauncherCommon.Log(ex, $"[Update] 缓存的版本源 {_versionSource.SourceName} 不可用");
-                    }
-
-                var ret = item.IsLatest(channel, arch, currentVersion, currentVersionCode);
-                _versionSource = item;
-                return ret;
-            }
-            catch (Exception ex)
-            {
-                LauncherCommon.Log(ex, $"[Update] {item.SourceName} 无法获取最新版本信息");
-            }
-
-        LauncherCommon.Log("[Update] 错误！所有的版本源都无法使用！");
-        throw new Exception(Lang.Text("Update.Task.GetVersionInfoFailed"));
+        return QueryVersion(source => source.IsLatest(
+            channel,
+            arch,
+            currentVersion,
+            currentVersionCode));
     }
+
+    public bool SupportsAnnouncements => _sources.Any(source => source.SupportsAnnouncements);
 
     public VersionAnnouncementDataModel GetAnnouncementList()
     {
-        foreach (var item in _sources)
+        return GetAnnouncementListAsync().GetAwaiter().GetResult();
+    }
+
+    public async Task<VersionAnnouncementDataModel> GetAnnouncementListAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var item in GetSources(_announcementSource))
             try
             {
-                if (_announcementSource is not null)
-                    try
-                    {
-                        return _announcementSource.GetAnnouncementList();
-                    }
-                    catch (Exception ex)
-                    {
-                        LauncherCommon.Log(
-                            ex,
-                            $"[Update] 缓存的公告源 {_announcementSource.SourceName} 不可用");
-                    }
-
-                var ret = item.GetAnnouncementList();
+                if (!item.SupportsAnnouncements || !item.IsAvailable()) continue;
+                var result = await item
+                    .GetAnnouncementListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 _announcementSource = item;
-                return ret;
+                return result;
             }
             catch (Exception ex)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 LauncherCommon.Log(ex, $"[Update] {item.SourceName} 无法获取最新公告信息");
             }
 
@@ -146,22 +97,26 @@ public class UpdatesWrapperModel : IUpdateSource
         UpdateArch arch,
         string output)
     {
-        foreach (var item in _sources)
+        return QueryVersion(source => source.GetDownloadLoader(channel, arch, output));
+    }
+
+    private IEnumerable<IUpdateSource> GetSources(IUpdateSource? preferred)
+    {
+        if (preferred is not null) yield return preferred;
+        foreach (var source in _sources)
+            if (!ReferenceEquals(source, preferred))
+                yield return source;
+    }
+
+    private T QueryVersion<T>(Func<IUpdateSource, T> query)
+    {
+        foreach (var item in GetSources(_versionSource))
             try
             {
-                if (_versionSource is not null)
-                    try
-                    {
-                        return _versionSource.GetDownloadLoader(channel, arch, output);
-                    }
-                    catch (Exception ex)
-                    {
-                        LauncherCommon.Log(ex, $"[Update] 缓存的版本源 {_versionSource.SourceName} 不可用");
-                    }
-
-                var ret = item.GetDownloadLoader(channel, arch, output);
+                if (!item.IsAvailable()) continue;
+                var result = query(item);
                 _versionSource = item;
-                return ret;
+                return result;
             }
             catch (Exception ex)
             {

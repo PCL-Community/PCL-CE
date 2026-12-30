@@ -23,8 +23,9 @@ public partial class PageSetupFeedbackViewModel : ViewModelBase
         Upnext = 8550609020L
     }
 
-    private Dictionary<string, (ObservableCollection<SetupFeedbackItemRow> Rows, string Icon)>?
-        _groups;
+    internal const string Repository = "PCL-Community/PCL-CE";
+
+    private Dictionary<string, FeedbackGroup>? _groups;
 
     [ObservableProperty] public partial bool ShowCompleted { get; set; }
 
@@ -64,27 +65,60 @@ public partial class PageSetupFeedbackViewModel : ViewModelBase
 
     public ObservableCollection<SetupFeedbackItemRow> DuplicateRows { get; } = [];
 
-    private Dictionary<string, (ObservableCollection<SetupFeedbackItemRow> Rows, string Icon)>
-        Groups =>
-        _groups ??=
-            new Dictionary<string, (ObservableCollection<SetupFeedbackItemRow> Rows, string Icon)>
-            {
-                [((long)TagId.Processing).ToString()] = (ProcessingRows, "Blocks/CommandBlock.png"),
-                [((long)TagId.WaitingProcess).ToString()] =
-                    (WaitingProcessRows, "Blocks/RedstoneBlock.png"),
-                [((long)TagId.Wait).ToString()] = (WaitRows, "Blocks/Anvil.png"),
-                [((long)TagId.Pause).ToString()] = (PauseRows, "Blocks/RedstoneLampOff.png"),
-                [((long)TagId.Upnext).ToString()] = (UpnextRows, "Blocks/RedstoneLampOn.png"),
-                [((long)TagId.Completed).ToString()] = (CompletedRows, "Blocks/Grass.png"),
-                [((long)TagId.Decline).ToString()] = (DeclineRows, "Blocks/CobbleStone.png"),
-                [((long)TagId.Ignored).ToString()] = (IgnoredRows, "Blocks/CobbleStone.png"),
-                [((long)TagId.Duplicate).ToString()] = (DuplicateRows, "Blocks/CobbleStone.png")
-            };
+    private Dictionary<string, FeedbackGroup> Groups =>
+        _groups ??= new Dictionary<string, FeedbackGroup>
+        {
+            [((long)TagId.Processing).ToString()] =
+                new(
+                    ProcessingRows,
+                    "Blocks/CommandBlock.png",
+                    "Setup.Feedback.Status.Processing"),
+            [((long)TagId.WaitingProcess).ToString()] =
+                new(
+                    WaitingProcessRows,
+                    "Blocks/RedstoneBlock.png",
+                    "Setup.Feedback.Status.WaitingProcess"),
+            [((long)TagId.Wait).ToString()] =
+                new(
+                    WaitRows,
+                    "Blocks/Anvil.png",
+                    "Setup.Feedback.Status.Waiting"),
+            [((long)TagId.Pause).ToString()] =
+                new(
+                    PauseRows,
+                    "Blocks/RedstoneLampOff.png",
+                    "Setup.Feedback.Status.Paused"),
+            [((long)TagId.Upnext).ToString()] =
+                new(
+                    UpnextRows,
+                    "Blocks/RedstoneLampOn.png",
+                    "Setup.Feedback.Status.UpNext"),
+            [((long)TagId.Completed).ToString()] =
+                new(
+                    CompletedRows,
+                    "Blocks/Grass.png",
+                    "Setup.Feedback.Status.Completed"),
+            [((long)TagId.Decline).ToString()] =
+                new(
+                    DeclineRows,
+                    "Blocks/CobbleStone.png",
+                    "Setup.Feedback.Status.Declined"),
+            [((long)TagId.Ignored).ToString()] =
+                new(
+                    IgnoredRows,
+                    "Blocks/CobbleStone.png",
+                    "Setup.Feedback.Status.Ignored"),
+            [((long)TagId.Duplicate).ToString()] =
+                new(
+                    DuplicateRows,
+                    "Blocks/CobbleStone.png",
+                    "Setup.Feedback.Status.Duplicate")
+        };
 
     public static List<FeedbackItem> FetchFeedbackList()
     {
         var json = Requester.FetchJson(
-            "https://api.github.com/repos/PCL-Community/PCL2-CE/issues?state=all&sort=created&per_page=200",
+            $"https://api.github.com/repos/{Repository}/issues?state=all&sort=created&per_page=200",
             new RequestParam
             {
                 Retries = 3,
@@ -141,15 +175,18 @@ public partial class PageSetupFeedbackViewModel : ViewModelBase
             var tag = item.LabelIds.Find(tagKeys.Contains);
             if (tag is null) continue;
             grouped.Add(new SetupFeedbackEntry(tag, item));
-            if (!Groups.TryGetValue(tag, out var rows)) continue;
-            rows.Rows.Add(
+            if (!Groups.TryGetValue(tag, out var group)) continue;
+            group.Rows.Add(
                 new SetupFeedbackItemRow(
                     $"#{item.Id} {item.Title}",
                     item.User,
                     item.CreatedAt,
-                    LauncherPaths.ImageRoot + rows.Icon,
+                    LauncherPaths.ImageRoot + group.Icon,
                     item.Type,
-                    item));
+                    item)
+                {
+                    StatusKey = group.StatusKey
+                });
         }
 
         Items = grouped;
@@ -169,6 +206,11 @@ public partial class PageSetupFeedbackViewModel : ViewModelBase
         var key = ((long)status).ToString();
         return Items.Any(entry => entry.Tag == key);
     }
+
+    private sealed record FeedbackGroup(
+        ObservableCollection<SetupFeedbackItemRow> Rows,
+        string Icon,
+        string StatusKey);
 }
 
 /// <summary>一条已按状态归类的反馈条目。</summary>
@@ -195,6 +237,8 @@ public sealed class SetupFeedbackItemRow(
     public string Logo { get; } = logo;
 
     public string[] Tags { get; } = string.IsNullOrWhiteSpace(issueType) ? [] : [issueType];
+
+    public string? StatusKey { get; init; }
 
     public FeedbackItem Feedback { get; } = feedback;
 }

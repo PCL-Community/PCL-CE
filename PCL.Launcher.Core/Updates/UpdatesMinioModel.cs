@@ -11,41 +11,26 @@ using PCL.Network.Loaders;
 
 namespace PCL;
 
-public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格式
+public class UpdatesMinioModel(string baseUrl, string name = "Minio") : IUpdateSource // 社区自己的更新系统格式
 {
-    private readonly string _baseUrl;
-
+    private readonly SemaphoreSlim _cacheLock = new(1, 1);
     private Dictionary<string, string>? _remoteCache;
 
-    public UpdatesMinioModel(string baseUrl, string name = "Minio")
-    {
-        _baseUrl = baseUrl;
-        SourceName = name;
-    }
-
-    public string SourceName { get; set; }
+    public string SourceName { get; set; } = name;
 
     public bool IsAvailable()
     {
-        return !string.IsNullOrWhiteSpace(_baseUrl);
+        return !string.IsNullOrWhiteSpace(baseUrl);
     }
 
     public bool RefreshCache()
     {
-        // 先检查缓存
-        var remoteCache =
-            LauncherCommon.GetJson(
-                Requester.FetchString(
-                    $"{_baseUrl}apiv2/cache.json",
-                    RequestParam.WithRetry));
-        _remoteCache = remoteCache.ToObject<Dictionary<string, string>>();
+        GetCacheAsync(true).GetAwaiter().GetResult();
         return true;
     }
 
     public VersionDataModel GetLatestVersion(UpdateSourceChannel channel, UpdateArch arch)
     {
-        if (_remoteCache is null)
-            RefreshCache();
         // 确定版本通道名称
         return GetChannelInfo(channel, arch);
     }
@@ -56,18 +41,21 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
         SemVer currentVersion,
         int currentVersionCode)
     {
-        if (_remoteCache is null)
-            RefreshCache();
         var latestVersion = GetChannelInfo(channel, arch);
         return currentVersion >= SemVer.Parse(latestVersion.VersionName);
     }
 
     public VersionAnnouncementDataModel GetAnnouncementList()
     {
-        if (_remoteCache is null)
-            RefreshCache();
-        var deJsonData = GetRemoteInfoByName("announcement")
-            ?.ToObject<VersionAnnouncementDataModel>();
+        return GetAnnouncementListAsync().GetAwaiter().GetResult();
+    }
+
+    public async Task<VersionAnnouncementDataModel> GetAnnouncementListAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var data = await GetRemoteInfoByNameAsync("announcement", "", cancellationToken)
+            .ConfigureAwait(false);
+        var deJsonData = data.ToObject<VersionAnnouncementDataModel>();
         return deJsonData
             ?? throw new NullReferenceException("Can not get remote announcement info!");
     }
@@ -77,8 +65,7 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
         UpdateArch arch,
         string output)
     {
-        if (_remoteCache is null)
-            RefreshCache();
+        GetCacheAsync(false).GetAwaiter().GetResult();
         var loaders = new List<Loading.LoaderBase>();
         var patchUpdate = true;
         var tempPath =
@@ -90,10 +77,8 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
                 load =>
                 {
                     var channelName = GetChannelName(channel, arch);
-                    var deJsonData = GetRemoteInfoByName($"updates-{channelName}", "updates/")
-                        ?.ToObject<MinioUpdateModel>()
-                        ?.Assets
-                        ?.FirstOrDefault();
+                    var deJsonData = ReadAsset(
+                        GetRemoteInfoByName($"updates-{channelName}", "updates/"));
                     if (deJsonData is null)
                         throw new Exception("No assets can download!");
                     var selfSha256 = Files.GetFileSha256(Basics.ExecutablePath);
@@ -107,7 +92,7 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
                         [
                             new DownloadFile(
                                 [
-                                    $"{_baseUrl}static/patch/{patchFileName}"
+                                    $"{baseUrl}static/patch/{patchFileName}"
                                 ],
                                 tempPath)
                         ];
@@ -178,13 +163,36 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
         return loaders;
     }
 
+    private async Task<Dictionary<string, string>> GetCacheAsync(
+        bool refresh,
+        CancellationToken cancellationToken = default)
+    {
+        await _cacheLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!refresh && _remoteCache is not null)
+                return _remoteCache;
+
+            var content = await Requester
+                .FetchStringAsync(
+                    $"{baseUrl}apiv2/cache.json",
+                    RequestParam.WithRetry,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            _remoteCache = LauncherCommon.GetJson(content).ToObject<Dictionary<string, string>>()
+                ?? throw new InvalidDataException();
+            return _remoteCache;
+        }
+        finally
+        {
+            _cacheLock.Release();
+        }
+    }
+
     private VersionDataModel GetChannelInfo(UpdateSourceChannel channel, UpdateArch arch)
     {
         var channelName = GetChannelName(channel, arch);
-        var deJsonData = GetRemoteInfoByName($"updates-{channelName}", "updates/")
-            ?.ToObject<MinioUpdateModel>()
-            ?.Assets
-            ?.FirstOrDefault();
+        var deJsonData = ReadAsset(GetRemoteInfoByName($"updates-{channelName}", "updates/"));
         if (deJsonData is null)
             throw new NullReferenceException("Can not get remote update info!");
         return new VersionDataModel
@@ -197,27 +205,35 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
         };
     }
 
-    private JsonNode GetRemoteInfoByName(string name, string path = "")
+    internal static MinioUpdateAsset? ReadAsset(JsonNode data)
     {
+        return data.ToObject<MinioUpdateModel>()?.Assets?.FirstOrDefault();
+    }
+
+    private JsonNode GetRemoteInfoByName(string name, string path)
+    {
+        return GetRemoteInfoByNameAsync(name, path, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+    }
+
+    private async Task<JsonNode> GetRemoteInfoByNameAsync(
+        string name,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var cache = await GetCacheAsync(false, cancellationToken).ConfigureAwait(false);
         var localInfoFile = Path.Combine(LauncherPaths.Temp, "Cache", "Update", $"{name}.json");
-        JsonNode jsonData;
-        if (IsCacheValid($"{name}.json", _remoteCache![name]))
-        {
-            jsonData = LauncherCommon.GetJson(Files.ReadAllTextOrEmpty(localInfoFile));
-        }
-        else
-        {
-            var response = HttpRequest
-                .Create($"{_baseUrl}apiv2/{path}{name}.json")
-                .SendAsync()
-                .GetAwaiter()
-                .GetResult();
+        if (IsCacheValid($"{name}.json", cache[name]))
+            return LauncherCommon.GetJson(Files.ReadAllTextOrEmpty(localInfoFile));
 
-            var content = response.AsString();
-            jsonData = LauncherCommon.GetJson(content);
-            Files.WriteAllText(localInfoFile, content);
-        }
-
+        using var response = await HttpRequest
+            .Create($"{baseUrl}apiv2/{path}{name}.json")
+            .SendAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        var content = await response.AsStringAsync(cancellationToken).ConfigureAwait(false);
+        var jsonData = LauncherCommon.GetJson(content);
+        Files.WriteAllText(localInfoFile, content);
         return jsonData;
     }
 
@@ -256,31 +272,31 @@ public class UpdatesMinioModel : IUpdateSource // 社区自己的更新系统格
 
     private class MinioUpdateModel
     {
-        [JsonPropertyName("assets")] public List<MinioUpdateAsset> Assets { get; set; } = [];
+        [JsonPropertyName("assets")] public List<MinioUpdateAsset> Assets { get; init; } = [];
     }
 
-    private class MinioUpdateAsset
+    internal sealed class MinioUpdateAsset
     {
         [JsonPropertyName("file_name")] public string FileName { get; set; } = null!;
 
-        [JsonPropertyName("version")] public MinioUpdateAssetVersionInfo Version { get; set; } = null!;
+        [JsonPropertyName("version")] public MinioUpdateAssetVersionInfo Version { get; init; } = null!;
 
         [JsonPropertyName("upd_time")] public string UpdTime { get; set; } = null!;
 
-        [JsonPropertyName("downloads")] public List<string> Downloads { get; set; } = [];
+        [JsonPropertyName("downloads")] public List<string> Downloads { get; init; } = [];
 
-        [JsonPropertyName("patches")] public List<string> Patches { get; set; } = [];
+        [JsonPropertyName("patches")] public List<string> Patches { get; init; } = [];
 
-        [JsonPropertyName("sha256")] public string Sha256 { get; set; } = null!;
+        [JsonPropertyName("sha256")] public string Sha256 { get; init; } = null!;
 
-        [JsonPropertyName("changelog")] public string Changelog { get; set; } = null!;
+        [JsonPropertyName("changelog")] public string Changelog { get; init; } = null!;
     }
 
-    private class MinioUpdateAssetVersionInfo
+    internal sealed class MinioUpdateAssetVersionInfo
     {
         [JsonPropertyName("channel")] public string Channel { get; set; } = null!;
 
-        [JsonPropertyName("name")] public string Name { get; set; } = null!;
+        [JsonPropertyName("name")] public string Name { get; init; } = null!;
 
         [JsonPropertyName("code")] public int Code { get; set; }
     }

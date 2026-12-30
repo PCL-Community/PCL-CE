@@ -83,3 +83,6 @@ public sealed record MetadataModel(
     LauncherVersionModel Version,
     [property: JsonPropertyName("licenses")]
     ThirdPartyLicenseModel[] Licenses);
+
+[JsonSerializable(typeof(MetadataModel), GenerationMode = JsonSourceGenerationMode.Metadata)]
+internal sealed partial class MetadataJsonContext : JsonSerializerContext;

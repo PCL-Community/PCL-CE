@@ -26,11 +26,14 @@ public partial class MainWindow : Window
     private const string LeftWidthAnimationKey = "MainWindow LeftChange";
 
     private readonly BackgroundLayer _background;
+    private readonly StartupEffects _effects;
     private readonly ExtraButtonsPanel _extraButtons;
+
+    private readonly Dictionary<WindowEdge, Cursor> _resizeCursors = [];
     private readonly TitleBar _titleBar;
     private bool _leftWidthUpdateQueued;
-    private bool _useSystemWindowChrome;
     private double _titleBarLeadingInset;
+    private bool _useSystemWindowChrome;
 
     public MainWindow()
     {
@@ -46,12 +49,12 @@ public partial class MainWindow : Window
 
         _titleBar = TitleBar;
         _extraButtons = PanExtraButtons;
-        _background = new BackgroundLayer(PanForm, ImgBackImage);
+        _background = new BackgroundLayer(PanBackground, ImgBackImage);
         BackgroundHost.Attach(_background);
-        var effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
+        _effects = new StartupEffects(this, _titleBar, _background, _extraButtons);
         _ = new FileDragHandler(this);
         _ = new KeyboardHandler(this, PageLeftHost);
-        _ = new ExitFlow(this, effects.FinishWindowAnimation);
+        _ = new ExitFlow(this, _effects.FinishWindowAnimation);
 
         PageRouter.Attach(PageLeftHost, PageRightHost);
         PageRouter.Navigated += OnNavigated;
@@ -59,7 +62,6 @@ public partial class MainWindow : Window
         PageLeftHost.SizeChanged += (_, _) => ScheduleLeftWidthUpdate();
         LocalizationService.LanguageChanged += OnLanguageChangedForLeftWidth;
 
-        ApplyRoundedWindowClip();
         AddHandler(
             PointerPressedEvent,
             OnResizePointerPressed,
@@ -81,7 +83,7 @@ public partial class MainWindow : Window
         Opened += (_, _) => UpdateLauncherDpi();
         ScalingChanged += (_, _) => UpdateLauncherDpi();
 
-        _titleBar.TabSelecting += effects.FinishWindowAnimation;
+        _titleBar.TabSelecting += _effects.FinishWindowAnimation;
         _titleBar.TabSelected += PageRouter.Navigate;
         _titleBar.BackRequested += () => PageRouter.Back();
         _titleBar.HelpRequested += OpenHelp;
@@ -91,7 +93,7 @@ public partial class MainWindow : Window
 
         Closed += (_, _) => OnClosed();
 
-        Lifecycle.When(LifecycleState.WindowCreated, effects.Run);
+        Lifecycle.When(LifecycleState.WindowCreated, _effects.Run);
 
         try
         {
@@ -116,8 +118,15 @@ public partial class MainWindow : Window
             context.DialogPresenter.Attach(this, dialogLayer);
     }
 
+    internal void PrepareHome()
+    {
+        _effects.PrepareHome();
+    }
+
     private void OnNavigated(PageNavigationState state)
     {
+        if (!IsHitTestVisible && state.Tab == MainTab.Launch && !state.IsSecondary)
+            RectLeftBackground.Width = state.LeftWidth;
         _titleBar.UpdateState(state);
         _extraButtons.RefreshAllStates();
     }
@@ -197,13 +206,13 @@ public partial class MainWindow : Window
         ShadowHost.CornerRadius = default;
         PanBack.Margin = default;
         PanBack.CornerRadius = default;
-        PanBack.Clip = null;
         Cursor = null;
 
         _titleBar.UseSystemCaptionButtons();
         PropertyChanged += (_, e) =>
         {
-            if (e.Property == WindowDecorationMarginProperty) ApplyExtendedTitleBarLayout(_titleBarLeadingInset);
+            if (e.Property == WindowDecorationMarginProperty)
+                ApplyExtendedTitleBarLayout(_titleBarLeadingInset);
         };
     }
 
@@ -214,20 +223,6 @@ public partial class MainWindow : Window
         _titleBar.SetSystemTitleBarLayout(
             extended ? WindowDecorationMargin.Top : null,
             extended ? leadingInset : 0d);
-    }
-
-    private void ApplyRoundedWindowClip()
-    {
-        PanBack.SizeChanged += (_, e) =>
-        {
-            if (_useSystemWindowChrome) return;
-            PanBack.Clip = new RectangleGeometry
-            {
-                Rect = new Rect(e.NewSize),
-                RadiusX = 6d,
-                RadiusY = 6d
-            };
-        };
     }
 
     private void OnResizePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -242,8 +237,6 @@ public partial class MainWindow : Window
         BeginResizeDrag(edge, e);
         e.Handled = true;
     }
-
-    private readonly Dictionary<WindowEdge, Cursor> _resizeCursors = [];
 
     private void OnResizePointerMoved(object? sender, PointerEventArgs e)
     {
@@ -303,6 +296,7 @@ public partial class MainWindow : Window
 
         if (Math.Abs(target - current) < 0.1d
             || !IsVisible
+            || !IsHitTestVisible
             || !AnimationService.IsEnabled
             || !RectLeftBackground.IsLoaded)
         {

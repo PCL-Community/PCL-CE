@@ -25,16 +25,20 @@ internal sealed class OptiFineCardModule(
         new Thickness(20d, 40d, 18d, 15d),
         false);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        GameDownload.DlOptiFineListLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return GameDownload.DlOptiFineListLoader;
+    }
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
         McLoaderVersionPolicy.IsOptiFineApplicable(minecraftName);
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.OptiFine is { } entry
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.OptiFine is { } entry
             ? InstallLoaderSelection.DisplayOptiFineVersion(entry)
             : null;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -52,8 +56,10 @@ internal sealed class OptiFineCardModule(
         if (selection.NeoForge is not null)
         {
             var hasNeo = false;
+            var hasVersion = false;
             foreach (var version in matching)
             {
+                hasVersion = true;
                 if (version.RequiredNeoForgeVersion is null)
                     continue;
                 hasNeo = true;
@@ -61,11 +67,12 @@ internal sealed class OptiFineCardModule(
                     return null;
             }
 
-            return Lang.Text(hasNeo
-                ? "Download.Install.Compat.CompatNeoForgeSpecificOnly"
-                : matching.Count > 0
-                    ? "Download.Install.Compat.IncompatibleWithForgeAndNeoForge"
-                    : "Download.Install.State.NoVersion");
+            return Lang.Text(
+                hasNeo
+                    ? "Download.Install.Compat.CompatNeoForgeSpecificOnly"
+                    : hasVersion
+                        ? "Download.Install.Compat.IncompatibleWithForgeAndNeoForge"
+                        : "Download.Install.State.NoVersion");
         }
 
         if (selection.Forge is not null
@@ -75,25 +82,26 @@ internal sealed class OptiFineCardModule(
         if (selection.FabricVersion is not null
             && McLoaderVersionPolicy.IsOptiFineIncompatibleWithFabric(context.MinecraftName)
             && selection.OptiFabric is null)
-            return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
+            return Lang.Text("Download.Install.Compat.IncompatibleWithLoader", "Fabric");
 
-        if (matching.Count == 0)
-            return Lang.Text("Download.Install.State.NoVersion");
-
-        if (selection.Forge is null)
-            return null;
-
+        var hasMatch = false;
         var hasNeoOnly = false;
         foreach (var version in matching)
         {
-            if (compatibility.IsOptiFineCompatibleWithForge(version, selection.Forge))
+            hasMatch = true;
+            if (selection.Forge is null
+                || compatibility.IsOptiFineCompatibleWithForge(version, selection.Forge))
                 return null;
             hasNeoOnly = version.RequiredNeoForgeVersion is not null;
         }
 
-        return Lang.Text(hasNeoOnly
-            ? "Download.Install.Compat.CompatNeoForgeSpecificOnly"
-            : "Download.Install.Compat.CompatForgeSpecificOnly");
+        if (!hasMatch)
+            return Lang.Text("Download.Install.State.NoVersion");
+
+        return Lang.Text(
+            hasNeoOnly
+                ? "Download.Install.Compat.CompatNeoForgeSpecificOnly"
+                : "Download.Install.Compat.CompatForgeSpecificOnly");
     }
 
     public object ComputeBodySignature(InstallLoaderCardContext context)
@@ -157,20 +165,17 @@ internal sealed class OptiFineCardModule(
         autoFlags.OptiFabricHandled = false;
     }
 
-    private static List<GameDownload.DlOptiFineListEntry> GetVersionsForMinecraft(
+    private static IEnumerable<GameDownload.DlOptiFineListEntry> GetVersionsForMinecraft(
         string? minecraftName)
     {
         if (string.IsNullOrEmpty(minecraftName))
             return [];
 
-        return
-        [
-            .. (GameDownload.DlOptiFineListLoader.output.Value ?? [])
-                .Where(version => string.Equals(
-                    version.Inherit,
-                    minecraftName,
-                    StringComparison.OrdinalIgnoreCase))
-        ];
+        return (GameDownload.DlOptiFineListLoader.output.Value ?? [])
+            .Where(version => string.Equals(
+                version.Inherit,
+                minecraftName,
+                StringComparison.OrdinalIgnoreCase));
     }
 
     private List<GameDownload.DlOptiFineListEntry> GetFilteredVersions(

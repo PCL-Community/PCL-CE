@@ -1,0 +1,91 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<ui:MyPageRight xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="using:PCL.UI.Controls"
+                xmlns:svg="using:PCL.UI.Controls.SvgIcon"
+                xmlns:loc="using:PCL.Core.UI"
+                x:Class="PCL.Views.Pages.Setup.PageFeedbackDetail">
+    <ui:MyPageRight.Styles>
+        <Style Selector="WrapPanel#Metadata TextBlock">
+            <Setter Property="FontSize"
+                    Value="13" />
+            <Setter Property="LineHeight"
+                    Value="20" />
+            <Setter Property="TextTrimming"
+                    Value="CharacterEllipsis" />
+            <Setter Property="Foreground"
+                    Value="{DynamicResource ColorBrushGray2}" />
+        </Style>
+        <Style Selector="WrapPanel#Metadata svg|SvgIcon">
+            <Setter Property="Width"
+                    Value="14" />
+            <Setter Property="Height"
+                    Value="14" />
+            <Setter Property="Margin"
+                    Value="0,0,6,0" />
+            <Setter Property="VerticalAlignment"
+                    Value="Center" />
+            <Setter Property="IconBrush"
+                    Value="{DynamicResource ColorBrushGray2}" />
+        </Style>
+    </ui:MyPageRight.Styles>
+    <ui:MyScrollViewer x:Name="PanBack"
+                       HorizontalScrollBarVisibility="Disabled"
+                       VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="25"
+                    Spacing="15">
+            <ui:MyCard x:Name="IssueHeader"
+                       UseAnimation="False">
+                <Grid x:Name="HeaderLayout"
+                      Margin="20,16"
+                      ColumnDefinitions="*,Auto"
+                      RowDefinitions="Auto,Auto"
+                      ColumnSpacing="20">
+                    <StackPanel Spacing="5"
+                                VerticalAlignment="Center">
+                        <SelectableTextBlock x:Name="IssueTitle"
+                                             FontSize="18"
+                                             FontWeight="SemiBold"
+                                             LineHeight="25"
+                                             TextWrapping="Wrap"
+                                             Foreground="{DynamicResource ColorBrush1}"
+                                             SelectionBrush="{DynamicResource ColorBrushTextBoxSelection}" />
+                        <WrapPanel x:Name="Metadata"
+                                   ItemSpacing="18"
+                                   LineSpacing="3">
+                            <TextBlock x:Name="IssueStatus"
+                                       Foreground="{DynamicResource ColorBrush2}" />
+                            <DockPanel x:Name="AuthorGroup">
+                                <svg:SvgIcon Icon="lucide/user-round" />
+                                <TextBlock x:Name="Author" />
+                            </DockPanel>
+                            <WrapPanel x:Name="TimeAndType"
+                                       ItemSpacing="18"
+                                       LineSpacing="3">
+                                <DockPanel x:Name="CreatedGroup">
+                                    <svg:SvgIcon Icon="lucide/clock-3" />
+                                    <TextBlock x:Name="Created" />
+                                </DockPanel>
+                                <DockPanel x:Name="TypeGroup">
+                                    <svg:SvgIcon x:Name="TypeIcon" />
+                                    <TextBlock x:Name="IssueType" />
+                                </DockPanel>
+                            </WrapPanel>
+                        </WrapPanel>
+                    </StackPanel>
+                    <ui:MyIconTextButton x:Name="OpenGitHub"
+                                         Grid.Column="1"
+                                         HorizontalAlignment="Left"
+                                         BorderBrush="{DynamicResource ColorBrush6}"
+                                         BorderThickness="1"
+                                         SvgIcon="lucide/external-link"
+                                         Text="{loc:Loc Setup.Feedback.Detail.OpenGitHub}" />
+                </Grid>
+            </ui:MyCard>
+            <ui:MyCard UseAnimation="False">
+                <Border x:Name="Description"
+                        Margin="20,17,20,20" />
+            </ui:MyCard>
+        </StackPanel>
+    </ui:MyScrollViewer>
+</ui:MyPageRight>

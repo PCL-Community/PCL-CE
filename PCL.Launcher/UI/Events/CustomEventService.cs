@@ -76,12 +76,13 @@ public sealed class CustomEventService
     /// </summary>
     public static void Raise(AvaloniaObject control)
     {
-        var events = GetEvents(control).ToList();
+        var registered = control.GetValue(EventsProperty)?.Events;
         var eventType = GetEventType(control);
+        if (registered is not { Count: > 0 } && eventType == EventType.None) return;
+
+        List<CustomEvent> events = registered is null ? [] : [.. registered];
         if (eventType != EventType.None)
             events.Add(new CustomEvent(eventType, GetEventData(control) ?? string.Empty));
-
-        if (events.Count == 0) return;
 
         _ = Task.Run(() =>
         {

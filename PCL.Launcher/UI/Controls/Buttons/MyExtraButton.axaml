@@ -8,9 +8,6 @@
       ToolTip.Placement="Left"
       ToolTip.VerticalOffset="16"
       ToolTip.HorizontalOffset="-8">
-    <Grid.Styles>
-        <StyleInclude Source="avares://PCL.Launcher/UI/Styles/Controls/MyExtraButton.axaml" />
-    </Grid.Styles>
     <Grid.RenderTransform>
         <ScaleTransform ScaleX="0"
                         ScaleY="0" />

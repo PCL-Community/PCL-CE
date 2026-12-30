@@ -24,6 +24,27 @@ public sealed class LocalCompSelectionState(StringComparer? comparer = null)
         return _selected.Contains(key);
     }
 
+    public List<LocalComp.LocalCompFile> GetSelectedEntries(
+        IEnumerable<LocalComp.LocalCompFile> entries,
+        Func<LocalComp.LocalCompFile, string> keySelector)
+    {
+        var byKey = new Dictionary<string, LocalComp.LocalCompFile>(
+            _selected.Count,
+            StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            var key = keySelector(entry);
+            if (_selected.Contains(key))
+                byKey.TryAdd(key, entry);
+        }
+
+        var result = new List<LocalComp.LocalCompFile>(_selected.Count);
+        foreach (var key in _selected)
+            if (byKey.TryGetValue(key, out var entry))
+                result.Add(entry);
+        return result;
+    }
+
     public void Clear()
     {
         _selected.Clear();

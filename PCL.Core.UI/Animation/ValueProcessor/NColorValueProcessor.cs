@@ -5,9 +5,9 @@ public class NColorValueProcessor : IValueProcessor<NColor>
     public NColor Filter(NColor value)
     {
         if (value.A < 0) value.A = 0;
-        if (value.R < 0) value.R = 0;
-        if (value.G < 0) value.G = 0;
-        if (value.B < 0) value.B = 0;
+        if (value.ScR < 0) value.ScR = 0;
+        if (value.ScG < 0) value.ScG = 0;
+        if (value.ScB < 0) value.ScB = 0;
 
         return value;
     }

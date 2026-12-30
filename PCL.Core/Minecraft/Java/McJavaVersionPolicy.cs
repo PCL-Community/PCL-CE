@@ -82,10 +82,10 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (_IsUnversioned(minecraftVersion))
+        var effective = timeline ?? McVersionTimelineStore.Default.Current;
+        if (!effective.IsRecognized(minecraftVersion))
             return JavaVersionRange.Unrestricted;
 
-        var effective = timeline ?? McVersionTimelineStore.Default.Current;
         if (effective.CompareGe(minecraftVersion, "26.1-snapshot-1"))
             return JavaVersionRange.Unrestricted.WithMin(Java25Min);
         if (effective.CompareGe(minecraftVersion, "24w14a"))
@@ -108,10 +108,10 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (_IsUnversioned(minecraftVersion))
+        var effective = timeline ?? McVersionTimelineStore.Default.Current;
+        if (!effective.IsRecognized(minecraftVersion))
             return range;
 
-        var effective = timeline ?? McVersionTimelineStore.Default.Current;
         if (effective.Compare(minecraftVersion, "1.8") < 0)
             return range.WithMax(Java8Max);
         if (effective.Compare(minecraftVersion, "1.12") < 0)
@@ -132,18 +132,19 @@ public static class McJavaVersionPolicy
     {
         if (McVersionNormalizer.IsUnknown(minecraftVersion))
             return range.WithMax(Java8Max);
-        if (_IsPendingPlaceholder(minecraftVersion))
-            return range;
 
         var effective = timeline ?? McVersionTimelineStore.Default.Current;
-        if (effective.IsInRange(minecraftVersion, "1.6.1", "1.7.2"))
-            return range.WithMin(Java7Min).WithMax(Java7Max);
-        if (effective.Compare(minecraftVersion, "1.13") < 0)
-            return range.WithMax(Java8Max);
-        if (effective.Compare(minecraftVersion, "1.15") < 0)
-            return range.WithMin(Java8Min).WithMax(Java10Max);
-        if (effective.Compare(minecraftVersion, "1.16") < 0)
-            return range.WithMin(Java8Min).WithMax(Java15Max);
+        if (effective.IsRecognized(minecraftVersion))
+        {
+            if (effective.IsInRange(minecraftVersion, "1.6.1", "1.7.2"))
+                return range.WithMin(Java7Min).WithMax(Java7Max);
+            if (effective.Compare(minecraftVersion, "1.13") < 0)
+                return range.WithMax(Java8Max);
+            if (effective.Compare(minecraftVersion, "1.15") < 0)
+                return range.WithMin(Java8Min).WithMax(Java10Max);
+            if (effective.Compare(minecraftVersion, "1.16") < 0)
+                return range.WithMin(Java8Min).WithMax(Java15Max);
+        }
 
         if (!string.IsNullOrEmpty(forgeVersion)
             && VersionStringComparer.CompareGe(forgeVersion, "34.0.0")
@@ -151,6 +152,7 @@ public static class McJavaVersionPolicy
             return range.WithMax(Java8U321);
 
         if (hasOptiFine
+            && effective.IsRecognized(minecraftVersion)
             && effective.CompareGe(minecraftVersion, "1.18")
             && effective.Compare(minecraftVersion, "1.19") < 0)
             return range.WithMax(Java18Max);
@@ -182,10 +184,10 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (_IsUnversioned(minecraftVersion))
+        var effective = timeline ?? McVersionTimelineStore.Default.Current;
+        if (!effective.IsRecognized(minecraftVersion))
             return range;
 
-        var effective = timeline ?? McVersionTimelineStore.Default.Current;
         if (effective.CompareGe(minecraftVersion, "1.18"))
             return range.WithMin(Java17Min);
         if (effective.CompareGe(minecraftVersion, "1.15")
@@ -198,11 +200,13 @@ public static class McJavaVersionPolicy
     /// <summary>应用 LiteLoader 对游戏运行 Java 版本的约束（最高 Java 8）。</summary>
     public static JavaVersionRange ApplyLiteLoaderRange(
         JavaVersionRange range,
-        string? minecraftVersion)
+        string? minecraftVersion,
+        McVersionTimeline? timeline = null)
     {
-        return _IsUnversioned(minecraftVersion)
-            ? range
-            : range.WithMax(Java8Max);
+        var effective = timeline ?? McVersionTimelineStore.Default.Current;
+        return effective.IsRecognized(minecraftVersion)
+            ? range.WithMax(Java8Max)
+            : range;
     }
 
     /// <summary>应用 LabyMod 4 对游戏运行 Java 版本的约束（至少 Java 21，并解除旧版原版上限）。</summary>
@@ -228,10 +232,10 @@ public static class McJavaVersionPolicy
             return Java21Min;
         }
 
-        if (_IsUnversioned(minecraftVersion))
+        var effective = timeline ?? McVersionTimelineStore.Default.Current;
+        if (!effective.IsRecognized(minecraftVersion))
             return Java8U60;
 
-        var effective = timeline ?? McVersionTimelineStore.Default.Current;
         if (effective.CompareGe(minecraftVersion, "26.1-snapshot-1"))
             return Java25Min;
         if (effective.CompareGe(minecraftVersion, "24w14a"))
@@ -249,22 +253,10 @@ public static class McJavaVersionPolicy
         string? minecraftVersion,
         McVersionTimeline? timeline = null)
     {
-        if (_IsUnversioned(minecraftVersion))
+        var effective = timeline ?? McVersionTimelineStore.Default.Current;
+        if (!effective.IsRecognized(minecraftVersion))
             return Java8Min;
 
-        var effective = timeline ?? McVersionTimelineStore.Default.Current;
         return effective.CompareGe(minecraftVersion, "26.1.2") ? Java21Min : Java8Min;
-    }
-
-    private static bool _IsUnversioned(string? minecraftVersion)
-    {
-        return McVersionNormalizer.IsUnknown(minecraftVersion)
-            || _IsPendingPlaceholder(minecraftVersion);
-    }
-
-    private static bool _IsPendingPlaceholder(string? minecraftVersion)
-    {
-        return !string.IsNullOrWhiteSpace(minecraftVersion)
-            && string.Equals(minecraftVersion.Trim(), "pending", StringComparison.OrdinalIgnoreCase);
     }
 }

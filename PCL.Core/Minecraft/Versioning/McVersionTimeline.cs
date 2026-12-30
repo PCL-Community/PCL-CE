@@ -105,6 +105,23 @@ public sealed class McVersionTimeline
     public bool IsKnown(string? version) => TryGetIndex(version, out _);
 
     /// <summary>
+    /// 判断版本号是否可被权威清单或结构化规则识别（已知版本、结构化版本或周快照）；
+    /// 无法识别的自定义名称或占位符（如 <c>pending</c>）返回 <see langword="false"/>。
+    /// </summary>
+    public bool IsRecognized(string? version)
+    {
+        if (McVersionNormalizer.IsUnknown(version))
+            return false;
+
+        if (TryGetIndex(version, out _))
+            return true;
+
+        var normalized = McVersionNormalizer.NormalizeForLookup(version);
+        return McStructuredVersion.TryParse(normalized, out _)
+            || McStructuredVersion.TryParseWeeklySnapshot(normalized, out _, out _, out _);
+    }
+
+    /// <summary>
     /// 判断是否为远古版本：直接对比其在列表中的位置是否比 <c>1.0</c> 所在行数更靠前。
     /// </summary>
     public bool IsBeforeRelease10(string? version)

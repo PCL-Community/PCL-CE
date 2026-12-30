@@ -1,3 +1,7 @@
+using System;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using Microsoft.Extensions.DependencyInjection;
 using PCL.Core.App;
 using PCL.Core.App.IoC;
@@ -6,10 +10,6 @@ using PCL.Core.IO.Net.Http.Cache;
 using PCL.Core.IO.Storage.Cache;
 using PCL.Core.Logging;
 using Polly;
-using System;
-using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
 
 namespace PCL.Core.IO.Net;
 
@@ -66,6 +66,7 @@ public partial class NetworkService
         
         var services = new ServiceCollection();
         services.ConfigureHttpClientDefaults(b => b
+            .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(_GetSocketsHttpHandler)
             .ConfigureHttpClient(c => c.DefaultRequestHeaders
                 .UserAgent.Add(new ProductInfoHeaderValue("PCL-CE", Basics.VersionName)))

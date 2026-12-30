@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using FluentValidation;
@@ -40,6 +41,8 @@ public class MyComboBox : ComboBox
     private ContentPresenter? _contentPresenter;
     private Path? _dropDownGlyph;
     private TextBox? _editableTextBox;
+    private Grid? _editorPanel;
+    private IDisposable? _editorTextBinding;
 
     // 键盘导航标记：下拉列表展开后由方向键等按键置位，指针进入列表或按下鼠标时清除。
 
@@ -68,9 +71,6 @@ public class MyComboBox : ComboBox
 
     public MyComboBox()
     {
-        FontSize = 13d;
-        BorderThickness = new Thickness(1d);
-
         DropDownOpened += MyComboBox_DropDownOpened;
         DropDownClosed += MyComboBox_DropDownClosed;
         SelectionChanged += MyComboBox_SelectionChanged;
@@ -93,7 +93,6 @@ public class MyComboBox : ComboBox
         };
         GotFocus += (_, _) => RefreshColor();
         LostFocus += (_, _) => RefreshColor();
-        ThemeRefreshWatcher.Watch(this, () => RefreshColor(false));
         Unloaded += (_, _) => StopAnimations();
     }
 
@@ -229,8 +228,6 @@ public class MyComboBox : ComboBox
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        base.OnApplyTemplate(e);
-
         if (_editableTextBox is not null)
         {
             _editableTextBox.TextChanged -= EditableTextBox_TextChanged;
@@ -239,7 +236,17 @@ public class MyComboBox : ComboBox
                 PointerPressedEvent,
                 (EventHandler<PointerPressedEventArgs>)EditableTextBox_PointerPressed);
             _editableTextBox = null;
+            _editorTextBinding?.Dispose();
+            _editorTextBinding = null;
         }
+
+        var editor = e.NameScope.Find("PART_EditableTextBox") as TextBox;
+        var popup = e.NameScope.Get<Popup>("PART_Popup");
+        _editorPanel = editor is null ? e.NameScope.Find<Grid>("PART_EditorPanel") : null;
+        if (IsEditable && _editorPanel is not null)
+            editor = CreateEditor(_editorPanel, popup);
+        else
+            base.OnApplyTemplate(e);
 
         // 用非泛型查找再转换：泛型 Find<T> 在模板部件类型不匹配时会抛异常（Avalonia 12 行为），
         // 这里改为安全回退，避免模板与代码类型不一致时直接让整个界面线程崩溃。
@@ -254,24 +261,46 @@ public class MyComboBox : ComboBox
             _popup.Closed -= Popup_Closed;
         }
         DetachPopup();
-        _popup = e.NameScope.Find<Popup>("PART_Popup");
-        if (_popup is not null)
-        {
-            _popup.OverlayInputPassThroughElement = this;
-            _popup.Opened += Popup_Opened;
-            _popup.Closed += Popup_Closed;
-            AttachPopupClosing();
-        }
+        _popup = popup;
+        _popup.OverlayInputPassThroughElement = this;
+        _popup.Opened += Popup_Opened;
+        _popup.Closed += Popup_Closed;
+        AttachPopupClosing();
         _revealPanel = e.NameScope.Find<DropDownRevealPanel>("PanPopup");
         _dropDownGlyph = e.NameScope.Find<Path>("DropDownGlyph");
         RefreshGlyphRotation(false);
+        if (editor is not null) AttachEditor(editor);
+    }
 
+    private MyTextBox CreateEditor(Grid panel, Popup popup)
+    {
+        var editor = new MyTextBox
+        {
+            Name = "PART_EditableTextBox",
+            Margin = new Thickness(0d, 0d, 21.5d, 0d),
+            Padding = default,
+            Background = Brushes.Transparent,
+            BorderThickness = default,
+            VerticalAlignment = VerticalAlignment.Center,
+            HasBackground = false
+        };
+        _editorTextBinding = editor.Bind(TextBox.TextProperty, this[!!TextProperty]);
+        var popupIndex = panel.Children.IndexOf(popup);
+        panel.Children.Insert(popupIndex < 0 ? panel.Children.Count : popupIndex, editor);
+
+        var scope = new NameScope();
+        scope.Register("PART_Popup", popup);
+        scope.Register("PART_EditableTextBox", editor);
+        scope.Complete();
+        base.OnApplyTemplate(new TemplateAppliedEventArgs(scope));
+        return editor;
+    }
+
+    private void AttachEditor(TextBox editor)
+    {
+        _editableTextBox = editor;
         try
         {
-            _editableTextBox = e.NameScope.Find<TextBox>("PART_EditableTextBox");
-            if (_editableTextBox is null)
-                return;
-
             if (_editableTextBox is MyTextBox editable)
             {
                 // 可编辑文本框由 MyTextBox 承担：外壳配色交给组合框，校验规则与错误层沿用 MyTextBox。
@@ -293,8 +322,6 @@ public class MyComboBox : ComboBox
 
             if (!string.IsNullOrEmpty(Text))
                 _editableTextBox.Text = Text;
-
-            RefreshColor(false);
         }
         catch (Exception ex)
         {
@@ -834,7 +861,10 @@ public class MyComboBox : ComboBox
     private void DetachPopup()
     {
         if (_popupOpacitySource is not null)
+        {
             _popupOpacitySource.PropertyChanged -= OwnerTopLevel_PropertyChanged;
+            _popupContent?.ClearValue(OpacityProperty);
+        }
 
         if (_popupContent is not null)
             _popupContent.LayoutUpdated -= UpdatePopupPlacement;
@@ -925,7 +955,7 @@ public class MyComboBox : ComboBox
 
     // 容器
 
-    private static readonly FuncTemplate<Panel?> InlineItemsPanel = new(() => new StackPanel());
+    internal static readonly FuncTemplate<Panel?> InlineItemsPanel = new(() => new StackPanel());
 
     protected override void OnInitialized()
     {
@@ -954,13 +984,40 @@ public class MyComboBox : ComboBox
     {
         // 在弹出宿主首次量测之前先收起面板，避免弹窗以完整高度闪现一帧后再缩回。
         // 若折叠动画还在播放时重新打开，则从当前露出高度接着展开，不要先跳回 0。
-        if (change.Property == IsDropDownOpenProperty && change.GetNewValue<bool>() && _revealPanel is not null
-            && InputAnimation.CanAnimate(this))
+        if (change.Property == IsDropDownOpenProperty
+            && change.GetNewValue<bool>()
+            && _revealPanel is not null)
         {
-            if (_dropDownClosing)
-                ResumeDropDownExpand();
-            else
-                _revealPanel.RevealFactor = 0d;
+            if (_popup is { IsOpen: false } popup && TopLevel.GetTopLevel(this) is { } owner)
+            {
+                popup.MinWidth = Bounds.Width;
+                var top = this.TranslatePoint(default, owner);
+                var above = 0d;
+                var below = 0d;
+                if (DropDownWidthSync
+                    && top is { X: >= 0, Y: >= 0 } point
+                    && point.X + Bounds.Width <= owner.ClientSize.Width
+                    && point.Y + Bounds.Height <= owner.ClientSize.Height)
+                {
+                    above = Math.Floor(point.Y);
+                    below = Math.Floor(owner.ClientSize.Height - point.Y - Bounds.Height);
+                }
+
+                var openAbove = below < MaxDropDownHeight && above >= MaxDropDownHeight;
+                var available = openAbove ? above : below;
+                popup.Placement = openAbove ? PlacementMode.Top : PlacementMode.Bottom;
+                popup.ShouldUseOverlayLayer =
+                    MaxDropDownHeight > 0d && MaxDropDownHeight <= available;
+                popup.MaxHeight = popup.ShouldUseOverlayLayer ? available : double.PositiveInfinity;
+            }
+
+            if (InputAnimation.CanAnimate(this))
+            {
+                if (_dropDownClosing)
+                    ResumeDropDownExpand();
+                else
+                    _revealPanel.RevealFactor = 0d;
+            }
         }
 
         base.OnPropertyChanged(change);
@@ -980,7 +1037,15 @@ public class MyComboBox : ComboBox
         else if (change.Property == IsEditableProperty)
         {
             IsTabStop = !IsEditable;
-            RefreshColor();
+            if (_editorPanel is not null && _popup is not null)
+            {
+                if (_editableTextBox is not null)
+                    _editableTextBox.IsVisible = IsEditable;
+                else if (IsEditable)
+                    AttachEditor(CreateEditor(_editorPanel, _popup));
+            }
+
+            if (this.IsAttachedToVisualTree()) RefreshColor();
         }
         else if (change.Property == IsEffectivelyEnabledProperty)
         {

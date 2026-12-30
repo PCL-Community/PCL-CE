@@ -10,6 +10,7 @@ namespace PCL.Views.Pages.Instance;
 public partial class PageInstanceLeft : MyPageLeft, IRefreshable
 {
     private readonly List<(SubPageId SubPage, MyListItem Item)> _items = [];
+    private IReadOnlyList<PageInstanceLeftEntry>? _entries;
     private bool _isBuilding;
     private bool _resetting;
 
@@ -66,10 +67,13 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
         _isBuilding = true;
         try
         {
+            var entries = ViewModel.BuildEntries();
+            if (_entries is not null && _entries.SequenceEqual(entries)) return;
+            _entries = null;
             PanItem.Children.Clear();
             _items.Clear();
 
-            foreach (var entry in ViewModel.BuildEntries())
+            foreach (var entry in entries)
             {
                 if (entry.IsSection)
                 {
@@ -80,6 +84,8 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
                 if (entry.Item is { } item)
                     AddItem(item);
             }
+
+            _entries = entries;
         }
         finally
         {
@@ -108,6 +114,16 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
                 PageInstanceLeftViewModel.ChangePage(target);
         };
 
+        if (definition.IsResetButton || definition.RefreshType is not null)
+            item.SetDeferredButtons(() => CreateButtons(definition));
+
+        _items.Add((definition.SubPage, item));
+        PanItem.Children.Add(item);
+        return item;
+    }
+
+    private IEnumerable<MyIconButton> CreateButtons(PageInstanceLeftItem definition)
+    {
         var buttons = new List<MyIconButton>();
         if (definition.IsResetButton)
         {
@@ -133,12 +149,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
             buttons.Add(refreshButton);
         }
 
-        if (buttons.Count > 0)
-            item.Buttons = [.. buttons];
-
-        _items.Add((definition.SubPage, item));
-        PanItem.Children.Add(item);
-        return item;
+        return buttons;
     }
 
     private static TextBlock CreateSectionTitle(string titleKey)

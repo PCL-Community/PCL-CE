@@ -281,8 +281,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
         _mouseDowned = true;
         Focus();
         AnimateBackground(AnimationTimeOfPress, true);
-        if (!Checked)
-            AnimateBorderPress();
+        AnimateBorderPress();
     }
 
     private void Radiobox_MouseEnter(object? sender, PointerEventArgs e)
@@ -296,8 +295,7 @@ public partial class MyRadioBox : UserControl, IMyRadio
         {
             _mouseDowned = false;
             AnimateBackground(AnimationTimeOfPress, true);
-            if (!Checked)
-                RestoreBorderScale();
+            RestoreBorderScale();
         }
 
         AnimateColors(AnimationTimeOfMouseOut);

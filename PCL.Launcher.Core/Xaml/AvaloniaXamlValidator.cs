@@ -143,6 +143,16 @@ public static partial class AvaloniaXamlValidator
             return;
         }
 
+        if (localName == "MyMarkdown")
+        {
+            if (element.HasElements || element.Attribute("Child") is not null)
+                result.Fail("MyMarkdown 只接受 Markdown 文本");
+            if (element.Attribute("Source") is not null)
+                result.Fail("MyMarkdown 不支持 Source 属性");
+            if (element.Attribute("Text") is not null && !string.IsNullOrWhiteSpace(element.Value))
+                result.Fail("MyMarkdown 不能同时指定 Text 属性和正文");
+        }
+
         if (localName.Equals("ResourceDictionary", StringComparison.OrdinalIgnoreCase)
             && element
                 .Attributes()

@@ -7,6 +7,11 @@ public sealed class InstanceDefaultNameGenerator : IInstanceDefaultNameGenerator
     {
         var baseName = (string.IsNullOrEmpty(versionName) ? "Minecraft" : versionName)
             + selection.GetSuffix();
+        return GetAvailableName(mcFolder, baseName);
+    }
+
+    public static string GetAvailableName(string? mcFolder, string baseName)
+    {
         if (string.IsNullOrEmpty(mcFolder))
             return baseName;
 

@@ -19,12 +19,12 @@ public static partial class Files
             var targetEncoding = encoding ?? EncodingDetector.DetectEncoding(bytes);
             var preamble = targetEncoding.CodePage switch
             {
-                65001 => Encoding.UTF8.GetPreamble(),
-                1200 => Encoding.Unicode.GetPreamble(),
-                1201 => Encoding.BigEndianUnicode.GetPreamble(),
-                12000 => Encoding.UTF32.GetPreamble(),
-                12001 => new UTF32Encoding(true, true).GetPreamble(),
-                _ => targetEncoding.GetPreamble()
+                65001 => Encoding.UTF8.Preamble,
+                1200 => Encoding.Unicode.Preamble,
+                1201 => Encoding.BigEndianUnicode.Preamble,
+                12000 => Encoding.UTF32.Preamble,
+                12001 => Encoding.GetEncoding(12001).Preamble,
+                _ => targetEncoding.Preamble
             };
             var offset = preamble.Length > 0 && bytes.AsSpan().StartsWith(preamble) ? preamble.Length : 0;
             return targetEncoding.GetString(bytes, offset, bytes.Length - offset);

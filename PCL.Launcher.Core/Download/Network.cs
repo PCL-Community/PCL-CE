@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Utils;
@@ -7,6 +8,7 @@ namespace PCL;
 
 public static partial class GameDownload
 {
+    private static readonly ConditionalWeakTable<Loading.LoaderTask, Lock> SourceGates = new();
     private static readonly string[] SourceArray = ["minecraftforge", "fabricmc", "neoforged"];
 
     /// <summary>
@@ -34,15 +36,22 @@ public static partial class GameDownload
     /// <summary>对可能涉及 Mod 镜像源的请求进行处理，返回字符串或 JSON 对象。</summary>
     public static Task<T> DlModRequestAsync<T>(string url)
     {
+        return DlModRequestAsync<T>(url, CancellationToken.None);
+    }
+
+    internal static Task<T> DlModRequestAsync<T>(string url, CancellationToken cancellationToken)
+    {
         return RequestModAsync<T>(
             DlModSourceUrls(url, true),
-            (source, timeout) => Requester.FetchStringAsync(
+            (source, timeout) => Requester.FetchAsync<T>(
                 source,
                 new RequestParam
                 {
                     Timeout = timeout * 1000,
                     UseBrowserUserAgent = true
-                }));
+                },
+                cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>
@@ -83,7 +92,7 @@ public static partial class GameDownload
     {
         return RequestModAsync<T>(
             DlModSourceUrls(url, allowMirror),
-            (source, timeout) => Requester.FetchAsync(
+            (source, timeout) => Requester.FetchAsync<T>(
                 source,
                 new FetchParam
                 {
@@ -91,27 +100,34 @@ public static partial class GameDownload
                     Content = data,
                     ContentType = contentType,
                     Timeout = timeout * 1000
-                }));
+                },
+                3,
+                CancellationToken.None));
     }
 
-    private static async Task<T> RequestModAsync<T>(
+    internal static async Task<T> RequestModAsync<T>(
         List<(string Url, int Timeout)> urls,
-        Func<string, int, Task<string>> fetch)
+        Func<string, int, Task<T>> fetch,
+        CancellationToken cancellationToken = default)
     {
         var exs = "";
         foreach (var (source, timeout) in urls)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var json = await fetch(source, timeout).ConfigureAwait(false);
-                return typeof(T) == typeof(string)
-                    ? (T)(object)json
-                    : (T)(object)LauncherCommon.GetJson(json);
+                var result = await fetch(source, timeout).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return result;
             }
             catch (Exception ex)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!ex.Message.ContainsF("mcimirror")) exs += $"{ex.Message}\r\n";
             }
+        }
 
+        cancellationToken.ThrowIfCancellationRequested();
         throw new Exception(exs);
     }
 
@@ -356,91 +372,77 @@ public static partial class GameDownload
         return res;
     }
 
-    private static void DlSourceLoader<InputType, OutputType>(
+    internal static void DlSourceLoader<InputType, OutputType>(
         Loading.LoaderTask<InputType, OutputType> mainLoader,
         List<KeyValuePair<Loading.LoaderTask<InputType, OutputType>, int>> loaderList,
         bool isForceRestart = false)
     {
-        var waitCycle = 0;
-        while (true)
+        lock (SourceGates.GetOrCreateValue(mainLoader))
         {
-            var beforeLoadersAllFailed = true;
-            foreach (var subLoader in loaderList)
-            {
-                if (waitCycle == 0)
-                {
-                    if (isForceRestart)
-                        continue;
-                    if (subLoader.Key.input is null ^ mainLoader.input is null
-                        || (subLoader.Key.input is not null
-                            && !subLoader.Key.input.Equals(mainLoader.input)))
-                        continue;
-                }
+            var token = mainLoader.AbortedToken;
+            var input = mainLoader.input;
+            if (mainLoader.IsAborted) throw new ThreadInterruptedException();
 
-                if (subLoader.Key.State != LoadState.Failed)
-                    beforeLoadersAllFailed = false;
-                if (subLoader.Key.State == LoadState.Finished)
-                {
-                    mainLoader.output = subLoader.Key.output;
-                    DlSourceLoaderAbort(loaderList);
-                    return;
-                }
-
-                if (!beforeLoadersAllFailed) continue;
-                if (waitCycle < subLoader.Value * 100)
-                    waitCycle = subLoader.Value * 100;
-            }
-
-            if (waitCycle == 0)
-            {
-                loaderList.First().Key.Start(mainLoader.input, isForceRestart);
-                foreach (var loader in loaderList.Skip(1))
-                    loader.Key.State = LoadState.Waiting;
-            }
-
-            for (int i = 0, loopTo = loaderList.Count - 1; i <= loopTo; i++)
-            {
-                if (waitCycle != loaderList[i].Value * 100)
-                    continue;
-                if (i < loaderList.Count - 1
-                    && loaderList.Any(l => l.Key.State != LoadState.Failed))
-                {
-                    loaderList[i + 1].Key.Start(mainLoader.input, isForceRestart);
-                }
-                else
-                {
-                    Exception? errorInfo = null;
-                    for (int ii = 0, loopTo1 = loaderList.Count - 1; ii <= loopTo1; ii++)
+            if (!isForceRestart)
+                foreach (var (source, _) in loaderList)
+                    if (source.State == LoadState.Finished
+                        && EqualityComparer<InputType?>.Default.Equals(source.input, input))
                     {
-                        loaderList[ii].Key.input = default;
-                        if (loaderList[ii].Key.Error is null) continue;
-                        if (errorInfo is null
-                            || loaderList[ii].Key.Error is NotFoundException)
-                            errorInfo = loaderList[ii].Key.Error;
+                        mainLoader.output = source.output;
+                        return;
                     }
 
-                    errorInfo ??=
-                        new TimeoutException(Lang.Text("Minecraft.Download.Error.Timeout"));
-                    DlSourceLoaderAbort(loaderList);
-                    throw errorInfo;
+            var started = 0;
+            var previousLimit = 0;
+            var pending = new List<Task>(loaderList.Count);
+            try
+            {
+                foreach (var (source, limit) in loaderList)
+                {
+                    token.ThrowIfCancellationRequested();
+                    source.Start(input, isForceRestart);
+                    started++;
+                    var deadline = Environment.TickCount64 + (limit - previousLimit) * 1000L;
+                    previousLimit = limit;
+                    while (true)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        pending.Clear();
+                        for (var i = 0; i < started; i++)
+                        {
+                            var active = loaderList[i].Key;
+                            var state = active.State;
+                            switch (state)
+                            {
+                                case LoadState.Finished:
+                                    mainLoader.output = active.output;
+                                    return;
+                                case LoadState.Loading
+                                    when active.lastRunningTask is { } task:
+                                    pending.Add(task);
+                                    break;
+                            }
+                        }
+
+                        var remaining = deadline - Environment.TickCount64;
+                        if (pending.Count == 0 || remaining <= 0) break;
+                        Task.WaitAny([.. pending], (int)remaining, token);
+                    }
                 }
 
-                break;
+                Exception? error = null;
+                foreach (var (source, _) in loaderList)
+                    if (source.State == LoadState.Failed
+                        && (error is null || source.Error is NotFoundException))
+                        error = source.Error;
+                throw error ?? new TimeoutException(Lang.Text("Minecraft.Download.Error.Timeout"));
             }
-
-            Thread.Sleep(10);
-            waitCycle += 1;
-            if (!mainLoader.IsAborted) continue;
-            DlSourceLoaderAbort(loaderList);
-            return;
+            finally
+            {
+                for (var i = 0; i < started; i++)
+                    if (loaderList[i].Key.State == LoadState.Loading)
+                        loaderList[i].Key.Abort();
+            }
         }
-    }
-
-    private static void DlSourceLoaderAbort<InputType, OutputType>(
-        List<KeyValuePair<Loading.LoaderTask<InputType, OutputType>, int>> loaderList)
-    {
-        foreach (var loader in loaderList.Where(loader =>
-                     loader.Key.State == LoadState.Loading))
-            loader.Key.Abort();
     }
 }

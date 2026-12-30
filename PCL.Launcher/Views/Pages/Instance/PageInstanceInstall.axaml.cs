@@ -16,9 +16,9 @@ using PCL.Views.Pages.Download;
 namespace PCL.Views.Pages.Instance;
 
 /// <summary>
-/// 实例安装/修改页：进入后直接展示当前实例的加载器选择，点击 Minecraft 卡片回到版本列表。
-/// 本地 API 识别/清理与已有实例加载器回填分别委托给 <see cref="IInstanceLocalApiManager" /> 与
-/// <see cref="IExistingInstanceSelectionHydrator" />。
+/// 实例安装/修改页：进入后直接展示当前实例的加载器选择，点击 Minecraft 卡片回到版本列表。 本地 API 识别/清理与已有实例加载器回填分别委托给
+/// <see cref="IInstanceLocalApiManager" /> 与 <see cref="IExistingInstanceSelectionHydrator" />
+/// 。
 /// </summary>
 public partial class PageInstanceInstall : MyPageRight, IRefreshable
 {
@@ -35,6 +35,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
     private readonly InstallLoaderSelector _selector;
     private readonly bool _uiBuilt;
     private readonly PageInstanceInstallViewModel _vm = new();
+    private Task<ExistingInstanceApiSnapshot>? _apiScan;
 
     private ExistingInstanceApiSnapshot _apiSnapshot = new();
     private string _baselineInfo = "";
@@ -42,6 +43,8 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
     private Loading.LoaderCombo<string>? _installCombo;
     private McInstance? _instance;
     private string _instanceFolder = "";
+    private bool _restartLoaders;
+    private int _selectionRevision;
     private string _versionIcon = $"{LauncherPaths.ImageRoot}Icons/NoIcon.png";
 
     public PageInstanceInstall()
@@ -121,7 +124,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             return;
         }
 
-        RestartVersionCatalogs();
+        _restartLoaders = true;
         PageLoaderRestart();
         if (GameDownload.dlClientListLoader.State == LoadState.Finished)
             EnterCurrentSelection(true);
@@ -156,6 +159,8 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
     public override void OnNavigatedFrom()
     {
+        _selectionRevision++;
+        _apiScan = null;
         UnsubscribeComponentLoaders();
         _selector.Deactivate();
         VersionList.Deactivate();
@@ -208,7 +213,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (!_uiBuilt || _instance is null)
             return;
 
-        BeginSelection(
+        _ = BeginSelectionAsync(
             false,
             _instance.Info.VanillaName,
             _instance.JsonObject?["url"]?.ToString(),
@@ -219,32 +224,12 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
     private void ReloadInstance(McInstance? resolved)
     {
+        _selectionRevision++;
+        _apiScan = null;
         _instance = resolved is null ? null : new McInstance(resolved.PathInstance);
     }
 
-    private static void RestartVersionCatalogs()
-    {
-        try
-        {
-            GameDownload.DlForgeListLoader.Start(0, true);
-            GameDownload.DlOptiFineListLoader.Start(null, true);
-            GameDownload.DlLiteLoaderListLoader.Start(null, true);
-            GameDownload.DlNeoForgeListLoader.Start(null, true);
-            GameDownload.DlCleanroomListLoader.Start(null, true);
-            GameDownload.DlFabricListLoader.Start(null, true);
-            GameDownload.DlLegacyFabricListLoader.Start(null, true);
-            GameDownload.DlLabyModListLoader.Start(null, true);
-            CompDownloadLoaders.DlFabricApiLoader.Start(0, true);
-            CompDownloadLoaders.DlLegacyFabricApiLoader.Start(0, true);
-            CompDownloadLoaders.DlOptiFabricLoader.Start(0, true);
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, "刷新实例修改页加载器列表失败");
-        }
-    }
-
-    private void BeginSelection(
+    private async Task BeginSelectionAsync(
         bool reset,
         string? versionName = null,
         string? versionUrl = null,
@@ -255,11 +240,34 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (_instance is null || _vm.IsInstalling)
             return;
 
-        _apiSnapshot = _localApiManager.Scan(
-            _instance,
-            CompDownloadLoaders.DlFabricApiLoader.output,
-            CompDownloadLoaders.DlLegacyFabricApiLoader.output,
-            CompDownloadLoaders.DlOptiFabricLoader.output);
+        if (!_componentEventsSubscribed)
+            return;
+
+        var revision = ++_selectionRevision;
+        var instance = _instance;
+        _vm.IsSelecting = false;
+        _vm.CanStartInstall = false;
+        try
+        {
+            _apiScan ??= Task.Run(() => _localApiManager.Scan(
+                instance,
+                CompDownloadLoaders.DlFabricApiLoader.output,
+                CompDownloadLoaders.DlLegacyFabricApiLoader.output,
+                CompDownloadLoaders.DlOptiFabricLoader.output));
+            var snapshot = await _apiScan;
+            if (revision != _selectionRevision || instance != _instance)
+                return;
+            _apiSnapshot = snapshot;
+        }
+        catch (Exception ex)
+        {
+            if (revision != _selectionRevision) return;
+            _apiScan = null;
+            LauncherCommon.Log(ex, "识别实例本地 API 文件失败");
+            ExitSelection();
+            return;
+        }
+
         _vm.IsSelecting = true;
 
         var info = _instance.Info;
@@ -270,8 +278,18 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         _versionIcon = versionIcon ?? $"{LauncherPaths.ImageRoot}Blocks/Grass.png";
         _vm.MinecraftIcon = _versionIcon;
 
-        _selector.SetMinecraft(selectedName, _vm.VersionUrl, true, forceRestartLoaders);
-        if (string.Equals(selectedName, info.VanillaName, StringComparison.Ordinal))
+        var restoreExisting = string.Equals(
+            selectedName,
+            info.VanillaName,
+            StringComparison.Ordinal);
+        _selector.SetMinecraft(
+            selectedName,
+            _vm.VersionUrl,
+            true,
+            forceRestartLoaders || _restartLoaders,
+            restoreExisting && info.HasFabric && info.HasOptiFine);
+        _restartLoaders = false;
+        if (restoreExisting)
         {
             _selector.ApplyExisting(_instance);
             SyncExistingComponents();
@@ -293,6 +311,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
     {
         if (_vm.IsInstalling)
             return;
+        _selectionRevision++;
         _vm.IsSelecting = false;
         _selector.ClearAll();
         WarningsView.SetWarnings(new InstallLoaderWarningState());
@@ -482,7 +501,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (string.IsNullOrEmpty(versionName))
             return;
 
-        BeginSelection(
+        _ = BeginSelectionAsync(
             false,
             versionName,
             version["url"]?.ToString(),
@@ -498,7 +517,10 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             return;
         Dispatcher.UIThread.Post(() =>
         {
-            if (_instance is null || _vm.IsInstalling)
+            if (!_componentEventsSubscribed
+                || !_vm.IsSelecting
+                || _instance is null
+                || _vm.IsInstalling)
                 return;
             SyncExistingComponents();
         });
@@ -509,7 +531,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (_instance is null || !IsInstanceVersionSelected)
             return;
 
-        _hydrator.TryResolveExistingLabyMod(
+        var labyChanged = _hydrator.TryResolveExistingLabyMod(
             _instance,
             _selector.Selection,
             GameDownload.DlLabyModListLoader.output.Value);
@@ -521,13 +543,13 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
             CompDownloadLoaders.DlFabricApiLoader.output,
             CompDownloadLoaders.DlLegacyFabricApiLoader.output,
             CompDownloadLoaders.DlOptiFabricLoader.output);
-        if (apisChanged)
+        if (labyChanged || apisChanged)
             _selector.RefreshAll();
     }
 
     private async Task StartInstallAsync()
     {
-        if (_instance is null || _vm.IsInstalling)
+        if (_instance is null || _vm.IsInstalling || !_vm.CanStartInstall)
             return;
         if (_instance.Info.HasQuilt)
         {
@@ -537,7 +559,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
         if (string.IsNullOrEmpty(_vm.VersionName))
         {
-            BeginSelection(false);
+            await BeginSelectionAsync(false);
             return;
         }
 
@@ -584,7 +606,8 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         _installCombo = McInstallFlow.TryStart(
             request,
             true,
-            () => $"{instance.Name} {Lang.Text(isReset ? "Common.Action.Reset" : "Common.Action.Modify")}",
+            () =>
+                $"{instance.Name} {Lang.Text(isReset ? "Common.Action.Reset" : "Common.Action.Modify")}",
             instance.PathInstance,
             "开始实例修改失败",
             (loader, newState) => OnInstallStateChanged(loader, newState, isReset));
@@ -615,9 +638,10 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
         if (newState == LoadState.Finished)
         {
             HintService.Show(
-                Hints.Success(Lang.Text(
-                    "Common.Status.TaskSuccess",
-                    $"{finishedName} {Lang.Text(isReset ? "Common.Action.Reset" : "Common.Action.Modify")}")));
+                Hints.Success(
+                    Lang.Text(
+                        "Common.Status.TaskSuccess",
+                        $"{finishedName} {Lang.Text(isReset ? "Common.Action.Reset" : "Common.Action.Modify")}")));
             InstanceList.mcInstanceListForceRefresh = true;
             McInstallFlow.ApplyFinished(finishedName);
             RefreshInstanceAfterInstall();
@@ -640,6 +664,7 @@ public partial class PageInstanceInstall : MyPageRight, IRefreshable
 
         try
         {
+            _apiScan = null;
             _instance = new McInstance(_instanceFolder);
             EnterCurrentSelection(false);
         }

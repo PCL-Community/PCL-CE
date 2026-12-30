@@ -4,6 +4,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
+using PCL.UI.Controls;
 
 namespace PCL.Views.Pages.Download;
 
@@ -26,14 +27,18 @@ internal sealed class NeoForgeCardModule(
         new Thickness(20d, 40d, 18d, 15d),
         false);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        GameDownload.DlNeoForgeListLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return GameDownload.DlNeoForgeListLoader;
+    }
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
         McLoaderVersionPolicy.IsNeoForgeApplicable(minecraftName);
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.NeoForge?.VersionName;
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.NeoForge?.VersionName;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -45,7 +50,7 @@ internal sealed class NeoForgeCardModule(
         if (loaderError is not null)
             return loaderError;
 
-        return GetVersions(context).Count > 0
+        return GetVersions(context).Any()
             ? null
             : Lang.Text("Download.Install.State.NoVersion");
     }
@@ -64,7 +69,7 @@ internal sealed class NeoForgeCardModule(
 
     public bool PopulateBody(StackPanel body, InstallLoaderCardContext context)
     {
-        var versions = GetVersions(context);
+        var versions = GetVersions(context).OrderByDescending(version => version).ToList();
         if (versions.Count == 0)
             return false;
 
@@ -110,17 +115,18 @@ internal sealed class NeoForgeCardModule(
         selection.NeoForge = null;
     }
 
-    private List<GameDownload.DlNeoForgeListEntry> GetVersions(InstallLoaderCardContext context)
+    private IEnumerable<GameDownload.DlNeoForgeListEntry> GetVersions(
+        InstallLoaderCardContext context)
     {
         var versions = (GameDownload.DlNeoForgeListLoader.output.Value ?? [])
             .Where(version => version.Inherit == context.MinecraftName);
         if (context.Selection.OptiFine is { } optiFine)
             versions = versions.Where(version =>
                 compatibility.IsOptiFineCompatibleWithNeoForge(optiFine, version));
-        return [.. versions.OrderByDescending(version => version)];
+        return versions;
     }
 
-    private UI.Controls.MyListItem CreateRow(
+    private MyListItem CreateRow(
         GameDownload.DlNeoForgeListEntry entry,
         InstallLoaderCardContext context,
         string? prefixKey)

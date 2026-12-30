@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PCL.Core.App;
-using PCL.Core.App.Localization;
 using PCL.Core.UI.Dialogs;
 using PCL.Navigation;
 using PCL.UI.Controls;
@@ -13,10 +15,12 @@ namespace PCL.Views.Pages.Setup;
 /// </summary>
 public partial class PageSetupFeedback : MyPageRight, IRefreshable
 {
-    private const string IssuesUrl = "https://github.com/PCL-Community/PCL2-CE/issues";
+    private const string IssuesUrl =
+        $"https://github.com/{PageSetupFeedbackViewModel.Repository}/issues";
 
     private readonly Loading.LoaderTask<bool, List<FeedbackItem>> _loader;
     private bool _loaded;
+    private (string Id, Vector Offset)? _returnPosition;
 
     public PageSetupFeedback()
     {
@@ -46,14 +50,45 @@ public partial class PageSetupFeedback : MyPageRight, IRefreshable
 
     public override void OnNavigatedTo(PageParameter? parameter)
     {
+        if (_returnPosition is { } position)
+        {
+            ClearReturnPosition();
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (!IsEffectivelyVisible
+                        || Navigation.Current.SubPage != SubPageIds.SetupFeedback)
+                        return;
+                    if (!DialogService.Instance.HasPending)
+                        PanContent
+                            .GetVisualDescendants()
+                            .OfType<MyListItem>()
+                            .FirstOrDefault(item => item.Tag is SetupFeedbackItemRow row
+                                && row.Feedback.Id == position.Id)
+                            ?.Focus();
+                    PanBack.Offset = position.Offset;
+                },
+                DispatcherPriority.Input);
+            return;
+        }
+
         PanBack.ScrollToHome();
         if (!_loaded) return;
         if (_loader.State is LoadState.Finished or LoadState.Failed)
             PageLoaderRestart(null, false);
     }
 
-    public override void OnNavigatedFrom()
+    private void OnNavigationChanged(PageLocation location)
     {
+        if (location.SubPage != SubPageIds.SetupFeedback
+            && PageRegistry.TabOfPage(location.Page) is not null)
+            ClearReturnPosition();
+    }
+
+    private void ClearReturnPosition()
+    {
+        Navigation.Navigated -= OnNavigationChanged;
+        _returnPosition = null;
     }
 
     private static void LoadFeedbackList(Loading.LoaderTask<bool, List<FeedbackItem>> task)
@@ -66,40 +101,24 @@ public partial class PageSetupFeedback : MyPageRight, IRefreshable
         ViewModel.SetItems(_loader.output);
     }
 
-    private async void FeedbackItem_Click(object? sender, PointerReleasedEventArgs e)
+    private void FeedbackItem_Click(object? sender, PointerReleasedEventArgs? e)
     {
-        if (sender is not MyListItem { Tag: SetupFeedbackItemRow row }) return;
+        if (_returnPosition is not null
+            || sender is not MyListItem { Tag: SetupFeedbackItemRow row })
+            return;
         try
         {
-            await ShowFeedbackDetailAsync(row.Feedback);
+            var offset = PanBack.Offset;
+            Navigation.GoTo(
+                new PageLocation(PageIds.FeedbackDetail, null),
+                new FeedbackDetailParameter(row.Feedback, row.StatusKey));
+            if (Navigation.Current.Page != PageIds.FeedbackDetail) return;
+            _returnPosition = (row.Feedback.Id, offset);
+            Navigation.Navigated += OnNavigationChanged;
         }
         catch (Exception ex)
         {
             LauncherCommon.Log(ex, "显示反馈详情失败");
         }
-    }
-
-    private static async Task ShowFeedbackDetailAsync(FeedbackItem item)
-    {
-        var result = await DialogService.Instance.ShowAsync(
-            new MarkdownDialogRequest
-            {
-                Title = $"#{item.Id} {item.Title}",
-                Content =
-                    $"""
-                     {Lang.Text(
-                         "Setup.Feedback.Item.Submitter",
-                         item.User,
-                         Lang.TimeSpan(item.CreatedAt - DateTime.Now))}
-                     {Lang.Text("Setup.Feedback.Item.Type", item.Type)}
-
-                     {item.Content}
-                     """,
-                Buttons = DialogButtons.Create(
-                    "Common.Action.Confirm",
-                    "Setup.Feedback.Item.ViewDetail")
-            });
-        if (result.Button == 2)
-            Basics.OpenPath(item.Url);
     }
 }

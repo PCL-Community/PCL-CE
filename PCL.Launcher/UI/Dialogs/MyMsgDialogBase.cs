@@ -152,7 +152,12 @@ public abstract class MyMsgDialogBase : UserControl
         Opacity = 0d;
         Loaded += _OnDialogLoaded;
 
-        AddHandler(KeyDownEvent, OnDialogKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(
+            KeyDownEvent,
+            OnDialogKeyDown,
+            dialog.Kind == DialogKind.Markdown
+                ? RoutingStrategies.Bubble
+                : RoutingStrategies.Tunnel);
     }
 
     public bool IsExiting { get; private set; }

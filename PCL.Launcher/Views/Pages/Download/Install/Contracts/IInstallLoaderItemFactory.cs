@@ -6,6 +6,14 @@ namespace PCL.Views.Pages.Download;
 /// <summary>安装选择器卡片内的虚拟化行、列表项与右侧悬停按钮 UI 工厂接口。</summary>
 internal interface IInstallLoaderItemFactory
 {
+    Control CreateVersionList<T>(
+        IReadOnlyList<T> versions,
+        Func<T, string> title,
+        Func<T, string> info,
+        string logoRelativePath,
+        Action<T> select,
+        Action showChangelog) where T : class;
+
     Control WrapVirtualRow(Func<MyListItem> factory);
 
     MyListItem CreateItem(

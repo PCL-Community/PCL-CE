@@ -63,6 +63,10 @@ public class MyLoading : Grid
     public static readonly StyledProperty<object?> CommandParameterProperty =
         AvaloniaProperty.Register<MyLoading, object?>(nameof(CommandParameter));
 
+    private static Geometry? _pickaxeGeometry;
+    private static Geometry? _arrowGeometry;
+    private static Geometry? _crossGeometry;
+
     private readonly TextBlock _labText;
     private readonly Rectangle _line;
     private readonly Path _pathError;
@@ -70,6 +74,8 @@ public class MyLoading : Grid
 
     private readonly Path _pathPickaxe;
     private readonly Path _pathRight;
+    private readonly TranslateTransform _leftOffset = new();
+    private readonly TranslateTransform _rightOffset = new();
 
     private readonly object _stateLock = new();
 
@@ -101,7 +107,7 @@ public class MyLoading : Grid
             Height = 35d,
             Margin = new Thickness(10d, 6d, 0d, 0d),
             StrokeThickness = 2d,
-            Data = Geometry.Parse(PickaxeData),
+            Data = _pickaxeGeometry ??= Geometry.Parse(PickaxeData),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             RenderTransformOrigin = new RelativePoint(0d, 0d, RelativeUnit.Relative),
@@ -112,8 +118,8 @@ public class MyLoading : Grid
                 CenterY = 30d
             }
         };
-        _pathLeft = _CreateArrow("PathLeft", -45d, new Thickness(7d, 41d, 0d, 0d));
-        _pathRight = _CreateArrow("PathRight", 45d, new Thickness(14d, 41d, 0d, 0d));
+        _pathLeft = _CreateArrow("PathLeft", -45d, new Thickness(7d, 41d, 0d, 0d), _leftOffset);
+        _pathRight = _CreateArrow("PathRight", 45d, new Thickness(14d, 41d, 0d, 0d), _rightOffset);
         _pathError = new Path
         {
             Name = "PathError",
@@ -121,7 +127,7 @@ public class MyLoading : Grid
             Stretch = Stretch.Uniform,
             Width = 17d,
             Height = 17d,
-            Data = Geometry.Parse(CrossData),
+            Data = _crossGeometry ??= Geometry.Parse(CrossData),
             Margin = new Thickness(4d, 23d, 0d, 0d),
             RenderTransformOrigin = new RelativePoint(0.5d, 0.5d, RelativeUnit.Relative),
             RenderTransform = new ScaleTransform(0.6d, 0.6d),
@@ -168,25 +174,31 @@ public class MyLoading : Grid
         IsErrorChanged += (_, _) => RefreshText();
         Loaded += (_, _) =>
         {
-            _ApplyThemeColors();
+            _wasVisible = CanShowLoop;
             RefreshText();
             InitState();
             RefreshState();
         };
+        EffectiveViewportChanged += (_, e) => _viewport = e.EffectiveViewport;
+        LayoutUpdated += (_, _) => UpdateLoopVisibility();
         Unloaded += (_, _) =>
         {
-            AnimationService.CancelAnimationByName(LoopKey);
+            StopLoop();
             AnimationService.CancelAnimationByName(ErrorKey);
-            _isLooping = false;
             RefreshState();
         };
         AttachedToVisualTree += (_, _) =>
         {
+            _window = TopLevel.GetTopLevel(this) as Window;
+            if (_window is not null) _window.PropertyChanged += OnWindowChanged;
             _unwatchTheme?.Invoke();
             _unwatchTheme = FeedbackTheme.WatchTheme(this, _ApplyThemeColors);
         };
         DetachedFromVisualTree += (_, _) =>
         {
+            if (_window is not null) _window.PropertyChanged -= OnWindowChanged;
+            _window = null;
+            _viewport = null;
             _unwatchTheme?.Invoke();
             _unwatchTheme = null;
         };
@@ -217,7 +229,11 @@ public class MyLoading : Grid
 
     public event ClickEventHandler? Click;
 
-    private static Path _CreateArrow(string name, double angle, Thickness margin)
+    private static Path _CreateArrow(
+        string name,
+        double angle,
+        Thickness margin,
+        TranslateTransform offset)
     {
         return new Path
         {
@@ -226,12 +242,12 @@ public class MyLoading : Grid
             Stretch = Stretch.Uniform,
             Width = 3d,
             Height = 5d,
-            Data = Geometry.Parse(ArrowData),
+            Data = _arrowGeometry ??= Geometry.Parse(ArrowData),
             Margin = margin,
             RenderTransformOrigin = new RelativePoint(0.5d, 0.5d, RelativeUnit.Relative),
-            RenderTransform = new RotateTransform
+            RenderTransform = new TransformGroup
             {
-                Angle = angle
+                Children = [new RotateTransform(angle), offset]
             },
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top
@@ -240,7 +256,8 @@ public class MyLoading : Grid
 
     #region 文本
 
-    private bool _showProgress;
+    private volatile bool _showProgress;
+    private int _progressRefreshPending;
 
     public bool ShowProgress
     {
@@ -292,6 +309,12 @@ public class MyLoading : Grid
 
     private void RefreshTextCore()
     {
+        if (!_useDefaultText && InnerState != LoadingState.Error && !ShowProgress)
+        {
+            _labText.Text = Text;
+            return;
+        }
+
         LocalizedText.Bind(_labText, TextBlock.TextProperty, BuildDisplayText);
     }
 
@@ -367,7 +390,17 @@ public class MyLoading : Grid
 
     private void _OnStateProgressChanged(double newProgress, double oldProgress)
     {
-        RefreshText();
+        if (!ShowProgress || Interlocked.Exchange(ref _progressRefreshPending, 1) != 0)
+            return;
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                Volatile.Write(ref _progressRefreshPending, 0);
+                if (ShowProgress)
+                    RefreshTextCore();
+            },
+            DispatcherPriority.Background);
     }
 
     private void _OnStateLoadingStateChanged(LoadingState newState, LoadingState oldState)
@@ -455,7 +488,43 @@ public class MyLoading : Grid
     /// <summary>是否需要动画。</summary>
     public bool HasAnimation { get; set; } = true;
 
+    private bool _wasVisible;
     private bool _isLooping;
+
+    private Window? _window;
+    private Rect? _viewport;
+
+    private bool CanShowLoop =>
+        IsEffectivelyVisible
+        && _window?.WindowState != WindowState.Minimized
+        && (_viewport is not { } viewport || viewport.Intersects(new Rect(Bounds.Size)));
+
+    private void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty) UpdateLoopVisibility();
+    }
+
+    private void UpdateLoopVisibility()
+    {
+        var visible = CanShowLoop;
+        if (visible == _wasVisible) return;
+        _wasVisible = visible;
+        if (visible)
+            AniLoop();
+        else
+            StopLoop();
+    }
+
+    private void StopLoop()
+    {
+        if (!_isLooping) return;
+        AnimationService.CancelAnimationByName(LoopKey);
+        _isLooping = false;
+        _errorAnimationWaiting = false;
+        _pathLeft.Opacity = _pathRight.Opacity = 0d;
+        if (_pathPickaxe.RenderTransform is RotateTransform rotate)
+            rotate.Angle = 55d;
+    }
 
     /// <summary>镐子是否还没挥下去，要求错误动画等待。</summary>
     private bool _errorAnimationWaiting;
@@ -478,6 +547,7 @@ public class MyLoading : Grid
 
         // 这坨循环代码也是老屎坑了，救救.jpg
         if (!HasAnimation
+            || !CanShowLoop
             || _isLooping
             || InnerState != LoadingState.Run
             || !FeedbackAnimation.CanAnimate(this)
@@ -486,6 +556,8 @@ public class MyLoading : Grid
 
         _isLooping = true;
         _errorAnimationWaiting = true;
+        var arrowElapsed = 0d;
+        var arrowEasing = new FluentEaseOut();
 
         AnimationService.Run(
             new List<IAnimation>
@@ -507,36 +579,22 @@ public class MyLoading : Grid
                     25d,
                     900,
                     ease: new ElasticEaseOut(EasePower.Weak)),
-                new ActionAnimation(() =>
-                {
-                    _pathLeft.Opacity = 1d;
-                    _pathLeft.Margin = new Thickness(7d, 41d, 0d, 0d);
-                    _pathRight.Opacity = 1d;
-                    _pathRight.Margin = new Thickness(14d, 41d, 0d, 0d);
-                    _errorAnimationWaiting = false;
-                }),
-                new OpacityAnimation(_pathLeft, -1d, 100, 50),
-                new XAnimation(
-                    _pathLeft,
-                    -5d,
-                    180,
-                    ease: new FluentEaseOut()),
-                new YAnimation(
-                    _pathLeft,
-                    -6d,
-                    180,
-                    ease: new FluentEaseOut()),
-                new OpacityAnimation(_pathRight, -1d, 100, 50),
-                new XAnimation(
-                    _pathRight,
-                    5d,
-                    180,
-                    ease: new FluentEaseOut()),
-                new YAnimation(
-                    _pathRight,
-                    -6d,
-                    180,
-                    ease: new FluentEaseOut()),
+                new DoubleAnimation(
+                    delta =>
+                    {
+                        _errorAnimationWaiting = false;
+                        arrowElapsed += delta;
+                        var position = arrowEasing.Ease(arrowElapsed / 180d);
+                        _leftOffset.X = -5d * position;
+                        _rightOffset.X = 5d * position;
+                        _leftOffset.Y = _rightOffset.Y = -6d * position;
+                        _pathLeft.Opacity = _pathRight.Opacity = Math.Clamp(
+                            (150d - arrowElapsed) / 100d,
+                            0d,
+                            1d);
+                    },
+                    180d,
+                    180),
                 new ActionAnimation(
                     () =>
                     {
@@ -563,8 +621,9 @@ public class MyLoading : Grid
             isError ? "ColorBrushRedLight" : "ColorBrush3");
         var wait = _errorAnimationWaiting ? 400 : 0;
 
-        if (target is null || !FeedbackAnimation.CanAnimate(this))
+        if (target is null || !IsEffectivelyVisible || !FeedbackAnimation.CanAnimate(this))
         {
+            AnimationService.CancelAnimationByName(ErrorKey);
             _ApplyThemeColors();
             _pathError.Opacity = isError ? 1d : 0d;
             SetErrorScale(isError ? 1d : 0.5d);

@@ -4,6 +4,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
+using PCL.UI.Controls;
 
 namespace PCL.Views.Pages.Download;
 
@@ -24,14 +25,18 @@ internal sealed class LiteLoaderCardModule(
         new Thickness(20d, 40d, 18d, 15d),
         false);
 
-    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context) =>
-        GameDownload.DlLiteLoaderListLoader;
+    public Loading.LoaderBase GetListLoader(InstallLoaderCardContext context)
+    {
+        return GameDownload.DlLiteLoaderListLoader;
+    }
 
     public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
         McLoaderVersionPolicy.IsLiteLoaderApplicable(minecraftName);
 
-    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName) =>
-        selection.LiteLoader?.Inherit;
+    public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
+    {
+        return selection.LiteLoader?.Inherit;
+    }
 
     public string? GetError(InstallLoaderCardContext context)
     {
@@ -54,7 +59,7 @@ internal sealed class LiteLoaderCardModule(
         if (loaderError is not null)
             return loaderError;
 
-        return GetVersions(context.MinecraftName).Count > 0
+        return GetVersions(context.MinecraftName).Any()
             ? null
             : Lang.Text("Download.Install.State.NoVersion");
     }
@@ -73,9 +78,6 @@ internal sealed class LiteLoaderCardModule(
     public bool PopulateBody(StackPanel body, InstallLoaderCardContext context)
     {
         var versions = GetVersions(context.MinecraftName);
-        if (versions.Count == 0)
-            return false;
-
         foreach (var version in versions)
         {
             var captured = version;
@@ -87,7 +89,7 @@ internal sealed class LiteLoaderCardModule(
                         "Download.Version.SaveInstaller",
                         () => installerSaver.Save(specProvider.GetInstallerSpec(captured)));
                     var versionsUrl = specProvider.GetChangelogUrl(captured);
-                    IReadOnlyList<UI.Controls.MyIconButton> buttons =
+                    IReadOnlyList<MyIconButton> buttons =
                         string.IsNullOrEmpty(versionsUrl)
                             ? [saveButton]
                             :
@@ -108,7 +110,7 @@ internal sealed class LiteLoaderCardModule(
                 }));
         }
 
-        return true;
+        return body.Children.Count > 0;
     }
 
     public void Select(
@@ -124,15 +126,13 @@ internal sealed class LiteLoaderCardModule(
         selection.LiteLoader = null;
     }
 
-    private static List<GameDownload.DlLiteLoaderListEntry> GetVersions(string? minecraftName)
+    private static IEnumerable<GameDownload.DlLiteLoaderListEntry> GetVersions(
+        string? minecraftName)
     {
-        return
-        [
-            .. (GameDownload.DlLiteLoaderListLoader.output.Value ?? [])
-                .Where(version => string.Equals(
-                    version.Inherit,
-                    minecraftName,
-                    StringComparison.Ordinal))
-        ];
+        return (GameDownload.DlLiteLoaderListLoader.output.Value ?? [])
+            .Where(version => string.Equals(
+                version.Inherit,
+                minecraftName,
+                StringComparison.Ordinal));
     }
 }

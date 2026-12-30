@@ -118,23 +118,23 @@ public sealed class McVersionTimelineTest
     }
 
     [TestMethod]
-    public async Task ManifestFetcher_MergesAndFailsAtomically()
+    public async Task ListGenerator_MergesAndFailsAtomically()
     {
         const string PrimaryJson = """{"versions":[{"id":"1.4.6","releaseTime":"2012-12-19T22:00:00+00:00"},{"id":"1.4.5","releaseTime":"2012-12-19T22:00:00+00:00"},{"id":"1.0","releaseTime":"2011-11-17T22:00:00+00:00"}]}""";
         const string UvmcJson = """{"versions":[{"id":"c0.27_st","releaseTime":"2009-10-24T24:00:00+00:00"},{"id":"1.2","releaseTime":"2012-02-29T00:00:00+00:00"}]}""";
 
-        var ok = await McVersionManifestFetcher.FetchAsync(
+        var ok = await McVersionListGenerator.FetchAsync(
             (url, _) => Task.FromResult(url.Contains("unlisted-versions") ? UvmcJson : PrimaryJson));
-        Assert.AreSequenceEqual(["c0.27_st", "1.0", "1.2", "1.4.5", "1.4.6"], [.. ok.Versions]);
+        Assert.AreSequenceEqual(["c0.27_st", "1.0", "1.2", "1.4.5", "1.4.6"], [.. ok]);
 
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
-            McVersionManifestFetcher.FetchAsync((url, _) =>
+            McVersionListGenerator.FetchAsync((url, _) =>
                 url.Contains("unlisted-versions")
                     ? Task.FromResult(UvmcJson)
                     : Task.FromException<string>(new InvalidOperationException("primary down"))));
 
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
-            McVersionManifestFetcher.FetchAsync((url, _) =>
+            McVersionListGenerator.FetchAsync((url, _) =>
                 url.Contains("unlisted-versions")
                     ? Task.FromException<string>(new InvalidOperationException("uvmc down"))
                     : Task.FromResult(PrimaryJson)));
@@ -178,20 +178,20 @@ public sealed class McVersionTimelineTest
             Assert.IsTrue(await store.RefreshAsync((url, _) => Task.FromResult(url.Contains("unlisted-versions") ? Uvmc : SixPrimary), force: true));
             Assert.IsNotNull(notified);
             Assert.AreEqual(6, store.Current.Count);
-            Assert.AreEqual(6, McVersionTimelineBuilder.ParseLines(File.ReadAllText(cachePath)).Count);
+            Assert.AreEqual(6, McVersionListGenerator.ParseLines(File.ReadAllText(cachePath)).Count);
 
             // 长度变短且 >= 内嵌（5 != 6）-> 同步更新缓存与活跃时间线
             notified = null;
             Assert.IsTrue(await store.RefreshAsync((url, _) => Task.FromResult(url.Contains("unlisted-versions") ? Uvmc : FivePrimary), force: true));
             Assert.IsNotNull(notified);
             Assert.AreEqual(5, store.Current.Count);
-            Assert.AreEqual(5, McVersionTimelineBuilder.ParseLines(File.ReadAllText(cachePath)).Count);
+            Assert.AreEqual(5, McVersionListGenerator.ParseLines(File.ReadAllText(cachePath)).Count);
 
             // 长度变短且 < 内嵌（3 != 5）-> 更新缓存，但活跃时间线回退内嵌
             notified = null;
             Assert.IsTrue(await store.RefreshAsync((url, _) => Task.FromResult(url.Contains("unlisted-versions") ? Uvmc : ThreePrimary), force: true));
             Assert.IsNotNull(notified);
-            Assert.AreEqual(3, McVersionTimelineBuilder.ParseLines(File.ReadAllText(cachePath)).Count);
+            Assert.AreEqual(3, McVersionListGenerator.ParseLines(File.ReadAllText(cachePath)).Count);
             Assert.AreEqual(4, store.Current.Count);
         }
         finally
@@ -258,6 +258,13 @@ public sealed class McVersionTimelineTest
         Assert.AreEqual(McJavaVersionPolicy.Java17Min, McJavaVersionPolicy.GetVanillaRange("24w14potato", timeline).Min);
         Assert.AreEqual(McJavaVersionPolicy.Java8Max, McJavaVersionPolicy.GetVanillaRange("1.5.2", timeline).Max);
         Assert.AreEqual(JavaVersionRange.Unrestricted, McJavaVersionPolicy.GetVanillaRange("pending", timeline));
+        Assert.AreEqual(JavaVersionRange.Unrestricted, McJavaVersionPolicy.GetVanillaRange("MyCustomForgePack", timeline));
+        Assert.AreEqual(
+            JavaVersionRange.Unrestricted,
+            McJavaVersionPolicy.ApplyFabricRange(JavaVersionRange.Unrestricted, "MyCustomPack", timeline));
+        Assert.AreEqual(
+            McJavaVersionPolicy.Java8U60,
+            McJavaVersionPolicy.GetForgelikeInstallerMinJava("MyCustomForgePack", "Forge", null, timeline));
 
         // Cleanroom 0.5 边界（含 2 段与 3 段版本号）与 LabyMod 解除旧版上限
         var cleanroom04 = McJavaVersionPolicy.ApplyCleanroomRange(

@@ -15,6 +15,9 @@ public static partial class LocalComp
         private volatile bool _logoExtractionAttempted;
         private int _logoExtractionQueued;
 
+        internal bool NeedsLocalLogo =>
+            !_logoExtractionAttempted && Logo is null && Comp?.LogoUrl is null;
+
         public bool IsFileAvailable
         {
             get
@@ -55,7 +58,6 @@ public static partial class LocalComp
             JarTree = null;
             _iconCandidates = [];
             _detectedLoaders = [];
-            _embeddedJarCount = 0;
         }
 
         private void _ResetDependencyState()
@@ -114,7 +116,7 @@ public static partial class LocalComp
 
         public void Load(bool forceReload = false)
         {
-            Load(preferredLoaders: null, forceReload);
+            Load(null, forceReload);
         }
 
         public void Load(IReadOnlyList<CompLoaderType>? preferredLoaders, bool forceReload = false)
@@ -145,7 +147,8 @@ public static partial class LocalComp
                 if (result.Succeeded)
                     ApplyJarNode(result.Jar, preferredLoaders);
                 else
-                    SetUnavailableFromException(result.Error ?? new InvalidDataException($"无法解析资源文件（{path}）"));
+                    SetUnavailableFromException(
+                        result.Error ?? new InvalidDataException($"无法解析资源文件（{path}）"));
 
                 _isLoaded = true;
             }
@@ -159,7 +162,9 @@ public static partial class LocalComp
 
             lock (_loadLock)
             {
-                if (_logoExtractionAttempted || Logo is not null || _fileUnavailableReason is not null)
+                if (_logoExtractionAttempted
+                    || Logo is not null
+                    || _fileUnavailableReason is not null)
                     return;
 
                 _logoExtractionAttempted = true;
@@ -285,7 +290,9 @@ public static partial class LocalComp
         {
             try
             {
-                var parser = IsModFile(path) ? LocalModParser.FullParser : LocalModParser.ShallowParser;
+                var parser = IsModFile(path)
+                    ? LocalModParser.FullParser
+                    : LocalModParser.ShallowParser;
                 var jar = parser.Parse(path);
                 ApplyJarNode(jar, preferredLoaders);
             }
@@ -298,7 +305,6 @@ public static partial class LocalComp
         private void ApplyJarNode(JarNode jar, IReadOnlyList<CompLoaderType>? preferredLoaders)
         {
             JarTree = jar;
-            _embeddedJarCount = jar.NestedJars.Count == 0 ? 0 : jar.Descendants().Count();
 
             var summary = LocalModParser.Summarize(jar, preferredLoaders);
             _modId = summary.ModId;
@@ -309,7 +315,9 @@ public static partial class LocalComp
             _url = summary.Url;
             _detectedLoaders = summary.Loaders;
             _dependencyLinks = summary.DependencyLinks;
-            _iconCandidates = LocalArchiveIconExtractor.CollectCandidates(jar.Mods, summary.PrimaryMod);
+            _iconCandidates =
+                LocalArchiveIconExtractor.CollectCandidates(jar.Mods, summary.PrimaryMod);
+            _logoExtractionAttempted = _iconCandidates.Count == 0 && !jar.HasPackIcon;
 
             _dependencies = new Dictionary<string, string?>(
                 summary.ExternalDependencies,

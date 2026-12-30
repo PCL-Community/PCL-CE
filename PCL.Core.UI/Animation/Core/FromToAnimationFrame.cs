@@ -16,11 +16,26 @@ public readonly struct FromToAnimationFrame<T>(
 
     public void Apply()
     {
+        if (Target is ITypedAnimatable<T> typed)
+        {
+            var start = IsRelative ? typed.GetValue() : StartValue;
+            typed.SetValue(ValueProcessorManager.Add(start, Value));
+            return;
+        }
+
         var current = IsRelative ? Target.GetValue() : null;
-        var absolute = current is null
-            ? ValueProcessorManager.Add(StartValue!, Value!)
-            : ValueProcessorManager.Add(current, Value!);
-        Target.SetValue(absolute!);
+        switch (current)
+        {
+            case null:
+                Target.SetValue(ValueProcessorManager.Add(StartValue, Value)!);
+                break;
+            case T value:
+                Target.SetValue(ValueProcessorManager.Add(value, Value)!);
+                break;
+            default:
+                Target.SetValue(ValueProcessorManager.Add(current, Value!));
+                break;
+        }
     }
 
     public Action GetAction()
