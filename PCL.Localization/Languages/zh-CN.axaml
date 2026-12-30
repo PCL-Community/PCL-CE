@@ -2003,6 +2003,23 @@
     <sys:String x:Key="Main.Menu.ShowAll">全部显示</sys:String>
     <sys:String x:Key="Main.Menu.Window">窗口</sys:String>
 
+    <sys:String x:Key="Markdown.Alert.Note">说明</sys:String>
+    <sys:String x:Key="Markdown.Alert.Tip">提示</sys:String>
+    <sys:String x:Key="Markdown.Alert.Important">重要</sys:String>
+    <sys:String x:Key="Markdown.Alert.Warning">警告</sys:String>
+    <sys:String x:Key="Markdown.Alert.Caution">注意</sys:String>
+    <sys:String x:Key="Markdown.Code.Wrap">换行</sys:String>
+    <sys:String x:Key="Markdown.Code.PlainText">纯文本</sys:String>
+    <sys:String x:Key="Markdown.Details">详细信息</sys:String>
+    <sys:String x:Key="Markdown.Image.Loading">正在加载图片…</sys:String>
+    <sys:String x:Key="Markdown.Image.Retry">图片加载失败，点击重试</sys:String>
+    <sys:String x:Key="Markdown.Image.OpenLink">打开链接</sys:String>
+    <sys:String x:Key="Markdown.Image.Expand">查看原图</sys:String>
+    <sys:String x:Key="Markdown.Image.Collapse">关闭预览</sys:String>
+    <sys:String x:Key="Markdown.Footnotes">脚注</sys:String>
+    <sys:String x:Key="Markdown.Task.Done">已完成</sys:String>
+    <sys:String x:Key="Markdown.Task.Open">未完成</sys:String>
+
     <!-- Minecraft -->
 
     <sys:String x:Key="Minecraft.Comp.Error.OperationFailed">组件操作失败。请查看错误详情。</sys:String>
@@ -2669,12 +2686,12 @@
 
     <!-- Setup.Feedback -->
 
+    <sys:String x:Key="Setup.Feedback.Detail.Title">反馈详情 - #{0} {1}</sys:String>
+    <sys:String x:Key="Setup.Feedback.Detail.OpenGitHub">在 GitHub 中查看</sys:String>
+    <sys:String x:Key="Setup.Feedback.Detail.Empty">这条反馈没有填写详细说明。</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">反馈</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;是否反馈此问题？如果不反馈，这个问题可能永远无法得到解决！</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;将 PCL CE 更新至最新版或许可以解决这个问题。</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">提交者：{0}（{1}）</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">类型：{0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">查看详情</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">无法获取到内容</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">正在获取反馈列表</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">若要汇报 Bug，请点击“打开文件夹”并上传 Launch-{0}-[一串数字].log 中包含错误信息的文件。&#xA;&#xA;游戏崩溃一般与启动器无关，请不要因为游戏崩溃而提交启动器反馈。</sys:String>

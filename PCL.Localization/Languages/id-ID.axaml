@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Kirim umpan balik</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Apakah Anda ingin memberikan masukan atau saran? Tanpa adanya laporan, masalah ini mungkin tidak dapat diselesaikan.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Mengupdate PCL CE ke versi terbaru dapat menyelesaikan masalah ini.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Pengirim: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Tipe: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Detil-detilnya:</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Tidak dapat memperoleh kontennya</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Sedang dimuat daftar umpan balik…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Untuk melaporkan kesalahan yang terjadi, klik “Buka folder” dan unduh file log yang berisi informasi mengenai kesalahan tersebut, yaitu file Launch-{0}-[number].log.&#xA;&#xA;Game crash biasanya tidak berkaitan dengan peluncurnya. Jangan mengirimkan masukan terkait peluncur hanya karena game tersebut mengalami crash.</sys:String>

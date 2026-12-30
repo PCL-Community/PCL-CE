@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Envoyez vos commentaires</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Voulez-vous nous faire part de vos commentaires ? Sans un rapport détaillé, il est possible que ce problème ne soit pas résolu.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Mettre à jour PCL CE à la dernière version pourrait résoudre ce problème.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Soumetteur : {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Type : {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Détails</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Impossible de lire le contenu</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Chargement de la liste des retours…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Pour signaler un problème, cliquez sur « Ouvrir le dossier » et téléchargez le fichier de journal contenant l’erreur, dont le nom est Launch-{0}-[number].log.&#xA;&#xA;Les crashes du jeu sont généralement indépendants du lanceur. Veuillez ne pas soumettre de commentaires sur le lanceur uniquement parce que le jeu a crashé.</sys:String>

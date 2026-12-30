@@ -2672,9 +2672,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Send feedback</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Would you like to send feedback? Without a report, this problem may not be resolved.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Updating PCL CE to the latest version may resolve this problem.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Submitter: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Type: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Details</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Unable to get content</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Loading feedback list...</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">To report a bug, click Open folder and upload the log file containing the error from Launch-{0}-[number].log.&#xA;&#xA;Game crashes are usually unrelated to the launcher. Please do not submit launcher feedback only because the game crashed.</sys:String>

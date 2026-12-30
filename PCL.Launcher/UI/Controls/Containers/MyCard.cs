@@ -311,6 +311,7 @@ public class MyCard : Grid
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        _skipResizeAnimation = false;
         if (!_isHeightAnimating
             || SwapControl is not { IsVisible: true } swapControl
             || RowDefinitions.Count > 0
@@ -330,11 +331,17 @@ public class MyCard : Grid
     #region 高度改变动画
 
     private bool _isHeightAnimating;
+    private bool _skipResizeAnimation;
     private double _actualUsedHeight; // 回滚实际高度（例如 NaN）
+
+    internal void SkipCurrentResizeAnimation()
+    {
+        _skipResizeAnimation = true;
+    }
 
     private void _OnSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (_isDisposing || !UseAnimation || !ContainerAnimation.IsEnabled)
+        if (_isDisposing || _skipResizeAnimation || !UseAnimation || !ContainerAnimation.IsEnabled)
             return;
 
         // 窗口宽度变化会触发文本换行和卡片高度变化，不应播放内容高度动画。

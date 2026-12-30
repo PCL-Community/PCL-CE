@@ -1,0 +1,7 @@
+<ContentControl xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                x:Class="PCL.Core.UI.Controls.Markdown.MarkdownView"
+                HorizontalContentAlignment="Stretch"
+                VerticalContentAlignment="Top"
+                Focusable="True"
+                IsTabStop="False" />

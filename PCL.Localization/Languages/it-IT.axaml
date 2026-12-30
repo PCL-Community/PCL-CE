@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Invia feedback</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Desiderate inviare delle osservazioni o dei commenti? Senza un rapporto dettagliato, è possibile che questo problema non venga risolto.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Aggiornare PCL CE alla versione più recente potrebbe risolvere questo problema.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Inviante: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Tipo: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Dettagli</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Non è possibile ottenere il contenuto</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Caricamento della lista di feedback…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Per segnalare un bug, cliccare su “Apri cartella” e caricare il file di log che contiene l’errore, il cui nome è Launch-{0}-[numero].log.&#xA;&#xA;I crash del gioco di solito non sono legati al launcher. Si prega di non inviare feedback riguardanti il launcher soltanto perché il gioco ha avuto problemi.</sys:String>

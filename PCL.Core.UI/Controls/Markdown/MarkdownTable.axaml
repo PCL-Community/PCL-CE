@@ -1,0 +1,12 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="using:PCL.Core.UI.Controls.Markdown"
+        x:Class="PCL.Core.UI.Controls.Markdown.MarkdownTable"
+        BorderBrush="{DynamicResource ColorBrushGray6}"
+        BorderThickness="1"
+        ClipToBounds="True"
+        CornerRadius="6">
+    <md:MarkdownHorizontalScrollViewer AllowAutoHide="False">
+        <Grid x:Name="Cells" />
+    </md:MarkdownHorizontalScrollViewer>
+</Border>

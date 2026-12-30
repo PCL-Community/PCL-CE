@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Envie suas sugestões/feedbacks</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Gostaria de enviar algumas sugestões ou feedbacks? Sem um relatório, é possível que esse problema não seja resolvido.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Atualizar o PCL CE para a versão mais recente pode resolver esse problema.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Submetente: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Tipo: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Detalhes</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Não foi possível obter o conteúdo</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Carregando a lista de feedbacks…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Para relatar um erro, clique em “Abrir pasta” e carregue o arquivo de log que contém o erro, cujo nome é Launch-{0}-[number].log.&#xA;&#xA;Os crashes do jogo geralmente não estão relacionados ao inicializador. Por favor, não envie feedback do inicializador apenas porque o jogo crashou.</sys:String>

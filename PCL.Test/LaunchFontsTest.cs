@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Localization;
@@ -11,6 +14,19 @@ namespace PCL.Test;
 [TestClass]
 public sealed class LaunchFontsTest
 {
+    [TestMethod]
+    [DataRow(PlatformKind.Windows, "Consolas")]
+    [DataRow(PlatformKind.MacOs, "Menlo")]
+    public void MonospaceShouldPreferThePlatformFont(PlatformKind platform, string expected)
+    {
+        using var services = new ServiceCollection()
+            .AddPlatformServices(platform)
+            .BuildServiceProvider();
+        var provider = services.GetRequiredService<IPlatformFontProvider>();
+
+        Assert.AreEqual(expected, provider.MonospaceFamilies[0]);
+    }
+
     [TestMethod]
     public void WindowsFallbackShouldRespectUiLanguage()
     {
@@ -100,11 +116,85 @@ public sealed class LaunchFontsTest
     }
 
     [TestMethod]
+    public void PlasmaShouldOnlyUseFixedFontFromGeneralForMonospace()
+    {
+        string[] settings = ["[WM]", "fixed=Title,11", "[General]", "font=Desktop,10"];
+
+        Assert.IsNull(LinuxFontProvider.ParsePlasmaFont(settings, true));
+        Assert.AreEqual(
+            "Fira Code",
+            LinuxFontProvider.ParsePlasmaFont(
+                [.. settings, "fixed=Fira Code,11,-1,5,400"],
+                true));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void GnomeShouldUseSeparateDesktopAndMonospacePreferences()
+    {
+        const string variable = "XDG_CURRENT_DESKTOP";
+        var previous = Environment.GetEnvironmentVariable(variable);
+        try
+        {
+            Environment.SetEnvironmentVariable(variable, "GNOME");
+            var provider = new LinuxFontProvider(new GnomeSettingsRunner());
+
+            Assert.AreEqual(
+                "Cantarell",
+                provider.GetFallbackFamilies(LocalizationFontProfile.English)[0]);
+            Assert.AreEqual("Fira Code", provider.MonospaceFamilies[0]);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, previous);
+        }
+    }
+
+    [TestMethod]
     [DataRow("'Google Sans Medium 10.5'", "Google Sans")]
     [DataRow("'Noto Sans CJK SC 11'", "Noto Sans CJK SC")]
     [DataRow("'Source Sans 3 12px'", "Source Sans 3")]
     public void GnomeFontShouldKeepFamilyWithoutStyleOrSize(string setting, string expected)
     {
         Assert.AreEqual(expected, LinuxFontProvider.ParseGnomeFont(setting));
+    }
+
+    private sealed class GnomeSettingsRunner : IExternalCommandRunner
+    {
+        public bool ExistsOnPath(string command)
+        {
+            return command == "gsettings";
+        }
+
+        public Task<ExternalCommandResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            TimeSpan timeout,
+            CancellationToken cancellationToken = default)
+        {
+            var result = (fileName, arguments) switch
+            {
+                ("gsettings", ["get", "org.gnome.desktop.interface", "font-name"]) =>
+                    new ExternalCommandResult(0, "'Cantarell 11'", ""),
+                ("gsettings", ["get", "org.gnome.desktop.interface", "monospace-font-name"]) =>
+                    new ExternalCommandResult(0, "'Fira Code Medium 10.5'", ""),
+                _ => new ExternalCommandResult(1, "", "Unknown setting")
+            };
+            return Task.FromResult(result);
+        }
+
+        public IExternalCommandSession Start(string fileName, IReadOnlyList<string> arguments)
+        {
+            throw new NotSupportedException();
+        }
+
+        public IDisposable Watch(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            Action<string> onOutput,
+            Action? onExit = null)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

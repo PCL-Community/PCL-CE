@@ -217,7 +217,7 @@ public static partial class RuntimeXamlRenderer
                 block.FontStyle = ParseFontStyle(fontStyle);
 
             if (GetProp(element, styles, "FontFamily") is { Length: > 0 } fontFamily)
-                block.FontFamily = new FontFamily(fontFamily);
+                block.FontFamily = ParseFontFamily(fontFamily);
 
             if (ParseDouble(GetProp(element, styles, "LineHeight")) is
                 { } lineHeight and > 0d)

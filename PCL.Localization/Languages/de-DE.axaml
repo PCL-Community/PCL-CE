@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Feedback senden</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Möchten Sie Anmerkungen oder Kritik äußern? Ohne eine entsprechende Berichterstattung wird dieses Problem möglicherweise nicht gelöst werden können.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Die Aktualisierung von PCL CE auf die neueste Version könnte dieses Problem lösen.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Einreichter: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Typ: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Details</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Inhalt konnte nicht abgerufen werden</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Laden der Feedbackliste…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Um einen Fehler zu melden, klicken Sie auf „Ordner öffnen“ und laden Sie das Logfile hoch, in dem der Fehler festgehalten ist. Das Logfile hat die Dateiformatierung Launch-{0}-[number].log.&#xA;&#xA;Spielabstürze haben in der Regel nichts mit dem Launcher zu tun. Bitte senden Sie keine Rückmeldungen zum Launcher nur weil das Spiel abgestürzt ist.</sys:String>

@@ -4,14 +4,18 @@
              xmlns:loc="using:PCL.Core.UI"
              x:Class="PCL.Views.Shell.TitleBar">
     <Grid x:Name="PanTitle"
+          ColumnDefinitions="*,Auto"
           Height="48"
           Background="Transparent">
         <controls:AnimatedBackgroundGrid x:Name="TitleBackground"
+                                         Grid.ColumnSpan="2"
                                          BackgroundBrush="{DynamicResource ColorBrush3}"
                                          IsHitTestVisible="False" />
         <Border x:Name="TitleThemeGradient"
+                Grid.ColumnSpan="2"
                 IsHitTestVisible="False" />
         <Grid x:Name="PanTitleMain"
+              Grid.ColumnSpan="2"
               ColumnDefinitions="1*,Auto,1*">
             <Grid x:Name="PanTitleLeft"
                   Grid.Column="0"
@@ -108,12 +112,14 @@
             <TextBlock x:Name="LabTitleInner"
                        HorizontalAlignment="Left"
                        VerticalAlignment="Center"
-                       Margin="47,1,60,0"
+                       Margin="47,1,12,0"
+                       TextTrimming="CharacterEllipsis"
                        FontSize="15"
                        Foreground="White"
                        IsHitTestVisible="False" />
         </Grid>
         <StackPanel x:Name="PanCaptionButtons"
+                    Grid.Column="1"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     Orientation="Horizontal"

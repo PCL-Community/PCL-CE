@@ -2003,6 +2003,23 @@
     <sys:String x:Key="Main.Menu.ShowAll">Show All</sys:String>
     <sys:String x:Key="Main.Menu.Window">Window</sys:String>
 
+    <sys:String x:Key="Markdown.Alert.Note">Note</sys:String>
+    <sys:String x:Key="Markdown.Alert.Tip">Tip</sys:String>
+    <sys:String x:Key="Markdown.Alert.Important">Important</sys:String>
+    <sys:String x:Key="Markdown.Alert.Warning">Warning</sys:String>
+    <sys:String x:Key="Markdown.Alert.Caution">Caution</sys:String>
+    <sys:String x:Key="Markdown.Code.Wrap">Wrap</sys:String>
+    <sys:String x:Key="Markdown.Code.PlainText">Plain text</sys:String>
+    <sys:String x:Key="Markdown.Details">Details</sys:String>
+    <sys:String x:Key="Markdown.Image.Loading">Loading image…</sys:String>
+    <sys:String x:Key="Markdown.Image.Retry">Image unavailable. Click to retry.</sys:String>
+    <sys:String x:Key="Markdown.Image.OpenLink">Open link</sys:String>
+    <sys:String x:Key="Markdown.Image.Expand">View full size</sys:String>
+    <sys:String x:Key="Markdown.Image.Collapse">Close preview</sys:String>
+    <sys:String x:Key="Markdown.Footnotes">Footnotes</sys:String>
+    <sys:String x:Key="Markdown.Task.Done">Completed</sys:String>
+    <sys:String x:Key="Markdown.Task.Open">Incomplete</sys:String>
+
     <!-- Minecraft -->
 
     <sys:String x:Key="Minecraft.Comp.Error.OperationFailed">A component operation failed. See the details below.</sys:String>
@@ -2669,12 +2686,12 @@
 
     <!-- Setup.Feedback -->
 
+    <sys:String x:Key="Setup.Feedback.Detail.Title">Feedback details - #{0} {1}</sys:String>
+    <sys:String x:Key="Setup.Feedback.Detail.OpenGitHub">View on GitHub</sys:String>
+    <sys:String x:Key="Setup.Feedback.Detail.Empty">No description was provided.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Send feedback</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Would you like to send feedback? Without a report, this problem may not be resolved.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Updating PCL CE to the latest version may resolve this problem.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Submitter: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Type: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Details</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Unable to get content</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Loading feedback list...</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">To report a bug, click Open folder and upload the log file containing the error from Launch-{0}-[number].log.&#xA;&#xA;Game crashes are usually unrelated to the launcher. Please do not submit launcher feedback only because the game crashed.</sys:String>

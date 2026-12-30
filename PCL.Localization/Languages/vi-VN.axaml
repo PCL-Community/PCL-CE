@@ -2662,9 +2662,6 @@
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Action">Gửi phản hồi của bạn</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Submit.Message">{0}&#xA;&#xA;Bạn có muốn gửi phản hồi không? Nếu không có báo cáo nào, có lẽ vấn đề này sẽ không được giải quyết.</sys:String>
     <sys:String x:Key="Setup.Feedback.ErrorPrompt.Update.Message">{0}&#xA;&#xA;Cập nhật PCL CE lên phiên bản mới nhất có thể giải quyết vấn đề này.</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Submitter">Người gửi: {0} ({1})</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.Type">Loại: {0}</sys:String>
-    <sys:String x:Key="Setup.Feedback.Item.ViewDetail">Chi tiết</sys:String>
     <sys:String x:Key="Setup.Feedback.LoadFailed">Không thể lấy nội dung</sys:String>
     <sys:String x:Key="Setup.Feedback.Loading">Đang tải danh sách phản hồi…</sys:String>
     <sys:String x:Key="Setup.Feedback.Reminder.Message">Để báo cáo lỗi, hãy nhấp vào “Mở thư mục” và tải lên tập tin log chứa thông tin về lỗi đó, có tên là Launch-{0}-[số lần].log.&#xA;&#xA;Lỗi trong quá trình khởi chạy thường không liên quan đến trình khởi chạy. Vui lòng không chỉ vì trò chơi gặp lỗi mà lại gửi phản hồi về trình khởi chạy.</sys:String>

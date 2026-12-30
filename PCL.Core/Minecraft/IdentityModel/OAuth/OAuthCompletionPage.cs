@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Platform;
 
 namespace PCL.Core.Minecraft.IdentityModel.OAuth;
 
@@ -13,7 +14,7 @@ public static class OAuthCompletionPage
     private static readonly Lazy<string> _Template = new(() =>
     {
         using var stream = Basics.GetResourceStream("Resources/oauth-complete.html")
-                           ?? throw new FileNotFoundException("无法找到内置回调页面资源");
+            ?? throw new FileNotFoundException("无法找到内置回调页面资源");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     });
@@ -32,25 +33,40 @@ public static class OAuthCompletionPage
     /// <param name="success">结果是否成功。</param>
     public static string Render(string? message = null, bool success = true)
     {
-        var page = JsonSerializer.Serialize(new
-        {
-            Status = message is null ? null : new { Success = success, Message = message },
-            Texts = new
+        var fonts = ApplicationRuntime.GetService<IPlatformFontProvider>();
+        var language = LocalizationService.CurrentLanguage;
+        var page = JsonSerializer.Serialize(
+            new
             {
-                Loading = Lang.Text("Application.Control.Loading.Default"),
-                Close = Lang.Text("Common.Action.Close"),
-                Copy = Lang.Text("Common.Action.Copy"),
-                Title = Lang.Text("Launch.Account.Auth.OAuth.Page.Title"),
-                Welcome = Lang.Template("Launch.Account.Auth.OAuth.Page.Welcome"),
-                Success = Lang.Text("Launch.Account.Auth.OAuth.Page.Success"),
-                ErrorTitle = Lang.Text("Launch.Account.Auth.OAuth.Page.ErrorTitle"),
-                Failed = Lang.Text("Launch.Account.Auth.OAuth.Page.Failed"),
-                StatusFetchFailed =
-                    Lang.Template("Launch.Account.Auth.OAuth.Page.StatusFetchFailed")
-            }
-        });
-        return _Template.Value
-            .Replace("__PCL_OAUTH_LANGUAGE__", WebUtility.HtmlEncode(LocalizationService.CurrentLanguage.Code), StringComparison.Ordinal)
+                FontFamilies = fonts?.GetFallbackFamilies(language.FontProfile) ?? [],
+                MonospaceFamilies = fonts?.MonospaceFamilies ?? [],
+                Status = message is null
+                    ? null
+                    : new
+                    {
+                        Success = success,
+                        Message = message
+                    },
+                Texts = new
+                {
+                    Loading = Lang.Text("Application.Control.Loading.Default"),
+                    Close = Lang.Text("Common.Action.Close"),
+                    Copy = Lang.Text("Common.Action.Copy"),
+                    Title = Lang.Text("Launch.Account.Auth.OAuth.Page.Title"),
+                    Welcome = Lang.Template("Launch.Account.Auth.OAuth.Page.Welcome"),
+                    Success = Lang.Text("Launch.Account.Auth.OAuth.Page.Success"),
+                    ErrorTitle = Lang.Text("Launch.Account.Auth.OAuth.Page.ErrorTitle"),
+                    Failed = Lang.Text("Launch.Account.Auth.OAuth.Page.Failed"),
+                    StatusFetchFailed =
+                        Lang.Template("Launch.Account.Auth.OAuth.Page.StatusFetchFailed")
+                }
+            });
+        return _Template
+            .Value
+            .Replace(
+                "__PCL_OAUTH_LANGUAGE__",
+                WebUtility.HtmlEncode(language.Code),
+                StringComparison.Ordinal)
             .Replace("__PCL_OAUTH_ICON__", _Icon.Value, StringComparison.Ordinal)
             .Replace("\"__PCL_OAUTH_PAGE__\"", page, StringComparison.Ordinal);
     }

@@ -7,6 +7,13 @@ internal sealed class WindowsFontProvider : IPlatformFontProvider
 {
     public string BannerFontName => "Bahnschrift";
 
+    public IReadOnlyList<string> MonospaceFamilies =>
+    [
+        "Consolas",
+        "Cascadia Mono",
+        "Courier New"
+    ];
+
     public IReadOnlyList<string> GetFallbackFamilies(LocalizationFontProfile profile)
     {
         return profile switch

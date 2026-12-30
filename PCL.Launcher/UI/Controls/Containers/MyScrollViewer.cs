@@ -225,7 +225,7 @@ public class MyScrollViewer : ScrollViewer
                 return;
 
         // 内层滚动容器还有滚动空间时交给它
-        if (IsInnerScrollSource(e.Source, e.Delta.Y))
+        if (IsInnerScrollSource(e))
             return;
 
         // macOS 触控板跟手滚动，保留系统惯性
@@ -358,9 +358,9 @@ public class MyScrollViewer : ScrollViewer
         Offset = new Vector(Offset.X, offset);
     }
 
-    private bool IsInnerScrollSource(object? source, double deltaY)
+    private bool IsInnerScrollSource(PointerWheelEventArgs e)
     {
-        if (source is not Visual visual)
+        if (e.Source is not Visual visual)
             return false;
 
         for (var ancestor = visual.GetVisualParent();
@@ -369,10 +369,18 @@ public class MyScrollViewer : ScrollViewer
         {
             if (ReferenceEquals(ancestor, this))
                 return false;
-            if (ancestor is ScrollViewer inner)
-                return CanScrollVertically(inner, deltaY);
-            if (ancestor is TextBox box)
-                return CanScrollVertically(box.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(), deltaY);
+            switch (ancestor)
+            {
+                case ScrollViewer inner:
+                    return CanScrollVertically(inner, e.Delta.Y)
+                        || (e.KeyModifiers == KeyModifiers.Shift
+                            && inner.Extent.Width > inner.Viewport.Width
+                            && inner.FindAncestorOfType<MyMarkdown>() is not null);
+                case TextBox box:
+                    return CanScrollVertically(
+                        box.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(),
+                        e.Delta.Y);
+            }
         }
 
         return false;
