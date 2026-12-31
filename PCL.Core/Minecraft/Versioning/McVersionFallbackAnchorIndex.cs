@@ -25,7 +25,7 @@ internal readonly record struct McVersionSortKey(
 }
 
 /// <summary>
-/// 专职为「不在本地权威清单中」的版本（如整个家族尚未收录的 <c>26.9</c> 或未收录补丁 <c>26.1.3</c>）
+/// 专职为「不在 mc-versions 列表中」的版本（如整个家族尚未收录的 <c>26.9</c> 或未收录补丁 <c>26.1.3</c>）
 /// 计算与已知时间线一致且可传递的锚点排序键。
 /// </summary>
 internal sealed class McVersionFallbackAnchorIndex

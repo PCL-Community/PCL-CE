@@ -100,7 +100,7 @@ public static partial class Libraries
             var originalInstance = mcInstance;
             if (!(
                     (mcInstance.Info.HasForge || mcInstance.Info.HasNeoForge)
-                    && mcInstance.Info.HasValidVanillaName
+                    && McVersionComparer.IsRecognizedVersion(mcInstance.Info.VanillaName)
                     && McVersionComparer.CompareVersionGe(mcInstance.Info.VanillaName, "1.17")))
                 while (!string.IsNullOrEmpty(originalInstance.InheritInstanceName))
                 {

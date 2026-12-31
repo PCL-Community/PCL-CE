@@ -98,7 +98,7 @@ public static partial class McVersionNormalizer
     }
 
     /// <summary>
-    /// 将常见别名和格式变体规范化为与权威版本清单一致的 ID。
+    /// 将常见别名和格式变体规范化为与 mc-versions 列表一致的 ID。
     /// </summary>
     public static string NormalizeForLookup(string? raw)
     {

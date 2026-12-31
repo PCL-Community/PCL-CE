@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace PCL.Core.Minecraft.Versioning;
 
 /// <summary>
-/// 不可变的权威 Minecraft 版本时间线快照（按发布时间从早到晚、从上到下排列）。
+/// 不可变的 mc-versions 列表时间线快照（按发布时间从早到晚、从上到下排列）。
 /// 已知版本直接按行号对比；未收录版本委托给 <see cref="McVersionFallbackAnchorIndex"/> 定位。
 /// </summary>
 public sealed class McVersionTimeline
@@ -70,19 +70,19 @@ public sealed class McVersionTimeline
 
     public IReadOnlyList<string> Versions => _versions;
 
-    /// <summary>版本 <c>1.0</c> 在权威列表中的行号（0-based）。</summary>
+    /// <summary>版本 <c>1.0</c> 在 mc-versions 列表中的行号（0-based）。</summary>
     public int Release10Index { get; }
 
     /// <summary>按时间从新到旧排列的已知正式版主版本家族（如 <c>26.4</c>、<c>26.3</c>、…、<c>1.0</c>）。</summary>
     public IReadOnlyList<string> ReleaseFamiliesDescending { get; }
 
-    /// <summary>权威清单中最新的正式版完整版本号（如 <c>26.4.1</c>）。</summary>
+    /// <summary>mc-versions 列表中最新的正式版完整版本号（如 <c>26.4.1</c>）。</summary>
     public string? LatestReleaseVersion { get; }
 
-    /// <summary>权威清单中最新的正式版主版本家族（如 <c>26.4</c>）。</summary>
+    /// <summary>mc-versions 列表中最新的正式版主版本家族（如 <c>26.4</c>）。</summary>
     public string? LatestReleaseFamily { get; }
 
-    /// <summary>权威清单中最后一行（最新）版本。</summary>
+    /// <summary>mc-versions 列表中最后一行（最新）版本。</summary>
     public string? LatestVersion { get; }
 
     public int GetReleaseFamilyIndexDescending(string family) =>
@@ -105,7 +105,7 @@ public sealed class McVersionTimeline
     public bool IsKnown(string? version) => TryGetIndex(version, out _);
 
     /// <summary>
-    /// 判断版本号是否可被权威清单或结构化规则识别（已知版本、结构化版本或周快照）；
+    /// 判断版本号是否可被 mc-versions 列表或结构化规则识别（已知版本、结构化版本或周快照）；
     /// 无法识别的自定义名称或占位符（如 <c>pending</c>）返回 <see langword="false"/>。
     /// </summary>
     public bool IsRecognized(string? version)

@@ -12,7 +12,7 @@ using PCL.Core.Logging;
 namespace PCL.Core.Minecraft.Versioning;
 
 /// <summary>
-/// 权威 Minecraft 版本列表存储与刷新管理器：
+/// mc-versions 列表存储与刷新管理器：
 /// 启动时优先读本地缓存（不足内嵌行数时用内嵌兜底）；联网拉取成功后长度与缓存不一致即更新缓存。
 /// </summary>
 public sealed class McVersionTimelineStore
@@ -45,7 +45,7 @@ public sealed class McVersionTimelineStore
     public static IReadOnlyList<string> LoadEmbeddedVersions()
     {
         using var stream = _OpenEmbeddedStream()
-            ?? throw new InvalidOperationException($"未找到内嵌 MC 版本清单资源：{EmbeddedResourceName}");
+            ?? throw new InvalidOperationException($"未找到内嵌 mc-versions 列表资源：{EmbeddedResourceName}");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return McVersionListGenerator.ParseLines(reader.ReadToEnd());
     }
@@ -77,7 +77,7 @@ public sealed class McVersionTimelineStore
 
         if (updatedTimeline is not null)
         {
-            LogWrapper.Info("McVersion", $"已更新权威 MC 版本时间线（共 {updatedTimeline.Count} 个版本）");
+            LogWrapper.Info("McVersion", $"已更新 mc-versions 列表（共 {updatedTimeline.Count} 个版本）");
             TimelineUpdated?.Invoke(updatedTimeline);
         }
 
@@ -115,7 +115,7 @@ public sealed class McVersionTimelineStore
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogWrapper.Warn(ex, "McVersion", "拉取权威 MC 版本列表失败，继续使用本地缓存/内嵌列表");
+            LogWrapper.Warn(ex, "McVersion", "拉取 mc-versions 列表失败，继续使用本地缓存/内嵌列表");
             return false;
         }
     }
@@ -125,8 +125,15 @@ public sealed class McVersionTimelineStore
         IReadOnlyList<string>? cacheVersions = null;
         if (File.Exists(_cachePath))
         {
-            cacheVersions = McVersionListGenerator.ParseLines(File.ReadAllText(_cachePath, Encoding.UTF8));
-            _cacheLineCount = cacheVersions.Count;
+            try
+            {
+                cacheVersions = McVersionListGenerator.ParseLines(File.ReadAllText(_cachePath, Encoding.UTF8));
+                _cacheLineCount = cacheVersions.Count;
+            }
+            catch (Exception ex)
+            {
+                LogWrapper.Warn(ex, "McVersion", "读取 mc-versions 列表缓存失败，将回退使用内嵌兜底列表");
+            }
         }
 
         var selected = cacheVersions is not null && cacheVersions.Count >= _embeddedVersions.Count
@@ -151,7 +158,7 @@ public sealed class McVersionTimelineStore
         }
         catch (Exception ex)
         {
-            LogWrapper.Warn(ex, "McVersion", "写入权威 MC 版本列表缓存失败，仅在内存中更新当前时间线");
+            LogWrapper.Warn(ex, "McVersion", "写入 mc-versions 列表缓存失败，仅在内存中更新当前列表");
             try
             {
                 if (File.Exists(tempPath))

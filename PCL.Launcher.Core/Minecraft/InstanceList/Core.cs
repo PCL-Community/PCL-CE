@@ -2,7 +2,7 @@ namespace PCL;
 
 public static partial class InstanceList
 {
-    public const int McInstanceCacheVersion = 31;
+    public const int McInstanceCacheVersion = 32;
 
     private static object? _mcInstanceSelectedMcInstanceSelectedLast = 0;
 

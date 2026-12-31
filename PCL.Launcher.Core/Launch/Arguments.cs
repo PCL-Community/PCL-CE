@@ -352,8 +352,10 @@ public static partial class GameLaunch
             : options.ServerIp;
         if (string.IsNullOrWhiteSpace(worldName) && !string.IsNullOrWhiteSpace(server))
         {
-            if (mc.Info.HasValidVanillaName
-                && McVersionComparer.CompareVersionGe(mc.Info.VanillaName, "23w14a"))
+            var useQuickPlay = McVersionComparer.IsRecognizedVersion(mc.Info.VanillaName)
+                ? McVersionComparer.CompareVersionGe(mc.Info.VanillaName, "23w14a")
+                : mc.releaseTime > new DateTime(2023, 4, 4);
+            if (useQuickPlay)
             {
                 finalArguments += $" --quickPlayMultiplayer \"{server}\"";
                 return finalArguments;

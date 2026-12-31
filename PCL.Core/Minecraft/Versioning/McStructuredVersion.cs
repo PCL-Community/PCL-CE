@@ -58,7 +58,7 @@ public readonly record struct McStructuredKey(
 }
 
 /// <summary>
-/// 解析 Minecraft 版本号的结构化表示，用于为不在本地权威清单中的未来/未收录版本提供确定性、可传递的排序定位。
+/// 解析 Minecraft 版本号的结构化表示，用于为不在 mc-versions 列表中的未来/未收录版本提供确定性、可传递的排序定位。
 /// </summary>
 public static partial class McStructuredVersion
 {

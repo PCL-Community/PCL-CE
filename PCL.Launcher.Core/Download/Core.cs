@@ -40,7 +40,7 @@ public static partial class GameDownload
             "DlClientList Bmclapi",
             DlClientListBmclapiMain);
 
-    /// <summary>启动后台任务刷新权威 MC 版本时间线（不阻塞当前线程）。</summary>
+    /// <summary>启动后台任务刷新 mc-versions 列表（不阻塞当前线程）。</summary>
     public static void StartVersionTimelineRefresh(bool force = false)
     {
         var preferMirror = Config.Download.VersionListSource == 0;
@@ -57,7 +57,7 @@ public static partial class GameDownload
             }
             catch (Exception ex)
             {
-                LauncherCommon.Log(ex, "[Download] 后台刷新权威 MC 版本列表失败");
+                LauncherCommon.Log(ex, "[Download] 后台刷新 mc-versions 列表失败");
             }
         });
     }

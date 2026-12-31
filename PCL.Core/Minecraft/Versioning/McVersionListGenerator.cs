@@ -9,7 +9,7 @@ using PCL.Core.Utils;
 namespace PCL.Core.Minecraft.Versioning;
 
 /// <summary>
-/// 权威 Minecraft 版本清单生成器：双源原子拉取（官方/镜像站 + UVMC）、合并去重、按 UTC 发布时间升序排列。
+/// mc-versions 列表生成器：双源原子拉取（官方/镜像站 + UVMC）、合并去重、按 UTC 发布时间升序排列。
 /// </summary>
 public static class McVersionListGenerator
 {

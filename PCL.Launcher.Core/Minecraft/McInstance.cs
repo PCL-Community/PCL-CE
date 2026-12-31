@@ -296,7 +296,7 @@ public class McInstance
                     goto VersionSearchFinish;
                 }
 
-                // 从 JSON 的 ID 中获取（先精确查权威版本清单以识别远古版、愚人节版及特殊快照）
+                // 从 JSON 的 ID 中获取（先精确查 mc-versions 列表以识别远古版、愚人节版及特殊快照）
                 var jsonId = JsonObject["id"]?.ToString() ?? "";
                 if (McVersionTimelineStore.Default.Current.IsKnown(jsonId))
                 {

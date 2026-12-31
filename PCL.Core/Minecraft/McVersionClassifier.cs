@@ -67,10 +67,10 @@ public static partial class McVersionClassifier
     }
 
     /// <summary>
-    /// 根据权威版本列表位置、关键字/周快照规则与愚人节特征对 Minecraft 版本进行分类：
+    /// 根据 mc-versions 列表位置、关键字/周快照规则与愚人节特征对 Minecraft 版本进行分类：
     /// <list type="number">
     /// <item>愚人节：优先匹配硬编码特征；以及发布时间为 4 月 1 日（UTC+2）的非常规正式版。</item>
-    /// <item>远古版本：直接对比其在权威列表中的位置是否早于 <c>1.0</c>。</item>
+    /// <item>远古版本：直接对比其在 mc-versions 列表中的位置是否早于 <c>1.0</c>。</item>
     /// <item>预览版：包含 <c>rc</c>、<c>snapshot</c>、<c>pre</c> 关键字，或符合 <c>NNwNNa</c> 格式，或为特殊测试版（如 combat / experimental / 13w12~ / 1.2）。</item>
     /// <item>其余为正式版（同时修正官方将 1.3 / 1.4 / 1.5 / 1.6 / 1.7 等版本错标为 snapshot 的情况）。</item>
     /// </list>
@@ -91,7 +91,7 @@ public static partial class McVersionClassifier
         if (AprilFoolsIds.Contains(idLower))
             return McVersionCategory.AprilFools;
 
-        // 2. 远古版本（直接对比在权威版本列表中的位置是否比 1.0 更靠前）
+        // 2. 远古版本（直接对比在 mc-versions 列表中的位置是否比 1.0 更靠前）
         if (effectiveTimeline.IsBeforeRelease10(baseId))
             return McVersionCategory.BeforeRelease;
 
