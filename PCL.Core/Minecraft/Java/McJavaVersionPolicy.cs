@@ -130,21 +130,18 @@ public static class McJavaVersionPolicy
         bool hasOptiFine,
         McVersionTimeline? timeline = null)
     {
-        if (McVersionNormalizer.IsUnknown(minecraftVersion))
+        var effective = timeline ?? McVersionTimelineStore.Default.Current;
+        if (!effective.IsRecognized(minecraftVersion))
             return range.WithMax(Java8Max);
 
-        var effective = timeline ?? McVersionTimelineStore.Default.Current;
-        if (effective.IsRecognized(minecraftVersion))
-        {
-            if (effective.IsInRange(minecraftVersion, "1.6.1", "1.7.2"))
-                return range.WithMin(Java7Min).WithMax(Java7Max);
-            if (effective.Compare(minecraftVersion, "1.13") < 0)
-                return range.WithMax(Java8Max);
-            if (effective.Compare(minecraftVersion, "1.15") < 0)
-                return range.WithMin(Java8Min).WithMax(Java10Max);
-            if (effective.Compare(minecraftVersion, "1.16") < 0)
-                return range.WithMin(Java8Min).WithMax(Java15Max);
-        }
+        if (effective.IsInRange(minecraftVersion, "1.6.1", "1.7.2"))
+            return range.WithMin(Java7Min).WithMax(Java7Max);
+        if (effective.Compare(minecraftVersion, "1.13") < 0)
+            return range.WithMax(Java8Max);
+        if (effective.Compare(minecraftVersion, "1.15") < 0)
+            return range.WithMin(Java8Min).WithMax(Java10Max);
+        if (effective.Compare(minecraftVersion, "1.16") < 0)
+            return range.WithMin(Java8Min).WithMax(Java15Max);
 
         if (!string.IsNullOrEmpty(forgeVersion)
             && VersionStringComparer.CompareGe(forgeVersion, "34.0.0")
@@ -152,7 +149,6 @@ public static class McJavaVersionPolicy
             return range.WithMax(Java8U321);
 
         if (hasOptiFine
-            && effective.IsRecognized(minecraftVersion)
             && effective.CompareGe(minecraftVersion, "1.18")
             && effective.Compare(minecraftVersion, "1.19") < 0)
             return range.WithMax(Java18Max);

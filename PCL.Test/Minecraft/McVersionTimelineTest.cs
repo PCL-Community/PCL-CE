@@ -260,6 +260,9 @@ public sealed class McVersionTimelineTest
         Assert.AreEqual(JavaVersionRange.Unrestricted, McJavaVersionPolicy.GetVanillaRange("pending", timeline));
         Assert.AreEqual(JavaVersionRange.Unrestricted, McJavaVersionPolicy.GetVanillaRange("MyCustomForgePack", timeline));
         Assert.AreEqual(
+            McJavaVersionPolicy.Java8Max,
+            McJavaVersionPolicy.ApplyForgeRange(JavaVersionRange.Unrestricted, "MyCustomForgePack", "14.23.5.2860", false, timeline).Max);
+        Assert.AreEqual(
             JavaVersionRange.Unrestricted,
             McJavaVersionPolicy.ApplyFabricRange(JavaVersionRange.Unrestricted, "MyCustomPack", timeline));
         Assert.AreEqual(
