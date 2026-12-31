@@ -11,5 +11,6 @@ public union PageParameter(
     CompDetailParameter,
     CompSearchContext,
     PageHelpDetail.HelpContent,
+    FeedbackDetailParameter,
     JsonObject,
     string);

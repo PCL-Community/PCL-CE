@@ -10,6 +10,14 @@ internal sealed class MacOsFontProvider : IPlatformFontProvider
 {
     private static readonly Lazy<string?> SystemFont = new(ReadSystemFont);
 
+    public IReadOnlyList<string> MonospaceFamilies =>
+    [
+        "Menlo",
+        "SF Mono",
+        "Monaco",
+        "Courier"
+    ];
+
     public IReadOnlyList<string> GetFallbackFamilies(LocalizationFontProfile profile)
     {
         string[] regional = profile switch

@@ -14,7 +14,6 @@ using PCL.Core.App.Localization;
 using PCL.Core.UI.Controls;
 using PCL.UI;
 using PCL.UI.Controls;
-using PCL.UI.Dialogs;
 
 namespace PCL.Views.Pages.Homepage;
 
@@ -131,7 +130,7 @@ public partial class AnnouncementFeed : UserControl
     private static Control CreateBody(AnnouncementRow row)
     {
         var body = new StackPanel { Margin = new Thickness(25, 40, 23, 15) };
-        body.Children.Add(MyMsgMarkdownRenderer.Render(row.Item.BodyMarkdown));
+        body.Children.Add(new MyMarkdown { Text = row.Item.BodyMarkdown });
         var actions = new WrapPanel();
         foreach (var action in row.Item.Actions)
         {

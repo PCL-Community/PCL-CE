@@ -90,6 +90,13 @@ public static class HomepageAvaloniaRenderer
     {
         foreach (var element in root.DescendantsAndSelf())
         {
+            if (element.Name.LocalName == nameof(MyMarkdown)
+                && !string.IsNullOrWhiteSpace(element.Value))
+            {
+                element.SetAttributeValue(XNamespace.Xml + "space", "preserve");
+                element.Value = TrimMarkdownIndent(element.Value);
+            }
+
             NormalizeEventAttribute(element, "EventType");
             NormalizeEventAttribute(element, "EventData");
 
@@ -116,6 +123,24 @@ public static class HomepageAvaloniaRenderer
                     ? "True"
                     : "False");
         }
+    }
+
+    private static string TrimMarkdownIndent(string text)
+    {
+        var lines = text.Split('\n');
+        var first = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        if (first == 0) return text;
+        var last = Array.FindLastIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        var indent = lines[first].Length - lines[first].TrimStart(' ', '\t').Length;
+        for (var i = first + 1; i <= last && indent > 0; i++)
+        {
+            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+            indent = lines[first].AsSpan(0, indent).CommonPrefixLength(lines[i]);
+        }
+
+        for (var i = first; i <= last; i++)
+            lines[i] = lines[i][Math.Min(indent, lines[i].Length)..];
+        return string.Join('\n', lines, first, last - first + 1);
     }
 
     private static void NormalizeEventAttribute(XElement element, string name)

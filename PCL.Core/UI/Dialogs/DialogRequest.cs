@@ -43,6 +43,8 @@ public sealed record MarkdownDialogRequest : DialogRequest
 {
     public required string Content { get; init; }
 
+    public string? Repository { get; init; }
+
     public override DialogKind Kind => DialogKind.Markdown;
 }
 

@@ -431,7 +431,20 @@ public static partial class RuntimeXamlRenderer
 
         private static FontFamily ParseFontFamily(string? value)
         {
-            return string.IsNullOrWhiteSpace(value) ? FontFamily.Default : new FontFamily(value);
+            return value switch
+            {
+                _ when string.Equals(value?.Trim(), "monospace", StringComparison.OrdinalIgnoreCase)
+                    && Application.Current?.TryFindResource(
+                        LaunchFonts.MonospaceFontKey,
+                        out var resource)
+                    == true
+                    && resource is FontFamily monospace
+                    => monospace,
+                _ when !string.IsNullOrWhiteSpace(value)
+                    => new FontFamily(value),
+                _
+                    => FontFamily.Default
+            };
         }
 
         private void ApplyDocumentFont(TextBlock block, IReadOnlyDictionary<string, string> styles)
@@ -441,7 +454,7 @@ public static partial class RuntimeXamlRenderer
             if (ParseBrush(styles.GetValueOrDefault("Foreground")) is { } foreground)
                 block.Foreground = foreground;
             if (styles.GetValueOrDefault("FontFamily") is { Length: > 0 } fontFamily)
-                block.FontFamily = new FontFamily(fontFamily);
+                block.FontFamily = ParseFontFamily(fontFamily);
         }
 
         private static IReadOnlyDictionary<string, string> MergeStyles(
