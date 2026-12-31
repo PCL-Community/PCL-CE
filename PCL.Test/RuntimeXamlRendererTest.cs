@@ -5,19 +5,19 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
-using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.UI.Xaml;
 
 namespace PCL.Test;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class RuntimeXamlRendererTest
 {
     [TestMethod]
-    public async Task RendersContentControlTemplateAndTextBoxTemplate()
+    public Task RendersContentControlTemplateAndTextBoxTemplate()
     {
-        await Dispatcher.UIThread.InvokeAsync(VerifyTemplates);
+        return UiTest.RunAsync(VerifyTemplates);
     }
 
     private static void VerifyTemplates()
@@ -79,9 +79,9 @@ public sealed class RuntimeXamlRendererTest
     }
 
     [TestMethod]
-    public async Task RendersExtendedControls()
+    public Task RendersExtendedControls()
     {
-        await Dispatcher.UIThread.InvokeAsync(VerifyExtendedControls);
+        return UiTest.RunAsync(VerifyExtendedControls);
     }
 
     private static void VerifyExtendedControls()
@@ -162,7 +162,7 @@ public sealed class RuntimeXamlRendererTest
         return inline switch
         {
             Run run => run.Text ?? "",
-            InlineUIContainer { Child: Control child } => FlattenText(child),
+            InlineUIContainer { Child: { } child } => FlattenText(child),
             Span span => string.Concat(span.Inlines?.Select(InlineText) ?? []),
             _ => ""
         };

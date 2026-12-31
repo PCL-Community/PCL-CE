@@ -1,11 +1,8 @@
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -35,13 +32,12 @@ public sealed class MarkdownCodeBlockTest
     [DataRow("cs", "public record User(string Name, int Age);", "record")]
     [DataRow("go", "type User struct { Name string; Age int }", "struct")]
     [DataRow("C", "#include <stdio.h>\nint main(void) { printf(\"Hello\"); return 0; }", "return")]
-    public async Task LanguageSpecificKeywordsFollowThemeChanges(
+    public Task LanguageSpecificKeywordsFollowThemeChanges(
         string language,
         string code,
         string keyword)
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 var block = new MarkdownCodeBlock(code, language)
@@ -70,8 +66,7 @@ public sealed class MarkdownCodeBlockTest
                 {
                     window.Close();
                 }
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]

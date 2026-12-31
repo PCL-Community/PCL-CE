@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Localization;
 using PCL.UI.Controls;
@@ -10,12 +9,13 @@ using PCL.UI.Controls;
 namespace PCL.Test.UI;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class TagPanelHelperTest
 {
     [TestMethod]
-    public async Task UnattachedPanelShowsDistinctTagsInDisplayOrder()
+    public Task UnattachedPanelShowsDistinctTagsInDisplayOrder()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var panel = new StackPanel();
             const string first = "Common.Action.Confirm";

@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -49,10 +48,9 @@ public sealed class MarkdownTableTest
 
     [TestMethod]
     [DoNotParallelize]
-    public async Task FractionalScalingKeepsScrollbarBelowTheTableOnlyWhenNeeded()
+    public Task FractionalScalingKeepsScrollbarBelowTheTableOnlyWhenNeeded()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 Application.Current!.Styles.Add(new FluentTheme());
@@ -98,7 +96,6 @@ public sealed class MarkdownTableTest
                 {
                     window.Close();
                 }
-            },
-            CancellationToken.None);
+            });
     }
 }

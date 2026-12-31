@@ -1,17 +1,17 @@
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace PCL.Test.UI;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class LocalizedTextTest
 {
     [TestMethod]
-    public async Task UpdatingTextUsesTheNewFactoryOnceAndRestoresAnOverwrittenBinding()
+    public Task UpdatingTextUsesTheNewFactoryOnceAndRestoresAnOverwrittenBinding()
     {
-        await Dispatcher.UIThread.InvokeAsync(VerifyRebinding);
+        return UiTest.RunAsync(VerifyRebinding);
     }
 
     private static void VerifyRebinding()
