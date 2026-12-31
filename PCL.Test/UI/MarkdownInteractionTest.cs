@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -163,10 +162,9 @@ public sealed class MarkdownInteractionTest
         window.KeyRelease(Key.Enter, RawInputModifiers.None, default, null);
     }
 
-    private static async Task InWindow(Action<Window> test)
+    private static Task InWindow(Action<Window> test)
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 var styles = Application.Current!.Styles;
@@ -192,7 +190,6 @@ public sealed class MarkdownInteractionTest
                     window.Close();
                     AnimationService.ResetSpeed();
                 }
-            },
-            CancellationToken.None);
+            });
     }
 }

@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using Avalonia.Threading;
 using FluentValidation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.UI.Controls;
@@ -7,12 +6,13 @@ using PCL.UI.Controls;
 namespace PCL.Test.UI;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class MyTextBoxTest
 {
     [TestMethod]
-    public async Task LaterRulesCannotOverrideAnEarlierFailure()
+    public Task LaterRulesCannotOverrideAnEarlierFailure()
     {
-        await Dispatcher.UIThread.InvokeAsync(VerifyFirstFailure);
+        return UiTest.RunAsync(VerifyFirstFailure);
     }
 
     private static void VerifyFirstFailure()
@@ -38,19 +38,19 @@ public sealed class MyTextBoxTest
     }
 
     [TestMethod]
-    public async Task TextValidatorAndPreparedRuleAreBothApplied()
+    public Task TextValidatorAndPreparedRuleAreBothApplied()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var rule = new InlineValidator<string>();
             rule.RuleFor(value => value).MaximumLength(2).WithMessage("too long");
             var input = new MyTextBox
             {
                 TextValidator = text => text.Contains('!') ? "invalid" : null,
-                ValidateRules = [rule]
+                ValidateRules = [rule],
+                Text = "!"
             };
 
-            input.Text = "!";
             input.ApplyValidation("!", rule, rule.Validate("!"));
             Assert.AreEqual("invalid", input.ValidateResult);
 
@@ -65,9 +65,9 @@ public sealed class MyTextBoxTest
     }
 
     [TestMethod]
-    public async Task BackgroundResultCannotValidateNewTextOrReplaceAnotherRule()
+    public Task BackgroundResultCannotValidateNewTextOrReplaceAnotherRule()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var rule = new InlineValidator<string>();
             rule.RuleFor(value => value).MaximumLength(3).WithMessage("too long");

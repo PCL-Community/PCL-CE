@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Avalonia;
-using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Composition;
@@ -17,9 +16,10 @@ namespace PCL.Test.Download;
 public sealed class InstallSelectionServicesTest
 {
     [TestMethod]
-    public async Task LoaderCardShowsTheSelectedLogoAndHidesItWhenCleared()
+    [DoNotParallelize]
+    public Task LoaderCardShowsTheSelectedLogoAndHidesItWhenCleared()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var card = new InstallLoaderCard();
             const string source = "avares://PCL.Launcher/Assets/Images/Blocks/Fabric.png";

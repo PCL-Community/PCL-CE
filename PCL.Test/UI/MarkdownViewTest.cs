@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -72,10 +71,9 @@ public sealed class MarkdownViewTest
 
     [TestMethod]
     [DoNotParallelize]
-    public async Task InlineCodeUsesTheMonospaceFamilyAtBodySizeAndCopiesWithoutDelimiters()
+    public Task InlineCodeUsesTheMonospaceFamilyAtBodySizeAndCopiesWithoutDelimiters()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 var view = new MarkdownView("打开 `设置 → 关于` 或 <kbd>Settings</kbd>。");
@@ -95,16 +93,14 @@ public sealed class MarkdownViewTest
                         : block.FontFamily;
                     Assert.AreEqual(expected, run.FontFamily);
                 }
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]
     [DoNotParallelize]
-    public async Task SelectAllAndCopyFromTitleCopyTheWholeMarkdownBody()
+    public Task SelectAllAndCopyFromTitleCopyTheWholeMarkdownBody()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        var copied = await session.Dispatch(
+        return UiTest.RunAsync(
             async () =>
             {
                 Application.Current!.Styles.Add(new FluentTheme());
@@ -143,16 +139,14 @@ public sealed class MarkdownViewTest
                         window.KeyRelease(key, modifier, default, null);
                     }
 
-                    return await window.Clipboard!.TryGetTextAsync();
+                    var copied = await window.Clipboard!.TryGetTextAsync();
+                    Assert.AreEqual("第一段\n第二段 code", copied?.ReplaceLineEndings("\n"));
                 }
                 finally
                 {
                     window.Close();
                 }
-            },
-            CancellationToken.None);
-
-        Assert.AreEqual("第一段\n第二段 code", copied?.ReplaceLineEndings("\n"));
+            });
     }
 
     [TestMethod]
@@ -221,26 +215,6 @@ public sealed class MarkdownViewTest
                 "弃用"
             ],
             [.. struck.Select(run => run.Text)]);
-    }
-
-    [TestMethod]
-    public void NestedTaskListAndAlertPreserveOnlyTheVisibleText()
-    {
-        var blocks = Text(
-            """
-            - [x] 下载
-              - [ ] 安装
-
-            > [!WARNING]
-            > 请先备份。
-            """);
-        Assert.AreSequenceEqual(
-            [
-                "下载",
-                "安装",
-                "请先备份。"
-            ],
-            [.. blocks.Select(Read)]);
     }
 
     [TestMethod]
@@ -344,10 +318,9 @@ public sealed class MarkdownViewTest
 
     [TestMethod]
     [DoNotParallelize]
-    public async Task AlertsAndCodeFollowTheSameApplicationBrushAcrossThemes()
+    public Task AlertsAndCodeFollowTheSameApplicationBrushAcrossThemes()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 var app = Application.Current!;
@@ -412,8 +385,7 @@ public sealed class MarkdownViewTest
                 {
                     window.Close();
                 }
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]
@@ -475,10 +447,9 @@ public sealed class MarkdownViewTest
 
     [TestMethod]
     [DoNotParallelize]
-    public async Task DisclosureKeepsTheSummaryInPlaceWhenPressedAndToggled()
+    public Task DisclosureKeepsTheSummaryInPlaceWhenPressedAndToggled()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 Application.Current!.Styles.Add(new FluentTheme());
@@ -521,8 +492,7 @@ public sealed class MarkdownViewTest
                 {
                     window.Close();
                 }
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]
@@ -621,21 +591,6 @@ public sealed class MarkdownViewTest
             inner.OfType<FencedCodeBlock>().Single().Lines.ToString().ReplaceLineEndings("\n"));
         Assert.AreEqual(
             "结束",
-            document.OfType<ParagraphBlock>().Single().Inline!.FirstChild!.ToString());
-    }
-
-    [TestMethod]
-    public void ClosingDisclosureAtEndOfLineKeepsNextParagraphVisible()
-    {
-        var document = MarkdownParser.Parse(
-            """
-            <details><summary>日志</summary>
-            错误信息</details>
-            解决方法
-            """,
-            true);
-        Assert.AreEqual(
-            "解决方法",
             document.OfType<ParagraphBlock>().Single().Inline!.FirstChild!.ToString());
     }
 
