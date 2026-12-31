@@ -17,9 +17,10 @@ public static partial class GameLaunch
         var dataList = new List<string>();
 
         var basicString = version.JsonObject["minecraftArguments"]!.ToString();
-        if (!basicString.Contains("--height")
-            && McVersionComparer.IsRecognizedVersion(version.Info.VanillaName)
-            && McVersionComparer.CompareVersionGe(version.Info.VanillaName, "13w25a"))
+        var supportsWindowSizeArgs = McVersionComparer.IsRecognizedVersion(version.Info.VanillaName)
+            ? McVersionComparer.CompareVersionGe(version.Info.VanillaName, "13w25a")
+            : version.releaseTime >= new DateTime(2013, 6, 17);
+        if (!basicString.Contains("--height") && supportsWindowSizeArgs)
             basicString += " --height ${resolution_height} --width ${resolution_width}";
         dataList.Add(basicString);
 

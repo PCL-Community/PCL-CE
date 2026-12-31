@@ -261,16 +261,16 @@ public static partial class GameLaunch
         var info = InstanceList.McMcInstanceSelected!.Info;
         var vanillaName = info.VanillaName ?? string.Empty;
 
-        if (_IsMinecraftVersionUnder1Dot1(info))
+        if (_IsMinecraftVersionUnder1Dot1(info, mcReleaseTime))
             return "none";
 
         // 13w16a ~ 13w23b 快照只有 en_US.lang，其它语言 NPE 会崩溃（排除同期的正式版 1.5.2）
-        if (info.HasValidVanillaName
+        if (McVersionComparer.IsRecognizedVersion(vanillaName)
             && McVersionClassifier.Classify(vanillaName, mcReleaseTime) == McVersionCategory.Snapshot
             && McVersionComparer.IsVersionInRange(vanillaName, "13w16a", "13w23b"))
             return "en_US";
 
-        var useLegacyRegionCase = _ShouldUseLegacyMinecraftLanguageCode(info);
+        var useLegacyRegionCase = _ShouldUseLegacyMinecraftLanguageCode(info, mcReleaseTime);
         var languageCode = shouldUseLauncherLanguage
             ? LocalizationService.CurrentLanguage.CultureName
             : currentLanguage;
@@ -298,16 +298,24 @@ public static partial class GameLaunch
         return $"{language}_{region}";
     }
 
-    private static bool _IsMinecraftVersionUnder1Dot1(McInstanceInfo info)
+    private static bool _IsMinecraftVersionUnder1Dot1(McInstanceInfo info, DateTime? releaseTime)
     {
-        return info.HasValidVanillaName
-            && McVersionComparer.CompareVersionLe(info.VanillaName, "1.0");
+        if (McVersionComparer.IsRecognizedVersion(info.VanillaName))
+            return McVersionComparer.CompareVersionLe(info.VanillaName, "1.0");
+
+        return releaseTime.HasValue
+            && releaseTime.Value > new DateTime(2000, 1, 1)
+            && releaseTime.Value <= new DateTime(2011, 11, 18);
     }
 
-    private static bool _ShouldUseLegacyMinecraftLanguageCode(McInstanceInfo info)
+    private static bool _ShouldUseLegacyMinecraftLanguageCode(McInstanceInfo info, DateTime? releaseTime)
     {
-        return info.HasValidVanillaName
-            && McVersionComparer.IsVersionInRange(info.VanillaName, "1.1", "1.10");
+        if (McVersionComparer.IsRecognizedVersion(info.VanillaName))
+            return McVersionComparer.IsVersionInRange(info.VanillaName, "1.1", "1.10");
+
+        return releaseTime.HasValue
+            && releaseTime.Value >= new DateTime(2012, 1, 12)
+            && releaseTime.Value <= new DateTime(2016, 6, 8);
     }
 
     private static bool _ShouldEnableForceUnicodeFont()

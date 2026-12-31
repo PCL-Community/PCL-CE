@@ -188,8 +188,9 @@ public static partial class GameLaunch
     private static bool McLaunchNeedsLegacyFix(McInstance mc)
     {
         if (!Config.Launch.DisableLF && !Config.Instance.DisableLF[mc.PathInstance])
-            return mc.Info.HasValidVanillaName
-                && McVersionComparer.CompareVersionLt(mc.Info.VanillaName, "1.6");
+            return McVersionComparer.IsRecognizedVersion(mc.Info.VanillaName)
+                ? McVersionComparer.CompareVersionLt(mc.Info.VanillaName, "1.6")
+                : mc.releaseTime < new DateTime(2013, 6, 25) && mc.releaseTime.Year > 2000;
 
         LauncherCommon.Log("[Launch] LegacyFix 已被禁用");
         return false;
