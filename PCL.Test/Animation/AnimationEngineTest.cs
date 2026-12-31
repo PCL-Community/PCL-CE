@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.UI.Animation;
 using PCL.Core.UI.Animation.Animatable;
@@ -425,9 +424,9 @@ public sealed class AnimationEngineTest
     }
 
     [TestMethod]
-    public async Task RenderingClockSamplesFromStartAndResetsOnRestart()
+    public Task RenderingClockSamplesFromStartAndResetsOnRestart()
     {
-        await Dispatcher.UIThread.InvokeAsync(VerifyClockRestart);
+        return UiTest.RunAsync(VerifyClockRestart);
     }
 
     private static void VerifyClockRestart()
@@ -457,9 +456,9 @@ public sealed class AnimationEngineTest
     }
 
     [TestMethod]
-    public async Task RenderingClockContinuesAfterChangingRate()
+    public Task RenderingClockContinuesAfterChangingRate()
     {
-        await Dispatcher.UIThread.InvokeAsync(VerifyClockRateChange);
+        return UiTest.RunAsync(VerifyClockRateChange);
     }
 
     private static void VerifyClockRateChange()

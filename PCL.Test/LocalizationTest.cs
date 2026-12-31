@@ -2,7 +2,6 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Xml;
-using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.App.Localization;
 using PCL.Core.UI;
@@ -13,9 +12,10 @@ namespace PCL.Test;
 public class LocalizationTest
 {
     [TestMethod]
-    public async Task DictionaryPreservesEscapesWhitespaceAndEmptyTranslations()
+    [DoNotParallelize]
+    public Task DictionaryPreservesEscapesWhitespaceAndEmptyTranslations()
     {
-        await Dispatcher.UIThread.InvokeAsync(VerifyDictionary);
+        return UiTest.RunAsync(VerifyDictionary);
     }
 
     private static void VerifyDictionary()

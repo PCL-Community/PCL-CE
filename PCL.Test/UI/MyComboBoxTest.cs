@@ -2,7 +2,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Threading;
 using FluentValidation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.UI.Controls;
@@ -10,12 +9,13 @@ using PCL.UI.Controls;
 namespace PCL.Test.UI;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class MyComboBoxTest
 {
     [TestMethod]
-    public async Task SwitchingEditModePreservesTextAndValidation()
+    public Task SwitchingEditModePreservesTextAndValidation()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var rule = new InlineValidator<string>();
             rule.RuleFor(value => value).MaximumLength(3).WithMessage("too long");
@@ -48,9 +48,9 @@ public sealed class MyComboBoxTest
     }
 
     [TestMethod]
-    public async Task ReapplyingTemplateDisconnectsOldEditor()
+    public Task ReapplyingTemplateDisconnectsOldEditor()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var combo = new MyComboBox
             {

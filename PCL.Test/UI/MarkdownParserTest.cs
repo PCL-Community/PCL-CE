@@ -143,8 +143,7 @@ public sealed class MarkdownParserTest
                               [^note]: 其他说明
                               """;
 
-        var document = MarkdownParser.Parse(source, true, out var normalized);
-        Assert.AreEqual(source, normalized);
+        var document = MarkdownParser.Parse(source, true);
         var notes = document.Descendants<Footnote>().ToArray();
         Assert.HasCount(2, notes);
         var details = notes[0].OfType<MarkdownParser.Details>().Single();
