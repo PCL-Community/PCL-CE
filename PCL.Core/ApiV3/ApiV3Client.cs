@@ -30,6 +30,8 @@ public sealed partial class ApiV3Client(
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly ApiV3TrustStore _trust = trustStore ?? ApiV3TrustStore.Default;
 
+    public static string UserAgent => $"PCL-Community/PCL-CE/{Basics.VersionName} (pclc.cc)";
+
     public ApiV3Options Options { get; } = options ?? ApiV3Options.Default;
 
     public ApiV3StateStore StateStore { get; } = stateStore ?? new ApiV3StateStore();
@@ -342,9 +344,7 @@ public sealed partial class ApiV3Client(
     private HttpRequestMessage _CreateRequest(HttpMethod method, Uri uri, string? locale)
     {
         var request = new HttpRequestMessage(method, uri);
-        request.Headers.TryAddWithoutValidation(
-            "User-Agent",
-            $"PCL-Community/PCL-CE/{Basics.VersionName} (pclc.cc)");
+        request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
         if (!string.IsNullOrWhiteSpace(locale))
             request.Headers.TryAddWithoutValidation("Accept-Language", locale);
 

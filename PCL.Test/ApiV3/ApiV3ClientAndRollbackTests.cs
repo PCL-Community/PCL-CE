@@ -22,6 +22,67 @@ public sealed class ApiV3ClientAndRollbackTests
     public TestContext TestContext { get; set; }
 
     [TestMethod]
+    public async Task PublicServiceProvidesProjectChannelsAnnouncementsAndLobbyStatus()
+    {
+        IntegrationTestGate.RequireNetwork("需要访问 PCL CE 的公开 APIv3 服务");
+
+        using var transport = new HttpMessageInvoker(
+            new HttpClientHandler
+            {
+                AutomaticDecompression = DecompressionMethods.All,
+                UseCookies = false
+            });
+        using var http = new HttpClient(
+            new StubHttpMessageHandler(async (request, token) =>
+            {
+                var response = await transport.SendAsync(request, token);
+                if (!response.IsSuccessStatusCode)
+                {
+                    TestContext.WriteLine(
+                        $"{response.Headers.Date:O} {request.RequestUri?.AbsolutePath} HTTP/{response.Version} "
+                        + $"{(int)response.StatusCode} {response.Content.Headers.ContentType}");
+                    foreach (var field in new[]
+                             {
+                                 "Server",
+                                 "X-Request-Id",
+                                 "CF-Ray",
+                                 "Cf-Mitigated"
+                             })
+                        if (response.Headers.TryGetValues(field, out var values))
+                            TestContext.WriteLine($"{field}: {string.Join(", ", values)}");
+                }
+
+                return response;
+            }))
+        {
+            Timeout = TimeSpan.FromSeconds(15)
+        };
+
+        var client = new ApiV3Client(
+            stateStore: new ApiV3StateStore(
+                Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())),
+            httpClientFactory: () => http);
+        var token = TestContext.CancellationToken;
+        var metadata = await client.GetProjectMetadataAsync(token);
+        Assert.AreEqual(client.Options.Organization, metadata.Organization?.Slug);
+        Assert.AreEqual(client.Options.Project, metadata.Project?.Slug);
+        foreach (var channel in Enum.GetValues<UpdateChannel>())
+            Assert.Contains(
+                item => item.Slug == ApiV3Options.ToChannelSlug(channel),
+                metadata.Channels);
+
+        var page = await client.GetAnnouncementsAsync(
+            "zh-CN",
+            "stable",
+            limit: 1,
+            cancellationToken: token);
+        Assert.AreEqual("zh-CN", page.RequestedLocale);
+
+        var lobby = await client.GetLobbyStatusAsync(token);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(lobby.Status));
+    }
+
+    [TestMethod]
     public async Task RenewExpiredDelegationWithPinnedRootsAndRejectRollback()
     {
         using var feed = new Feed(Trust(Delegate([StablePolicy], Now.AddMinutes(-1))));
@@ -717,7 +778,7 @@ public sealed class ApiV3ClientAndRollbackTests
 
     private sealed class Feed : IDisposable
     {
-        private const string Prefix = "/v3/pcl-community/pcl-ce";
+        private const string Prefix = "/v3/pclc/pcl-ce";
         internal readonly ApiV3Client Client;
         internal readonly FakeTimeProvider Clock = new(Now);
 
@@ -740,7 +801,10 @@ public sealed class ApiV3ClientAndRollbackTests
                 new StubHttpMessageHandler((request, _) =>
                     Task.FromResult(Respond(request))));
             Client = new ApiV3Client(
-                new ApiV3Options("https://api.test.local", "pcl-community", "pcl-ce"),
+                new ApiV3Options(
+                    ApiV3Options.DefaultBaseUrl,
+                    ApiV3Options.DefaultOrganization,
+                    ApiV3Options.DefaultProject),
                 trust ?? Trust(),
                 new ApiV3StateStore(Path.Combine(Root.FullName, "state.json")),
                 () => _http,
@@ -787,6 +851,10 @@ public sealed class ApiV3ClientAndRollbackTests
 
         private HttpResponseMessage Respond(HttpRequestMessage request)
         {
+            Assert.AreEqual(
+                $"PCL-Community/PCL-CE/{Basics.VersionName} (pclc.cc)",
+                request.Headers.NonValidated["User-Agent"].ToString());
+
             if (request.RequestUri!.AbsoluteUri == WindowsTarget.Url)
                 return Asset is null
                     ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
@@ -796,6 +864,11 @@ public sealed class ApiV3ClientAndRollbackTests
                     };
 
             var path = request.RequestUri.AbsolutePath;
+            if (path.StartsWith(Prefix, StringComparison.Ordinal))
+                Assert.AreEqual(
+                    "https://service.pclc.cc",
+                    request.RequestUri.GetLeftPart(UriPartial.Authority));
+
             if (path == $"{Prefix}/channels/{Current.Channel}/head")
             {
                 Heads++;

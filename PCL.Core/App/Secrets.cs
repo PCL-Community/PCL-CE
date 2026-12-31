@@ -42,7 +42,7 @@ public static class Secrets
         .GetSecret("GITHUB_SHA", readEnvDebugOnly: true)
         .ReplaceNullOrEmpty();
 
-    /// <summary>APIv3 服务端根地址（不含尾部斜杠与 /v3，例如 https://api.pclc.cc）</summary>
+    /// <summary>APIv3 服务端根地址（不含尾部斜杠与 /v3，例如 https://service.pclc.cc）</summary>
     public static string ApiV3BaseUrl { get; } = EnvironmentInterop
         .GetSecret("APIV3_BASE_URL", readEnvDebugOnly: true)
         .ReplaceNullOrEmpty();

@@ -10,8 +10,8 @@ public sealed record ApiV3Options(
     string Organization,
     string Project)
 {
-    public const string DefaultBaseUrl = "https://api.pclc.cc";
-    public const string DefaultOrganization = "pcl-community";
+    public const string DefaultBaseUrl = "https://service.pclc.cc";
+    public const string DefaultOrganization = "pclc";
     public const string DefaultProject = "pcl-ce";
 
     /// <summary>当前生效的 APIv3 配置（优先使用编译期注入值，Debug 下允许环境变量覆盖）。</summary>

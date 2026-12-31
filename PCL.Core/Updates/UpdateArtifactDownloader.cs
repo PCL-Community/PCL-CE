@@ -252,9 +252,7 @@ public sealed partial class UpdateArtifactDownloader(
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.TryAddWithoutValidation(
-                    "User-Agent",
-                    $"PCL-Community/PCL-CE/{Basics.VersionName} (pclc.cc)");
+                request.Headers.TryAddWithoutValidation("User-Agent", ApiV3Client.UserAgent);
 
                 using var response = await client
                     .SendAsync(

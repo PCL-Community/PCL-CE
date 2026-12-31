@@ -161,16 +161,20 @@ if [[ "${PCL_SPARKLE:-0}" == 1 ]]; then
     [[ "${SPARKLE_PUBLIC_KEY:-}" =~ ^[a-zA-Z0-9+/]{43}=$ ]] \
         || fail "invalid SPARKLE_PUBLIC_KEY"
 
-    [[ "${PCL_APIV3_BASE_URL:-}" == https://* ]] \
+    FEED="${PCL_APIV3_BASE_URL:-https://service.pclc.cc}"
+    ORG="${PCL_APIV3_ORG:-pclc}"
+    PROJECT="${PCL_APIV3_PROJECT:-pcl-ce}"
+
+    [[ "$FEED" == https://* ]] \
         || fail "Sparkle requires APIV3_BASE_URL"
 
-    [[ "${PCL_APIV3_ORG:-}" && "${PCL_APIV3_PROJECT:-}" && "${CHANNEL:-}" ]] \
+    [[ "${CHANNEL:-}" ]] \
         || fail "missing feed scope"
 
-    FEED="${PCL_APIV3_BASE_URL%/}"
+    FEED="${FEED%/}"
     [[ "$FEED" == */v3 ]] || FEED="$FEED/v3"
 
-    FEED="$FEED/$PCL_APIV3_ORG/$PCL_APIV3_PROJECT/sparkle/$CHANNEL/appcast.xml?arch=${RID#osx-}&package_format=macos-app"
+    FEED="$FEED/$ORG/$PROJECT/sparkle/$CHANNEL/appcast.xml?arch=${RID#osx-}&package_format=macos-app"
 
     plutil -insert SUFeedURL -string "$FEED" "$APP/Contents/Info.plist"
     plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"

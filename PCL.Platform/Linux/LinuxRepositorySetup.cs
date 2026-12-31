@@ -77,6 +77,7 @@ public static class LinuxRepositorySetup
 
         client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
         client.Timeout = TimeSpan.FromSeconds(30);
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", ApiV3Client.UserAgent);
 
         var api = new ApiV3Client(
             stateStore: new ApiV3StateStore(Path.Combine(State, "channels.json")),
