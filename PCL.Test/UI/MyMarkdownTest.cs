@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -22,10 +21,9 @@ namespace PCL.Test.UI;
 public sealed class MyMarkdownTest
 {
     [TestMethod]
-    public async Task InlineCDataKeepsMarkdownCodeIndentation()
+    public Task InlineCDataKeepsMarkdownCodeIndentation()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 var panel = Render(
@@ -33,15 +31,13 @@ public sealed class MyMarkdownTest
                 var markdown = (MyMarkdown)panel.Children.Single();
                 Assert.HasCount(1, markdown.GetLogicalDescendants().OfType<MarkdownCodeBlock>());
                 Assert.AreEqual("**literal**", Read(markdown));
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]
-    public async Task HomepagePreservesMarkdownAttributesAndIndentedBody()
+    public Task HomepagePreservesMarkdownAttributesAndIndentedBody()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 var panel = Render(
@@ -78,15 +74,13 @@ public sealed class MyMarkdownTest
                 Assert.AreEqual("新的 内容", Read(body));
                 body.Text = "";
                 Assert.IsEmpty(body.GetLogicalDescendants().OfType<MarkdownView>());
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]
-    public async Task CardFollowsDisclosureHeightWithoutASecondTransition()
+    public Task CardFollowsDisclosureHeightWithoutASecondTransition()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 Application.Current!.Styles.Add(new FluentTheme());
@@ -139,15 +133,13 @@ public sealed class MyMarkdownTest
                     window.Close();
                     AnimationService.ResetSpeed();
                 }
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]
-    public async Task SelectAllOnlyAffectsTheFocusedMarkdown()
+    public Task SelectAllOnlyAffectsTheFocusedMarkdown()
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(Application));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             () =>
             {
                 Application.Current!.Styles.Add(new FluentTheme());
@@ -182,8 +174,7 @@ public sealed class MyMarkdownTest
                 {
                     window.Close();
                 }
-            },
-            CancellationToken.None);
+            });
     }
 
     [TestMethod]

@@ -4,19 +4,19 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.UI.Controls;
 
 namespace PCL.Test.UI;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class MyScrollViewerTest
 {
     [TestMethod]
-    public async Task ScrollDeltaUsesLatestOffsetBeforeNextLayout()
+    public Task ScrollDeltaUsesLatestOffsetBeforeNextLayout()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var viewer = new MyScrollViewer();
             typeof(ScrollViewer).GetProperty(nameof(ScrollViewer.Extent))!
@@ -35,9 +35,9 @@ public sealed class MyScrollViewerTest
     }
 
     [TestMethod]
-    public async Task SnapSettingsFollowChangesBeforeAndAfterTemplateApplication()
+    public Task SnapSettingsFollowChangesBeforeAndAfterTemplateApplication()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var presenter = new ScrollContentPresenter();
             var viewer = new MyScrollViewer

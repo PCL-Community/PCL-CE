@@ -3,19 +3,19 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.GestureRecognizers;
-using Avalonia.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.Core.UI.Controls;
 
 namespace PCL.Test.UI;
 
 [TestClass]
+[DoNotParallelize]
 public sealed class TouchScrollContentPresenterTest
 {
     [TestMethod]
-    public async Task GestureFollowsScrollBoundsAndOptionsWhenViewportChanges()
+    public Task GestureFollowsScrollBoundsAndOptionsWhenViewportChanges()
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        return UiTest.RunAsync(() =>
         {
             var presenter = new TouchScrollContentPresenter
             {

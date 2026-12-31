@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -24,10 +23,9 @@ public sealed class MarkdownImageTest
     [TestMethod]
     [DataRow(96, 72)]
     [DataRow(1600, 800)]
-    public async Task PreviewReopensAtOriginalSizeAndReleasesImagesOnDetach(int width, int height)
+    public Task PreviewReopensAtOriginalSizeAndReleasesImagesOnDetach(int width, int height)
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(ImageApp));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             async () =>
             {
                 var bytes = Png(width, height);
@@ -67,23 +65,21 @@ public sealed class MarkdownImageTest
                     Assert.IsFalse(flyout.IsOpen);
                     Assert.IsNull(preview.Source);
                     Assert.IsNull(thumbnail.Source);
-                    return true;
                 }
                 finally
                 {
                     window.Close();
                 }
             },
-            CancellationToken.None);
+            typeof(ImageApp));
     }
 
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task FailedLinkedImageOffersNavigationAndRetrySeparately(bool inline)
+    public Task FailedLinkedImageOffersNavigationAndRetrySeparately(bool inline)
     {
-        await using var session = HeadlessUnitTestSession.StartNew(typeof(ImageApp));
-        await session.Dispatch(
+        return UiTest.RunAsync(
             async () =>
             {
                 var downloads = 0;
@@ -113,14 +109,13 @@ public sealed class MarkdownImageTest
                     Assert.IsFalse(link.IsVisible);
                     Click(window, thumbnail);
                     Assert.AreEqual(2, visits);
-                    return true;
                 }
                 finally
                 {
                     window.Close();
                 }
             },
-            CancellationToken.None);
+            typeof(ImageApp));
     }
 
     private static Window CreateWindow(MarkdownImage image)
