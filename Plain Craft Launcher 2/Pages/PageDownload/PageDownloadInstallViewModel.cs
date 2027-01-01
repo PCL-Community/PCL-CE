@@ -97,17 +97,17 @@ public partial class PageDownloadInstallViewModel : ViewModelBase
 
     [ObservableProperty] private string? _optiFabricText = "";
 
-    [ObservableProperty] private bool _showHintFabricApi = true;
+    [ObservableProperty] private bool _showHintFabricApi;
 
-    [ObservableProperty] private bool _showHintLegacyFabricApi = true;
+    [ObservableProperty] private bool _showHintLegacyFabricApi;
 
-    [ObservableProperty] private bool _showHintOptiFabric = true;
+    [ObservableProperty] private bool _showHintOptiFabric;
 
-    [ObservableProperty] private bool _showHintOptiFabricOld = true;
+    [ObservableProperty] private bool _showHintOptiFabricOld;
 
-    [ObservableProperty] private bool _showHintLegacyOptiFabric = true;
+    [ObservableProperty] private bool _showHintLegacyOptiFabric;
 
-    [ObservableProperty] private bool _showHintModOptiFine = true;
+    [ObservableProperty] private bool _showHintModOptiFine;
 
     [ObservableProperty] private bool _canStartInstall;
 
