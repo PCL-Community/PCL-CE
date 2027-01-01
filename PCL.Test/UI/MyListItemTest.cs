@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PCL.UI.Controls;
+using PCL.Views.Pages.Instance;
 
 namespace PCL.Test.UI;
 
@@ -18,15 +19,16 @@ public sealed class MyListItemTest
     [DataRow("First\r\n\r\nSecond", "First Second")]
     [DataRow("一起探索\n方块世界", "一起探索 方块世界")]
     [DataRow("\r\n", "")]
-    public Task DirectAndBoundInfoUseSingleLineText(string description, string expected)
+    [DataRow("First\u0085Second", "First Second")]
+    [DataRow("First\u2028Second", "First Second")]
+    [DataRow("First\u2029Second", "First Second")]
+    [DataRow("First\v\fSecond", "First Second")]
+    public Task InstanceDescriptionUsesSingleLineText(string description, string expected)
     {
         return UiTest.RunAsync(() =>
         {
-            var item = new MyListItem { Info = description };
-            Assert.AreEqual(expected, item.Info);
-
-            item.Info = "Previous";
-            LocalizedText.Bind(item, MyListItem.InfoProperty, () => description);
+            var item = new MyListItem { Info = "Previous" };
+            InstanceVersionItem.BindDescription(item, () => description);
 
             Assert.AreEqual(expected, item.Info);
             Assert.AreEqual(expected, item.LabInfo.Text);
@@ -35,7 +37,22 @@ public sealed class MyListItemTest
     }
 
     [TestMethod]
-    public Task BoundLineBreakDoesNotStretchInstanceLogo()
+    public Task OtherBoundInfoPreservesLineBreaks()
+    {
+        return UiTest.RunAsync(() =>
+        {
+            var item = new MyListItem();
+            const string text = "First\nSecond";
+            LocalizedText.Bind(item, MyListItem.InfoProperty, () => text);
+            Assert.AreEqual(text, item.LabInfo.Text);
+        });
+    }
+
+    [TestMethod]
+    [DataRow("First\nSecond")]
+    [DataRow("First\u2028Second")]
+    [DataRow("First\u2029Second")]
+    public Task BoundLineBreakDoesNotStretchInstanceLogo(string description)
     {
         return UiTest.RunAsync(() =>
         {
@@ -48,7 +65,7 @@ public sealed class MyListItemTest
                     Type = MyListItem.CheckType.Clickable,
                     Logo = "avares://PCL.Launcher/Assets/Images/Blocks/Grass.png"
                 };
-                LocalizedText.Bind(item, MyListItem.InfoProperty, () => text);
+                InstanceVersionItem.BindDescription(item, () => text);
                 var size = new Size(600, item.Height);
                 item.Measure(size);
                 item.Arrange(new Rect(size));
@@ -58,7 +75,7 @@ public sealed class MyListItemTest
             }
 
             var singleLine = MeasureLogo("First Second");
-            var twoLines = MeasureLogo("First\nSecond");
+            var twoLines = MeasureLogo(description);
             Assert.IsTrue(singleLine.Height > 0);
             Assert.AreEqual(singleLine, twoLines);
         });

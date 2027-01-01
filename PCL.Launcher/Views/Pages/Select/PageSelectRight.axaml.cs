@@ -11,6 +11,7 @@ using PCL.Core.App.Localization;
 using PCL.InstanceCategories;
 using PCL.Navigation;
 using PCL.UI.Controls;
+using PCL.Views.Pages.Instance;
 using PCL.Views.Shell;
 
 namespace PCL.Views.Pages.Select;
@@ -402,7 +403,7 @@ public partial class PageSelectRight : MyPageRight, IRefreshable, IShellShortcut
     {
         row.Tag = instance;
         row.Title = instance.Name;
-        LocalizedText.Bind(row, MyListItem.InfoProperty, () => instance.Desc);
+        InstanceVersionItem.BindDescription(row, () => instance.Desc);
 
         var info = instance.Info;
         var tags = new List<string>
