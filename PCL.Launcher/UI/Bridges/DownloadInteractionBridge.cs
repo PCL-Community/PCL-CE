@@ -33,13 +33,13 @@ public sealed class DownloadInteractionBridge : IDownloadUserInteraction
             var result = UiInteraction.MessageBlockingOnWorkerThread(
                 message,
                 Lang.Text("Minecraft.Update.Title"),
-                Lang.Text("Common.Action.Confirm"),
                 Lang.Text("Common.Action.Download"),
                 (DateTime.Now - time).TotalHours > 3d
                     ? Lang.Text("Common.Action.UpdateLog")
                     : "",
-                button3Action: () => OpenUpdateLog(version));
-            if (result == 2)
+                Lang.Text("Common.Action.Cancel"),
+                button2Action: () => OpenUpdateLog(version));
+            if (result == 1)
             {
                 var parameter = version as JsonObject
                     ?? (PageParameter)versionName;
