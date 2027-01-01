@@ -125,6 +125,33 @@ public sealed class CrossPlatformUpdateTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PortableDataRemembersTheSelectedDirectoryAcrossLaunches(bool useExisting)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var portable = root.CreateSubdirectory("PCL").FullName;
+            var xdg = root.CreateSubdirectory("xdg").FullName;
+            File.WriteAllText(Path.Combine(xdg, "setup.ini"), "existing");
+            Assert.AreEqual((portable, xdg), Paths.ResolvePortableData(portable, xdg));
+
+            Paths.SavePortableDataChoice(portable, useExisting);
+
+            var selected = useExisting ? xdg : portable;
+            Assert.AreEqual((selected, (string?)null), Paths.ResolvePortableData(portable, xdg));
+            File.WriteAllText(Path.Combine(portable, "config.v1.yml"), "LocalFileVersion: 1");
+            Assert.AreEqual((selected, (string?)null), Paths.ResolvePortableData(portable, xdg));
+            Assert.AreEqual("existing", File.ReadAllText(Path.Combine(xdg, "setup.ini")));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [TestMethod]
     [DataRow(PlatformKind.Windows, @"C:\Program Files\dotnet\dotnet.exe")]
     [DataRow(PlatformKind.Linux, "/usr/lib64/dotnet/dotnet")]
     [DataRow(PlatformKind.Linux, "/home/user/.dotnet/dotnet")]
@@ -692,6 +719,55 @@ public sealed class CrossPlatformUpdateTests
         finally
         {
             Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void ReplaceMacAppBundlePreservesFrameworkLinks()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = root.CreateSubdirectory("PCL CE.app");
+            var staged = root.CreateSubdirectory("staged/PCL CE.app");
+            var contents = staged.CreateSubdirectory("Contents");
+            File.WriteAllText(Path.Combine(contents.FullName, "Info.plist"), "<plist/>");
+            var framework = contents.CreateSubdirectory("Frameworks/Sparkle.framework");
+            var versions = framework.CreateSubdirectory("Versions");
+            var version = versions.CreateSubdirectory("A");
+            var resources = version.CreateSubdirectory("Resources");
+            File.WriteAllText(Path.Combine(resources.FullName, "Info.plist"), "framework");
+            File.WriteAllText(Path.Combine(version.FullName, "Sparkle"), "binary");
+            Directory.CreateSymbolicLink(Path.Combine(versions.FullName, "Current"), "A");
+            Directory.CreateSymbolicLink(
+                Path.Combine(framework.FullName, "Resources"),
+                "Versions/Current/Resources");
+            File.CreateSymbolicLink(
+                Path.Combine(framework.FullName, "Sparkle"),
+                "Versions/Current/Sparkle");
+
+            Assert.IsNull(UpdateHelper.ReplaceMacAppBundle(staged.FullName, target.FullName));
+            staged.Delete(true);
+
+            var installed = Path.Combine(target.FullName, "Contents/Frameworks/Sparkle.framework");
+            Assert.AreEqual(
+                "A",
+                new DirectoryInfo(Path.Combine(installed, "Versions/Current")).LinkTarget);
+            Assert.AreEqual(
+                "Versions/Current/Resources",
+                new DirectoryInfo(Path.Combine(installed, "Resources")).LinkTarget);
+            Assert.AreEqual(
+                "Versions/Current/Sparkle",
+                new FileInfo(Path.Combine(installed, "Sparkle")).LinkTarget);
+            Assert.AreEqual(
+                "framework",
+                File.ReadAllText(Path.Combine(installed, "Resources/Info.plist")));
+            Assert.AreEqual("binary", File.ReadAllText(Path.Combine(installed, "Sparkle")));
+        }
+        finally
+        {
+            root.Delete(true);
         }
     }
 

@@ -165,24 +165,35 @@ public static class Paths
     public static string? ExistingDataDirectory { get; }
 
     private const string UseXdgData = ".use-xdg-data";
+    private const string UsePortableData = ".use-portable-data";
 
     internal static (string Directory, string? Existing) ResolvePortableData(
         string portable,
         string xdg)
     {
-        var selected = File.Exists(Path.Combine(portable, UseXdgData));
-        if ((!selected && _HasLauncherData(portable)) || !_HasLauncherData(xdg))
+        if (File.Exists(Path.Combine(portable, UseXdgData)))
+            return (_HasLauncherData(xdg) ? xdg : portable, null);
+
+        if (File.Exists(Path.Combine(portable, UsePortableData))
+            || _HasLauncherData(portable)
+            || !_HasLauncherData(xdg))
             return (portable, null);
-        if (selected) return (xdg, null);
+
         return (portable, xdg);
     }
 
-    public static void SelectExistingData()
+    public static void SavePortableDataChoice(bool useExisting)
     {
         if (ExistingDataDirectory is null)
             throw new InvalidOperationException("找不到已有启动器数据目录");
+
+        SavePortableDataChoice(Data, useExisting);
+    }
+
+    internal static void SavePortableDataChoice(string portable, bool useExisting)
+    {
         using var marker = File.Open(
-            Path.Combine(Data, UseXdgData),
+            Path.Combine(portable, useExisting ? UseXdgData : UsePortableData),
             FileMode.CreateNew,
             FileAccess.Write);
     }

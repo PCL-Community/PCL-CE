@@ -273,7 +273,7 @@ public static class UpdateHelper
                 || !File.Exists(Path.Combine(source, "Contents", "Info.plist")))
                 throw new DirectoryNotFoundException($"找不到有效的暂存 macOS .app 应用包：{source}");
 
-            _CopyDirectoryRecursive(source, siblingNew);
+            _CopyDirectoryRecursive(new DirectoryInfo(source), siblingNew);
 
             if (Directory.Exists(target))
             {
@@ -327,32 +327,29 @@ public static class UpdateHelper
         }
     }
 
-    private static void _CopyDirectoryRecursive(string sourceDir, string destinationDir)
+    private static void _CopyDirectoryRecursive(DirectoryInfo source, string destination)
     {
-        Directory.CreateDirectory(destinationDir);
-        foreach (
-            var dir in Directory.EnumerateDirectories(
-                sourceDir,
-                "*",
-                SearchOption.AllDirectories))
+        Directory.CreateDirectory(destination);
+        foreach (var entry in source.EnumerateFileSystemInfos())
         {
-            var rel = Path.GetRelativePath(sourceDir, dir);
-            Directory.CreateDirectory(Path.Combine(destinationDir, rel));
-        }
-
-        foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
-        {
-            var rel = Path.GetRelativePath(sourceDir, file);
-            var dst = Path.Combine(destinationDir, rel);
-            var info = new FileInfo(file);
-            if (info.LinkTarget is not null)
+            var path = Path.Combine(destination, entry.Name);
+            if (entry.LinkTarget is { } link)
             {
-                File.CreateSymbolicLink(dst, info.LinkTarget);
+                if (entry is DirectoryInfo)
+                    Directory.CreateSymbolicLink(path, link);
+                else
+                    File.CreateSymbolicLink(path, link);
                 continue;
             }
 
-            File.Copy(file, dst, true);
-            _CopyPosixModeIfApplicable(file, dst);
+            if (entry is DirectoryInfo directory)
+            {
+                _CopyDirectoryRecursive(directory, path);
+                continue;
+            }
+
+            File.Copy(entry.FullName, path);
+            _CopyPosixModeIfApplicable(entry.FullName, path);
         }
     }
 

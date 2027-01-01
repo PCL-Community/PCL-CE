@@ -336,11 +336,13 @@ public sealed class StartupEffects(
                 Content = Lang.Text("Main.ExistingData.Message", existing, Paths.Data),
                 Buttons = DialogButtons.Create("Main.ExistingData.Use", "Main.ExistingData.Keep")
             });
-        if (!result.IsConfirmed) return false;
+        if (result.Button is not (1 or 2)) return false;
 
         try
         {
-            Paths.SelectExistingData();
+            Paths.SavePortableDataChoice(result.IsConfirmed);
+            if (!result.IsConfirmed) return false;
+
             UiInteraction.RunOnUi(UiInteraction.Restart);
             return true;
         }
