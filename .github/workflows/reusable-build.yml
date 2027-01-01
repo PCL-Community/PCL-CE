@@ -1,8 +1,5 @@
 name: Build (Reusable)
 
-permissions:
-  contents: read
-
 on:
   workflow_call:
     inputs:
@@ -25,6 +22,20 @@ on:
         required: false
         type: string
         default: '0.0.0'
+      channel:
+        type: string
+      build_spec:
+        type: string
+      plan_id:
+        type: string
+      expected_sha:
+        type: string
+      plan_sha256:
+        type: string
+      trust_digest:
+        type: string
+      version_code:
+        type: string
       include_secrets:
         required: false
         type: boolean
@@ -46,11 +57,17 @@ jobs:
       RID: ${{ inputs.rid }}
       PLATFORM: ${{ inputs.platform }}
       VERSION: ${{ inputs.version }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      CHANNEL: ${{ inputs.channel }}
+      BUILD_SPEC: ${{ inputs.build_spec }}
+      APIV3_PACKAGE_SIGNER_URL: ${{ vars.APIV3_PACKAGE_SIGNER_URL }}
       ASSET_NAME: PCL2_CE_${{ inputs.configuration }}_${{ inputs.target }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set Describe
         shell: bash
@@ -62,6 +79,35 @@ jobs:
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: 11.0.x
+
+      - name: Download verified public keys
+        if: inputs.plan_id != ''
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: apiv3-public-trust
+          path: .apiv3/public-trust
+
+      - name: Apply version to the build checkout
+        if: inputs.plan_id != ''
+        shell: bash
+        env:
+          TRUST_DIGEST: ${{ inputs.trust_digest }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PLAN_ID: ${{ inputs.plan_id }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF_PROTECTED" == true && "$GITHUB_SHA" == "$EXPECTED_SHA" ]]
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const data = readFileSync('.apiv3/public-trust/trust-store.json');
+          if (createHash('sha256').update(data).digest('hex') !== process.env.TRUST_DIGEST)
+            throw Error('Unexpected trust store digest');
+          writeFileSync('PCL.Core/ApiV3/trust-store.json', data);
+          JS
+          node scripts/apiv3-build.mjs version
+          bash scripts/verify-release-version.sh "$VERSION" "$CONFIGURATION"
 
       - name: Import Developer ID certificate
         if: runner.os == 'macOS' && inputs.include_apple_signing && inputs.include_secrets
@@ -98,14 +144,22 @@ jobs:
           PCL_NAID_CLIENT_SECRET: ${{ inputs.include_secrets && secrets.NAID_CLIENT_SECRET || '' }}
           PCL_LINK_SERVER_ROOT: ${{ inputs.include_secrets && secrets.LINK_SERVER_ROOTS || '' }}
           PCL_LOBBY_DEFAULT_SECRET: ${{ inputs.include_secrets && secrets.LOBBY_DEFAULT_SECRET || '' }}
+          PCL_APIV3_BASE_URL: ${{ inputs.include_secrets && secrets.APIV3_BASE_URL || '' }}
+          PCL_APIV3_ORG: ${{ inputs.include_secrets && secrets.APIV3_ORG || '' }}
+          PCL_APIV3_PROJECT: ${{ inputs.include_secrets && secrets.APIV3_PROJECT || '' }}
           PCL_GITHUB_SHA: ${{ github.sha }}
           PCL_REQUIRE_APPLE_SIGNING: ${{ inputs.include_apple_signing && '1' || '0' }}
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
           CODESIGN_IDENTITY: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_CODESIGN_IDENTITY || '' }}
           APPLE_ID: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
           APPLE_TEAM_ID: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ inputs.include_secrets && inputs.include_apple_signing && runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then
+            if [[ -n "$BUILD_SPEC" ]] && jq -e .sparkle <<< "$BUILD_SPEC" >/dev/null; then
+              export PCL_BUILD_VERSION="$(jq -er .macBuildNumber <<< "$BUILD_SPEC")"
+              export PCL_SPARKLE=1
+            fi
             scripts/package-macos.sh "$RID" "$CONFIGURATION" "$VERSION" dist
           else
             scripts/publish.sh "$RID" "$CONFIGURATION" dist
@@ -119,26 +173,25 @@ jobs:
           if [ -f "$keychain" ]; then security delete-keychain "$keychain"; fi
 
       - name: Install Linux packaging tools
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && (inputs.plan_id == '' || fromJSON(inputs.build_spec).github || fromJSON(inputs.build_spec).repositories[0] != null)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
           case "$(uname -m)" in
-            x86_64) NFPM_ARCH=x86_64; APPIMAGE_ARCH=x86_64 ;;
-            aarch64|arm64) NFPM_ARCH=arm64; APPIMAGE_ARCH=aarch64 ;;
+            x86_64) NFPM_ARCH=x86_64; digest=2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7 ;;
+            aarch64|arm64) NFPM_ARCH=arm64; digest=d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c ;;
             *) echo "unsupported runner architecture: $(uname -m)" >&2; exit 2 ;;
           esac
-          curl -sSfL \
-            "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_${NFPM_ARCH}.tar.gz" \
-            | tar -xz -C "$HOME/.local/bin" nfpm
-          curl -sSfL -o "$HOME/.local/bin/appimagetool" \
-            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage"
-          chmod 0755 "$HOME/.local/bin/appimagetool"
+          archive="$RUNNER_TEMP/nfpm.tar.gz"
+          curl -sSfL --retry 3 -o "$archive" \
+            "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_${NFPM_ARCH}.tar.gz"
+          echo "$digest  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$HOME/.local/bin" nfpm
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Package Windows
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && (inputs.plan_id == '' || fromJSON(inputs.build_spec).github)
         shell: pwsh
         run: |
           $source = Join-Path (Join-Path "dist" $env:RID) "*"
@@ -148,13 +201,26 @@ jobs:
       - name: Package Linux
         if: runner.os == 'Linux'
         shell: bash
+        env:
+          PCL_BUILD_DEB: ${{ (inputs.plan_id == '' || fromJSON(inputs.build_spec).github || contains(fromJSON(inputs.build_spec).repositories, 'apt')) && '1' || '0' }}
+          PCL_BUILD_RPM: ${{ (inputs.plan_id == '' || fromJSON(inputs.build_spec).github || contains(fromJSON(inputs.build_spec).repositories, 'rpm')) && '1' || '0' }}
         run: scripts/package-linux.sh "$RID" "$CONFIGURATION" "$VERSION" dist
+
+      - name: Sign the repository RPM
+        if: runner.os == 'Linux' && inputs.plan_id != '' && contains(fromJSON(inputs.build_spec).repositories, 'rpm')
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          PLAN_SHA256: ${{ inputs.plan_sha256 }}
+        run: node scripts/apiv3-package.mjs --sign-rpm dist/*.rpm
 
       - name: Package macOS
         if: runner.os == 'macOS'
         shell: bash
         run: |
           ditto -c -k --sequesterRsrc --keepParent "dist/PCL CE.app" "dist/${ASSET_NAME}.zip"
+          if [[ -n "$BUILD_SPEC" ]] && ! jq -e '.github or .sparkle' <<< "$BUILD_SPEC" >/dev/null; then exit 0; fi
           DMG_ROOT="dist/.dmg-root-${RID}"
           rm -rf "$DMG_ROOT"
           mkdir -p "$DMG_ROOT"
@@ -165,31 +231,42 @@ jobs:
           rm -rf "$DMG_ROOT"
 
       - name: Hash published launcher files
-        if: inputs.configuration != 'CI'
+        if: inputs.configuration != 'CI' && inputs.plan_id != '' && fromJSON(inputs.build_spec).github
         shell: bash
         run: |
           set -euo pipefail
           directory="dist/$RID"
-          host=PCL.Launcher
+          files=(PCL.Launcher PCL.Launcher.dll PCL.Launcher.Core.dll PCL.Core.dll)
           case "$RID" in
-            win-*) host=PCL.Launcher.exe ;;
+            win-*) files=(PCL.Launcher.exe) ;;
             osx-*) directory="dist/PCL CE.app/Contents/MacOS" ;;
           esac
           hash=(sha256sum)
           if [[ "$RID" == osx-* ]]; then hash=(shasum -a 256); fi
-          for file in "$host" PCL.Launcher.dll PCL.Launcher.Core.dll PCL.Core.dll; do
+          for file in "${files[@]}"; do
             digest="$("${hash[@]}" < "$directory/$file")"
             printf '%s  %s/%s\n' "${digest%% *}" "$RID" "$file"
           done > "dist/$RID.sha256"
 
+      - name: Upload build files to APIv3
+        if: inputs.plan_id != ''
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          PLAN_SHA256: ${{ inputs.plan_sha256 }}
+          APIV3_AUTOMATION_URL: ${{ vars.APIV3_AUTOMATION_URL }}
+        run: node scripts/apiv3-build.mjs upload
+
       - name: Upload the Build Artifact
+        if: inputs.plan_id == '' || fromJSON(inputs.build_spec).github
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: PCL2_CE_${{ inputs.configuration }}_${{ inputs.target }}
           path: |
             dist/*.zip
             dist/*.dmg
-            dist/*.AppImage
+            dist/*.tar.gz
             dist/*.deb
             dist/*.rpm
             dist/*.sha256

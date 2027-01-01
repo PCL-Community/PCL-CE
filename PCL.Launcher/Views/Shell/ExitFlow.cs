@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
@@ -9,7 +10,9 @@ using PCL.Core.App.IoC;
 using PCL.Core.App.Localization;
 using PCL.Core.Logging;
 using PCL.Core.UI.Dialogs;
+using PCL.Core.Updates;
 using PCL.Network;
+using SineEaseInOut = Avalonia.Animation.Easings.SineEaseInOut;
 
 namespace PCL.Views.Shell;
 
@@ -18,12 +21,12 @@ internal sealed class ExitFlow
     private const string ExitAnimationKey = "MainWindow Exit";
 
     private const int NativeCloseAnimationMilliseconds = 400;
-
-    private readonly Window _window;
     private readonly Action _finishStartupAnimation;
 
-    private bool _running;
+    private readonly Window _window;
     private bool _allowClose;
+
+    private bool _running;
     private bool _shutdownStarted;
 
     public ExitFlow(Window window, Action finishStartupAnimation)
@@ -35,7 +38,17 @@ internal sealed class ExitFlow
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowClose || e.CloseReason == WindowCloseReason.OSShutdown) return;
+        if (_allowClose) return;
+        if (e.CloseReason == WindowCloseReason.OSShutdown)
+        {
+            var cancellation = UpdateManager.CancelNativeUpdateAsync();
+            if (cancellation.IsCompletedSuccessfully) return;
+            e.Cancel = true;
+            await cancellation;
+            _allowClose = true;
+            _window.Close();
+            return;
+        }
 
         e.Cancel = true;
         if (_running) return;
@@ -49,6 +62,8 @@ internal sealed class ExitFlow
                 return;
             }
 
+            if (UpdateManager.IsDownloading)
+                await UpdateManager.CancelNativeUpdateAsync();
             _finishStartupAnimation();
             LogWrapper.Info("UI", "收到关闭指令");
             if (OperatingSystem.IsWindows())
@@ -95,7 +110,9 @@ internal sealed class ExitFlow
     private async Task PlayCompositedExitAsync()
     {
         var duration = AnimationService.ScaleDuration(TimeSpan.FromMilliseconds(180));
-        if (duration == TimeSpan.Zero || !_window.IsVisible || _window.WindowState == WindowState.Minimized
+        if (duration == TimeSpan.Zero
+            || !_window.IsVisible
+            || _window.WindowState == WindowState.Minimized
             || _window.Content is not Control { IsLoaded: true } root
             || ElementComposition.GetElementVisual(root) is not { } visual)
             return;
@@ -111,20 +128,22 @@ internal sealed class ExitFlow
 
         var slide = compositor.CreateVector3DKeyFrameAnimation();
         slide.InsertKeyFrame(0f, default);
-        slide.InsertKeyFrame(1f, new Vector3D(0d, 18d, 0d), new Avalonia.Animation.Easings.QuadraticEaseOut());
+        slide.InsertKeyFrame(1f, new Vector3D(0d, 18d, 0d), new QuadraticEaseOut());
         Start(nameof(CompositionVisual.Translation), slide);
 
         var tilt = compositor.CreateScalarKeyFrameAnimation();
         tilt.InsertKeyFrame(0f, 0f);
-        tilt.InsertKeyFrame(1f, (float)(0.6d * Math.PI / 180d), new Avalonia.Animation.Easings.SineEaseInOut());
+        tilt.InsertKeyFrame(1f, (float)(0.6d * Math.PI / 180d), new SineEaseInOut());
         Start(nameof(CompositionVisual.RotationAngle), tilt);
 
         var fade = compositor.CreateScalarKeyFrameAnimation();
         fade.InsertKeyFrame(40f / 180f, (float)root.Opacity);
-        fade.InsertKeyFrame(1f, 0f, new Avalonia.Animation.Easings.QuadraticEaseOut());
+        fade.InsertKeyFrame(1f, 0f, new QuadraticEaseOut());
         Start(nameof(CompositionVisual.Opacity), fade);
 
-        await compositor.RequestCompositionBatchCommitAsync().Rendered.WaitAsync(TimeSpan.FromMilliseconds(200));
+        await compositor
+            .RequestCompositionBatchCommitAsync()
+            .Rendered.WaitAsync(TimeSpan.FromMilliseconds(200));
         await Task.Delay(duration);
         return;
 
@@ -198,7 +217,7 @@ internal sealed class ExitFlow
                     180,
                     0,
                     new FluentEaseInOut(EasePower.Weak)),
-                new ActionAnimation(FinishCustomExit, after: true)
+                new ActionAnimation(FinishCustomExit, true)
             },
             ExitAnimationKey);
     }
@@ -215,23 +234,22 @@ internal sealed class ExitFlow
         }
     }
 
-    private void ShutdownApplication()
+    private async void ShutdownApplication()
     {
         if (_shutdownStarted) return;
         _shutdownStarted = true;
         _allowClose = true;
-        if (UpdateManager.isUpdateWaitingRestart)
-        {
+        if (UpdateManager.IsUpdateWaitingRestart)
             try
             {
-                UpdateManager.UpdateRestart(false, false);
+                await UpdateManager.ApplyPendingUpdateAndExitAsync(false, false);
             }
             catch (Exception ex)
             {
                 LogWrapper.Error(ex, "UI", "退出时启动更新程序失败");
             }
-        }
 
+        await UpdateManager.CancelNativeUpdateAsync();
         try
         {
             if (Lifecycle.CurrentState >= LifecycleState.Running)

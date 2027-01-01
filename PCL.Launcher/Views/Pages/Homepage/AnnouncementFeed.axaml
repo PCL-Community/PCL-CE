@@ -1,0 +1,125 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PCL.Core.UI.Controls"
+             xmlns:ui="using:PCL.UI.Controls"
+             xmlns:loc="using:PCL.Core.UI"
+             x:DataType="vm:AnnouncementFeedViewModel"
+             x:CompileBindings="True"
+             x:Class="PCL.Views.Pages.Homepage.AnnouncementFeed">
+    <UserControl.Resources>
+        <DataTemplate x:Key="AnnouncementTags" x:DataType="vm:AnnouncementRow">
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        Spacing="4">
+                <Border IsVisible="{Binding Item.Pinned}"
+                        Background="{DynamicResource ColorBrushGray6}"
+                        Padding="4,1"
+                        CornerRadius="3">
+                    <TextBlock Text="{loc:Loc Setup.Update.Announcement.Pinned}"
+                               Foreground="{DynamicResource ColorBrushGray2}"
+                               FontSize="11" />
+                </Border>
+                <Border IsVisible="{Binding !Read}"
+                        Background="{DynamicResource ColorBrushBg1}"
+                        Padding="4,1"
+                        CornerRadius="3">
+                    <TextBlock Text="{loc:Loc Setup.Update.Announcement.Unread}"
+                               Foreground="{DynamicResource ColorBrush3}"
+                               FontSize="11" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid x:Name="FeedLayout" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
+        <ui:MyCard x:Name="EmptyCard"
+                   IsVisible="False"
+                   Title="{loc:Loc Setup.Ui.Homepage.Preset.PclAnnouncement}">
+            <TextBlock Margin="25,38,23,15"
+                       TextWrapping="Wrap"
+                       Text="{Binding Message}" />
+        </ui:MyCard>
+        <ui:MyIconButton x:Name="HeaderRefreshButton"
+                         ZIndex="1"
+                         Width="22"
+                         Height="22"
+                         Margin="9"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Top"
+                         SvgIcon="lucide/refresh-cw"
+                         ToolTip.Tip="{loc:Loc Common.Action.Refresh}"
+                         AutomationProperties.Name="{loc:Loc Common.Action.Refresh}"
+                         IsEnabled="{Binding !IsLoading}" />
+        <ItemsControl x:Name="Entries" Margin="10,40,10,0" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AnnouncementRow">
+                    <ui:MyListItem Height="NaN"
+                                   MinHeight="40"
+                                   AutomationProperties.Name="{Binding Title}"
+                                   AutomationProperties.HelpText="{Binding ReadLabel}"
+                                   Type="Clickable"
+                                   Command="{Binding OpenCommand}">
+                        <WrapPanel Margin="10,7"
+                                   IsHitTestVisible="False"
+                                   VerticalAlignment="Center"
+                                   ItemsAlignment="Justify"
+                                   ItemSpacing="12"
+                                   LineSpacing="4">
+                            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="14"
+                                           FontWeight="Normal"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap" />
+                                <ContentPresenter Grid.Column="1"
+                                                  Margin="9,0,0,0"
+                                                  VerticalAlignment="Center"
+                                                  IsVisible="{Binding HasTags}"
+                                                  Content="{Binding}"
+                                                  ContentTemplate="{StaticResource AnnouncementTags}" />
+                            </Grid>
+                            <TextBlock Text="{Binding PublishedTime}"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"
+                                       Opacity="0.7" />
+                        </WrapPanel>
+                    </ui:MyListItem>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid x:Name="Footer" Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="14,4,14,0">
+            <Border x:Name="FooterDivider"
+                    Grid.ColumnSpan="3"
+                    VerticalAlignment="Top"
+                    Background="{DynamicResource ColorBrush6}"
+                    Height="1"
+                    IsVisible="False" />
+            <TextBlock Margin="6,6,10,0"
+                       MinHeight="20"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Opacity="0.7"
+                       Text="{Binding Message}" />
+            <Grid Grid.Column="1"
+                  Margin="0,6,0,0"
+                  IsVisible="{Binding HasNext}"
+                  IsEnabled="{Binding !IsLoading}">
+                <ui:MyIconTextButton x:Name="MoreButton"
+                                     SvgIcon="lucide/move-down"
+                                     IsVisible="{Binding !MoreFailed}"
+                                     Text="{loc:Loc Setup.Update.Announcement.More}" />
+                <ui:MyIconTextButton x:Name="RetryButton"
+                                     SvgIcon="lucide/rotate-ccw"
+                                     IsVisible="{Binding MoreFailed}"
+                                     Text="{loc:Loc Setup.Update.Announcement.RetryMore}" />
+            </Grid>
+            <ui:MyIconTextButton x:Name="RefreshButton"
+                                 Grid.Column="2"
+                                 Margin="0,6,0,0"
+                                 SvgIcon="lucide/refresh-cw"
+                                 IsEnabled="{Binding !IsLoading}"
+                                 Text="{loc:Loc Common.Action.Refresh}" />
+        </Grid>
+    </Grid>
+</UserControl>

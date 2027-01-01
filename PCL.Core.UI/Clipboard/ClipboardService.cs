@@ -73,17 +73,18 @@ public sealed class ClipboardService : IClipboardService
         });
     }
 
-    public Task SetTextAsync(string text, CancellationToken cancellationToken = default)
+    public Task<bool> SetTextAsync(string text, CancellationToken cancellationToken = default)
     {
         return RunOnUiAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var clipboard = _GetClipboard();
-            if (clipboard is null) return;
+            if (clipboard is null) return false;
 
             try
             {
                 await clipboard.SetTextAsync(text);
+                return true;
             }
             catch (OperationCanceledException)
             {
@@ -92,6 +93,7 @@ public sealed class ClipboardService : IClipboardService
             catch (Exception ex)
             {
                 Trace.WriteLine($"[PCL.Core.UI] 写入剪贴板文本失败：{ex.Message}");
+                return false;
             }
         });
     }
@@ -101,17 +103,6 @@ public sealed class ClipboardService : IClipboardService
         return Dispatcher.UIThread.CheckAccess()
             ? await action()
             : await Dispatcher.UIThread.InvokeAsync(action);
-    }
-
-    private static async Task RunOnUiAsync(Func<Task> action)
-    {
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            await action();
-            return;
-        }
-
-        await Dispatcher.UIThread.InvokeAsync(action);
     }
 
     private static IClipboard? _GetClipboard()

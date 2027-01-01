@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO.Net.Http;
@@ -19,7 +20,9 @@ using PCL.Core.Link.Scaffolding.EasyTier;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.UI.Dialogs;
+using PCL.Core.UI.Game;
 using PCL.Core.UI.Hints;
+using PCL.Core.Updates;
 using PCL.Core.Utils;
 using PCL.Core.Utils.Validate;
 using PCL.Core.ViewModel;
@@ -45,21 +48,22 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     private int _accountRefreshVersion;
 
     private CancellationTokenSource? _announcementCarouselCts;
-    private int _announcementFailureKind;
     private int _announcementIndex;
     private LinkAnnounceInfo[] _announcementItems = [];
     private int _announcementRequestId;
-    private int _announcementState;
+    private LobbyConfigurationState _configuration;
     private int _easyTierDownloading;
     private int _eulaBusy;
     private bool _eulaReadErrorShown;
     private bool _forceEulaPage;
+    private CancellationTokenSource? _healthTimer;
     private string? _initErrorKey;
     private string? _initErrorText;
     private bool _initFailed;
     private bool _initialized;
     private bool _initializing;
     private long _lastPing;
+    private LobbyHealthSnapshot? _lobbyHealth;
     private int _loginAttemptVersion;
     private CliNetTest.NetStatus? _natStatus;
     private int _natTestBusy;
@@ -85,18 +89,38 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         NotifyNatText();
     }
 
+    private static void RunOnUi(Action action)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            action();
+        else
+            Dispatcher.UIThread.Post(action);
+    }
+
     #region 预检
+
+    private async Task<bool> CheckAvailabilityAsync()
+    {
+        var requestId = _announcementRequestId;
+        if (_configuration == LobbyConfigurationState.Ready)
+            await RefreshHealthAsync(requestId).ConfigureAwait(true);
+        if (!IsCurrentAnnouncementRequest(requestId))
+            return false;
+
+        var notice = CurrentNotice;
+        if (notice.CanJoin)
+            return true;
+
+        HintService.Show(notice.IsConnecting
+            ? Hints.Info(notice.Message)
+            : Hints.Error(notice.Message));
+        return false;
+    }
 
     public async Task<bool> PrecheckAsync()
     {
-        if (!LobbyInfoProvider.IsLobbyAvailable)
-        {
-            HintService.Show(
-                CurrentAnnouncementState == AnnouncementLoadState.Loading
-                    ? Hints.Info(Lang.Text("Tools.GameLink.Loading.ConnectingServer"))
-                    : Hints.Error(Lang.Text("Link.Mod.LobbyUnavailable")));
+        if (!await CheckAvailabilityAsync().ConfigureAwait(true))
             return false;
-        }
 
         var currentProfile = ProfileService.Current;
         if (currentProfile is not null && currentProfile.UserName.Contains('|'))
@@ -180,7 +204,6 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
 
         if (easyTierStatus == 1)
         {
-            HintService.Show(Hints.Info(Lang.Text("Link.Mod.DownloadingDeps")));
             _ = DownloadEasyTierAsync();
             return false;
         }
@@ -190,89 +213,35 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
 
     #endregion
 
-    private static void RunOnUi(Action action)
-    {
-        if (Dispatcher.UIThread.CheckAccess())
-            action();
-        else
-            Dispatcher.UIThread.Post(action);
-    }
-
-    private enum AnnouncementLoadState
-    {
-        Loading,
-        Loaded,
-        Failed
-    }
-
-    private enum AnnouncementFailureKind
-    {
-        None,
-        Connect,
-        UpdateRequired
-    }
-
     #region 绑定状态
 
-    /// <summary>公告文本随公告状态、当前条目与语言实时求值。</summary>
+    private LinkAnnounceInfo? CurrentAnnouncement =>
+        AnnouncementVisible ? _announcementItems[_announcementIndex] : null;
+
     public string AnnouncementText
     {
         get
         {
-            switch (CurrentAnnouncementState)
+            if (CurrentAnnouncement is not { } info)
+                return string.Empty;
+            var prefix = info.Type switch
             {
-                case AnnouncementLoadState.Loading:
-                    return Lang.Text("Tools.GameLink.Loading.ConnectingServer");
-
-                case AnnouncementLoadState.Loaded:
-                {
-                    var items = Volatile.Read(ref _announcementItems);
-                    if (items.Length == 0)
-                        return string.Empty;
-                    var info = items[Math.Abs(_announcementIndex) % items.Length];
-                    var prefix = info.Type switch
-                    {
-                        LinkAnnounceType.Important => Lang.Text(
-                            "Tools.GameLink.Announcement.Important"),
-                        LinkAnnounceType.Warning => Lang.Text(
-                            "Tools.GameLink.Announcement.Warning"),
-                        _ => Lang.Text("Tools.GameLink.Announcement.Notice")
-                    };
-                    return Lang.Text(
-                        "Tools.GameLink.Announcement.Format",
-                        prefix,
-                        info.Content.Replace("\r\n", "\n").Replace("\r", "\n"));
-                }
-
-                default:
-                    return CurrentAnnouncementFailure == AnnouncementFailureKind.UpdateRequired
-                        ? Lang.Text("Tools.GameLink.Error.UpdateRequired")
-                        : Lang.Text("Tools.GameLink.Error.ConnectFailed");
-            }
-        }
-    }
-
-    public int AnnouncementThemeIndex
-    {
-        get
-        {
-            if (CurrentAnnouncementState != AnnouncementLoadState.Loaded)
-                return CurrentAnnouncementState == AnnouncementLoadState.Loading ? 0 : 1;
-            var items = Volatile.Read(ref _announcementItems);
-            if (items.Length == 0)
-                return 0;
-            return items[Math.Abs(_announcementIndex) % items.Length].Type switch
-            {
-                LinkAnnounceType.Important => 1,
-                LinkAnnounceType.Warning => 2,
-                _ => 0
+                LinkAnnounceType.Important => Lang.Text("Tools.GameLink.Announcement.Important"),
+                LinkAnnounceType.Warning => Lang.Text("Tools.GameLink.Announcement.Warning"),
+                _ => Lang.Text("Tools.GameLink.Announcement.Notice")
             };
+            return Lang.Text("Tools.GameLink.Announcement.Format", prefix, info.Content);
         }
     }
 
-    public bool AnnouncementVisible =>
-        CurrentAnnouncementState != AnnouncementLoadState.Loaded
-        || Volatile.Read(ref _announcementItems).Length > 0;
+    public int AnnouncementThemeIndex => CurrentAnnouncement?.Type switch
+    {
+        LinkAnnounceType.Important => 1,
+        LinkAnnounceType.Warning => 2,
+        _ => 0
+    };
+
+    public bool AnnouncementVisible => _announcementItems.Length > 0;
 
     [ObservableProperty] public partial bool AccountEnabled { get; set; } = true;
 
@@ -425,7 +394,8 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
 
     [ObservableProperty] public partial GameLinkWorldOption? SelectedWorld { get; set; }
 
-    [ObservableProperty] public partial bool ShowContent { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHealthNotice))]
+    public partial bool ShowContent { get; set; }
 
     [ObservableProperty] public partial bool ShowEula { get; set; }
 
@@ -560,6 +530,8 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     /// <summary>页面离开视觉树后停止公告轮播，返回时由 <see cref="Reload" /> 重新启动。</summary>
     public void Suspend()
     {
+        lock (_announcementLock)
+            _announcementRequestId++;
         _announcementCarouselCts?.Cancel();
         _announcementCarouselCts?.Dispose();
         _announcementCarouselCts = null;
@@ -806,21 +778,8 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
             ClearFinishState();
         }
 
-        if (canSelect)
-        {
-            WorldListEnabled = Worlds.Count > 0 && !operationBusy;
-            CreateEnabled = SelectedWorld is not null && !operationBusy;
-            JoinEnabled = !operationBusy;
-            InputPortEnabled = !operationBusy;
-        }
-        else
-        {
-            WorldListEnabled = false;
-            CreateEnabled = false;
-            JoinEnabled = false;
-            InputPortEnabled = false;
-        }
-
+        WorldListEnabled = canSelect && Worlds.Count > 0 && !operationBusy;
+        RefreshLobbyActions();
         EulaStopEnabled =
             Volatile.Read(ref _eulaBusy) == 0 && Volatile.Read(ref _operationBusy) == 0;
         AccountEnabled = !_accountBusy && Volatile.Read(ref _accountActionBusy) == 0;
@@ -829,7 +788,20 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         UpdateAccountDisplay();
     }
 
-    private bool TryGetEulaAccepted() => ReadEulaAccepted() ?? false;
+    private void RefreshLobbyActions()
+    {
+        var enabled = ShowSelect
+            && LobbyInfoProvider.IsLobbyAvailable
+            && Volatile.Read(ref _operationBusy) == 0;
+        CreateEnabled = enabled && SelectedWorld is not null;
+        JoinEnabled = enabled;
+        InputPortEnabled = enabled;
+    }
+
+    private bool TryGetEulaAccepted()
+    {
+        return ReadEulaAccepted() ?? false;
+    }
 
     private bool? ReadEulaAccepted()
     {
@@ -934,25 +906,18 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
 
     private void BeginAnnouncementReload()
     {
-        var requestId = BeginAnnouncementRequest();
         Suspend();
-
+        var requestId = _announcementRequestId;
+        _configuration = LobbyConfigurationState.Loading;
+        _lobbyHealth = null;
         _announcementCarouselCts = new CancellationTokenSource();
         _announcementIndex = 0;
-        Volatile.Write(ref _announcementItems, Array.Empty<LinkAnnounceInfo>());
-        SetAnnouncementState(AnnouncementLoadState.Loading, AnnouncementFailureKind.None);
+        _announcementItems = [];
+        NotifyHealth();
         NotifyAnnouncement();
 
-        _ = FetchAnnouncementAsync(requestId);
-        _ = RunAnnouncementCarouselAsync(_announcementCarouselCts.Token);
-    }
-
-    private int BeginAnnouncementRequest()
-    {
-        lock (_announcementLock)
-        {
-            return ++_announcementRequestId;
-        }
+        _ = RefreshHealthAsync(requestId, true);
+        _ = RunAnnouncementCarouselAsync(requestId, _announcementCarouselCts.Token);
     }
 
     private bool IsCurrentAnnouncementRequest(int requestId)
@@ -974,76 +939,34 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         }
     }
 
-    private AnnouncementLoadState CurrentAnnouncementState =>
-        (AnnouncementLoadState)Volatile.Read(ref _announcementState);
-
-    private AnnouncementFailureKind CurrentAnnouncementFailure =>
-        (AnnouncementFailureKind)Volatile.Read(ref _announcementFailureKind);
-
-    private void SetAnnouncementState(
-        AnnouncementLoadState state,
-        AnnouncementFailureKind failureKind)
+    private async Task RunAnnouncementCarouselAsync(int requestId, CancellationToken token)
     {
-        Volatile.Write(ref _announcementState, (int)state);
-        Volatile.Write(ref _announcementFailureKind, (int)failureKind);
-    }
-
-    private async Task RunAnnouncementCarouselAsync(CancellationToken token)
-    {
-        var index = 0;
         try
         {
+            await FetchAnnouncementAsync(requestId).ConfigureAwait(true);
             while (!token.IsCancellationRequested)
             {
-                await Task.Delay(AnnouncementIntervalMilliseconds, token).ConfigureAwait(false);
-                if (token.IsCancellationRequested)
-                    break;
-
-                if (CurrentAnnouncementState != AnnouncementLoadState.Loaded)
-                    continue;
-
-                var items = Volatile.Read(ref _announcementItems);
-                if (items.Length == 0)
+                await Task.Delay(AnnouncementIntervalMilliseconds, token).ConfigureAwait(true);
+                token.ThrowIfCancellationRequested();
+                if (_configuration == LobbyConfigurationState.Failed)
                 {
-                    RunOnUi(() =>
-                    {
-                        if (CurrentAnnouncementState == AnnouncementLoadState.Loaded)
-                            NotifyAnnouncement();
-                    });
+                    await FetchAnnouncementAsync(requestId).ConfigureAwait(true);
                     continue;
                 }
 
-                index = (index + 1) % items.Length;
-                var next = index;
-                RunOnUi(() =>
-                {
-                    if (CurrentAnnouncementState != AnnouncementLoadState.Loaded)
-                        return;
-                    ShowAnnouncement(next);
-                });
+                if (_announcementItems.Length < 2)
+                    break;
+                _announcementIndex = (_announcementIndex + 1) % _announcementItems.Length;
+                NotifyAnnouncement();
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            // 页面刷新或离开时正常结束轮播。
         }
         catch (Exception ex)
         {
             LogWrapper.Error(ex, "Link", "联机大厅公告轮播失败");
         }
-    }
-
-    private void ShowAnnouncement(int index)
-    {
-        var items = Volatile.Read(ref _announcementItems);
-        if (items.Length == 0)
-        {
-            NotifyAnnouncement();
-            return;
-        }
-
-        _announcementIndex = Math.Abs(index) % items.Length;
-        NotifyAnnouncement();
     }
 
     private async Task FetchAnnouncementAsync(int requestId)
@@ -1067,15 +990,12 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
 
             if (protocolVersion > LobbyInfoProvider.ProtocolVersion)
             {
-                LobbyInfoProvider.IsLobbyAvailable = false;
-                SetAnnouncementState(
-                    AnnouncementLoadState.Failed,
-                    AnnouncementFailureKind.UpdateRequired);
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (!IsCurrentAnnouncementRequest(requestId))
                         return;
-                    NotifyAnnouncement();
+                    _configuration = LobbyConfigurationState.UpdateRequired;
+                    NotifyHealth();
                 });
                 return;
             }
@@ -1083,27 +1003,21 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
             var announcements = ParseAnnouncements(root);
             var relays = ParseRelays(root);
 
-            if (!IsCurrentAnnouncementRequest(requestId))
-                return;
-
-            LobbyInfoProvider.IsLobbyAvailable = available;
-            LobbyInfoProvider.AllowCustomName = allowCustomName;
-            LobbyInfoProvider.RequiresLogin = requiresLogin;
-            LobbyInfoProvider.RequiresRealName = requiresRealName;
-            ETRelay.RelayList = relays;
-
-            Volatile.Write(ref _announcementItems, announcements.ToArray());
-            SetAnnouncementState(AnnouncementLoadState.Loaded, AnnouncementFailureKind.None);
-
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!IsCurrentAnnouncementRequest(requestId))
                     return;
+                _configuration = available
+                    ? LobbyConfigurationState.Ready
+                    : LobbyConfigurationState.Disabled;
+                LobbyInfoProvider.AllowCustomName = allowCustomName;
+                LobbyInfoProvider.RequiresLogin = requiresLogin;
+                LobbyInfoProvider.RequiresRealName = requiresRealName;
+                ETRelay.RelayList = relays;
+                _announcementItems = announcements.ToArray();
                 _announcementIndex = 0;
-                if (announcements.Count > 0)
-                    ShowAnnouncement(0);
-                else
-                    NotifyAnnouncement();
+                NotifyHealth();
+                NotifyAnnouncement();
                 EnsureAccountState();
             });
         }
@@ -1113,18 +1027,75 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            LogWrapper.Warn(ex, "Link", "获取联机大厅公告失败");
-            if (!IsCurrentAnnouncementRequest(requestId))
-                return;
-
-            LobbyInfoProvider.IsLobbyAvailable = false;
-            SetAnnouncementState(AnnouncementLoadState.Failed, AnnouncementFailureKind.Connect);
+            LogWrapper.Debug(ex, "Link", "获取联机大厅公告失败");
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!IsCurrentAnnouncementRequest(requestId))
                     return;
-                NotifyAnnouncement();
+                _configuration = LobbyConfigurationState.Failed;
+                NotifyHealth();
             });
+        }
+    }
+
+    public LobbyNotice CurrentNotice => new(_configuration, _lobbyHealth);
+
+    public bool HasHealthNotice =>
+        (ShowContent || _lobbyHealth?.BlocksLobbyUsage == true)
+        && !string.IsNullOrEmpty(HealthMessage);
+
+    public string HealthMessage => CurrentNotice.Message;
+
+    public string? HealthDetails => CurrentNotice.Details;
+
+    private async Task RefreshHealthAsync(int requestId, bool force = false)
+    {
+        var health = await UpdateManager.LobbyStatus.RefreshAsync(force).ConfigureAwait(true);
+        if (IsCurrentAnnouncementRequest(requestId))
+            ApplyHealth(health);
+    }
+
+    private void ApplyHealth(LobbyHealthSnapshot? health)
+    {
+        _lobbyHealth = health;
+        NotifyHealth();
+        _healthTimer?.Cancel();
+        if (_announcementCarouselCts is { } cts)
+        {
+            _healthTimer = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            _ = WatchHealthAsync(_announcementRequestId, _healthTimer);
+        }
+    }
+
+    private void NotifyHealth()
+    {
+        LobbyInfoProvider.IsLobbyAvailable = CurrentNotice.CanJoin;
+        RefreshLobbyActions();
+        OnPropertyChanged(nameof(CurrentNotice));
+        OnPropertyChanged(nameof(HealthMessage));
+        OnPropertyChanged(nameof(HealthDetails));
+        OnPropertyChanged(nameof(HasHealthNotice));
+    }
+
+    private async Task WatchHealthAsync(int requestId, CancellationTokenSource timer)
+    {
+        try
+        {
+            await Task
+                .Delay(UpdateManager.LobbyStatus.NextRefreshDelay, timer.Token)
+                .ConfigureAwait(true);
+            timer.Token.ThrowIfCancellationRequested();
+            if (IsCurrentAnnouncementRequest(requestId))
+                await RefreshHealthAsync(requestId).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (timer.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (_healthTimer == timer)
+                _healthTimer = null;
+            timer.Dispose();
         }
     }
 
@@ -1177,7 +1148,7 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
             catch (Exception ex)
             {
                 lastError = ex;
-                LogWrapper.Warn(ex, "Link", $"从服务器 {server} 获取联机大厅公告失败");
+                LogWrapper.Debug(ex, "Link", $"从服务器 {server} 获取联机大厅公告失败");
                 if (!TryApplyCurrentAnnouncementRequest(
                         requestId,
                         () =>
@@ -1324,6 +1295,11 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
     {
         if (_initializing)
             return;
+        if (_forceEulaPage || !TryGetEulaAccepted())
+        {
+            RefreshLayout();
+            return;
+        }
 
         if (_initialized && LobbyService.CurrentState is not (LobbyState.Idle or LobbyState.Error))
         {
@@ -1455,6 +1431,8 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
                 return;
             }
 
+            if (!await CheckAvailabilityAsync().ConfigureAwait(true))
+                return;
             PrepareFinish();
             var result = await LobbyService.JoinLobbyAsync(code, username).ConfigureAwait(true);
             if (!result)
@@ -1562,6 +1540,8 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
             return;
         }
 
+        if (!await CheckAvailabilityAsync().ConfigureAwait(true))
+            return;
         PrepareFinish();
         var result = await LobbyService.CreateLobbyAsync(port, username).ConfigureAwait(true);
         if (!result)
@@ -2055,7 +2035,7 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            LogWrapper.Error(ex, "Link", "下载 EasyTier 依赖文件失败");
+            LogWrapper.Debug(ex, "Link", "下载 EasyTier 依赖文件失败");
             HintService.Show(Hints.Error(Lang.Text("Link.Mod.DownloadEasyTierFailed")));
         }
         finally
@@ -2179,6 +2159,7 @@ public partial class PageToolsGameLinkViewModel : ViewModelBase
         {
             States.Link.LinkEula = true;
             _forceEulaPage = false;
+            _ = EnsureInitializedAsync();
         }
         catch (Exception ex)
         {

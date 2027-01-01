@@ -27,6 +27,8 @@ public sealed record LauncherVersionModel(
     private static readonly string? _SecretCommitInfo =
         EnvironmentInterop.GetSecret("GITHUB_SHA", false);
 
+    [JsonPropertyName("releaseId")] public string? ReleaseId { get; init; }
+
     /// <summary>基本版本名, 若 <see cref="Suffix" /> 存在实际值会附加后缀, 否则与 <see cref="BaseVersion" /> 相同</summary>
     public string BaseName { get; } =
         BaseVersion + (string.IsNullOrWhiteSpace(Suffix) ? "" : "-" + Suffix);
@@ -44,7 +46,9 @@ public sealed record LauncherVersionModel(
     public string Commit { get; } = _SecretCommitInfo ?? "native";
 
     /// <summary>代码提交版本 hash 的摘要 (取前 7 位), 若不存在 (非 CI 构建) 则为 <c>native</c></summary>
-    public string CommitDigest { get; } = _SecretCommitInfo?[..7] ?? "native";
+    public string CommitDigest { get; } = _SecretCommitInfo is { Length: >= 7 }
+        ? _SecretCommitInfo[..7]
+        : "native";
 
     public override string ToString()
     {

@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-25T17:35:59. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:42:01. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">비정상적인 모드 파일을 삭제하거나, 파일 이름을 영문 알파벳, 숫자, 하이픈, 아웃하이프, 점만으로 구성하도록 변경해 주세요.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">Minecraft 버전과 모드 요구 사항에 따라, 시작 설정에서 적절한 Java 버전을 선택하세요.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">시작 설정에서 더 낮은 버전의 Java로 변경한 후 다시 시도해 보세요.</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">현재 사용 중인 PCL CE 버전이 오래된 경우, 업데이트를 통해 문제가 해결될 수 있습니다. “설정” → “업데이트”를 통해 최신 버전을 확인해 주세요.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">사용 중인 PCL CE가 최신 버전이 아닙니다. ‘설정 → 업데이트’에서 최신 버전으로 업데이트하면 문제가 해결될 수 있습니다.</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">MixinBootstrap 및 모드 로더, 그리고 관련된 모든 전제 모드가 제대로 설치되었는지 확인해 주세요.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">해당 모드의 설정 파일을 삭제한 후 다시 시작해 보세요. 필요한 경우 모드를 업데이트하거나 비활성화하세요.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">인스턴스 설정을 열고 모드 로더의 버전을 변경하거나 다시 설치해 주세요.</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">PCL CE를 사용하기 전에, PCL의 사용자 계약 및 면책 조항에 동의해 주십시오.</sys:String>
     <sys:String x:Key="Main.Eula.Title">서비스 이용 약관 동의</sys:String>
     <sys:String x:Key="Main.Eula.View">사용자 계약 및 면책 조항 확인하기</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">선택 사항을 저장할 수 없습니다. 다음 폴더의 쓰기 권한을 확인해 주세요.&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">데이터 폴더 설정을 저장할 수 없습니다</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">별도로 사용</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">다시 시작하면 다음 폴더의 설정과 게임 인스턴스를 계속 사용할 수 있습니다.&#xA;{0}&#xA;&#xA;‘별도로 사용’을 선택하면 이번에 압축을 푼 PCL CE는 다음 폴더에 데이터를 저장합니다. 기존 파일은 그대로 유지됩니다.&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">기존 PCL CE 데이터를 찾았습니다</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">기존 데이터로 다시 시작</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">아직 다운로드가 완료되지 않았습니다. 종료하시겠습니까?</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">상단으로 돌아가기</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">게임 로그</sys:String>
@@ -2906,7 +2912,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">게임 메모리</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">사용된 메모리 / 설치된 메모리</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">32비트 Java는 최대 1GiB의 메모리만 할당될 수 있습니다. 64비트 Java로 전환하는 것을 강력히 권장합니다!</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">게임에 할당된 메모리가 너무 많아서 게임이 충돌할 가능성이 있습니다. “자동 할당” 옵션을 추천합니다.</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">게임에 메모리를 너무 많이 할당해 게임이 비정상적으로 종료될 수 있습니다. 먼저 ‘자동’ 할당 옵션을 사용해 보세요!</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] 오늘의 주요 뉴스 (작성자: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI 대시보드 라이트 (작성자: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM 대시보드 (작성자: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE 게시판</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">PCL CE 공지사항</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] PCL 신 기능 설명서 (저자: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">PCL 홈 마켓 (작성자: 링윈)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">PCL 뉴스 속보 (작성자: Joker2184)</sys:String>
@@ -3439,63 +3445,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">개발자가 업데이트 내용을 설명하는 문서를 작성하는 것을 잊어버린 것 같습니다… 아래 버튼을 클릭하여 업데이트 내역을 확인해보시겠어요?</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">이 업데이트에 대한 더 많은 정보는…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 2.14.0은 새로운 디자인과 Pigeon의 다양한 기능들을 대거 추가했습니다. 또한, 여러 인스턴스 간의 작업도 더욱 편리하고 효율적으로 진행될 수 있도록 개선되었습니다.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">이 업데이트에 대해</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">사용 가능한 업데이트 로그가 없습니다…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">업데이트 로그 확인하기</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">다시 확인</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">업데이트 확인 중 오류가 발생했습니다.</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">업데이트 확인 중…</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE가 읽기 전용 임시 폴더에서 실행 중이어서 바로 업데이트할 수 없습니다.&#xA;PCL CE.app을 ‘응용 프로그램’ 폴더로 옮기고 다시 실행한 후 시도해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">앱에서 업데이트할 수 없습니다</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">이 버전은 직접 설치해야 합니다. DMG 파일을 다운로드해 연 다음 PCL CE를 ‘응용 프로그램’ 폴더로 드래그하여 현재 버전을 대체해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">이 명령을 실행하면 {0}에서 {1}(으)로 다운그레이드됩니다. 명령을 복사하시겠습니까?</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">패키지 관리자로 업데이트</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">.NET {0} 런타임을 다운로드하세요.</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Message">시작 프로그램 업데이트(버전 {1})가 발견되었습니다. 새로운 버전을 실행하려면 .NET {0}을 컴퓨터에 설치해야 합니다.&#xA;먼저 .NET {0}을 설치해야 업데이트를 계속 진행할 수 있습니다.&#xA;&#xA;아래 버튼을 클릭하여 웹페이지를 열고, ⌈.NET 데스크톱 런타임⌋의 {2} 옵션을 선택하여 다운로드하세요.</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Title">런처 업데이트 – 실행 환경이 필요하지 않습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Message">런처 업데이트(버전 {1})가 있습니다. 새 버전을 실행하려면 컴퓨터에 .NET {0}이 설치되어 있어야 합니다.&#xA;업데이트를 계속하려면 먼저 .NET {0}을 설치해 주세요.&#xA;&#xA;아래 버튼으로 웹페이지를 열고 ‘.NET 데스크톱 런타임’에서 {2} 옵션을 선택해 다운로드하세요.</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Title">런처 업데이트에 필요한 런타임이 없습니다</sys:String>
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">최신 버전 정보를 확인할 수 없습니다. 네트워크 연결을 확인해 주세요.</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Flatpak 또는 소프트웨어 센터를 통해 업데이트해 주세요.</sys:String>
-    <sys:String x:Key="Setup.Update.Install">다운로드하여 설치하기</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">최신 버전입니다.</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">CDK를 가져오기</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan(mirrorchyan.com)은 중국 내 사용자를 위한 고속 다운로드 서비스를 제공하는 유료 애플리케이션 배포 플랫폼입니다.&#xA;이 서비스는 선택 사항입니다. CDK를 포함하지 않아도 일반적으로 사용하거나 업데이트할 수 있습니다.&#xA;MirrorChyan CDK를 입력하면 PCL CE가 업데이트를 받을 때 MirrorChyan의 고속 서버를 우선 사용합니다. 커뮤니티에서 운영하는 무료 업데이트 서버의 부담도 줄일 수 있습니다.</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">다운로드 페이지 열기</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3는 PCL CE의 첫 번째 대규모 업데이트입니다. 최신 개발 기술을 활용하여 디자인과 기본 기능을 전면적으로 개선했으며, macOS 및 Linux와 같은 다른 플랫폼도 지원합니다.</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">기타 업데이트 옵션 – AquaCL로 업그레이드</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">다시 시작하여 설치</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">이 업데이트를 아직 설치할 수 있는지 확인할 수 없습니다. 인터넷에 연결한 후 다시 시도해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">업데이트 명령을 복사하지 못했습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">저장소 주소</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">공개 키 지문</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">설정할 저장소 주소</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">터미널에서 다음 명령을 실행해 주세요</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">{0} 저장소</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">런처 공지사항</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">열 링크 선택</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">이 링크를 브라우저에서 여시겠습니까?</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">공지사항이 없습니다</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">지금은 공지사항을 불러올 수 없습니다</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">링크 보기</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">링크 목록 보기</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">더 불러오기</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">공지사항을 더 불러올 수 없습니다</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">고정</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">읽음</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">나중에 읽기</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">읽기</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">공지사항을 새로 고치지 못했습니다</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">더 불러오기 다시 시도</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">런처 공지사항</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">읽지 않음</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">읽지 않은 공지사항</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">업데이트를 자동으로 확인하지 않음 (권장하지 않음)</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">자동 확인 끄기</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">자동 업데이트 확인 기능을 비활성화합니다. 이로 인해 업데이트를 적시에 받지 못할 수 있습니다.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">자동으로 업데이트를 다운로드하고 설치합니다.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">런처는 사용 가능한 업데이트를 자동으로 확인하고 다운로드한 후, 런처를 종료한 후에도 업데이트를 자동으로 설치합니다.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">자동으로 다운로드하여 업데이트를 알려줍니다.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">런처는 사용 가능한 업데이트를 자동으로 확인하고 다운로드한 후, 업데이트가 완료되었음을 알려줍니다.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">업데이트 알림</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">업데이트가 있을 때 알림</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">런처는 사용 가능한 업데이트를 자동으로 확인한 후, 업데이트를 다운로드하고 설치하도록 알려줍니다.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">자동 업데이트 설정</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">자동 업데이트</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">다운로드 취소</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">커밋 기록 보기</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">자세한 변경 내역</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">현재 버전 변경 내역</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">다시 확인</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">다시 다운로드</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">지금 업데이트</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">DMG 다운로드</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">다운그레이드 명령 보기</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">복사됨</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">명령 복사</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">저장소 세부 정보</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">다시 시작하여 설치</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">런처 다시 시작</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">다시 시도</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">설치 다시 시도</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">베타 버전</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">불안정할 수 있는 테스트 버전입니다. 기능에 대한 초기 테스트가 진행될 예정이며, 테스트를 도와주고 일정 수준의 기술 지식이 있는 사용자에게 적합합니다.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">현재 시작 프로그램의 업데이트 채널을 베타 버전으로 전환하고 있습니다.&#xA;테스트 버전은 다음 버전의 업데이트 내용을 미리 볼 수 있게 해주지만, 충분히 테스트되지 않은 기능이 포함될 수 있으며, 안정성도 보장되지 않습니다.&#xA;&#xA;테스트 버전으로 업그레이드한 후에는 다음 정식 버전이 출시될 때까지 기다리거나, 수동으로 스트리트파이터를 다시 다운로드하여 정식 버전으로 전환해야 합니다.&#xA;이 옵션은 기본적인 지식과 능력이 있는 사용자에게만 추천됩니다. 모드팩을 만들고 싶다면, 반드시 정식 버전을 사용하세요!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">런처 업데이트 채널을 베타 버전으로 전환합니다.&#xA;베타 버전에서는 다음 버전의 변경 사항을 미리 체험할 수 있지만, 충분히 테스트하지 않은 기능이 포함되어 동작이 불안정할 수 있습니다.&#xA;&#xA;여기에서 다시 정식 버전으로 전환할 수 있지만, 전환하려면 전체 설치 패키지를 다운로드해야 합니다.&#xA;기본 지식이 있고 런처 사용에 익숙한 분께만 권장합니다. 모드팩을 제작하는 경우 정식 버전을 사용해 주세요!</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">저는 이미 알고 있습니다.</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">이전 작업을 계속 진행하세요…</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Release">정식 버전 / Release</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">비교적 안정적인 버전으로, 수정 사항과 일부 내장 리소스의 업데이트만을 제공합니다. 대부분의 사용자에게 적합합니다.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">충분히 테스트한 완성도 높은 기능을 갖춘 안정적인 런처 버전입니다. 대부분의 사용자에게 권장합니다.</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Title">업데이트 채널</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">개발 버전 / Dev</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">이 분기를 전환하는 것에 대한 위험을 이해했으며, 그 위험을 인지하고 있습니다.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">개발 버전 채널로 전환하시겠습니까?&#xA;개발 버전에는 심각한 문제가 있을 수 있으며, 심지어 실행조차 되지 않을 수도 있습니다!&#xA;&#xA;개발 버전으로 업그레이드하면, 다른 업데이트 채널로 전환할 수 없게 됩니다. 정식 버전이나 베타 버전으로 돌아가려면, 직접 런처를 다시 다운로드해야 합니다.&#xA;&#xA;이 옵션은 고급 사용자만 선택하는 것이 좋습니다. 모드팩을 만들고 있다면, 반드시 정식 버전을 사용하세요!&#xA;확인을 위해 '{0}'을 입력해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">개발 버전 / Nightly</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">위험을 이해했으며 이 브랜치로 전환하겠습니다</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">개발 버전으로 전환하려면 다음 문구를 입력해 주세요.&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">제출하기</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">최종 확인</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">잘못된 내용을 입력하셨습니다…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">매우 불안정한 개발 버전으로, 최신 소스 코드를 직접 빌드하여 만들어졌습니다. 고도의 기술적 지식이 필요한 사용자에게 적합합니다.&#xA;이 업데이트를 원활하게 받기 위해서는 좋은 인터넷 연결 상태가 필요할 수 있습니다.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">현재 시작 프로그램의 업데이트 채널을 개발 버전으로 전환하고 있습니다.&#xA;이 채널을 통해 최신 코드로 제작된 개발 버전을 가장 빠르게 얻을 수 있습니다. 하지만 매우 불안정할 수 있으며, 심지어 실행이 되지 않을 수도 있습니다.&#xA;&#xA;개발 버전으로 업그레이드한 후에는 정식 버전이나 베타 버전으로 다시 전환하려면, 라이선스를 수동으로 다시 다운로드해야 합니다.&#xA;이 옵션은 고급 사용자만 선택하는 것이 좋습니다. 모드팩을 만들고 있다면, 반드시 정식 버전을 사용하세요!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">위의 확인 문구를 빠짐없이 입력해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">개발 버전은 dev 브랜치의 최신 코드로 빌드하므로 매우 불안정할 수 있습니다. 고급 사용자에게만 권장합니다.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">개발 버전(Nightly)으로 전환합니다. 개발 버전은 dev 브랜치의 최신 코드로 빌드하므로 매우 불안정하거나 아예 실행되지 않을 수 있습니다.&#xA;&#xA;여기에서 다시 정식 버전이나 베타 버전으로 전환할 수 있지만, 전환하려면 전체 설치 패키지를 다운로드해야 합니다.&#xA;개발 버전은 고급 사용자에게만 권장합니다. 특별히 필요한 기능이나 이유가 없다면 사용하지 마세요. 모드팩을 제작하는 경우 정식 버전을 사용해 주세요!</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">구독 코드 추가</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">구독 코드를 추가하면 정식 버전과 베타 버전의 전체 업데이트 패키지를 더 빠르게 다운로드할 수 있습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">다운로드 가속이 켜져 있습니다. 다운로드에 실패하면 자동으로 공식 다운로드 서버로 전환합니다.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">구독 코드가 만료되어 공식 다운로드 서버로 전환했습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">구독 코드(CDK) 입력</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">구독 코드가 유효하지 않아 공식 다운로드 서버로 전환했습니다. 구독 코드를 교체해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">개발 버전은 공식 서버에서 다운로드합니다. 구독 코드는 정식 버전과 베타 버전에만 사용할 수 있습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">오늘의 다운로드 횟수 제한에 도달하여 공식 다운로드 서버로 전환했습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">MirrorChyan 구독 코드를 삭제하시겠습니까? 삭제하면 공식 서버에서 업데이트를 다운로드합니다. 구독 코드는 언제든지 다시 추가할 수 있습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">MirrorChyan 구독 코드 삭제</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">구독 코드 교체</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">저장</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">MirrorChyan 다운로드 가속</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">현재 MirrorChyan에서 이 업데이트를 제공하지 않아 공식 다운로드 서버로 전환했습니다.</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">새 버전이 있습니다</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">베타 버전</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">개발 버전</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">미설정</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">정식 버전</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">지금은 업데이트 정보를 가져올 수 없습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">업데이트 확인 중…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">다운로드 미완료</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">다운로드 중 - {0} 완료</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">지난번 업데이트 설치에 실패했습니다. 런처 폴더의 권한을 확인하거나 다른 런처를 닫은 후 다시 시도해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">업데이트 파일이 없거나 손상되었습니다. 다시 다운로드해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">최신 버전입니다</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">직접 설치해야 합니다</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">PCL CE를 ‘응용 프로그램’ 폴더로 옮긴 후 업데이트해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">현재 이 채널에는 macOS용 설치 패키지가 없습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">PCL CE 새 버전을 직접 다운로드해 설치해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">‘{0}’ 채널에는 현재 {1}용 패키지가 없습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">현재 채널의 업데이트가 일시 중지되었습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">현재 채널의 업데이트가 일시 중지되었습니다. 사유: {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">런처 파일을 교체할 수 없습니다. 쓰기 권한을 확인하거나 쓰기 가능한 폴더로 PCL CE를 옮긴 후 다시 시도해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">다운로드 완료 - 다시 시작하면 설치됩니다</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">이 업데이트가 변경되었거나 일시 중지되었습니다. 업데이트를 다시 확인해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">이 배포 방식은 앱 내 업데이트를 지원하지 않습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">설치 패키지 검증에 실패했습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">업데이트 파일 검증 중…</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">{0} 저장소 확인 중…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">저장소가 아직 설정되지 않았습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">시스템 패키지 관리자로 PCL CE를 업데이트해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">이전 버전을 설치하려고 합니다. 계속할지 확인해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">저장소 설정과 서명 키를 업데이트해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">먼저 패키지 목록을 새로 고쳐 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">설치 완료 - 다시 시작하면 적용됩니다</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">패키지 정보가 만료되었습니다. 잠시 후 다시 시도해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">먼저 ‘{0}’ 저장소로 전환해 주세요.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">현재 이 채널에는 {0} 패키지가 없습니다.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">저장소 설정을 읽을 수 없습니다.</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">홀 서버에 연결 중입니다…</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">로비 만드는 중</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">오프라인 모드를 다운로드 중입니다…</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">영향을 받는 서비스: {0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">로비 서버에 연결할 수 없습니다. 잠시 후 자동으로 다시 시도합니다.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">일부 서비스에 문제가 있어 연결이 불안정할 수 있습니다.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">서버 점검 중에는 로비를 만들거나 참가할 수 없습니다.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">로비 상태를 확인할 수 없습니다. 잠시 후 자동으로 다시 시도합니다.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">서버 응답 시간이 초과되었습니다.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">지금은 로비를 만들거나 참가할 수 없습니다. 나중에 다시 시도해 주세요.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">홀 멤버 목록 (총 {0}명)</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">홀 멤버 목록 (정보 수집 중)</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">테스트 실패</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">업데이트</sys:String>
+    <sys:String x:Key="Update.Action">업데이트 보기</sys:String>
     <sys:String x:Key="Update.Available">업데이트된 런처가 제공됩니다 ({0} → {1})&#xA;지금 업데이트하시겠습니까?</sys:String>
     <sys:String x:Key="Update.Check.Failed">최신 버전 정보를 확인할 수 없습니다. 네트워크 연결을 확인해 주세요.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">PCL-Community에서 제공하는 PCL CE를 사용 중이며, 문제가 발생하신 경우 원본 저장소에 보고하지 마세요!&#xA;PCL-Community 및 그 구성원들은 Longteng Maoyue와 어떠한 소속 관계도 없으며, 사용과 관련하여 어떠한 보증도 제공하지 않습니다.&#xA;&#xA;만약 실수로 PCL CE를 다운로드했다면, 원본 PCL을 사용하는 것이 좋습니다.&#xA;만약 실수로 PCL CE를 다운로드했다면, 원본 PCL을 사용하는 것이 좋습니다.&#xA;만약 실수로 PCL CE를 다운로드했다면, 원본 PCL을 사용하는 것이 좋습니다.&#xA;&#xA;이 버전과 원본의 기능 차이점:&#xA;- 테마 전환: 파란색 계열의 고정된 테마만 제공되며, 다른 테마를 추가할 계획은 없습니다.&#xA;- 백과사관: 원본에 포함되지 않은 기능들이 빠져 있습니다 (에코 동굴, 절대로 클릭하지 마세요).&#xA;&#xA;이 알림은 라이저가 업데이트된 후에 한 번만 표시됩니다.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">알겠습니다.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">PCL CE 버전 설명</sys:String>
+    <sys:String x:Key="Update.Later">나중에 다시 알림</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">현재 플랫폼에서는 앱 내에서 업데이트를 설치할 수 없습니다. 업데이트는 출시 페이지에서 수동으로 다운로드해 주세요.</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} 설치 준비가 완료되었습니다. 런처를 다시 시작하면 업데이트가 완료됩니다.</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">PCL CE 서비스</sys:String>
+    <sys:String x:Key="Update.Title">런처 업데이트</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">스타터 업데이트를 받을 수 없습니다. 네트워크 연결을 확인해 주세요.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">업데이트 파일을 찾을 수 없습니다.</sys:String>
+    <sys:String x:Key="Update.Error.Http">요청에 실패했습니다(HTTP {0}). 잠시 후 다시 시도해 주세요.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">업데이트 작업에 실패했습니다. 오류의 세부 정보를 확인해 주세요.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">업데이트 파일의 SHA256 값이 올바르지 않습니다. 예상값: {0}, 실제 값: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">업데이트를 받을 수 없습니다.</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">업데이트 실패</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">Windows 보안 센터의 방해나 권한 문제로 인해 PCL CE를 업데이트할 수 없습니다.&#xA;PCL CE가 포함된 폴더를 화이트리스트에 추가하거나, 현재 파일을 {0}PCL\Plain Craft Launcher Community Edition.exe로 수동으로 교체해 주세요.</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">현재 플랫폼에서는 앱 내에서 업데이트를 설치할 수 없습니다. 업데이트는 출시 페이지에서 수동으로 다운로드해 주세요.</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">PCL CE 서비스</sys:String>
-    <sys:String x:Key="Update.Title">런처 업데이트</sys:String>
 
     <!-- Update.Task -->
 

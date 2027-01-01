@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using PCL.Core.IO;
 using PCL.Core.Utils.OS;
 using Special = System.Environment.SpecialFolder;
@@ -49,17 +50,27 @@ public static class Paths
         var dataOverride = Environment.GetEnvironmentVariable("PCL_DATA_DIR");
         if (!string.IsNullOrWhiteSpace(dataOverride))
             Data = Path.GetFullPath(ExpandUserPath(dataOverride));
-        else if (!string.IsNullOrWhiteSpace(PackageKind) || !_CanWriteDirectory(DefaultDirectory))
+        else if (IsSystemInstalledPackage(PackageKind) || !_CanWriteDirectory(DefaultDirectory))
             Data = isLinux
                 ? Path.Combine(XdgPaths.DataHome, appName)
                 : Path.Combine(
                     Environment.GetFolderPath(Special.UserProfile),
                     "PCLCE");
+        else if (isLinux && PackageKind == "tar-gz")
+        {
+            var selection = ResolvePortableData(Data, Path.Combine(XdgPaths.DataHome, appName));
+            Data = selection.Directory;
+            ExistingDataDirectory = selection.Existing;
+        }
 
 #if DEBUG
         // read environment variables
         var data = Data;
-        if (EnvironmentInterop.ReadVariable("PCL_PATH", ref data)) Data = data;
+        if (EnvironmentInterop.ReadVariable("PCL_PATH", ref data))
+        {
+            Data = data;
+            ExistingDataDirectory = null;
+        }
         var sharedData = SharedData;
         if (EnvironmentInterop.ReadVariable("PCL_PATH_SHARED", ref sharedData)) SharedData =
  sharedData;
@@ -80,7 +91,7 @@ public static class Paths
     /// <summary>The default directory used for relative path combining.</summary>
     public static string DefaultDirectory => Basics.ExecutableDirectory;
 
-    /// <summary>当前安装形态，例如 <c>deb</c>、<c>rpm</c>、<c>appimage</c>、<c>macos-app</c>。 便携构建为空。</summary>
+    /// <summary>当前安装形态，例如 <c>deb</c>、<c>rpm</c>、<c>tar-gz</c>、<c>macos-app</c>。便携构建为空。</summary>
     public static string? PackageKind { get; }
 
     /// <summary>Per-instance data directory.</summary>
@@ -141,6 +152,73 @@ public static class Paths
         };
     }
 
+    /// <summary>判断当前打包形态是否属于系统级安装（需将数据重定向到用户目录而非程序目录）。</summary>
+    public static bool IsSystemInstalledPackage(string? packageKind)
+    {
+        return !string.IsNullOrWhiteSpace(packageKind)
+            && packageKind.Trim().ToLowerInvariant() is
+                "deb"
+                or "rpm"
+                or "macos-app";
+    }
+
+    public static string? ExistingDataDirectory { get; }
+
+    private const string UseXdgData = ".use-xdg-data";
+    private const string UsePortableData = ".use-portable-data";
+
+    internal static (string Directory, string? Existing) ResolvePortableData(
+        string portable,
+        string xdg)
+    {
+        if (File.Exists(Path.Combine(portable, UseXdgData)))
+            return (_HasLauncherData(xdg) ? xdg : portable, null);
+
+        if (File.Exists(Path.Combine(portable, UsePortableData))
+            || _HasLauncherData(portable)
+            || !_HasLauncherData(xdg))
+            return (portable, null);
+
+        return (portable, xdg);
+    }
+
+    public static void SavePortableDataChoice(bool useExisting)
+    {
+        if (ExistingDataDirectory is null)
+            throw new InvalidOperationException("找不到已有启动器数据目录");
+
+        SavePortableDataChoice(Data, useExisting);
+    }
+
+    internal static void SavePortableDataChoice(string portable, bool useExisting)
+    {
+        using var marker = File.Open(
+            Path.Combine(portable, useExisting ? UseXdgData : UsePortableData),
+            FileMode.CreateNew,
+            FileAccess.Write);
+    }
+
+    private static bool _HasLauncherData(string directory)
+    {
+        try
+        {
+            if (new FileInfo(Path.Combine(directory, "config.v1.yml")) is
+                    { Exists: true, Length: > 0 }
+                || new FileInfo(Path.Combine(directory, "setup.ini")) is
+                    { Exists: true, Length: > 0 })
+                return true;
+            var versions = Path.Combine(directory, ".minecraft", "versions");
+            return Directory.Exists(versions)
+                && Directory
+                    .EnumerateDirectories(versions)
+                    .Any(dir => File.Exists(Path.Combine(dir, Path.GetFileName(dir) + ".json")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static bool _CanWriteDirectory(string directory)
     {
         return Directories.CanWrite(directory);
@@ -171,8 +249,6 @@ public static class Paths
             // 打包标记不可读时按便携构建处理。
         }
 
-        return string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPIMAGE"))
-            ? null
-            : "appimage";
+        return null;
     }
 }

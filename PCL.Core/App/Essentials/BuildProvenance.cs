@@ -61,7 +61,9 @@ internal static class BuildProvenance
         var host = rid.StartsWith("win-", StringComparison.Ordinal)
             ? "PCL.Launcher.exe"
             : "PCL.Launcher";
-        string[] files = [host, "PCL.Launcher.dll", "PCL.Launcher.Core.dll", "PCL.Core.dll"];
+        string[] files = host == "PCL.Launcher.exe"
+            ? [host]
+            : [host, "PCL.Launcher.dll", "PCL.Launcher.Core.dll", "PCL.Core.dll"];
         var lines = manifest.Split('\n', StringSplitOptions.TrimEntries);
         foreach (var file in files)
         {

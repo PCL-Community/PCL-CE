@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -15,13 +16,11 @@ using PCL.UI.Controls.Behaviors;
 namespace PCL.UI.Controls;
 
 /// <summary>
-///     带验证的输入文本框。
-///     保留 <see cref="HintText" />（映射原生 PlaceholderText）、
-///     <see cref="ValidateRules" />/<see cref="ValidateResult" />/<see cref="IsValidated" /> 验证体系、
-///     <see cref="ValidateChanged" />/<see cref="ValidatedTextChanged" /> 事件与
-///     <see cref="HasBackground" />/<see cref="CornerRadius" /> 视觉开关。
-///     验证失败时在输入框下方展开错误文本层（模板中的 PART_Error）；
-///     边框、底色与文字颜色经 新动画引擎 过渡。
+/// 带验证的输入文本框。 保留 <see cref="HintText" />（映射原生 PlaceholderText）、
+/// <see cref="ValidateRules" />/<see cref="ValidateResult" />/<see cref="IsValidated" /> 验证体系、
+/// <see cref="ValidateChanged" />/<see cref="ValidatedTextChanged" /> 事件与
+/// <see cref="HasBackground" />/<see cref="CornerRadius" /> 视觉开关。 验证失败时在输入框下方展开错误文本层（模板中的
+/// PART_Error）； 边框、底色与文字颜色经 新动画引擎 过渡。
 /// </summary>
 public class MyTextBox : TextBox
 {
@@ -50,25 +49,24 @@ public class MyTextBox : TextBox
             nameof(HintText),
             string.Empty);
 
+    private readonly DispatcherTimer _validateTimer;
+
     // 基础
 
     public int Uuid = InputTheme.NewUuid();
-
-    private readonly DispatcherTimer _validateTimer;
     private TextBlock? _errorText;
-    private ScrollViewer? _scrollViewer;
-    private TextChangedEventArgs? _pendingTextChanged;
     private string? _validatedBeforeTextChanged;
-    private double _wheelTarget;
     private bool _isErrorVisible;
-    private bool _isTextChangedFromUser;
     private bool _isValidated = true;
+    private TextChangedEventArgs? _pendingTextChanged;
+    private ScrollViewer? _scrollViewer;
+    private bool _showValidationErrors;
     private ValidateState _shownValidateResult = ValidateState.NotInited;
+    private TextPresenter? _textPresenter;
     private Collection<IValidator<string>> _validateRules = [];
+    private double _wheelTarget;
 
-    /// <summary>
-    ///     额外控件初始化事件表，用于同步 TextChanged。
-    /// </summary>
+    /// <summary>额外控件初始化事件表，用于同步 TextChanged。</summary>
     public List<EventHandler<TextChangedEventArgs>> changedEventList = [];
 
     static MyTextBox()
@@ -120,11 +118,13 @@ public class MyTextBox : TextBox
             UpdateHintText();
             Validate(false);
         };
-        ThemeRefreshWatcher.Watch(this, () =>
-        {
-            RefreshColor(false);
-            RefreshTextColor(false);
-        });
+        ThemeRefreshWatcher.Watch(
+            this,
+            () =>
+            {
+                RefreshColor(false);
+                RefreshTextColor(false);
+            });
         Unloaded += (_, _) =>
         {
             _validateTimer.Stop();
@@ -132,6 +132,9 @@ public class MyTextBox : TextBox
             StopAnimations();
         };
     }
+
+    internal bool IsComposing => !string.IsNullOrEmpty(_textPresenter?.PreeditText);
+    internal bool ShowErrorsOnSubmitOnly { get; init; }
 
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
@@ -153,33 +156,23 @@ public class MyTextBox : TextBox
 
     // 自定义属性
 
-    /// <summary>
-    ///     是否绘制背景；为 <c>false</c> 时背景透明（用于内嵌输入）。
-    /// </summary>
+    /// <summary>是否绘制背景；为 <c>false</c> 时背景透明（用于内嵌输入）。</summary>
     public bool HasBackground { get; set; } = true;
 
-    /// <summary>
-    ///     验证失败时是否展示错误文本。
-    /// </summary>
+    /// <summary>验证失败时是否展示错误文本。</summary>
     public bool ShowValidateResult { get; set; } = true;
 
-    /// <summary>
-    ///     输入验证结果。若为空字符串则无错误，否则为第一个错误原因。
-    /// </summary>
+    /// <summary>输入验证结果。若为空字符串则无错误，否则为第一个错误原因。</summary>
     public string ValidateResult
     {
         get => GetValue(ValidateResultProperty);
         set => SetValue(ValidateResultProperty, value);
     }
 
-    /// <summary>
-    ///     是否通过了输入验证。
-    /// </summary>
+    /// <summary>是否通过了输入验证。</summary>
     public bool IsValidated => _isValidated && !_validateTimer.IsEnabled;
 
-    /// <summary>
-    ///     输入验证的规则。
-    /// </summary>
+    /// <summary>输入验证的规则。</summary>
     public Collection<IValidator<string>> ValidateRules
     {
         get => _validateRules;
@@ -196,14 +189,10 @@ public class MyTextBox : TextBox
         set => SetValue(HintTextProperty, value);
     }
 
-    /// <summary>
-    ///     输入验证状态改变。
-    /// </summary>
+    /// <summary>输入验证状态改变。</summary>
     public event ValidateChangedEventHandler? ValidateChanged;
 
-    /// <summary>
-    ///     通过验证的文本变化事件。
-    /// </summary>
+    /// <summary>通过验证的文本变化事件。</summary>
     public event EventHandler<TextChangedEventArgs>? ValidatedTextChanged
     {
         add
@@ -224,6 +213,7 @@ public class MyTextBox : TextBox
     {
         base.OnApplyTemplate(e);
 
+        _textPresenter = e.NameScope.Find<TextPresenter>("PART_TextPresenter");
         _scrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
 
         _errorText = e.NameScope.Find<TextBlock>("PART_Error");
@@ -238,7 +228,9 @@ public class MyTextBox : TextBox
 
         var scale = MyScrollViewer.PreciseWheelScale;
         var step = scale > 0d ? scale : 120d;
-        var from = AnimationService.IsAnimationRunning(WheelScrollKey) ? _wheelTarget : viewer.Offset.Y;
+        var from = AnimationService.IsAnimationRunning(WheelScrollKey)
+            ? _wheelTarget
+            : viewer.Offset.Y;
         var maximum = Math.Max(0d, viewer.Extent.Height - viewer.Viewport.Height);
         var target = Math.Clamp(from - e.Delta.Y * step, 0d, maximum);
         if (Math.Abs(target - from) < 0.01d)
@@ -266,9 +258,14 @@ public class MyTextBox : TextBox
 
     // 输入验证
 
-    /// <summary>
-    ///     进行输入验证。
-    /// </summary>
+    internal void ValidateForSubmit()
+    {
+        if (ShowErrorsOnSubmitOnly)
+            _showValidationErrors = true;
+        Validate();
+    }
+
+    /// <summary>进行输入验证。</summary>
     public void Validate()
     {
         Validate(true);
@@ -285,7 +282,7 @@ public class MyTextBox : TextBox
         }
 
         _validatedBeforeTextChanged = text;
-        _isTextChangedFromUser = IsLoaded;
+        _showValidationErrors = IsLoaded && !ShowErrorsOnSubmitOnly;
         Validate(true, result.IsValid ? string.Empty : result.Errors[0].ErrorMessage);
     }
 
@@ -302,7 +299,7 @@ public class MyTextBox : TextBox
 
         var newState = IsValidated
             ? ValidateState.Success
-            : _isTextChangedFromUser
+            : _showValidationErrors
                 ? ValidateState.FailedAndShowDetail
                 : ValidateState.FailedButTextNotChanged;
 
@@ -325,14 +322,12 @@ public class MyTextBox : TextBox
             handler(this, pendingTextChanged ?? new TextChangedEventArgs(TextChangedEvent));
     }
 
-    /// <summary>
-    ///     强制显示结果为正常，类似尚未输入过文本的状态。不影响实际的检查结果。
-    /// </summary>
+    /// <summary>强制显示结果为正常，类似尚未输入过文本的状态。不影响实际的检查结果。</summary>
     public void ForceShowAsSuccess()
     {
         _validateTimer.Stop();
         _pendingTextChanged = null;
-        _isTextChangedFromUser = false;
+        _showValidationErrors = false;
         _shownValidateResult = ValidateState.Success;
         UpdateErrorLayer(true);
         RefreshColor();
@@ -349,8 +344,7 @@ public class MyTextBox : TextBox
             if (Text == validated) return;
         }
 
-        // 改变输入记录
-        _isTextChangedFromUser = IsLoaded;
+        _showValidationErrors = IsLoaded && !ShowErrorsOnSubmitOnly;
         _pendingTextChanged = e;
 
         // 文件系统校验会访问磁盘，连续输入时合并执行
@@ -398,7 +392,7 @@ public class MyTextBox : TextBox
 
     private void UpdateErrorLayer(bool animate)
     {
-        var shouldShow = ShowValidateResult && !_isValidated && _isTextChangedFromUser;
+        var shouldShow = ShowValidateResult && !_isValidated && _showValidationErrors;
         Classes.Set("invalid", shouldShow);
 
         if (_errorText is null)
@@ -517,7 +511,7 @@ public class MyTextBox : TextBox
                 backgroundFallback = InputTheme.DisabledBackground(this);
                 time = AnimationTimeOfDisabled;
             }
-            else if (IsValidated || !_isTextChangedFromUser)
+            else if (IsValidated || !_showValidationErrors)
             {
                 if (IsFocused)
                 {
@@ -627,12 +621,15 @@ public class MyTextBox : TextBox
 
     private void StopAnimations()
     {
-        InputAnimation.Stop(BorderColorKey, BackgroundColorKey, TextColorKey, ErrorLayerKey, WheelScrollKey);
+        InputAnimation.Stop(
+            BorderColorKey,
+            BackgroundColorKey,
+            TextColorKey,
+            ErrorLayerKey,
+            WheelScrollKey);
     }
 
-    /// <summary>
-    ///     在按下回车时触发自定义事件。
-    /// </summary>
+    /// <summary>在按下回车时触发自定义事件。</summary>
     protected override void OnKeyUp(KeyEventArgs e)
     {
         if (e.Key == Key.Enter)

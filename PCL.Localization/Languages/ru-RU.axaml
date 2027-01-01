@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-25T17:35:59. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:42:05. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">Удалите или измените название пострадавшего файла модуля так, чтобы в его названии использовались только английские буквы, цифры, гавки, подчеркивания и точки.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">Выберите подходящую версию Java в настройках запуска, исходя из версии Minecraft и требований к модам.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">Переключитесь на более старую версию Java в параметрах запуска и попробуйте снова.</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Вы используете устаревшую версию PCL CE. Обновление PCL CE может решить эту проблему: Настройки → Лаунчер → Проверить обновления.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Вы используете не последнюю версию PCL CE. Обновление в разделе «Настройки → Обновления» может решить проблему.</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">Проверьте, что загрузчик модов MixinBootstrap и связанные зависимости установлены правильно.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">Попробуйте удалить конфигурационный файл этого модуля и запустить его снова. Если необходимо, обновите или отключите этот модуль.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">Откройте настройки сборки и скорректируйте или переустановите версию загрузчика модов.</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">Перед использованием PCL CE, пожалуйста, ознакомьтесь с условиями использования и дословно прочитайте их.</sys:String>
     <sys:String x:Key="Main.Eula.Title">Условия использования и отказ от обязательств</sys:String>
     <sys:String x:Key="Main.Eula.View">Условия и отказ от ответственности</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">Не удалось сохранить ваш выбор. Проверьте права на запись в следующую папку.&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">Не удалось сохранить настройку папки данных</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">Использовать отдельно</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">После перезапуска вы сможете продолжить пользоваться настройками и экземплярами игры из этой папки.&#xA;{0}&#xA;&#xA;Если выбрать «Использовать отдельно», эта распакованная версия будет сохранять данные в указанной ниже папке. Исходные файлы сохранятся.&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">Найдены существующие данные PCL CE</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">Использовать и перезапустить</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">Происходит процесс скачивания данных. Вы действительно хотите завершить этот процесс?</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">Вернуться к началу</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">Журнал запуска</sys:String>
@@ -2906,7 +2912,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">Память о игре</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">Используемая/установленная память</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">32-битная Java может выделять в память не более 1 ГиБ информации. Рекомендуется использовать 64-битную Java.</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Вы выделяете слишком много памяти для этой игры. Это может привести к сбоям в работе игры. Рекомендуется сначала использовать функцию автоматического выбора параметров.</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Вы выделили игре слишком много памяти. Это может привести к сбою игры. Попробуйте сначала выбрать «Авто»!</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] Новости сегодня (Автор: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI Dashboard Lite (Авторы: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">Окно управления OpenMCIM (Автор: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] Официальные объявления PCL CE</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">Объявления PCL CE</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] Руководство по новым функциям PCL (Автор: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">Главная страница рынка PCL (Автор: MoYuan-CN)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">PCL News Bulletin (Автор: Joker2184)</sys:String>
@@ -3439,63 +3445,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">Похоже, разработчики забыли предоставить краткое описание изменений… Может быть, стоит нажать здесь, чтобы увидеть полный список изменений?</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">Больше информации о данной обновлении…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 2.14.0 предлагает новый дизайн, несколько улучшенных функций, а также удобную систему работы между сборками, что значительно повышает вашу производительность.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">О данной обновлении</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">Нет информации о изменениях…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">Полный журнал изменений</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">Проверьте снова</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">Не удалось проверить наличие обновлений</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">Проверяю наличие обновлений…</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE запущен из временной папки, доступной только для чтения, поэтому обновление из приложения невозможно.&#xA;Переместите PCL CE.app в папку «Программы», перезапустите приложение и повторите попытку.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">Обновление из приложения недоступно</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">Эту версию нужно установить вручную. Скачайте и откройте файл DMG, затем перетащите PCL CE в папку «Программы», чтобы заменить текущую версию.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">Эта команда вернёт PCL CE с версии {0} на более раннюю версию {1}. Скопировать команду?</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">Обновление через менеджер пакетов</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">Скачать .NET {0} Runtime</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Был обнаружен обновление лаунчера версии {1}, но для использования новой версии необходимо установить программу .NET {0} на ваш компьютер.&#xA;Необходимо установить .NET {0} перед продолжением процесса обновления.&#xA;&#xA;Нажмите на кнопку ниже, чтобы открыть веб-страницу. Затем выберите {2} в разделе “.NET Desktop Runtime” для загрузки.</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Доступно обновление лаунчера (версия {1}). Для работы новой версии требуется .NET {0}.&#xA;Чтобы продолжить обновление, сначала установите .NET {0}.&#xA;&#xA;Нажмите кнопку ниже, чтобы открыть веб-страницу. В разделе «.NET Desktop Runtime» выберите вариант «{2}» для скачивания.</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Обновление лаунчера – отсутствует время выполнения кода</sys:String>
-    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Не удается получить информацию о последней версии. Пожалуйста, проверьте наличие соединения с сетью.</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Обновление через Flatpak или программу поиска программ.</sys:String>
-    <sys:String x:Key="Setup.Update.Install">Скачайте и установите программу</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">Уже актуально</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">Получите CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan (mirrorchyan.com) – это платформа для распространения приложений сторонних производителей. Она предоставляет высокоскоростные источники для загрузки приложений в Китае.&#xA;Это дополнительное услуга. Оставить поле CDK пустым не влияет на нормальное использование или обновление программы.&#xA;Если у вас есть MirrorChyan CDK, вы можете предоставить его PCL CE. Лаунчер будет приоретельно использовать этот источник загрузки программного обеспечения для обновлений. Это также поможет снизить нагрузку на сервер обновлений для сообщества…</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">Откройте страницу для скачивания</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 является первой значительной обновлением проекта PCL CE. Оно предлагает новый дизайн, использует самые современные технологии для разработки, полностью переработывает основные функции приложения, а также добавляет поддержку операционных систем macOS, Linux и других платформ.</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">Другие варианты обновления – переход на версию AquaCL.</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">Перезапустите, чтобы установить</sys:String>
+    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Не удалось получить сведения о последней версии. Проверьте подключение к сети.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">Не удалось проверить, доступно ли ещё это обновление для установки. Подключитесь к интернету и повторите попытку.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">Не удалось скопировать команду обновления.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">Адрес репозитория</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">Отпечаток открытого ключа</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">Адрес репозитория для настройки</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">Выполните в терминале следующую команду</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">Репозиторий {0}</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">Объявления лаунчера</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">Выберите ссылку, которую хотите открыть</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">Открыть эту ссылку в браузере?</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">Пока нет объявлений</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">Сейчас не удаётся загрузить объявления</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">Показать ссылку</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">Показать ссылки</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">Загрузить ещё</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">Не удалось загрузить следующие объявления</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">Закреплено</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">Прочитано</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">Прочитать позже</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">Прочитать</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">Не удалось обновить объявления</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">Повторить загрузку</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">Объявления лаунчера</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">Не прочитано</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">Непрочитанные объявления</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">Не проверяйте автоматически наличие обновлений (это не рекомендуется).</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">Отключить автоматическую проверку</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">Отключите функцию автоматической проверки обновлений. Это может помешать вам своевременно получать обновления.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">Автоматическое скачивание и установка обновлений</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">Лаунчер автоматически будет проверять доступные обновления, загружать их и устанавливать после закрытия приложения.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">Автоматически скачивать и запрашивать обновление.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">Лаунчер автоматически проверит наличие доступных обновлений и загрузит их, после чего попросит вас установить эти обновления.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Предлагается обновить информацию</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Уведомлять о доступных обновлениях</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">Лаунчер автоматически проверит доступные обновления, после чего попросит вас загрузить и установить их.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">Настройки автоматического обновления</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">Автоматические обновления</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">Отменить скачивание</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">История коммитов</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">Подробный список изменений</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">Изменения в текущей версии</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">Проверить ещё раз</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">Скачать заново</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">Обновить сейчас</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">Скачать DMG</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">Показать команду отката</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">Скопировано</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">Копировать команду</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">Сведения о репозитории</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">Перезапустить и установить</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">Перезапустить лаунчер</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">Повторить</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">Повторить установку</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">Бета</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">Это потенциально нестабильные версии программы, предназначенные для тестирования новых функций на ранней стадии. Подходят для пользователей, которые хотят помочь в тестировании и имеют некоторые технические навыки.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Вы переключили канал обновлений лаунчера на режим Beta.&#xA;Бета-версии предоставляют предварительный обзор предстоящих обновлений. Однако в таких версиях могут присутствовать функции, которые не прошли достаточную проверку, а также стабильность таких версий может быть ниже, чем у основных версий.&#xA;&#xA;После обновления до версии Beta вам придется подождать следующей версии продукта или вручную снова скачать лаунчер, чтобы вернуться к обычной версии продукта.&#xA;Этот вариант рекомендуется использовать только тем пользователям, которые имеют некоторые базовые знания и навыки. Если вы хотите создать сборку модов, пожалуйста, используйте версию Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Вы переходите на бета-канал обновлений лаунчера.&#xA;Бета-версия позволяет заранее опробовать нововведения следующей версии. Некоторые функции ещё не прошли полное тестирование и могут работать нестабильно.&#xA;&#xA;Здесь можно вернуться к стабильной версии, но для этого нужно будет скачать полный установочный пакет.&#xA;Этот вариант рекомендуется только пользователям с базовыми техническими знаниями. Если вы создаёте сборку модов, используйте стабильную версию!</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">Я понимаю</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">Прежде чем продолжать…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release">Выпуск</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Это относительно стабильная версия, которая получает лишь исправления ошибок и некоторые встроенные обновления ресурсов. Подходит для большинства пользователей.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release">Стабильная версия</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Стабильная версия лаунчера с проверенными и доработанными функциями. Подходит большинству пользователей.</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Title">Обновление канала</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">Дев</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Я подтверждаю свое решение перейти в этот отдел. Я также осведомлен о возможных рисках.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Вы уверены, что хотите переключиться на канал разработчиков?&#xA;Во время использования более новых версий могут возникать серьезные проблемы, или программа может вообще не запуститься.&#xA;&#xA;После обновления до режима Dev вы не сможете вернуться к какому-либо другому каналу обновлений без ручного скачивания лаунчера заново.&#xA;&#xA;Этот вариант рекомендуется только продвинутым пользователям. Если вы хотите создать сборку модов, пожалуйста, используйте версию Release!&#xA;Пожалуйста, введите "{0}" для подтверждения.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">Для разработчиков / Nightly</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Подтверждаю смену канала и понимаю риски</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Введите следующий текст, чтобы подтвердить переход на версию для разработчиков.&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Представьте документы/материалы</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">Окончательная подтверждение</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Введенный вами текст некорректен…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Это очень нестабильные версии программы, созданные непосредственно из самого последнего исходного кода. Подходят для тех пользователей, которые занимаются сложными техническими задачами.&#xA;Для загрузки обновлений с этого канала может потребоваться наличие хорошей связи в интернете.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Вы переключили канал обновления лаунчера на разработчика.&#xA;Этот канал позволяет получить доступ к ранним версиям проекта, основанным на последней версии кода. Однако эти версии могут быть крайне нестабильными, или же их использование может привести к сбою.&#xA;&#xA;После обновления до режима Dev вы можете вручную снова загрузить лаунчер, чтобы вернуться в режим Release или Beta.&#xA;Этот вариант рекомендуется только продвинутым пользователям. Если вы хотите создать сборку модов, пожалуйста, используйте версию Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Введите текст подтверждения, приведённый выше, целиком.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Эта версия собрана из последнего кода ветки dev и может работать крайне нестабильно. Рекомендуется только опытным пользователям.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Вы переходите на версию для разработчиков (Nightly). Она собрана из последнего кода ветки dev и может работать крайне нестабильно или вовсе не запуститься.&#xA;&#xA;Здесь можно вернуться к стабильной версии или бета-версии, но для этого нужно будет скачать полный установочный пакет.&#xA;Версия для разработчиков рекомендуется только опытным пользователям. Не используйте её без особой необходимости. Если вы создаёте сборку модов, используйте стабильную версию!</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">Добавить код подписки</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">Добавьте код подписки, чтобы быстрее скачивать полные пакеты обновлений для стабильной версии и бета-версии.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">Ускорение загрузки включено. Если скачать обновление не удастся, PCL CE автоматически переключится на официальный источник.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">Срок действия кода подписки истёк. Теперь используется официальный источник.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">Введите код подписки (CDK)</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">Код подписки недействителен. Теперь используется официальный источник. Замените код подписки.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">Версия для разработчиков скачивается из официального источника. Код подписки действует только для стабильной версии и бета-версии.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">Дневной лимит скачиваний исчерпан. Теперь используется официальный источник.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">Удалить код подписки MirrorChyan? После удаления обновления будут скачиваться из официального источника. Код можно снова добавить в любой момент.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">Удаление кода подписки MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">Заменить код подписки</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">Сохранить</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">Ускорение загрузки с MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">Сейчас это обновление недоступно через MirrorChyan. Используется официальный источник.</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">Доступна новая версия</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">Бета</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">Для разработчиков</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">Не настроено</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">Стабильная версия</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">Сейчас не удаётся получить сведения об обновлениях.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">Проверка обновлений…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">Скачивание не завершено</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">Идёт загрузка – скачано {0}</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">В прошлый раз не удалось установить обновление. Проверьте права доступа к папке лаунчера или закройте другие лаунчеры и повторите попытку.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">Файлы обновления отсутствуют или повреждены. Скачайте их заново.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">Установлена последняя версия</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">Требуется установка вручную</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">Перед обновлением переместите PCL CE в папку «Программы».</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">В этом канале пока нет установочного пакета для macOS.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">Скачайте и установите новую версию PCL CE вручную.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">В канале «{0}» пока нет пакета для архитектуры {1}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">Обновления в этом канале приостановлены.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">Обновления в этом канале приостановлены: {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">Не удалось заменить файлы лаунчера. Проверьте права на запись или переместите PCL CE в доступную для записи папку и повторите попытку.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">Скачивание завершено – установка после перезапуска</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">Обновление изменилось или его распространение приостановлено. Проверьте наличие обновлений ещё раз.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">Этот вариант поставки не поддерживает обновление из приложения.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">Не удалось проверить установочный пакет.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">Проверка файлов обновления…</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">Проверка репозитория {0}…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">Репозиторий ещё не настроен.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">Обновите PCL CE через системный менеджер пакетов.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">Будет установлена более ранняя версия. Подтвердите установку.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">Обновите настройки репозитория и ключ подписи.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">Сначала обновите список пакетов.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">Установлено – изменения вступят в силу после перезапуска</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">Сведения о пакете устарели. Повторите попытку позже.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">Сначала переключитесь на репозиторий «{0}».</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">В этом канале пока нет пакета {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">Не удалось прочитать настройки репозитория.</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">Подключение к серверу лобби…</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">Создание лобби</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">Скачивание модуля лоббирования</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">Затронутые службы: {0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">Не удалось подключиться к серверу лобби. Вскоре лаунчер автоматически повторит попытку.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Некоторые службы работают со сбоями. Соединение может быть нестабильным.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">Идут технические работы. Создать лобби или войти в него пока нельзя.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">Сейчас не удаётся получить сведения о состоянии лобби. Вскоре лаунчер автоматически повторит попытку.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">Сервер не ответил вовремя.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">Сейчас нельзя создать лобби или войти в него. Повторите попытку позже.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">Члены лобби: в общей сложности {0} человек.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">Члены лобби (получение информации)</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">Тест не прошел</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">Обновить</sys:String>
+    <sys:String x:Key="Update.Action">Посмотреть обновление</sys:String>
     <sys:String x:Key="Update.Available">Новая версия лаунчера доступна: ({0} -&gt; {1})&#xA;Какова ситуация сейчас?</sys:String>
-    <sys:String x:Key="Update.Check.Failed">Не удается получить информацию о последней версии программы. Пожалуйста, проверьте наличие соединения с сетью.</sys:String>
+    <sys:String x:Key="Update.Check.Failed">Не удалось получить сведения о последней версии. Проверьте подключение к сети.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">Вы используете PCL CE от PCL-Community. Пожалуйста, не сообщайте о возникших проблемах в оригинальный репозиторий!&#xA;PCL-Community и её члены не связаны с LTCat (龙腾猫跃). Они не могут гарантировать, что ваше использование сервиса будет безопасным.&#xA;&#xA;Если вы скачали PCL CE по ошибке, мы рекомендуем использовать оригинальный PCL.&#xA;Если вы скачали PCL CE по ошибке, мы рекомендуем использовать оригинальный PCL.&#xA;Если вы скачали PCL CE по ошибке, мы рекомендуем использовать оригинальный PCL.&#xA;&#xA;Отличия от оригинальной версии:&#xA;- Темы: доступны лишь некоторые фиксированные синие темы; нет планов добавления новых тем.&#xA;- Инструментальный набор: в некоторых местах отсутствует контент из оригинальной версии (Echo Cave, Don’t Click).&#xA;&#xA;Это сообщение будет отображаться один раз после обновления лаунчера.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">Я понимаю</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">Уведомление от PCL CE</sys:String>
+    <sys:String x:Key="Update.Later">Напомнить позже</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">Установка обновлений в приложении не доступна на этой платформе. Пожалуйста, скачайте обновления вручную с страницы релиза.</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} готов к установке. Перезапустите лаунчер, чтобы завершить обновление.</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">Сервис PCL CE</sys:String>
+    <sys:String x:Key="Update.Title">Лаунчер обновление</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">Не удалось получить обновление лаунчера. Пожалуйста, проверьте наличие соединения с сетью.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">Файл для обновления не найден</sys:String>
+    <sys:String x:Key="Update.Error.Http">Не удалось выполнить запрос (HTTP {0}). Повторите попытку позже.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">Процедура обновления не удалась. Подробности смотрите ниже.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">Обновленный файл имеет несоответствие в значениях SHA256-хеша. Ожидаемое значение: {0}, фактическое значение: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">Невозможно получить информацию о последних изменениях</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">Обновление не удалось</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">PCL CE не может быть обновлен, поскольку он заблокирован системой безопасности Windows или у него недостаточно прав для обновления.&#xA;Пожалуйста, добавьте папку PCL CE в список исключений, или вручную замените текущий файл на {0}PCL\Plain Craft Launcher Community Edition.exe!</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">Установка обновлений в приложении не доступна на этой платформе. Пожалуйста, скачайте обновления вручную с страницы релиза.</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">Сервис PCL CE</sys:String>
-    <sys:String x:Key="Update.Title">Лаунчер обновление</sys:String>
 
     <!-- Update.Task -->
 

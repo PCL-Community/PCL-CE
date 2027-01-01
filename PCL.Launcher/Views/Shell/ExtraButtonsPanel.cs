@@ -7,6 +7,7 @@ using PCL.Core.App.Localization;
 using PCL.Core.App.Media;
 using PCL.Core.Logging;
 using PCL.Core.Minecraft.Watcher;
+using PCL.Core.Updates;
 using PCL.Navigation;
 using PCL.Network;
 using PCL.UI;
@@ -162,7 +163,7 @@ public sealed class ExtraButtonsPanel : StackPanel
         try
         {
             UpdateScrollHook();
-            SetShown(_updateRestart, UpdateManager.isUpdateWaitingRestart);
+            SetShown(_updateRestart, UpdateManager.IsUpdateWaitingRestart);
             SetShown(_backToTop, CanScrollToTop());
             RefreshDownloadButton();
             SetShown(
@@ -308,9 +309,9 @@ public sealed class ExtraButtonsPanel : StackPanel
         PageRouter.Navigate(PageIds.GameLog);
     }
 
-    private static void UpdateRestart()
+    private static async void UpdateRestart()
     {
-        UpdateManager.UpdateRestart(true);
+        await UpdateManager.ApplyPendingUpdateAndExitAsync(true);
     }
 
     private static void AprilGiveUp()

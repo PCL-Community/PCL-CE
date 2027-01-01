@@ -45,11 +45,6 @@ public static class LauncherServiceRegistration
         services.AddDownloadLoaders();
         services.AddInstallSelection();
 
-        services.AddSingleton<IUpdatePolicy>(_ => kind switch
-        {
-            PlatformKind.Windows => new WindowsUpdatePolicy(),
-            _ => new ManualUpdatePolicy()
-        });
         services.AddSingleton<ITaskbarProgressBackend>(_ => kind switch
         {
             PlatformKind.Windows => WindowsTaskbarProgress.Instance,

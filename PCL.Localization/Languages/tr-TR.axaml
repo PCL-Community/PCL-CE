@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-25T17:35:59. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:42:05. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">Etkilenen mod dosyasını kaldırın veya yeniden adlandırın; böylece dosyanın adı sadece İngilizce harfler, rakamlar, kesikler, alt çizgiler ve noktalardan oluşsun.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">Minecraft sürümüne ve mod gereksinimlerine göre, başlatma ayarlarında uygun bir Java sürümünü seçin.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">Lansman ayarlarında daha eski bir Java sürümüne geçin ve tekrar deneyin.</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">PCL CE’nin eski bir sürümünü kullanıyorsunuz. PCL CE’yi güncellemek bu sorunu çözebilir: Ayarlar → Başlatıcı → Güncellemeleri kontrol edin.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">PCL CE’nin en son sürümünü kullanmıyorsunuz. “Ayarlar → Güncellemeler” bölümünden PCL CE’yi güncellemek bu sorunu çözebilir.</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">Mod yükleyicisi olan MixinBootstrap’un ve ilgili bağımlılıkların doğru şekilde kurulduğundan emin olun.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">Lütfen bu modun yapılandırma dosyasını silip tekrar başlatın. Gerekirse modu güncelleyin veya devre dışı bırakın.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">Profil ayarlarını açın ve mod yükleyicisi sürümünü ayarlayın veya yeniden yüklein.</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">PCL CE’yi kullanmadan önce, lütfen Hizmet Şartları ve Feragatnameyi okuyun ve bunlara katılın.</sys:String>
     <sys:String x:Key="Main.Eula.Title">ToS ve Feragatname Onayı</sys:String>
     <sys:String x:Key="Main.Eula.View">TOŞ &amp; İptal Edilebilir Kabul</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">Seçiminiz kaydedilemedi. Aşağıdaki klasörün yazma izinlerini kontrol edin.&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">Veri klasörü ayarı kaydedilemedi</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">Ayrı kullan</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">Yeniden başlattıktan sonra aşağıdaki klasördeki ayarları ve oyun örneklerini kullanmaya devam edebilirsiniz.&#xA;{0}&#xA;&#xA;“Ayrı kullan” seçeneğini seçerseniz arşivden çıkardığınız bu sürüm, verilerini aşağıdaki klasöre kaydeder. Mevcut dosyalarınız korunur.&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">Mevcut PCL CE verileri bulundu</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">Kullan ve yeniden başlat</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">Şu an bir indirme işlemi devam ediyor. Gerçekten çıkmak istediğinizden emin misiniz?</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">Tekrar üstteye dönün</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">Lansman günlüğü</sys:String>
@@ -2906,7 +2912,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">Oyun hafızası</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">Kullanılan/bağlanan bellek</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">32-bit Java, sadece 1 GiB’ye kadar bellek ayırabilir. 64-bit Java kullanılması şiddetle tavsiye edilir!</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Oyuna çok fazla bellek ayırılmış; bu da oyunun kapanmasına neden olabilir. Öncelikle “Auto” modunu kullanmanız önerilir!</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Oyuna çok fazla bellek ayırdınız. Bu durum oyunun çökmesine neden olabilir. Öncelikle “Otomatik” seçeneğini deneyin!</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] Bugünün Haberleri (Yazar: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI Dashboard Lite (Yazarlar: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM Panosu (Yazar: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE Duyuruları</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">PCL CE duyuruları</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] PCL Yeni Özellikler El Kitabı (Yazar: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">PCL Ana Sayfa Pazarı (Yazar: MoYuan-CN)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">PCL Haber Bülteni (Yazar: Joker2184)</sys:String>
@@ -3439,63 +3445,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">Geliştiriciler, güncellemeyle ilgili bir özet sunmayı unutmuş gibi görünüyor… Belki de tam güncelleme bilgilerini görmek için aşağıdaki bağlantıya tıklayın.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">Bu güncelleme hakkında daha fazla bilgi…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 2.14.0, yeni ve şık bir tasarım, birçok akıllı özellik ve profiller arasında kolayca işlem yapabilme özelliği ile verimliliğinizi artırır.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">Bu güncelleme hakkında…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">Değişikliklerle ilgili herhangi bir bilgi bulunmamaktadır…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">Tam güncelleme bilgileri</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">Tekrar kontrol edin</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">Güncellemeler kontrol edilemedi</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">Güncellemelerin olup olmadığını kontrol ediyorum…</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE, salt okunur geçici bir klasörden çalıştığı için kendini güncelleyemiyor.&#xA;PCL CE.app dosyasını “Uygulamalar” klasörüne taşıyın, uygulamayı yeniden başlatın ve tekrar deneyin.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">Uygulama içinden güncelleme yapılamıyor</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">Bu sürümü elle yüklemeniz gerekiyor. DMG dosyasını indirip açın ve mevcut sürümü değiştirmek için PCL CE’yi “Uygulamalar” klasörüne sürükleyin.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">Bu komutu çalıştırırsanız PCL CE, {0} sürümünden daha eski olan {1} sürümüne dönecek. Komut kopyalansın mı?</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">Paket yöneticisiyle güncelleme</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">.NET {0} çalışma zamanını indirin</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Başlatıcı güncellemesi (sürüm {1}) bulundu, ancak yeni sürüm için bilgisayarınızda .NET {0} yüklü olması gerekmektedir.&#xA;Güncellemeyi devam ettirmeden önce .NET {0}’ı kurmanız gerekiyor.&#xA;&#xA;Web sayfasını açmak için aşağıdaki düğmeye tıklayın. Daha sonra “.NET Desktop Runtime” bölümündeki {2} seçeneğini seçerek dosyayı indirin.</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Başlatıcı için bir güncelleme var (sürüm {1}). Yeni sürümün çalışması için .NET {0} gerekiyor.&#xA;Güncellemeye devam etmeden önce .NET {0} yükleyin.&#xA;&#xA;Web sayfasını açmak için aşağıdaki düğmeye tıklayın. İndirmeyi başlatmak için “.NET Desktop Runtime” bölümünde “{2}” seçeneğine tıklayın.</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Başlatıcı güncellemesi – çalıştırma süreci eksik</sys:String>
-    <sys:String x:Key="Setup.Update.Error.NetworkFailed">En son sürüm bilgilerini alamıyorum. Lütfen ağ bağlantınızı kontrol edin.</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Flatpak veya yazılım merkezi aracılığıyla güncelleme yapılabilir.</sys:String>
-    <sys:String x:Key="Setup.Update.Install">İndirin ve yüklein</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">Zaten güncel durumda</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">CDK’yi elde etmek</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan (mirrorchyan.com), Çin’de yüksek hızda indirme olanakları sunan, üçüncü parti bir uygulama dağıtım platformudur.&#xA;Bu, isteğe bağlı bir hizmettir. CDK alanını boş bırakmak, normal kullanımı veya güncellemeleri etkilemez.&#xA;Eğer bir MirrorChyan CDK’niz varsa, bunu PCL CE’ye sağlayabilirsiniz. Böylece başlatıcı, yazılım güncellemeleri için yüksek hızda indirme kaynağını öncelikli olarak kullanacaktır. Bu da topluluk güncelleme sunucusu üzerindeki yükü azaltmaya yardımcı olabilir…</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">İndirme sayfasını açın</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3, PCL CE’nin ilk büyük güncellemesidir. Yeni ve şık bir tasarım sunuyor; en son gelişmiş teknolojileri kullanıyor, temel kullanım deneyimini tamamen yeniden oluşturuyor ve macOS, Linux gibi diğer platformlar için destek sağlıyor.</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">Diğer güncelleme seçenekleri – AquaCL’ye yükseltme yapmak.</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">Yeniden başlatmak için kurulum yapın</sys:String>
+    <sys:String x:Key="Setup.Update.Error.NetworkFailed">En son sürümle ilgili bilgiler alınamadı. Ağ bağlantınızı kontrol edin.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">Bu güncellemenin hâlâ yüklenebilir olduğu doğrulanamadı. İnternete bağlanıp tekrar deneyin.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">Güncelleme komutu kopyalanamadı.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">Paket deposunun adresi</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">Açık anahtarın parmak izi</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">Yapılandırılacak deponun adresi</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">Aşağıdaki komutu terminalde çalıştırın</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">{0} deposu</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">Başlatıcı duyuruları</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">Açmak istediğiniz bağlantıyı seçin</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">Bu bağlantı tarayıcıda açılsın mı?</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">Henüz duyuru yok</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">Duyurular şu anda yüklenemiyor</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">Bağlantıyı göster</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">Bağlantıları göster</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">Daha fazla yükle</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">Diğer duyurular yüklenemedi</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">Sabitlendi</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">Okundu</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">Daha sonra oku</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">Oku</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">Duyurular yenilenemedi</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">Yüklemeyi tekrar dene</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">Başlatıcı duyuruları</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">Okunmadı</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">Okunmamış duyurular</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">Güncellemeleri otomatik olarak kontrol etmeyin (önermez).</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">Otomatik denetimi kapat</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">Otomatik güncelleme kontrolünü devre dışı bırakın. Bu, güncellemelerin zamanında alınmasını engelleyebilir.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">Güncellemeleri otomatik olarak indirip yüklemek.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">Başlatıcı, mevcut güncellemeleri otomatik olarak kontrol edecek ve indirecek; güncellemeler indikten sonra da başlatıcıyı kapatacaktır.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">Otomatik olarak indirir ve güncellemeyi istemek için uyarır.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">Başlatıcı, mevcut güncellemeleri otomatik olarak kontrol edecek ve indirecek, ardından sizi güncellemeleri yüklemeniz için uyaracaktır.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Güncelleme için uyarı verilir</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Güncelleme olduğunda bildir</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">Başlatıcı, mevcut güncellemeleri otomatik olarak kontrol edecek ve ardından indirip yüklemeniz için sizi uyaracaktır.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">Otomatik güncelleme ayarları</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">Otomatik güncellemeler</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">İndirmeyi iptal et</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">Commit geçmişini göster</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">Ayrıntılı değişiklik günlüğü</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">Mevcut sürümdeki değişiklikler</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">Tekrar denetle</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">Yeniden indir</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">Şimdi güncelle</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">DMG’yi indir</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">Sürüm düşürme komutunu göster</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">Kopyalandı</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">Komutu kopyala</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">Depo ayrıntıları</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">Yeniden başlat ve yükle</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">Başlatıcıyı yeniden başlat</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">Tekrar dene</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">Yüklemeyi tekrar dene</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">Beta</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">Erken aşamada özelliklerin test edilmesi için kullanılabilir. Teknik bilgilere sahip ve bu özelliklerin test edilmesine yardım etmek isteyen kullanıcılar için uygundur.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Başlatıcı güncelleme kanalını Beta’ya geçiriyorsunuz.&#xA;Beta sürümleri, yaklaşan güncellemelerin önizlemelerini sunar. Ancak bu sürümlerde yeterince test edilmemiş özellikler bulunabilir ve stabilite de daha düşük olabilir.&#xA;&#xA;Beta sürümüne yükseltildikten sonra, bir sonraki çıkış sürümünü beklemeniz gerekecek veya başlatıcıyı manuel olarak yeniden indirerek tekrar çıkış sürümüne geçmeniz mümkün olacak.&#xA;Bu seçenek, sadece bazı temel bilgiye ve yeteneğe sahip kullanıcılar için önerilir. Eğer bir mod paketi oluşturuyorsanız, lütfen “Release” sürümünü kullanın!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Başlatıcının güncelleme kanalını Beta olarak değiştirmek üzeresiniz.&#xA;Beta sürümleri, bir sonraki sürümün yeniliklerini önceden denemenizi sağlar. Bazı özellikler yeterince sınanmamış olabilir ve kararsız çalışabilir.&#xA;&#xA;Buradan kararlı sürüme geri dönebilirsiniz ancak bunun için yükleme paketinin tamamını indirmeniz gerekir.&#xA;Bu seçenek yalnızca temel teknik bilgiye sahip kullanıcılara önerilir. Mod paketi hazırlıyorsanız lütfen kararlı sürümü kullanın!</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">Anlıyorum</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">Devam etmeden önce…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release">Serbest bırakma</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Nispeten stabil bir sürüm; sadece hataların giderilmesi ve bazı yerleşik kaynakların güncellenmesi işlemleri yapılır. Çoğu kullanıcı için uygundur.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release">Kararlı sürüm</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Test edilmiş, olgunlaşmış özellikler içeren kararlı başlatıcı sürümüdür. Çoğu kullanıcı için uygundur.</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Title">Kanalın güncellenmesi</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">Dev</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Bu bölüme geçeceğimi doğruluyorum ve bunun getireceği riskleri de biliyorum.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Dev kanalına geçmek istediğinize emin misiniz?&#xA;Dev sürümlerinde ciddi sorunlar olabilir. Hatta başlatıcı hiç açılmayabilir!&#xA;&#xA;Dev sürümüne yükselttikten sonra başka bir güncelleme kanalına dönmek için başlatıcıyı elle yeniden indirmeniz gerekir.&#xA;&#xA;Bu seçenek yalnızca ileri düzey kullanıcılar için önerilir. Mod paketi hazırlıyorsanız lütfen kararlı sürümü (Release) kullanın!&#xA;Onaylamak için “{0}” yazın.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">Geliştirme sürümü / Nightly</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Kanal değişikliğini onaylıyorum ve risklerin farkındayım</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Geliştirme sürümüne geçişi onaylamak için aşağıdaki metni yazın.&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Sunulmak/Verilmek</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">Son onay/doğrulama</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Girdiğiniz içerik yanlış…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Son sürümlerde bulunan, potansiyel olarak oldukça dengesiz olan geliştirme sürümleri. Bu sürümler, oldukça teknik bilgiye sahip kullanıcılar için uygundur.&#xA;Bu kanaldan güncellemeleri indirmek için iyi bir internet bağlantısına ihtiyaç olabilir.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Başlatıcı güncelleme kanalını “Geliştirici” olarak değiştirmişsiniz.&#xA;Bu kanal, en son sürümdeki geliştirme sürümlerine erken erişim sağlar. Ancak bu sürümler oldukça kararsız olabilir veya hiç çalışmayabilir.&#xA;&#xA;Dev sürümüne yükseldikten sonra, başlatıcıyı manuel olarak yeniden indirerek Release veya Beta sürümlerine geri dönebilirsiniz.&#xA;Bu seçenek sadece gelişmiş kullanıcılar için önerilir. Eğer bir mod paketi oluşturuyorsanız, lütfen “Release versiyonunu” kullanın!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Yukarıdaki onay metnini eksiksiz yazın.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Geliştirme sürümü dev dalındaki en son koddan derlenir ve son derece kararsız olabilir. Yalnızca deneyimli kullanıcılara önerilir.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Geliştirme sürümüne (Nightly) geçmek üzeresiniz. Bu sürüm, dev dalındaki en son koddan derlenir. Son derece kararsız olabilir, hatta hiç başlamayabilir.&#xA;&#xA;Buradan kararlı sürüme veya Beta sürümüne geri dönebilirsiniz ancak bunun için yükleme paketinin tamamını indirmeniz gerekir.&#xA;Geliştirme sürümü yalnızca deneyimli kullanıcılara önerilir. Özel bir ihtiyacınız veya gerekçeniz yoksa bu sürümü kullanmayın. Mod paketi hazırlıyorsanız lütfen kararlı sürümü kullanın!</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">Abonelik kodu ekle</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">Kararlı sürüm ve Beta sürümü için tam güncelleme paketlerini daha hızlı indirmek üzere bir abonelik kodu ekleyin.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">İndirme hızlandırma etkin. İndirme başarısız olursa otomatik olarak resmî kaynağa geçilir.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">Abonelik kodunun süresi doldu. Resmî kaynağa geçildi.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">Abonelik kodunu (CDK) girin</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">Abonelik kodu geçersiz. Resmî kaynağa geçildi. Lütfen abonelik kodunu değiştirin.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">Geliştirme sürümü resmî kaynaktan indirilir. Abonelik kodu yalnızca kararlı sürüm ve Beta sürümü için geçerlidir.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">Günlük indirme sınırına ulaşıldı. Resmî kaynağa geçildi.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">MirrorChyan abonelik kodunu silmek istediğinizden emin misiniz? Kodu sildiğinizde güncellemeler resmî kaynaktan indirilecek. Kodu istediğiniz zaman yeniden ekleyebilirsiniz.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">MirrorChyan abonelik kodunu sil</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">Abonelik kodunu değiştir</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">Kaydet</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">MirrorChyan ile daha hızlı indirme</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">MirrorChyan şu anda bu güncellemeyi sunamıyor. Resmî kaynağa geçildi.</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">Yeni sürüm mevcut</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">Beta</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">Geliştirme sürümü</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">Yapılandırılmadı</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">Kararlı sürüm</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">Güncelleme bilgileri şu anda alınamıyor.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">Güncellemeler denetleniyor…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">İndirme tamamlanmadı</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">İndiriliyor – {0} tamamlandı</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">Son güncelleme yüklenemedi. Başlatıcının bulunduğu klasörün izinlerini kontrol edin veya diğer başlatıcıları kapatıp tekrar deneyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">Güncelleme dosyaları eksik veya bozuk. Lütfen yeniden indirin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">En son sürümü kullanıyorsunuz</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">Elle yükleme gerekiyor</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">Güncellemeden önce PCL CE’yi “Uygulamalar” klasörüne taşıyın.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">Bu kanalda şu anda macOS için yükleme paketi yok.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">PCL CE’nin yeni sürümünü elle indirip yükleyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">“{0}” kanalında şu anda {1} mimarisi için paket yok.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">Bu kanaldaki güncellemeler duraklatıldı.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">Bu kanaldaki güncellemeler duraklatıldı: {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">Başlatıcının dosyaları değiştirilemedi. Yazma izinlerini kontrol edin veya PCL CE’yi yazma izniniz olan bir klasöre taşıyıp tekrar deneyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">İndirme tamamlandı – yeniden başlatıldığında yüklenecek</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">Bu güncelleme değiştirildi veya duraklatıldı. Güncellemeleri tekrar denetleyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">Bu dağıtım biçimi uygulama içinden güncellemeyi desteklemiyor.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">Yükleme paketi doğrulanamadı.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">Güncelleme dosyaları doğrulanıyor…</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">{0} deposu denetleniyor…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">Paket deposu henüz yapılandırılmadı.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">PCL CE’yi sisteminizin paket yöneticisiyle güncelleyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">Daha eski bir sürüm yüklenecek. Devam etmek için onaylayın.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">Depo yapılandırmasını ve imzalama anahtarını güncelleyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">Önce paket listesini yenileyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">Yüklendi – yeniden başlatıldığında etkinleşecek</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">Paket bilgileri güncelliğini yitirdi. Daha sonra tekrar deneyin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">Önce “{0}” deposuna geçin.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">Bu kanalda şu anda {0} paketi yok.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">Depo yapılandırması okunamadı.</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">Lobi sunucusuna bağlanılıyor…</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">Lobi oluşturmak</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">Lobi modülünü indirmek</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">Etkilenen hizmetler: {0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">Lobi sunucusuna bağlanılamadı. Birazdan otomatik olarak tekrar denenecek.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Bazı hizmetlerde sorun var. Bağlantı kararsız olabilir.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">Sunucu bakımda. Şu anda lobi oluşturamaz veya bir lobiye katılamazsınız.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">Lobi durumu şu anda alınamıyor. Birazdan otomatik olarak tekrar denenecek.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">Sunucu zamanında yanıt vermedi.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">Şu anda lobi oluşturamaz veya bir lobiye katılamazsınız. Daha sonra tekrar deneyin.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">Lobi üyeleri ({0})</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">Lobi üyeleri (bilgi alımı)</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">Test başarısız oldu</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">Güncelle</sys:String>
+    <sys:String x:Key="Update.Action">Güncellemeyi görüntüle</sys:String>
     <sys:String x:Key="Update.Available">Yeni bir başlatıcı sürümü mevcuttur ({0} -&gt; {1})&#xA;Şimdi güncelleme yapalım mı?</sys:String>
-    <sys:String x:Key="Update.Check.Failed">En son sürüm bilgilerini alamıyorum. Lütfen ağ bağlantınızı kontrol edin.</sys:String>
+    <sys:String x:Key="Update.Check.Failed">En son sürümle ilgili bilgiler alınamadı. Ağ bağlantınızı kontrol edin.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">PCL-Community tarafından sunulan PCL CE’yi kullanıyorsunuz. Lütfen herhangi bir sorunu orijinal depoya bildirmeyin!&#xA;PCL-Topluluğu ve üyeleri, LTCat ile bağlantılı değildir. Bu nedenle, kullanımınızdan dolayı herhangi bir garanti verilemez.&#xA;&#xA;Eğer yanlışlıkla PCL CE’yi indirdiyseniz, o zaman orijinal PCL’yi kullanmanızı öneririz.&#xA;Eğer yanlışlıkla PCL CE’yi indirdiyseniz, o zaman orijinal PCL’yi kullanmanızı öneririz.&#xA;Eğer yanlışlıkla PCL CE’yi indirdiyseniz, o zaman orijinal PCL’yi kullanmanızı öneririz.&#xA;&#xA;Orijinal versyondan farklılıklar:&#xA;- Temalar: Sadece bazı sabit mavi temalar var; yeni temalar ekleme planlanmıyor.&#xA;- Toolbox: Orijinal versiyondaki bazı içerikler eksik. Örneğin, Echo Cave, Don’t Click gibi içerikler yok.&#xA;&#xA;Bu mesaj, başlatıcı güncellemesinden sonra bir kez gösterilecektir.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">Anlıyorum</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">PCL CE bildirisi</sys:String>
+    <sys:String x:Key="Update.Later">Daha sonra hatırlat</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">Bu platformda uygulama içi güncelleme kurulumu mümkün değildir. Lütfen güncellemeyi yayın sayfasından manuel olarak indirin.</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} hazır. Güncellemeyi tamamlamak için başlatıcıyı yeniden başlatın.</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">PCL CE hizmetleri</sys:String>
+    <sys:String x:Key="Update.Title">Başlatıcı güncellemesi</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">Başlatıcı güncellemesini alamadım. Lütfen ağ bağlantınızı kontrol edin.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">Güncellenmiş dosya bulunamadı</sys:String>
+    <sys:String x:Key="Update.Error.Http">İstek başarısız oldu (HTTP {0}). Daha sonra tekrar deneyin.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">Güncelleme işlemi başarısız oldu. Ayrıntılar için aşağıdaki bilgilere bakınız.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">Güncelleme dosyası SHA256'si uyuşmuyor. Beklenen: {0}, Gerçek: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">Güncelleme bilgilerini alamıyorum</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">Güncelleme başarısız oldu</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">PCL CE güncellenemiyor; çünkü Windows Güvenliği tarafından engellenmiş veya yeterli yetkilere sahip değil.&#xA;Lütfen PCL CE klasörünü dışlama listesine ekleyin, veya mevcut dosyayı manuel olarak {0}PCL\Plain Craft Launcher Community Edition.exe ile değiştirin!</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">Bu platformda uygulama içi güncelleme kurulumu mümkün değildir. Lütfen güncellemeyi yayın sayfasından manuel olarak indirin.</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">PCL CE hizmetleri</sys:String>
-    <sys:String x:Key="Update.Title">Başlatıcı güncellemesi</sys:String>
 
     <!-- Update.Task -->
 

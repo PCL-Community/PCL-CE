@@ -8,7 +8,8 @@ public enum HomepagePresetKind
 {
     Trivia,
     Remote,
-    NewsFeed
+    NewsFeed,
+    Announcements
 }
 
 public sealed record HomepagePreset(
@@ -133,6 +134,8 @@ public sealed partial class HomepagePresetCatalog
                     HomepagePresetKind.Remote,
                 _ when kind.Equals("newsFeed", StringComparison.OrdinalIgnoreCase) =>
                     HomepagePresetKind.NewsFeed,
+                _ when kind.Equals("announcements", StringComparison.OrdinalIgnoreCase) =>
+                    HomepagePresetKind.Announcements,
                 _ => throw new JsonException()
             },
             hasUrl ? url.GetString() : null);

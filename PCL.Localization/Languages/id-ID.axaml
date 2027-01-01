@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-25T17:35:59. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:42:01. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">Hapus atau ubah nama file mod yang terkena dampak tersebut, sehingga nama file tersebut hanya terdiri dari huruf Inggris, angka, tanda hubung, tanda garis bawah, dan tanda titik.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">Pilih versi Java yang sesuai dalam pengaturan peluncuran, berdasarkan versi Minecraft dan persyaratan mod yang diperlukan.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">Ganti ke versi Java yang lebih lama dalam pengaturan peluncuran, lalu coba lagi.</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Anda menggunakan versi PCL CE yang sudah usang. Mengupdate PCL CE mungkin dapat menyelesaikan masalah ini: Pengaturan → Peluncur → Periksa pembaruan.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Anda belum menggunakan PCL CE versi terbaru. Memperbarui PCL CE melalui “Pengaturan → Pembaruan” mungkin dapat mengatasi masalah ini.</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">Pastikan bahwa MixinBootstrap, pemuat mod tersebut, serta dependensi yang terkait dengannya telah terinstal dengan benar.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">Coba hapus file konfigurasi mod ini, lalu jalankan kembali. Jika diperlukan, perbarui atau nonaktifkan mod tersebut.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">Buka pengaturan instans dan sesuaikan atau instal ulang versi pemuat modnya.</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">Sebelum menggunakan PCL CE, silakan membaca dan menyetujui Syarat Penggunaan serta Penafian yang berlaku.</sys:String>
     <sys:String x:Key="Main.Eula.Title">Ketentuan Penggunaan &amp; Penafian Akses</sys:String>
     <sys:String x:Key="Main.Eula.View">Syarat Penggunaan &amp; Pernyataan</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">Tidak dapat menyimpan pilihan Anda. Periksa izin tulis untuk folder berikut.&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">Tidak dapat menyimpan pengaturan folder data</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">Gunakan terpisah</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">Setelah peluncur dimulai ulang, Anda dapat terus menggunakan pengaturan dan instans gim di folder berikut.&#xA;{0}&#xA;&#xA;Jika Anda memilih “Gunakan terpisah”, PCL CE yang baru diekstrak akan menyimpan data di folder berikut tanpa menghapus berkas yang sudah ada.&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">Data PCL CE sebelumnya ditemukan</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">Gunakan data lama dan mulai ulang</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">Ada tugas unduhan yang sedang berlangsung. Apakah Anda yakin ingin menghentikan proses unduhan tersebut?</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">Kembali ke atas</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">Catatan peluncuran</sys:String>
@@ -2906,7 +2912,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">Memori permainan</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">Memori yang telah digunakan/diinstal</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">Java berbasis 32-bit hanya dapat mengalokasikan memori hingga 1 GiB saja. Disarankan untuk menggunakan Java berbasis 64-bit!</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Anda telah mengalokasikan terlalu banyak memori untuk permainan ini. Hal ini dapat menyebabkan terjadinya kesalahan atau crash pada permainan tersebut. Disarankan untuk menggunakan mode Auto terlebih dahulu!</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Anda mengalokasikan terlalu banyak memori untuk gim sehingga gim bisa berhenti tiba-tiba. Sebaiknya coba opsi “Otomatis” terlebih dahulu!</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] Berita Hari Ini (Penulis: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI Dashboard Lite (Penulis: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM Dashboard (Penulis: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE Pengumuman</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">Papan pengumuman PCL CE</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] PCL New Feature Manual (Penulis: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">Laman utama PCL Market (Penulis: MoYuan-CN)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">PCL News Bulletin (Penulis: Joker2184)</sys:String>
@@ -3439,63 +3445,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">Sepertinya para pengembang telah lupa untuk menyediakan ringkasan perubahan yang terjadi… Mungkin Anda bisa mengklik di bawah ini untuk melihat daftar perubahan yang lengkap.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">Informasi lebih lanjut mengenai pembaruan ini…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 2.14.0 membawa desain yang baru dan menarik, beberapa fitur pintar dari Pigeon, serta proses kerja yang lebih efisien antar instans, sehingga meningkatkan produktivitas Anda.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">Tentang pembaruan ini…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">Tidak ada informasi mengenai perubahan yang terjadi…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">Laporan perubahan lengkap:</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">Cek kembali</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">Tidak berhasil memeriksa adanya pembaruan</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">Melihatkan apakah ada pembaruan yang tersedia…</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE berjalan di folder sementara yang hanya dapat dibaca sehingga tidak dapat diperbarui secara langsung.&#xA;Pindahkan PCL CE.app ke folder “Aplikasi”, lalu mulai ulang peluncur dan coba lagi.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">Tidak dapat memperbarui dari dalam aplikasi</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">Versi ini harus diinstal secara manual. Unduh dan buka berkas DMG, lalu seret PCL CE ke folder “Aplikasi” untuk menggantikan versi saat ini.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">Menjalankan perintah ini akan menurunkan versi dari {0} ke {1}. Salin perintah ini?</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">Perbarui melalui pengelola paket</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">Unduh .NET {0} Runtime</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Ditemukan pembaruan peluncur versi {1}, tetapi versi baru tersebut memerlukan instalasi .NET {0} pada komputer Anda.&#xA;Anda perlu menginstal .NET {0} terlebih dahulu sebelum melanjutkan proses pembaruan.&#xA;&#xA;Klik pada tombol di bawah ini untuk membuka halaman web tersebut. Setelah itu, pilih “{2}” di bawah kategori “.NET Desktop Runtime” untuk mengunduhnya.</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Pembaruan peluncur tersedia (versi {1}), tetapi Anda memerlukan .NET {0} untuk menjalankan versi baru ini.&#xA;Instal .NET {0} terlebih dahulu untuk melanjutkan pembaruan.&#xA;&#xA;Klik tombol di bawah untuk membuka situs web, lalu pilih {2} di bagian “.NET Desktop Runtime” untuk mengunduhnya.</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Peluncur pembaruan – runtime yang hilang</sys:String>
-    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Tidak dapat mengambil informasi mengenai versi terbaru. Mohon periksa koneksi jaringan Anda.</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Perbarui melalui Flatpak atau perpustakaan perangkat lunak.</sys:String>
-    <sys:String x:Key="Setup.Update.Install">Unduh dan installah aplikasi tersebut</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">Sudah terupdate</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">Dapatkan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan (mirrorchyan.com) merupakan platform distribusi aplikasi pihak ketiga yang bersifat berbayar. Platform ini menyediakan sumber unduhan dengan kecepatan tinggi di Tiongkok.&#xA;Ini merupakan layanan yang bersifat opsional. Membiarkan kolom CDK kosong tidak akan mempengaruhi penggunaan atau proses pembaruan perangkat tersebut.&#xA;Jika Anda memiliki MirrorChyan CDK, Anda dapat menyerahkannya kepada PCL CE. Peluncur tersebut akan memprioritaskan sumber unduhan berkecepatan tinggi untuk pembaruan perangkat lunak. Hal ini juga dapat membantu mengurangi beban pada server pembaruan komunitas…</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">Buka halaman unduhan</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 merupakan pembaruan besar pertama untuk PCL CE. Pembaruan ini membawa desain yang lebih menarik, menggunakan teknologi terbaru dalam pengembangan perangkat lunak, serta mengubah seluruh fitur dasar perangkat tersebut. Selain itu, AquaCL 3 juga mendukung platform macOS, Linux, dan platform lainnya.</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">Opsi pembaruan lainnya: upgrade ke AquaCL.</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">Restart untuk menginstal</sys:String>
+    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Tidak dapat memperoleh informasi versi terbaru. Periksa koneksi jaringan Anda.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">Tidak dapat memastikan apakah pembaruan ini masih bisa diinstal. Hubungkan perangkat ke internet, lalu coba lagi.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">Gagal menyalin perintah pembaruan.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">Alamat repositori</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">Sidik jari kunci publik</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">Alamat repositori yang akan dikonfigurasi</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">Jalankan perintah berikut di terminal</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">Repositori {0}</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">Pengumuman peluncur</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">Pilih tautan yang ingin dibuka</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">Buka tautan ini di peramban?</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">Belum ada pengumuman</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">Saat ini pengumuman tidak dapat dimuat</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">Lihat tautan</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">Lihat daftar tautan</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">Muat lebih banyak</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">Tidak dapat memuat pengumuman lainnya</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">Disematkan</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">Sudah dibaca</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">Baca nanti</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">Baca</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">Gagal menyegarkan pengumuman</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">Coba muat lagi</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">Pengumuman peluncur</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">Belum dibaca</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">Pengumuman yang belum dibaca</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">Jangan secara otomatis memeriksa apakah ada pembaruan yang tersedia (tidak disarankan).</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">Nonaktifkan pemeriksaan otomatis</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">Hapus pengaturan pemeriksaan otomatis terhadap adanya pembaruan. Hal ini dapat menghambat kemampuan Anda untuk menerima pembaruan secara tepat waktu.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">Mengunduh dan menginstal pembaruan secara otomatis.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">Peluncur tersebut akan secara otomatis memeriksa dan mengunduh perbaruan yang tersedia, lalu menginstalnya setelah peluncur tersebut ditutup.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">Mengunduh dan meminta pembaruan secara otomatis.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">Peluncur tersebut akan secara otomatis memeriksa dan mengunduh perbaruan yang tersedia, kemudian meminta Anda untuk menginstalnya.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Minta untuk melakukan pembaruan</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Beri tahu saya jika ada pembaruan</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">Peluncur akan secara otomatis memeriksa apakah ada pembaruan yang tersedia, kemudian akan meminta Anda untuk mengunduh dan menginstalnya.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">Pengaturan pembaruan otomatis</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">Pembaruan otomatis</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">Batalkan unduhan</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">Lihat riwayat commit</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">Rincian perubahan</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">Perubahan versi ini</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">Periksa lagi</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">Unduh ulang</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">Perbarui sekarang</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">Unduh DMG</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">Lihat perintah penurunan versi</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">Disalin</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">Salin perintah</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">Detail repositori</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">Mulai ulang dan instal</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">Mulai ulang peluncur</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">Coba lagi</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">Coba instal lagi</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">Beta</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">Versi beta yang masih belum stabil, cocok digunakan untuk pengujian fitur-fitur awal. Cocok bagi pengguna yang ingin membantu dalam proses pengujian, dan memiliki kemampuan teknis yang memadai.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Anda sedang mengubah saluran pembaruan peluncur menjadi versi Beta.&#xA;Versi Beta menyediakan gambaran awal mengenai perubahan yang akan terjadi di masa depan. Namun, versi ini mungkin memiliki fitur-fitur yang belum cukup diuji, dan stabilitasnya juga mungkin kurang.&#xA;&#xA;Setelah meng-upgrade ke versi Beta, Anda perlu menunggu versi Release berikutnya atau mengunduh peluncur tersebut secara manual agar dapat kembali ke versi Release.&#xA;Opsi ini hanya disarankan untuk pengguna yang memiliki pengetahuan dan kemampuan dasar. Jika Anda ingin membuat modpack, silakan gunakan versi Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Anda akan beralih ke saluran pembaruan Beta.&#xA;Versi Beta memungkinkan Anda mencoba fitur versi berikutnya lebih awal, tetapi mungkin kurang stabil karena sebagian fiturnya belum diuji secara menyeluruh.&#xA;&#xA;Anda tetap dapat kembali ke versi stabil di sini, tetapi Anda perlu mengunduh paket instalasi lengkap saat beralih.&#xA;Versi Beta hanya disarankan bagi pengguna yang memiliki pengetahuan dan keterampilan dasar. Jika Anda membuat modpack, gunakan versi stabil!</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">Saya memahami</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">Sebelum melanjutkan…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release">Rilis</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Itu merupakan versi yang relatif stabil, yang hanya mendapatkan perbaikan bug dan beberapa pembaruan sumber daya yang disertakan dalamnya. Cocok untuk sebagian besar pengguna.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Title">Perbaruan saluran televisi</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release">Versi stabil / Release</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Versi peluncur yang stabil dengan fitur yang sudah matang dan teruji. Cocok untuk sebagian besar pengguna.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Title">Saluran pembaruan</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">Dev</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Saya telah memutuskan untuk beralih ke cabang ini. Saya juga menyadari akan adanya risiko yang mungkin terjadi.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Apakah Anda yakin ingin beralih ke saluran pengembangan?&#xA;Versi Dev mungkin memiliki masalah serius, atau bahkan tidak dapat dijalankan sama sekali!&#xA;&#xA;Setelah meng-upgrade ke versi Dev, Anda tidak akan dapat kembali ke saluran pembaruan lainnya tanpa harus mengunduh peluncur tersebut secara manual.&#xA;&#xA;Opsi ini hanya disarankan untuk pengguna yang sudah mahir. Jika Anda ingin membuat modpack, silakan gunakan versi Release!&#xA;Silakan masukkan "{0}" untuk mengonfirmasinya.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Mengajukan/menyerahkan</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">Versi pengembangan / Nightly</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Saya memahami risikonya dan setuju beralih ke cabang ini</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Masukkan teks berikut untuk mengonfirmasi peralihan ke versi pengembangan.&#xA;&#xA;{0}</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Kirim</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">Konfirmasi akhir</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Konten yang Anda masukkan tidak benar…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Versi pengembangan yang sangat tidak stabil, yang dibangun langsung dari kode sumber terbaru. Cocok untuk pengguna yang memiliki keahlian teknis yang tinggi.&#xA;Koneksi internet yang baik diperlukan untuk mengunduh pembaruan dari saluran ini.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Anda sedang mengubah saluran pembaruan peluncur ke tingkat pengembangan.&#xA;Kanal ini memberikan akses awal terhadap versi pengembangan dari kode terbaru. Namun, kanal ini mungkin sangat tidak stabil, atau bahkan tidak dapat berjalan dengan baik.&#xA;&#xA;Setelah meng-upgrade ke versi Dev, Anda hanya dapat mengunduh peluncur tersebut secara manual agar dapat kembali menggunakan versi Release atau Beta.&#xA;Opsi ini hanya disarankan untuk pengguna yang sudah mahir. Jika Anda ingin membuat modpack, silakan gunakan versi Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Masukkan teks konfirmasi di atas secara lengkap.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Versi pengembangan dibuat dari kode terbaru di cabang dev dan bisa sangat tidak stabil. Hanya disarankan bagi pengguna tingkat lanjut.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Anda akan beralih ke versi pengembangan (Nightly). Versi ini dibuat dari kode terbaru di cabang dev sehingga bisa sangat tidak stabil, bahkan mungkin tidak dapat dijalankan.&#xA;&#xA;Anda tetap dapat kembali ke versi stabil atau Beta di sini, tetapi Anda perlu mengunduh paket instalasi lengkap saat beralih.&#xA;Versi pengembangan hanya disarankan bagi pengguna tingkat lanjut. Jangan gunakan versi ini tanpa kebutuhan atau alasan khusus. Jika Anda membuat modpack, gunakan versi stabil!</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">Tambahkan kode langganan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">Tambahkan kode langganan untuk mempercepat pengunduhan paket pembaruan lengkap versi stabil dan Beta.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">Akselerasi unduhan aktif. Jika unduhan gagal, peluncur akan otomatis beralih ke sumber resmi.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">Kode langganan kedaluwarsa. Peluncur telah beralih ke sumber resmi.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">Masukkan kode langganan (CDK)</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">Kode langganan tidak valid. Peluncur telah beralih ke sumber resmi. Ganti kode langganan Anda.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">Versi pengembangan diunduh dari sumber resmi. Kode langganan hanya berlaku untuk versi stabil dan Beta.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">Batas unduhan hari ini telah tercapai. Peluncur telah beralih ke sumber resmi.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">Yakin ingin menghapus kode langganan MirrorChyan? Setelah kode dihapus, pembaruan akan diunduh dari sumber resmi. Anda dapat menambahkan kembali kode tersebut kapan saja.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">Hapus kode langganan MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">Ganti kode langganan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">Simpan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">Akselerasi unduhan MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">Pembaruan ini belum tersedia di MirrorChyan. Peluncur telah beralih ke sumber resmi.</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">Versi baru tersedia</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">Beta</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">Versi pengembangan</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">Belum dikonfigurasi</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">Versi stabil</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">Informasi pembaruan belum dapat diperoleh.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">Memeriksa pembaruan…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">Unduhan belum selesai</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">Mengunduh - {0} selesai</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">Instalasi pembaruan sebelumnya gagal. Periksa izin folder peluncur atau tutup peluncur lain, lalu coba lagi.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">Berkas pembaruan hilang atau rusak. Unduh ulang berkas tersebut.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">Anda sudah menggunakan versi terbaru</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">Perlu diinstal secara manual</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">Pindahkan PCL CE ke folder “Aplikasi” sebelum memperbarui.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">Paket instalasi macOS belum tersedia di saluran ini.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">Unduh dan instal PCL CE versi baru secara manual.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">Saluran “{0}” belum menyediakan paket untuk {1}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">Pembaruan di saluran ini dijeda.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">Pembaruan di saluran ini dijeda: {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">Tidak dapat mengganti berkas peluncur. Periksa izin tulis atau pindahkan PCL CE ke folder yang dapat ditulisi, lalu coba lagi.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">Unduhan selesai - Akan diinstal setelah peluncur dimulai ulang</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">Pembaruan ini telah diubah atau dijeda. Periksa kembali pembaruan.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">Metode distribusi ini tidak mendukung pembaruan dari dalam aplikasi.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">Verifikasi paket instalasi gagal.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">Memverifikasi berkas pembaruan…</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">Memeriksa repositori {0}…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">Repositori belum dikonfigurasi.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">Gunakan pengelola paket sistem untuk memperbarui PCL CE.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">Anda akan menginstal versi yang lebih lama. Konfirmasikan sebelum melanjutkan.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">Perbarui konfigurasi repositori dan kunci penandatanganan.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">Segarkan daftar paket terlebih dahulu.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">Terinstal - Berlaku setelah peluncur dimulai ulang</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">Informasi paket sudah kedaluwarsa. Coba lagi nanti.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">Beralihlah ke repositori “{0}” terlebih dahulu.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">Paket {0} belum tersedia di saluran ini.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">Tidak dapat membaca konfigurasi repositori.</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">Sedang berhubungan dengan server lobi…</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">Membuat lobi</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">Mengunduh modul lobi</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">Layanan terdampak: {0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">Tidak dapat terhubung ke server lobi. Peluncur akan otomatis mencoba lagi nanti.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Beberapa layanan bermasalah. Koneksi mungkin tidak stabil.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">Server sedang dalam pemeliharaan. Untuk sementara, Anda tidak dapat membuat atau bergabung dengan lobi.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">Status lobi belum dapat diperoleh. Peluncur akan otomatis mencoba lagi nanti.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">Server tidak merespons tepat waktu.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">Untuk sementara, Anda tidak dapat membuat atau bergabung dengan lobi. Coba lagi nanti.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">Anggota lobi: ({0} total)</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">Anggota lobi (memperoleh informasi)</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">Ujian gagal</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">Perbarui</sys:String>
+    <sys:String x:Key="Update.Action">Lihat pembaruan</sys:String>
     <sys:String x:Key="Update.Available">Versi peluncur baru tersedia ({0} -&gt; {1})&#xA;Apakah ada pembaruan terbaru?</sys:String>
-    <sys:String x:Key="Update.Check.Failed">Tidak dapat memperoleh informasi mengenai versi terbaru dari produk tersebut. Mohon periksa koneksi jaringan Anda.</sys:String>
+    <sys:String x:Key="Update.Check.Failed">Tidak dapat memperoleh informasi versi terbaru. Periksa koneksi jaringan Anda.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">Anda menggunakan PCL CE dari PCL-Community. Mohon JANGAN melaporkan masalah apa pun ke repositori asli tersebut!&#xA;PCL-Community dan anggotanya tidak berafiliasi dengan LTCat (龙腾猫跃). Mereka juga tidak menjamin penggunaan layanan yang ditawarkan oleh LTCat.&#xA;&#xA;Jika Anda mengunduh PCL CE secara tidak sengaja, kami menyarankan agar Anda menggunakan versi PCL asli tersebut.&#xA;Jika Anda mengunduh PCL CE secara tidak sengaja, kami menyarankan agar Anda menggunakan versi PCL asli tersebut.&#xA;Jika Anda mengunduh PCL CE secara tidak sengaja, kami menyarankan agar Anda menggunakan versi PCL asli tersebut.&#xA;&#xA;Perbedaan dari versi asli:&#xA;- Tema: Hanya ada beberapa tema berwarna biru yang tetap digunakan; tidak ada rencana untuk menambahkan tema baru.&#xA;- Toolbox: Beberapa konten dari versi asli tidak ada dalam Toolbox (Echo Cave, Don’t Click).&#xA;&#xA;Pesan ini akan ditampilkan sekali setelah peluncur diperbarui.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">Saya memahami</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">Pemberitahuan dari PCL CE</sys:String>
+    <sys:String x:Key="Update.Later">Ingatkan saya nanti</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">Instalasi pembaruan aplikasi tidak tersedia di platform ini. Silakan unduh pembaruan tersebut secara manual dari halaman rilisnya.</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} sudah siap. Mulai ulang peluncur untuk menyelesaikan pembaruan.</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">Layanan PCL CE</sys:String>
+    <sys:String x:Key="Update.Title">Peluncur pembaruan</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">Tidak berhasil mendapatkan pembaruan peluncur. Mohon periksa koneksi jaringan Anda.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">File yang diminta tidak ditemukan</sys:String>
+    <sys:String x:Key="Update.Error.Http">Permintaan gagal (HTTP {0}). Coba lagi nanti.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">Operasi pembaruan gagal. Silakan lihat detailnya di bawah ini.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">Perbedaan SHA256 file update. Diharapkan: {0}, sebenarnya: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">Tidak dapat memperoleh informasi terkini</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">Proses pembaruan gagal</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">PCL CE tidak dapat diperbarui, karena sistem tersebut diblokir oleh fitur keamanan Windows, atau karena tidak memiliki izin yang cukup untuk melakukan pembaruan tersebut.&#xA;Silakan tambahkan folder PCL CE ke dalam daftar pengecualian, atau secara manual mengganti file yang ada dengan {0}PCL\Plain Craft Launcher Community Edition.exe!</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">Instalasi pembaruan aplikasi tidak tersedia di platform ini. Silakan unduh pembaruan tersebut secara manual dari halaman rilisnya.</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">Layanan PCL CE</sys:String>
-    <sys:String x:Key="Update.Title">Peluncur pembaruan</sys:String>
 
     <!-- Update.Task -->
 

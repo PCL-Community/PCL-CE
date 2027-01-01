@@ -391,6 +391,11 @@ public partial class PageLaunchRight : MyPageRight, IRefreshable
                         key => FindResource(key) as IBrush));
                 break;
 
+            case HomepageSourceKind.Announcements:
+                _panCustom.Children.Clear();
+                _panCustom.Children.Add(new AnnouncementFeed(homepage: true));
+                break;
+
             case HomepageSourceKind.NewsFeed:
                 _newsView ??= new PageHomepageNewsView();
                 _panCustom.Children.Clear();

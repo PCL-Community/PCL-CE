@@ -58,6 +58,8 @@ public sealed record InputDialogRequest : DialogRequest
 
     public IReadOnlyList<IValidator<string>> ValidateRules { get; init; } = [];
 
+    public bool ShowErrorsOnSubmitOnly { get; init; }
+
     public override DialogKind Kind => DialogKind.Input;
 }
 

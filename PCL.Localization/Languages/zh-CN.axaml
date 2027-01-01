@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:05:25. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">移除或重命名异常的模组文件，使文件名仅包含英文字母、数字、短横线、下划线和小数点。</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">根据 Minecraft 版本和模组要求，在启动设置中选择合适的 Java。</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">在启动设置中改用较低版本的 Java 后再试。</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">当前使用的 PCL CE 版本较旧。更新 PCL CE 可能会解决此问题：设置 → 启动器 → 检查更新。</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">当前使用的 PCL CE 版本不是最新版，前往“设置 → 软件更新”更新后可能会解决此问题。</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">检查 MixinBootstrap、模组加载器和相关前置是否已完整安装。</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">尝试删除该模组的配置文件后重新启动；必要时更新或禁用该模组。</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">打开实例设置并调整或重新安装模组加载器版本。</sys:String>
@@ -805,11 +805,11 @@
     <sys:String x:Key="Download.Version.Type.Development">预览版</sys:String>
     <sys:String x:Key="Download.Version.Type.Installer">安装器</sys:String>
     <sys:String x:Key="Download.Version.Type.Preview">测试版</sys:String>
+    <sys:String x:Key="Download.Version.Type.Production">稳定版</sys:String>
     <sys:String x:Key="Download.Version.Type.Recommended">推荐版</sys:String>
     <sys:String x:Key="Download.Version.Type.Release">正式版</sys:String>
     <sys:String x:Key="Download.Version.Type.Snapshot">快照版</sys:String>
     <sys:String x:Key="Download.Version.Type.Stable">稳定版</sys:String>
-    <sys:String x:Key="Download.Version.Type.Production">稳定版</sys:String>
 
     <!-- Event -->
 
@@ -1934,6 +1934,12 @@
     <sys:String x:Key="Main.Eula.Message">在使用 PCL CE 前，请同意 PCL 的用户协议与免责声明。</sys:String>
     <sys:String x:Key="Main.Eula.Title">协议授权</sys:String>
     <sys:String x:Key="Main.Eula.View">查看用户协议与免责声明</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">无法保存选择。请检查以下目录的写入权限。&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">无法保存数据目录设置</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">独立使用</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">重启后可以继续使用以下目录中的配置和游戏实例。&#xA;{0}&#xA;&#xA;如果选择独立使用，当前解压版会将数据保存在以下目录，原有文件会保留。&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">找到已有的 PCL CE 数据</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">沿用并重启</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">还有下载任务尚未完成，是否确定退出？</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">返回顶部</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">游戏日志</sys:String>
@@ -2936,7 +2942,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">游戏内存</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">已使用内存 / 已安装内存</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">32 位 Java 只能分配最多 1 GiB 的内存。强烈建议换用 64 位的 Java！</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">你给游戏分配的内存过多，这可能引发游戏崩溃。建议优先考虑「自动分配」选项！</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">你给游戏分配的内存过多，这可能引发游戏崩溃。建议优先考虑“自动分配”选项！</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3393,7 +3399,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] 今日新闻热点（作者：EYicheng）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI 仪表盘 Lite（作者：Silverteal、Mxmilu666）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM 仪表盘（作者：SALTWOOD）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE 公告栏</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">PCL CE 公告栏</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] PCL 新功能说明书（作者：WForst-Breeze）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">PCL 主页市场（作者：凌云）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">PCL 新闻速报（作者：Joker2184）</sys:String>
@@ -3469,63 +3475,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">开发者似乎忘记提供更新摘要了...也许你可以点击下方看看完整更新日志？</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">有关此更新的更多信息...</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 2.14.0 带来了让人眼前一亮的新设计和 Pigeon 智能的多项功能，同时还带来了令人愉快的跨实例工作方式，助你提高工作效率。</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">关于此更新</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">没有可用的更新日志...</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">查看更新日志</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">再次检查</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">检查更新时出错</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">正在检查更新...</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE 正在临时只读目录中运行，无法直接更新。&#xA;请将 PCL CE.app 移到“应用程序”文件夹并重新启动后再试。</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">无法在应用内更新</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">此版本需要手动安装。请下载并打开 DMG 文件，将 PCL CE 拖入“应用程序”文件夹以替换当前版本。</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">执行此命令会从 {0} 降级到 {1}。确认复制吗？</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">通过包管理器更新</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">下载 .NET {0} 运行时</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Message">发现了启动器更新（版本 {1}），但是新版本要求你的电脑安装 .NET {0} 才可以运行。&#xA;你需要先安装 .NET {0} 才可以继续更新。&#xA;&#xA;点击下方按钮打开网页，然后选择 ⌈.NET 桌面运行时⌋ 中的 {2} 选项下载。</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Message">发现了启动器更新（版本 {1}），但是新版本要求你的电脑安装 .NET {0} 才可以运行。&#xA;你需要先安装 .NET {0} 才可以继续更新。&#xA;&#xA;点击下方按钮打开网页，然后选择“.NET 桌面运行时”中的 {2} 选项下载。</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">启动器更新 - 缺少运行环境</sys:String>
-    <sys:String x:Key="Setup.Update.Error.NetworkFailed">无法获取最新版本信息，请检查网络连接</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">请通过 Flatpak 或软件中心更新</sys:String>
-    <sys:String x:Key="Setup.Update.Install">下载并安装</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">已是最新版本</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">获取 CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">Mirror 酱 CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">Mirror 酱 (mirrorchyan.com) 是一个付费的第三方应用分发平台，用于提供国内有偿高速下载源。&#xA;这是一项可选服务，不填入 CDK 不影响正常使用与更新。&#xA;如果你有 Mirror 酱的 CDK，可以提供给 PCL CE，启动器会优先使用他们的高速下载源下载软件更新，也能缓解社区公益更新服务器的一些压力……</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">打开下载页</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 是 PCL CE 的第一个主要更新，带来了让人眼前一亮的新设计，使用了最新开发技术，完全重构了基础体验，并更支持 macOS、Linux 等其他平台。</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">其他更新选项 - 升级到 AquaCL</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">重启安装</sys:String>
+    <sys:String x:Key="Setup.Update.Error.NetworkFailed">无法获取最新版本信息，请检查网络连接。</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">无法确认此更新仍可安装，请联网后重试。</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">复制更新命令失败。</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">软件源地址</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">公钥指纹</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">待配置的软件源地址</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">请在终端中运行以下命令</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">{0} 软件源</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">启动器公告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">选择要打开的链接</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">在浏览器中打开此链接？</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">暂无公告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">暂时无法加载公告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">查看链接</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">查看链接</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">加载更多</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">无法加载更多公告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">置顶</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">已读</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">稍后再看</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">阅读</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">公告刷新失败</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">重试加载更多</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">启动器公告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">未读</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">未读公告</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">不自动检查更新（不推荐）</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">关闭自动检查</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">关闭自动更新检查。这可能导致你无法及时获得更新。</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">自动下载并安装更新</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">启动器将会自动检查并下载可用更新，并在关闭启动器后自动安装更新。</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">自动下载并提示更新</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">启动器将会自动检查并下载可用更新，并在完成后提示你安装更新。</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">提示更新</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">有更新时提醒我</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">启动器将会自动检查可用更新，然后提示你下载并安装更新。</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">自动更新设置</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">自动更新</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">取消下载</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">查看提交记录</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">详细更新日志</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">当前版本日志</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">再次检查</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">重新下载</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">立即更新</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">下载 DMG</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">查看降级命令</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">已复制</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">复制命令</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">软件源详情</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">重启并安装</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">重启启动器</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">重试</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">重试安装</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">测试版 / Beta</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">可能不稳定的测试版本，将会进行功能的早期测试，适合希望帮助测试且有一定技术能力的用户使用。</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">你正在切换启动器更新通道到测试版。&#xA;测试版可以提供下个版本更新内容的预览，但可能会包含未经充分测试的功能，稳定性欠佳。&#xA;&#xA;在升级到测试版后，你需要等待下一个正式版发布，或是手动重新下载启动器来切换到正式版。&#xA;该选项仅推荐具有一定基础知识和能力的用户选择。如果你正在制作整合包，请使用正式版！</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">你正在切换启动器更新通道到测试版。&#xA;测试版可以提供下个版本更新内容的预览，但可能会包含未经充分测试的功能，稳定性欠佳。&#xA;&#xA;你仍然可以在这里切换回正式版，但切换时需要下载完整的安装包。&#xA;该选项仅推荐具有一定基础知识和能力的用户选择。如果你正在制作整合包，请使用正式版！</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">我已知晓</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">继续之前...</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">继续之前……</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Release">正式版 / Release</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">较为稳定的版本，仅推送修复性更新与部分内置资源更新，适合大多数用户使用。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">稳定的启动器版本，包含经过测试和足够完善的功能，适合绝大多数用户使用。</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Title">更新通道</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">开发版 / Dev</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">开发版 / Nightly</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">我确认切换到此分支并已知晓风险</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">你确定要切换到开发版通道吗？&#xA;开发版可能存在严重问题，甚至无法启动！&#xA;&#xA;在升级到开发版后，将无法切换回其他任何更新通道，只能手动重新下载启动器来切换回正式版或测试版。&#xA;&#xA;该选项仅推荐高级用户选择。如果你正在制作整合包，请使用正式版！&#xA;请输入 '{0}' 以确认。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">请输入以下文字，以确认切换到开发版。&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">提交</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">最终确认</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">你输入了错误的内容...</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">可能极不稳定的开发版本，直接从最新源代码构建，适合高度技术性用户。&#xA;可能需要具备较好的互联网连接质量才能顺利获取此通道更新。</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">你正在切换启动器更新通道到开发版。&#xA;该通道可第一时间获取基于最新代码构建的开发版本，但可能极不稳定，甚至直接无法启动。&#xA;&#xA;在升级到开发版后，只能手动重新下载启动器来切换回正式版或测试版。&#xA;该选项仅推荐高级用户选择。如果你正在制作整合包，请使用正式版！</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">请完整输入上方的确认文字。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">开发版由 dev 分支的最新代码构建，可能极不稳定，仅推荐高级用户使用。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">你正在切换到开发版（Nightly）。开发版由 dev 分支的最新代码构建，可能极不稳定，甚至无法启动。&#xA;&#xA;你仍然可以在这里切换回正式版或测试版，但切换时需要下载完整安装包。&#xA;开发版仅推荐高级用户使用。如果不存在特殊要求或理由，请不要使用此版本。如果你正在制作整合包，请使用正式版！</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">添加订阅码</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">添加订阅码可加速下载正式版和测试版的完整更新包。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">已启用下载加速。若下载失败，将自动切换到官方源。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">订阅码已过期，已改用官方源。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">输入订阅码（CDK）</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">订阅码无效，已改用官方源。请更换订阅码。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">开发版从官方源下载，订阅码仅用于正式版和测试版。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">今日下载次数已用完，已改用官方源。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">是否确认删除Mirror 酱订阅码？删除后将从官方源下载更新。你可以随时重新添加订阅码。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">删除 Mirror 酱订阅码</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">更换订阅码</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">保存</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">Mirror 酱下载加速</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">Mirror 酱暂时无法提供此更新，已改用官方源。</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">新版本可用</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">测试版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">开发版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">未配置</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">正式版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">暂时无法获取更新信息。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">正在检查更新……</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">下载未完成</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">正在下载 - 已完成 {0}</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">上次安装更新失败，请检查启动器所在目录的权限或关闭其他启动器后重试。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">更新文件缺失或已损坏，请重新下载。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">已是最新版本</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">需要手动安装</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">请将 PCL CE 移至“应用程序”后再更新。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">此通道暂无可用的 macOS 安装包。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">请手动下载并安装新版 PCL CE。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">“{0}”暂未提供适用于 {1} 的软件包。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">当前通道更新已暂停。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">当前通道更新已暂停：{0}。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">无法替换启动器文件。请检查写入权限，或将 PCL CE 移动到可写目录后再试。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">下载完成 - 重启后安装</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">此更新已变更或暂停，请重新检查更新。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">当前分发方式不支持应用内更新。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">安装包校验失败。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">正在校验更新文件……</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">正在检查 {0} 软件源……</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">尚未配置软件源。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">请使用系统的包管理器工具更新 PCL CE。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">将要安装较早的版本，请确认。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">请更新软件源配置和签名密钥。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">请先刷新软件包列表。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">已安装 - 重启后生效</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">软件包信息已过期，请稍后再试。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">需先切换到“{0}”软件源。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">此通道暂无可用的 {0} 软件包。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">无法读取软件源配置。</sys:String>
 
     <!-- Speed -->
 
@@ -3622,6 +3720,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">正在连接到大厅服务器...</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">正在创建大厅</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">下载联机模块中……</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">受影响的服务：{0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">无法连接到大厅服务器，稍后将自动重试。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">部分服务异常，联机可能不稳定。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">服务器正在维护，暂时无法创建或加入大厅。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">暂时无法获取大厅状态，稍后将自动重试。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">服务器未及时响应。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">暂时无法创建或加入大厅，请稍后再试。</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">大厅成员列表（共 {0} 人）</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">大厅成员列表（正在获取信息）</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">测试失败</sys:String>
@@ -3823,22 +3928,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">更新</sys:String>
+    <sys:String x:Key="Update.Action">查看更新</sys:String>
     <sys:String x:Key="Update.Available">启动器有新版本可用（{0} -&gt; {1}）&#xA;是否立即更新？</sys:String>
-    <sys:String x:Key="Update.Check.Failed">无法获取最新版本信息，请检查网络连接</sys:String>
+    <sys:String x:Key="Update.Check.Failed">无法获取最新版本信息，请检查网络连接。</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">你正在使用来自 PCL-Community 的 PCL CE，遇到问题请不要向原版仓库反馈！&#xA;PCL-Community 及其成员与龙腾猫跃无从属关系，且均不会为您的使用做担保。&#xA;&#xA;如果你是意外下载的 PCL CE，建议下载原版 PCL 使用。&#xA;如果你是意外下载的 PCL CE，建议下载原版 PCL 使用。&#xA;如果你是意外下载的 PCL CE，建议下载原版 PCL 使用。&#xA;&#xA;该版本与原版的特性区别：&#xA;- 主题切换：仅部分固定蓝色系主题，没有计划新增其它主题。&#xA;- 百宝箱：缺失部分原版中的内容（回声洞、千万别点）。&#xA;&#xA;此提示会在启动器更新后展示一次。</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">我知道了</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">PCL CE 版本说明</sys:String>
+    <sys:String x:Key="Update.Later">稍后提醒我</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">当前平台暂不支持应用内安装更新，请前往发布页手动下载。</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} 已就绪，重启启动器即可完成更新。</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">PCL CE 服务</sys:String>
+    <sys:String x:Key="Update.Title">启动器更新</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">获取启动器更新失败，请检查网络连接</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">找不到更新文件</sys:String>
+    <sys:String x:Key="Update.Error.Http">请求失败（HTTP {0}），请稍后重试。</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">更新操作失败。请查看错误详情。</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">更新文件 SHA256 不正确，应该为 {0}，实际为 {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">无法获取更新</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">更新失败</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">由于被 Windows 安全中心拦截，或者存在权限问题，导致 PCL CE 无法更新。&#xA;请将 PCL CE 所在文件夹加入白名单，或者手动用 {0}PCL\Plain Craft Launcher Community Edition.exe 替换当前文件！</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">当前平台暂不支持应用内安装更新，请前往发布页手动下载。</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">PCL CE 服务</sys:String>
-    <sys:String x:Key="Update.Title">启动器更新</sys:String>
 
     <!-- Update.Task -->
 

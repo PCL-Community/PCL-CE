@@ -11,7 +11,8 @@ public enum HomepageSourceKind
     Trivia,
     Unavailable,
     CustomXaml,
-    NewsFeed
+    NewsFeed,
+    Announcements
 }
 
 /// <summary>
@@ -188,6 +189,11 @@ public static class HomepageSource
                 TitleKey = preset.NameKey,
                 TriviaText = HomepageHints.GetRandomHint(raw: true)
             },
+            HomepagePresetKind.Announcements => new HomepageContent
+            {
+                Kind = HomepageSourceKind.Announcements,
+                TitleKey = preset.NameKey
+            },
             HomepagePresetKind.NewsFeed => new HomepageContent
             {
                 Kind = HomepageSourceKind.NewsFeed,
@@ -301,13 +307,15 @@ public static class HomepageSource
                     return;
                 }
 
-                var content = await Requester.FetchStringAsync(
-                    url,
-                    new RequestParam
-                    {
-                        Timeout = NetworkTimeout,
-                        Retries = 1
-                    }).ConfigureAwait(false);
+                var content = await Requester
+                    .FetchStringAsync(
+                        url,
+                        new RequestParam
+                        {
+                            Timeout = NetworkTimeout,
+                            Retries = 1
+                        })
+                    .ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(content))
                     throw new InvalidDataException("下载到的主页内容为空");
                 if (content.Length > MaxContentLength)
@@ -374,13 +382,15 @@ public static class HomepageSource
     {
         try
         {
-            var version = await Requester.FetchStringAsync(
-                VersionAddress(url),
-                new RequestParam
-                {
-                    Timeout = 30_000,
-                    Retries = 1
-                }).ConfigureAwait(false);
+            var version = await Requester
+                .FetchStringAsync(
+                    VersionAddress(url),
+                    new RequestParam
+                    {
+                        Timeout = 30_000,
+                        Retries = 1
+                    })
+                .ConfigureAwait(false);
             return version.Length > 1000
                 ? throw new InvalidOperationException($"获取的主页版本过长（{version.Length} 字符）")
                 : version;

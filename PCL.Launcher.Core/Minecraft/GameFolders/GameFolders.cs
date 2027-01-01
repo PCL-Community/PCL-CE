@@ -216,6 +216,9 @@ public static class GameFolders
     {
         var config = cacheMcFolderList
             .Where(folder => !ReferenceEquals(folder, fallbackFolder))
+            .Where(folder => Paths.ExistingDataDirectory is null
+                || folder.Type != McFolder.Types.Original
+                || !Files.ArePathsEqual(folder.Location, LauncherPaths.DefaultMinecraftDirectory))
             .Select(folder => $"{folder.Name}>{folder.Location}");
         States.Game.Folders = string.Join("|", config);
     }

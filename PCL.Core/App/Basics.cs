@@ -105,8 +105,16 @@ public static class Basics
     public static string ExecutablePath { get; } = Environment.ProcessPath!;
 
     /// <summary>当前进程可执行文件所在的目录。若有需求，请使用 <see cref="Path.Combine(string[])" /> 而不是自行拼接路径。</summary>
-    public static string ExecutableDirectory { get; } =
-        GetParentPath(ExecutablePath) ?? CurrentDirectory;
+    public static string ExecutableDirectory { get; } = IsDotnetHost(ExecutablePath)
+        ? Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)
+        : GetParentPath(ExecutablePath) ?? CurrentDirectory;
+
+    internal static bool IsDotnetHost(string? path)
+    {
+        var name = Path.GetFileName(path?.Replace('\\', '/'));
+        return string.Equals(name, "dotnet", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "dotnet.exe", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>当前进程可执行文件的名称，含扩展名。</summary>
     public static string ExecutableName { get; } = Path.GetFileName(ExecutablePath);

@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-25T17:35:59. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:42:01. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">Hãy xóa hoặc đổi tên tệp mod bị ảnh hưởng, để tên tệp chỉ chứa các chữ cái tiếng Anh, số, dấu gạch ngang, dấu xuống dòng và dấu chấm.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">Hãy chọn phiên bản Java phù hợp trong thiết lập khi khởi động, dựa trên phiên bản Minecraft và yêu cầu của các mod.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">Hãy chuyển sang phiên bản Java cũ hơn trong thiết lập khi chạy ứng dụng, sau đó thử lại lần nữa.</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Bạn đang sử dụng phiên bản PCL CE đã lỗi thời. Có thể giải quyết vấn đề này bằng cách cập nhật PCL CE: Chọn “Cài đặt” → “Trình khởi chạy” → Kiểm tra việc cập nhật.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Bạn chưa dùng phiên bản PCL CE mới nhất. Việc cập nhật trong “Cài đặt → Cập nhật” có thể khắc phục sự cố này.</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">Hãy kiểm tra xem trình tải mod và các thành phần phụ trợ liên quan đã được cài đặt đúng cách chưa.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">Hãy cố gắng xóa tập tin cấu hình của mod này, sau đó khởi động lại. Nếu cần thiết, hãy cập nhật hoặc vô hiệu hóa mod đó.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">Mở cài đặt bản cài đặt và điều chỉnh hoặc cài đặt lại phiên bản trình tải mod.</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">Trước khi sử dụng PCL CE, xin vui lòng đọc kỹ các Điều khoản Dịch vụ và Thỏa thuận Không chịu trách nhiệm.</sys:String>
     <sys:String x:Key="Main.Eula.Title">Quy định và sự từ chối trách nhiệm liên quan đến việc cấp quyền sử dụng</sys:String>
     <sys:String x:Key="Main.Eula.View">Điều khoản sử dụng &amp; Bảo lưu quyền</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">Không thể lưu lựa chọn của bạn. Hãy kiểm tra quyền ghi vào thư mục sau.&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">Không thể lưu thiết lập thư mục dữ liệu</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">Dùng riêng</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">Sau khi khởi động lại, bạn có thể tiếp tục dùng các thiết lập và bản cài đặt trò chơi trong thư mục sau.&#xA;{0}&#xA;&#xA;Nếu bạn chọn “Dùng riêng”, bản PCL CE vừa giải nén sẽ lưu dữ liệu vào thư mục dưới đây và giữ nguyên các tệp hiện có.&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">Đã tìm thấy dữ liệu PCL CE hiện có</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">Dùng lại và khởi động lại</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">Có một tác vụ tải xuống đang được thực hiện. Bạn có chắc muốn đóng cửa trình duyệt không?</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">Quay lại trên đầu</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">Lịch sử khởi động</sys:String>
@@ -2906,7 +2912,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">Ký ức về trò chơi</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">Bộ nhớ đã được sử dụng/đặt cài đặt</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">Java 32-bit chỉ có thể cấp phát bộ nhớ lên đến 1 GiB mà thôi. Vì vậy, việc sử dụng Java 64-bit là lựa chọn tốt nhất.</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Bạn đã cấp quá nhiều bộ nhớ cho trò chơi này. Điều này có thể gây ra lỗi trong quá trình chơi. Đề nghị hãy sử dụng chế độ Auto trước!</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Bạn đã cấp quá nhiều bộ nhớ cho trò chơi, khiến trò chơi có thể thoát đột ngột. Hãy thử chọn “Tự động” trước!</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] Tin tức hôm nay (Tác giả: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI Dashboard Lite (Tác giả: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">Bảng điều khiển OpenMCIM (Tác giả: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE Bản tin công bố</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">Bảng thông báo PCL CE</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] Hướng dẫn sử dụng các tính năng mới của PCL (Tác giả: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">Trang chủ thị trường của PCL (Tác giả: MoYuan-CN)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">Bản tin PCL News (Tác giả: Joker2184)</sys:String>
@@ -3439,63 +3445,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">Có vẻ như các nhà phát triển đã quên không cung cấp bản tóm tắt những thay đổi được thực hiện… Có lẽ bạn nên nhấp vào đây để xem toàn bộ thông tin về những thay đổi đó.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">Để biết thêm thông tin về bản cập nhật này…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 2.14.0 mang đến một thiết kế mới mẻ, nhiều tính năng thông minh của Pigeon, cùng với quy trình làm việc linh hoạt giữa các bản cài đặt khác nhau, giúp nâng cao hiệu quả công việc của bạn.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">Về bản cập nhật này:</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">Không có thông tin về bản cập nhật nào có sẵn…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">Lịch sử thay đổi đầy đủ</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">Kiểm tra lại</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">Không thể kiểm tra các bản cập nhật</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">Đang kiểm tra các bản cập nhật…</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE đang chạy trong thư mục tạm chỉ đọc nên không thể cập nhật trực tiếp.&#xA;Hãy chuyển PCL CE.app vào thư mục “Ứng dụng”, rồi khởi động lại trình khởi chạy và thử lại.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">Không thể cập nhật trong ứng dụng</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">Bạn cần cài đặt phiên bản này theo cách thủ công. Hãy tải và mở tệp DMG, rồi kéo PCL CE vào thư mục “Ứng dụng” để thay thế phiên bản hiện tại.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">Chạy lệnh này sẽ hạ phiên bản từ {0} xuống {1}. Bạn có muốn sao chép lệnh không?</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">Cập nhật bằng trình quản lý gói</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">Tải về .NET {0} Runtime</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Đã tìm thấy bản cập nhật của trình khởi chạy (phiên bản {1}), nhưng phiên bản mới này yêu cầu phải cài đặt .NET {0} trên máy tính của bạn.&#xA;Bạn cần cài đặt .NET {0} trước khi tiếp tục quá trình cập nhật.&#xA;&#xA;Hãy nhấp vào nút dưới đây để mở trang web tương ứng. Sau đó, chọn {2} trong mục “.NET Desktop Runtime” để tải xuống phần mềm này.</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Đã có bản cập nhật cho trình khởi chạy (phiên bản {1}), nhưng máy tính của bạn cần có .NET {0} để chạy phiên bản mới.&#xA;Hãy cài đặt .NET {0} trước khi tiếp tục cập nhật.&#xA;&#xA;Nhấp vào nút bên dưới để mở trang web, sau đó chọn {2} trong mục “.NET Desktop Runtime” để tải xuống.</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Cập nhật trình khởi chạy – thiếu phần runtime</sys:String>
-    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Không thể lấy được thông tin về phiên bản mới nhất của tài nguyên đó. Vui lòng kiểm tra kết nối mạng của bạn.</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Cập nhật thông tin thông qua Flatpak hoặc trung tâm phần mềm.</sys:String>
-    <sys:String x:Key="Setup.Update.Install">Tải về và cài đặt</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">Đã cập nhật đầy đủ rồi</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">Lấy CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan (mirrorchyan.com) là một nền tảng phân phối ứng dụng do bên thứ ba cung cấp. Nền tảng này cung cấp các nguồn tải xuống với tốc độ cao tại Trung Quốc.&#xA;Đây là một dịch vụ tùy chọn. Việc bỏ trống ô CDK không ảnh hưởng đến việc sử dụng hoặc cập nhật hệ thống.&#xA;Nếu bạn có MirrorChyan CDK, bạn có thể cung cấp nó cho PCL CE, và trình khởi chạy sẽ ưu tiên nguồn tải về phần mềm một cách nhanh chóng để thực hiện việc cập nhật. Điều này cũng có thể giúp giảm áp lực lên máy chủ cập nhật của cộng đồng…</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">Mở trang tải xuống</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 là bản cập nhật quan trọng đầu tiên của PCL CE. Nó mang lại thiết kế mới mẻ, sử dụng các công nghệ phát triển hiện đại nhất, và hoàn toàn tái cấu trúc trải nghiệm người dùng. Ngoài ra, AquaCL 3 còn hỗ trợ các nền tảng như macOS, Linux, và nhiều nền tảng khác nữa.</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">Các tùy chọn cập nhật khác: Nâng cấp lên phiên bản AquaCL.</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">Khởi động lại để cài đặt</sys:String>
+    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Không thể lấy thông tin phiên bản mới nhất. Vui lòng kiểm tra kết nối mạng.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">Không thể xác nhận bản cập nhật này còn cài đặt được hay không. Hãy kết nối Internet rồi thử lại.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">Không thể sao chép lệnh cập nhật.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">Địa chỉ kho gói</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">Dấu vân tay khóa công khai</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">Địa chỉ kho gói cần thiết lập</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">Vui lòng chạy lệnh sau trong cửa sổ dòng lệnh</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">Kho gói {0}</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">Thông báo của trình khởi chạy</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">Chọn liên kết cần mở</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">Mở liên kết này trong trình duyệt?</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">Chưa có thông báo</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">Hiện không thể tải thông báo</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">Xem liên kết</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">Xem các liên kết</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">Tải thêm</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">Không thể tải thêm thông báo</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">Đã ghim</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">Đã đọc</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">Đọc sau</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">Đọc</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">Không thể làm mới thông báo</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">Thử tải thêm lần nữa</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">Thông báo của trình khởi chạy</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">Chưa đọc</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">Thông báo chưa đọc</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">Đừng tự động kiểm tra xem có bản cập nhật nào hay không (không được khuyến nghị).</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">Tắt kiểm tra tự động</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">Hãy vô hiệu hóa chức năng kiểm tra việc cập nhật tự động. Điều này có thể giúp bạn không nhận được các bản cập nhật kịp thời.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">Tự động tải về và cài đặt các bản cập nhật.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">Trình khởi chạy sẽ tự động kiểm tra và tải về các bản cập nhật có sẵn, sau đó cài đặt chúng sau khi trình khởi chạy đóng lại.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">Tự động tải về và yêu cầu cập nhật.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">Trình khởi chạy sẽ tự động kiểm tra và tải về các bản cập nhật có sẵn, sau đó thông báo cho bạn về việc cài đặt chúng.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Thông báo cập nhật</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Thông báo khi có bản cập nhật</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">Trình khởi chạy sẽ tự động kiểm tra các bản cập nhật có sẵn, sau đó thông báo cho bạn để tải về và cài đặt chúng.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">Cài đặt tự động cập nhật</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">Cập nhật tự động</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">Hủy tải xuống</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">Xem lịch sử commit</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">Chi tiết thay đổi</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">Thay đổi ở bản hiện tại</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">Kiểm tra lại</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">Tải lại</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">Cập nhật ngay</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">Tải tệp DMG</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">Xem lệnh hạ phiên bản</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">Đã sao chép</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">Sao chép lệnh</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">Chi tiết kho gói</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">Khởi động lại để cài đặt</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">Khởi động lại trình khởi chạy</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">Thử lại</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">Thử cài đặt lại</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">Beta</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">Các phiên bản beta này có khả năng không ổn định trong quá trình kiểm thử các tính năng mới. Đây là lựa chọn phù hợp cho những người muốn tham gia vào quá trình kiểm thử và có khả năng kỹ thuật nhất định.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Bạn đang chuyển trình khởi chạy sang kênh cập nhật Beta.&#xA;Các phiên bản Beta cung cấp những hình ảnh sơ bộ về những cập nhật sắp tới. Tuy nhiên, các phiên bản này có thể chứa những tính năng chưa được kiểm thử kỹ lưỡng, và độ ổn định của chúng cũng kém hơn so với các phiên bản chính thức.&#xA;&#xA;Sau khi nâng cấp lên phiên bản Beta, bạn sẽ cần chờ đợi phiên bản Release tiếp theo, hoặc phải tải lại trình khởi chạy để quay lại phiên bản Release.&#xA;Tùy chọn này chỉ được khuyến nghị dành cho những người có kiến thức và khả năng cơ bản. Nếu bạn đang tạo một gói mod, xin vui lòng sử dụng phiên bản Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Bạn sắp chuyển kênh cập nhật của trình khởi chạy sang Beta.&#xA;Bạn có thể trải nghiệm trước các thay đổi của phiên bản tiếp theo, nhưng bản Beta có thể hoạt động không ổn định vì một số tính năng chưa được kiểm thử kỹ.&#xA;&#xA;Bạn vẫn có thể chuyển về bản chính thức tại đây, nhưng khi chuyển bạn sẽ cần tải xuống toàn bộ gói cài đặt.&#xA;Chỉ nên chọn bản Beta nếu bạn đã có kiến thức và kỹ năng cơ bản. Nếu đang tạo gói mod, hãy dùng bản chính thức!</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">Tôi hiểu rồi</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">Trước khi tiếp tục…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release">Phát hành</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Đây là phiên bản khá ổn định, chỉ cần thực hiện các bản sửa lỗi và cập nhật một số tài nguyên đi kèm. Phù hợp với hầu hết các người dùng.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Title">Cập nhật kênh truyền hình</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release">Bản chính thức / Release</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Phiên bản ổn định của trình khởi chạy với các tính năng đã được kiểm thử và hoàn thiện, phù hợp với hầu hết người dùng.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Title">Kênh cập nhật</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">Dev</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Tôi xác nhận việc chuyển sang chi nhánh này. Tôi cũng hiểu rõ những rủi ro liên quan đến việc này.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Bạn chắc chắn muốn chuyển sang kênh phát triển không?&#xA;Các phiên bản Dev có thể gặp phải nhiều vấn đề nghiêm trọng, hoặc thậm chí không thể chạy được.&#xA;&#xA;Sau khi nâng cấp lên phiên bản Dev, bạn sẽ không thể quay lại bất kỳ kênh cập nhật nào khác mà không cần phải tải lại trình khởi chạy một cách thủ công.&#xA;&#xA;Tùy chọn này chỉ được khuyến nghị cho những người dùng có kinh nghiệm. Nếu bạn đang tạo một gói mod, xin vui lòng sử dụng phiên bản Release!&#xA;Xin vui lòng nhập “{0}” để xác nhận.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Nộp đơn xin</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">Bản phát triển / Nightly</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Tôi hiểu rủi ro và xác nhận chuyển sang nhánh này</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Nhập nội dung sau để xác nhận chuyển sang bản phát triển.&#xA;&#xA;{0}</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Gửi</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">Xác nhận cuối cùng</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Nội dung bạn nhập vào không chính xác…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Các phiên bản phát triển có khả năng gây ra sự không ổn định cao, và được tạo ra trực tiếp từ mã nguồn gốc nhất. Phù hợp với những người dùng có kỹ năng kỹ thuật cao.&#xA;Có thể cần kết nối Internet tốt để có thể tải về các bản cập nhật từ kênh này.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Bạn đang chuyển trình khởi chạy sang kênh cập nhật dành cho phiên bản Dev.&#xA;Kênh này cho phép người dùng tiếp cận các phiên bản phát triển sớm nhất của phần mềm, dựa trên mã nguồn mới nhất. Tuy nhiên, kênh này có thể rất không ổn định, hoặc thậm chí không thể hoạt động được.&#xA;&#xA;Sau khi nâng cấp lên phiên bản Dev, bạn chỉ có thể tự tay tải lại trình khởi chạy để chuyển lại sang phiên bản Release hoặc Beta.&#xA;Tùy chọn này chỉ được khuyến nghị cho những người dùng có kinh nghiệm. Nếu bạn đang tạo một gói mod, xin vui lòng sử dụng phiên bản Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Vui lòng nhập đầy đủ nội dung xác nhận ở trên.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Bản phát triển được dựng từ mã nguồn mới nhất trên nhánh dev nên có thể rất thiếu ổn định. Chỉ khuyến nghị cho người dùng có kinh nghiệm.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Bạn sắp chuyển sang bản phát triển (Nightly). Bản này được dựng từ mã nguồn mới nhất trên nhánh dev nên có thể rất thiếu ổn định, thậm chí không khởi động được.&#xA;&#xA;Bạn vẫn có thể chuyển về bản chính thức hoặc bản Beta tại đây, nhưng khi chuyển bạn sẽ cần tải xuống toàn bộ gói cài đặt.&#xA;Bản phát triển chỉ dành cho người dùng có kinh nghiệm. Đừng dùng bản này nếu bạn không có nhu cầu hoặc lý do cụ thể. Nếu đang tạo gói mod, hãy dùng bản chính thức!</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">Thêm mã đăng ký</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">Thêm mã đăng ký để tải xuống nhanh hơn các gói cập nhật đầy đủ cho bản chính thức và bản Beta.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">Đã bật tăng tốc tải xuống. Nếu tải không thành công, trình khởi chạy sẽ tự động chuyển sang nguồn chính thức.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">Mã đăng ký đã hết hạn. Đã chuyển sang nguồn chính thức.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">Nhập mã đăng ký (CDK)</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">Mã đăng ký không hợp lệ. Đã chuyển sang nguồn chính thức. Vui lòng thay mã đăng ký.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">Bản phát triển được tải từ nguồn chính thức. Mã đăng ký chỉ dùng cho bản chính thức và bản Beta.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">Đã đạt giới hạn lượt tải hôm nay. Đã chuyển sang nguồn chính thức.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">Bạn có chắc chắn muốn xóa mã đăng ký MirrorChyan không? Sau khi xóa, các bản cập nhật sẽ được tải từ nguồn chính thức. Bạn có thể thêm lại mã bất cứ lúc nào.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">Xóa mã đăng ký MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">Thay mã đăng ký</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">Lưu</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">Tăng tốc tải xuống với MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">MirrorChyan hiện không cung cấp bản cập nhật này. Đã chuyển sang nguồn chính thức.</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">Đã có phiên bản mới</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">Beta</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">Bản phát triển</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">Chưa thiết lập</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">Bản chính thức</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">Hiện không thể lấy thông tin cập nhật.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">Đang kiểm tra bản cập nhật…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">Chưa tải xong</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">Đang tải xuống - Đã hoàn tất {0}</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">Lần cài đặt bản cập nhật trước không thành công. Hãy kiểm tra quyền truy cập thư mục chứa trình khởi chạy hoặc đóng các trình khởi chạy khác rồi thử lại.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">Tệp cập nhật bị thiếu hoặc bị hỏng. Vui lòng tải lại.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">Bạn đang dùng phiên bản mới nhất</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">Cần cài đặt thủ công</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">Hãy chuyển PCL CE vào thư mục “Ứng dụng” trước khi cập nhật.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">Kênh này hiện chưa có gói cài đặt cho macOS.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">Vui lòng tải xuống và cài đặt phiên bản PCL CE mới theo cách thủ công.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">Kênh “{0}” hiện chưa có gói cho {1}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">Kênh hiện tại đã tạm dừng cập nhật.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">Kênh hiện tại đã tạm dừng cập nhật do {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">Không thể thay thế các tệp của trình khởi chạy. Hãy kiểm tra quyền ghi hoặc chuyển PCL CE sang thư mục có quyền ghi rồi thử lại.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">Đã tải xong - Sẽ cài đặt sau khi khởi động lại</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">Bản cập nhật này đã thay đổi hoặc bị tạm dừng. Vui lòng kiểm tra lại bản cập nhật.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">Hình thức phân phối này không hỗ trợ cập nhật trong ứng dụng.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">Không thể xác minh gói cài đặt.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">Đang xác minh tệp cập nhật…</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">Đang kiểm tra kho gói {0}…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">Chưa thiết lập kho gói.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">Hãy dùng trình quản lý gói của hệ thống để cập nhật PCL CE.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">Bạn sắp cài đặt một phiên bản cũ hơn. Vui lòng xác nhận trước khi tiếp tục.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">Hãy cập nhật cấu hình kho gói và khóa ký.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">Hãy làm mới danh sách gói trước.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">Đã cài đặt - Có hiệu lực sau khi khởi động lại</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">Thông tin gói đã hết hạn. Vui lòng thử lại sau.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">Hãy chuyển sang kho gói “{0}” trước.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">Kênh này hiện chưa có gói {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">Không thể đọc cấu hình kho gói.</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">Đang kết nối đến máy chủ sảnh…</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">Đang tạo sảnh</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">Đang tải module sảnh</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">Dịch vụ bị ảnh hưởng: {0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">Không thể kết nối với máy chủ sảnh. Hệ thống sẽ tự động thử lại sau.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Một số dịch vụ gặp sự cố. Kết nối có thể không ổn định.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">Máy chủ đang bảo trì nên bạn chưa thể tạo hoặc tham gia sảnh.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">Hiện không thể lấy trạng thái sảnh. Hệ thống sẽ tự động thử lại sau.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">Máy chủ không phản hồi kịp thời.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">Hiện bạn chưa thể tạo hoặc tham gia sảnh. Vui lòng thử lại sau.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">Các thành viên sảnh ({0} tổng cộng)</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">Các thành viên sảnh (đang lấy thông tin)</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">Thử nghiệm thất bại</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">Cập nhật</sys:String>
+    <sys:String x:Key="Update.Action">Xem bản cập nhật</sys:String>
     <sys:String x:Key="Update.Available">Một phiên bản trình khởi chạy mới đã được phát hành ({0} -&gt; {1})&#xA;Cập nhật ngay bây giờ à?</sys:String>
-    <sys:String x:Key="Update.Check.Failed">Không thể lấy được thông tin về phiên bản mới nhất của phần mềm. Vui lòng kiểm tra kết nối mạng của bạn.</sys:String>
+    <sys:String x:Key="Update.Check.Failed">Không thể lấy thông tin phiên bản mới nhất. Vui lòng kiểm tra kết nối mạng.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">Bạn đang sử dụng PCL CE từ PCL-Community. Vui lòng ĐỪNG báo cáo các vấn đề phát sinh về kho lưu trữ gốc!&#xA;PCL-Community và các thành viên của nó không liên kết với LTCat (龙腾猫跃). Chúng cũng không đảm bảo rằng việc sử dụng dịch vụ của PCL-Community sẽ mang lại kết quả tốt.&#xA;&#xA;Nếu bạn vô tình tải về PCL CE, chúng tôi khuyên bạn nên sử dụng phiên bản PCL gốc thay vì phiên bản này.&#xA;Nếu bạn vô tình tải về PCL CE, chúng tôi khuyên bạn nên sử dụng phiên bản PCL gốc thay vì phiên bản này.&#xA;Nếu bạn vô tình tải về PCL CE, chúng tôi khuyên bạn nên sử dụng phiên bản PCL gốc thay vì phiên bản này.&#xA;&#xA;Những điểm khác biệt so với phiên bản gốc:&#xA;- Các chủ đề hiện tại chỉ có một số chủ đề màu xanh cố định thôi; không có kế hoạch thêm các chủ đề mới vào.&#xA;- Bộ công cụ: Một số nội dung trong phiên bản gốc bị thiếu. (Echo Cave, Don’t Click.)&#xA;&#xA;Văn bản này sẽ được hiển thị một lần sau khi trình khởi chạy được cập nhật.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">Tôi hiểu rồi</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">Thông báo của PCL CE</sys:String>
+    <sys:String x:Key="Update.Later">Nhắc tôi sau</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">Việc cài đặt bản cập nhật trong ứng dụng không được hỗ trợ trên nền tảng này. Vui lòng tải bản cập nhật về bằng cách truy cập trang phát hành của ứng dụng.</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} đã sẵn sàng. Hãy khởi động lại trình khởi chạy để hoàn tất cập nhật.</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">Dịch vụ PCL CE</sys:String>
+    <sys:String x:Key="Update.Title">Trình khởi chạy cập nhật</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">Không thể nhận được bản cập nhật của trình khởi chạy. Vui lòng kiểm tra kết nối mạng của bạn.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">Tập tin cập nhật không được tìm thấy</sys:String>
+    <sys:String x:Key="Update.Error.Http">Yêu cầu không thành công (HTTP {0}). Vui lòng thử lại sau.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">Hoạt động cập nhật đã thất bại. Xem chi tiết bên dưới.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">Tệp cập nhật SHA256 không khớp. Dự kiến: {0}, thực tế: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">Không thể nhận được thông tin về việc cập nhật</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">Cập nhật thất bại</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">PCL CE không thể được cập nhật, vì nó bị chặn bởi chức năng bảo mật của Windows, hoặc vì nó không có đủ quyền truy cập cần thiết.&#xA;Xin vui lòng thêm thư mục PCL CE vào danh sách loại bỏ, hoặc thủ công thay thế tệp tin hiện tại bằng {0}PCL\Plain Craft Launcher Community Edition.exe!</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">Việc cài đặt bản cập nhật trong ứng dụng không được hỗ trợ trên nền tảng này. Vui lòng tải bản cập nhật về bằng cách truy cập trang phát hành của ứng dụng.</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">Dịch vụ PCL CE</sys:String>
-    <sys:String x:Key="Update.Title">Trình khởi chạy cập nhật</sys:String>
 
     <!-- Update.Task -->
 

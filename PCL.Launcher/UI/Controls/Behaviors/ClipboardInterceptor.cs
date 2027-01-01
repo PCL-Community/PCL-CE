@@ -8,9 +8,8 @@ using PCL.Core.Logging;
 namespace PCL.UI.Controls.Behaviors;
 
 /// <summary>
-///     为 TextBox 提供带异常保护的复制/剪切/粘贴路径；外部程序占用剪贴板时不抛出未处理异常。
-///     <see cref="Enable" /> 会为所有 TextBox 全局挂载保护；未启用时只对显式设置
-///     <see cref="EnableSafeClipboardProperty" /> 的文本框生效。
+/// 为 TextBox 提供带异常保护的复制/剪切/粘贴路径；外部程序占用剪贴板时不抛出未处理异常。 <see cref="Enable" /> 会为所有
+/// TextBox 全局挂载保护；未启用时只对显式设置 <see cref="EnableSafeClipboardProperty" /> 的文本框生效。
 /// </summary>
 public sealed class ClipboardInterceptor
 {
@@ -143,13 +142,13 @@ public sealed class ClipboardInterceptor
             var clipboard = GetClipboard(textBox);
             if (clipboard is null) return;
 
+            e.Handled = true;
             try
             {
                 var text = await clipboard.TryGetTextAsync();
                 if (string.IsNullOrEmpty(text)) return;
 
                 textBox.SelectedText = text;
-                e.Handled = true;
             }
             catch (Exception ex)
             {

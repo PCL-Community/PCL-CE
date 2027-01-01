@@ -21,6 +21,10 @@ public sealed class MyMsgInput : MyMsgDialogBase
             MaxLength = 1000,
             Margin = new Thickness(7d, 0d, 7d, 12d),
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            ShowErrorsOnSubmitOnly = dialog.Request is InputDialogRequest
+            {
+                ShowErrorsOnSubmitOnly: true
+            },
             ValidateRules = [.. dialog.ValidateRules]
         };
 
@@ -62,8 +66,13 @@ public sealed class MyMsgInput : MyMsgDialogBase
             return;
         }
 
-        _input.Validate();
-        if (Dialog.IsClosed || !_input.IsValidated) return;
+        _input.ValidateForSubmit();
+        if (Dialog.IsClosed) return;
+        if (!_input.IsValidated)
+        {
+            _input.Focus();
+            return;
+        }
 
         Dialog.InputText = _input.Text ?? string.Empty;
         Dialog.CloseByButton(1);

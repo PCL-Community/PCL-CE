@@ -18,8 +18,6 @@ public class FileConfigStorage : ConfigStorage
 {
     private const long SyncInterval = 10000;
 
-    private sealed record PendingWrite(object? Value, Action Apply);
-
     private sealed record Writer(
         ChannelWriter<byte> Signal,
         CancellationTokenSource Cancellation,
@@ -244,6 +242,19 @@ public class FileConfigStorage : ConfigStorage
                     if (!File.Exists(strKey)) return false;
                     try
                     {
+                        if (typeof(TValue) == typeof(UpdateChannel)
+                            && strKey == "SystemUpdateChannel"
+                            && File is YamlFileProvider
+                            && string.Equals(
+                                File.Get<string>(strKey),
+                                "Dev",
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            value = (TValue)(object)UpdateChannel.Nightly;
+                            SetValue(strKey, UpdateChannel.Nightly);
+                            return true;
+                        }
+
                         value = File.Get<TValue>(strKey);
                         return true;
                     }
@@ -292,4 +303,6 @@ public class FileConfigStorage : ConfigStorage
     {
         return $"{base.ToString()} ({File.FilePath})";
     }
+
+    private sealed record PendingWrite(object? Value, Action Apply);
 }

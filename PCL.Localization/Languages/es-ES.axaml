@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-23T23:45:15. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:38:35. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">Elimina el archivo del mod afectado o cámbiale el nombre para que solo contenga letras inglesas, números, guiones, guiones bajos y puntos.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">En los ajustes de inicio, elige una versión de Java compatible con tu versión de Minecraft y los requisitos de los mods.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">Selecciona una versión anterior de Java en los ajustes de inicio y vuelve a intentarlo.</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Tu versión de PCL CE está desactualizada. Para intentar resolver el problema, actualiza PCL CE en Ajustes → Lanzador → Buscar actualizaciones.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Tu versión de PCL CE no es la más reciente. Actualizarla desde «Ajustes → Actualizaciones» podría resolver el problema.</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">Comprueba que MixinBootstrap, el cargador de mods y sus dependencias estén bien instalados.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">Prueba a eliminar el archivo de configuración de este mod y vuelve a iniciar el juego. Si es necesario, actualiza o desactiva el mod.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">Abre los ajustes de la instancia y cambia la versión del cargador de mods o vuelve a instalarlo.</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">Antes de usar PCL CE, lee y acepta las condiciones de uso y la exención de responsabilidad.</sys:String>
     <sys:String x:Key="Main.Eula.Title">Condiciones de uso y exención de responsabilidad</sys:String>
     <sys:String x:Key="Main.Eula.View">Leer condiciones y exención de responsabilidad</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">No se ha podido guardar tu elección. Comprueba los permisos de escritura de la siguiente carpeta.&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">No se ha podido guardar la configuración de la carpeta de datos</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">Usar por separado</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">Tras reiniciar, podrás seguir usando los ajustes y las instancias de juego de esta carpeta.&#xA;{0}&#xA;&#xA;Si eliges «Usar por separado», esta copia descomprimida guardará los datos en la siguiente carpeta y conservará los archivos originales.&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">Se han encontrado datos de PCL CE</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">Usar datos y reiniciar</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">Hay una descarga en curso. ¿Seguro que quieres salir?</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">Volver arriba</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">Registro de inicio</sys:String>
@@ -2906,7 +2912,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">Memoria del juego</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">Memoria en uso / instalada</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">Java de 32 bits solo puede asignar hasta 1 GiB de memoria. Te recomendamos usar Java de 64 bits.</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Has asignado demasiada memoria al juego y podría cerrarse inesperadamente. Prueba primero con la asignación automática.</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Has asignado demasiada memoria al juego y podría cerrarse inesperadamente. Te recomendamos probar primero la opción «Automático».</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] Noticias de hoy (autor: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] Panel ligero de OpenBMCLAPI (autores: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">Panel de OpenMCIM (autor: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] Anuncios de PCL CE</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">Anuncios de PCL CE</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] Guía de novedades de PCL (autor: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">Galería de páginas de inicio de PCL (autor: MoYuan-CN)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">Boletín de PCL (autor: Joker2184)</sys:String>
@@ -3439,63 +3445,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">Parece que a los desarrolladores se les ha olvidado resumir la actualización… Pulsa abajo para ver el historial completo de cambios.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">Más información sobre esta actualización…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 2.14.0 estrena diseño, incorpora varias funciones inteligentes de Pigeon y te permite trabajar con varias instancias de forma más cómoda y ágil.</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">Acerca de esta actualización</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">No hay historial de cambios disponible</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">Ver cambios</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">Buscar</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">No se han podido buscar actualizaciones</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">Buscando actualizaciones…</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE se está ejecutando desde una carpeta temporal de solo lectura y no puede actualizarse.&#xA;Mueve PCL CE.app a la carpeta «Aplicaciones», reinicia el lanzador y vuelve a intentarlo.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">No se puede actualizar desde la aplicación</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">Esta versión requiere una instalación manual. Descarga y abre el archivo DMG y arrastra PCL CE a la carpeta «Aplicaciones» para sustituir la versión actual.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">Al ejecutar este comando, volverás de la versión {0} a la versión anterior {1}. ¿Quieres copiar el comando?</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">Actualizar con el gestor de paquetes</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">Descargar el entorno de ejecución de .NET {0}</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Message">Hay una actualización del lanzador (versión {1}), pero requiere .NET {0}.&#xA;Debes instalar .NET {0} para continuar con la actualización.&#xA;&#xA;Pulsa el botón de abajo para abrir la página web y elige {2} en «.NET Desktop Runtime» para descargarlo.</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Falta el entorno de ejecución para actualizar el lanzador</sys:String>
     <sys:String x:Key="Setup.Update.Error.NetworkFailed">No se han podido obtener los datos de la última versión. Comprueba tu conexión a Internet.</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Actualizar con Flatpak o desde el centro de software</sys:String>
-    <sys:String x:Key="Setup.Update.Install">Instalar</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">Ya tienes la última versión</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">Obtener</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">CDK de MirrorChyan</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">MirrorChyan (mirrorchyan.com) es una plataforma de terceros de pago que distribuye aplicaciones y ofrece descargas de alta velocidad en China.&#xA;Es un servicio opcional. Dejar el campo CDK vacío no afecta al uso normal ni a las actualizaciones.&#xA;Si tienes una clave CDK de MirrorChyan, introdúcela en PCL CE para dar prioridad a sus descargas rápidas al actualizar el lanzador. Así también ayudarás a reducir la carga del servidor de actualizaciones de la comunidad.</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">Abrir página de descargas</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">AquaCL 3 es la primera gran actualización de PCL CE. Estrena diseño, incorpora las últimas tecnologías de desarrollo, renueva por completo la experiencia de uso y añade compatibilidad con macOS, Linux y otras plataformas.</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">Otras opciones de actualización: pasar a AquaCL</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">Reiniciar e instalar</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">No se ha podido confirmar si aún se puede instalar esta actualización. Conéctate a Internet y vuelve a intentarlo.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">No se ha podido copiar el comando de actualización.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">Dirección del repositorio</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">Huella de la clave pública</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">Dirección del repositorio que se va a configurar</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">Ejecuta el siguiente comando en el terminal</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">Repositorio de {0}</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">Anuncios del lanzador</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">Elige el enlace que quieres abrir</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">¿Quieres abrir este enlace en el navegador?</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">No hay anuncios</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">No se pueden cargar los anuncios en este momento</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">Ver enlace</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">Ver enlaces</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">Cargar más</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">No se han podido cargar más anuncios</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">Fijado</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">Leído</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">Leer más tarde</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">Leer</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">No se han podido actualizar los anuncios</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">Volver a cargar más anuncios</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">Anuncios del lanzador</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">Sin leer</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">Anuncios sin leer</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">No buscar actualizaciones (no recomendado)</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">Desactivar la búsqueda automática</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">Desactiva la búsqueda automática de actualizaciones. Podrías tardar más en recibirlas.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">Descargar e instalar automáticamente</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">El lanzador buscará y descargará las actualizaciones automáticamente y las instalará al cerrarse.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">Descargar y avisar antes de instalar</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">El lanzador buscará y descargará las actualizaciones automáticamente y te preguntará si quieres instalarlas.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Avisar cuando haya actualizaciones</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Avisarme cuando haya actualizaciones</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">El lanzador buscará actualizaciones automáticamente y te preguntará si quieres descargarlas e instalarlas.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Title">Actualizaciones automáticas</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">Cancelar descarga</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">Ver historial de commits</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">Ver todos los cambios</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">Cambios de la versión actual</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">Volver a buscar</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">Volver a descargar</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">Actualizar ahora</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">Descargar DMG</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">Ver comando para volver a una versión anterior</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">Copiado</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">Copiar comando</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">Detalles del repositorio</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">Reiniciar e instalar</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">Reiniciar el lanzador</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">Reintentar</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">Reintentar la instalación</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">Beta</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">Versiones beta que permiten probar las novedades antes de su lanzamiento. Pueden ser inestables. Recomendadas para quienes tengan conocimientos técnicos y quieran ayudar con las pruebas.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Vas a cambiar al canal de actualizaciones Beta.&#xA;Las versiones beta permiten probar las próximas novedades, pero algunas funciones pueden estar poco probadas y ser menos estables.&#xA;&#xA;Para volver al canal estable tras instalar una beta, tendrás que esperar a la siguiente versión estable o descargar de nuevo el lanzador manualmente.&#xA;Solo recomendamos esta opción si tienes ciertos conocimientos técnicos. Si estás creando un modpack, usa la versión estable.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Vas a cambiar al canal beta del lanzador.&#xA;Las versiones beta te permiten probar las novedades de la próxima versión, pero pueden incluir funciones poco probadas y ser menos estables.&#xA;&#xA;Podrás volver al canal estable desde aquí, pero tendrás que descargar el paquete de instalación completo.&#xA;Solo recomendamos esta opción si tienes conocimientos técnicos básicos. Si estás creando un modpack, usa la versión estable.</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">Lo entiendo</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">Antes de continuar…</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Release">Estable</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Versión relativamente estable que solo recibe correcciones de errores y algunas actualizaciones de recursos integrados. Recomendada para la mayoría de los usuarios.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Versión estable del lanzador con funciones probadas y maduras. Recomendada para la gran mayoría de los usuarios.</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Title">Canal de actualización</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">Desarrollo</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">Desarrollo / Nightly</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Confirmo el cambio de canal y conozco los riesgos</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">¿Seguro que quieres cambiar al canal de desarrollo?&#xA;Las versiones de desarrollo pueden presentar problemas graves o incluso no iniciarse.&#xA;&#xA;Para cambiar a otro canal tras instalar una versión de desarrollo, tendrás que volver a descargar el lanzador manualmente.&#xA;&#xA;Solo recomendamos esta opción a usuarios avanzados. Si estás creando un modpack, usa la versión estable.&#xA;Escribe «{0}» para confirmar.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Escribe el siguiente texto para confirmar el cambio al canal de desarrollo.&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Enviar</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">Confirmación final</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">El texto introducido no es correcto.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Versiones de desarrollo compiladas a partir del código fuente más reciente. Pueden ser muy inestables y están pensadas para usuarios con conocimientos técnicos avanzados.&#xA;Es posible que necesites una buena conexión a Internet para descargar las actualizaciones de este canal.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Vas a cambiar al canal de desarrollo.&#xA;Tendrás acceso anticipado a las últimas compilaciones, que pueden ser muy inestables o incluso no iniciarse.&#xA;&#xA;Para volver al canal estable o al canal Beta tendrás que descargar de nuevo el lanzador manualmente.&#xA;Solo recomendamos esta opción a usuarios avanzados. Si estás creando un modpack, usa la versión estable.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Escribe todo el texto de confirmación que aparece arriba.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Las versiones de desarrollo se compilan a partir del código más reciente de la rama dev. Pueden ser muy inestables y solo se recomiendan a usuarios avanzados.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Vas a cambiar al canal de desarrollo (Nightly). Estas versiones se compilan a partir del código más reciente de la rama dev. Pueden ser muy inestables o incluso no iniciarse.&#xA;&#xA;Podrás volver al canal estable o al beta desde aquí, pero tendrás que descargar el paquete de instalación completo.&#xA;El canal de desarrollo solo se recomienda a usuarios avanzados. No lo uses salvo que tengas un motivo concreto. Si estás creando un modpack, usa la versión estable.</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">Añadir código de suscripción</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">Añade un código de suscripción para acelerar la descarga de los paquetes de actualización completos de los canales estable y beta.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">Aceleración de descargas activada. Si la descarga falla, se usará automáticamente la fuente oficial.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">El código de suscripción ha caducado. Se ha cambiado a la fuente oficial.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">Introduce el código de suscripción (CDK)</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">El código de suscripción no es válido. Se ha cambiado a la fuente oficial. Introduce otro código.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">Las versiones de desarrollo se descargan de la fuente oficial. El código de suscripción solo se usa en los canales estable y beta.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">Has agotado las descargas de hoy. Se ha cambiado a la fuente oficial.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">¿Quieres eliminar el código de suscripción de MirrorChyan? Las actualizaciones se descargarán de la fuente oficial. Puedes volver a añadir el código cuando quieras.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">Eliminar el código de suscripción de MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">Cambiar código de suscripción</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">Guardar</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">Aceleración de descargas con MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">MirrorChyan no puede ofrecer esta actualización en este momento. Se ha cambiado a la fuente oficial.</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">Nueva versión disponible</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">Beta</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">Desarrollo</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">Sin configurar</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">Estable</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">No se puede obtener información sobre las actualizaciones en este momento.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">Buscando actualizaciones…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">Descarga incompleta</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">Descargando - {0} completado</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">La última instalación de la actualización ha fallado. Comprueba los permisos de la carpeta del lanzador o cierra las demás instancias del lanzador y vuelve a intentarlo.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">Faltan archivos de actualización o están dañados. Vuelve a descargarlos.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">Ya tienes la última versión</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">Se requiere instalación manual</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">Mueve PCL CE a «Aplicaciones» antes de actualizarlo.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">No hay ningún instalador para macOS disponible en este canal.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">Descarga e instala manualmente la nueva versión de PCL CE.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">El canal «{0}» aún no ofrece paquetes para {1}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">Las actualizaciones de este canal están en pausa.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">Las actualizaciones de este canal están en pausa: {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">No se pueden sustituir los archivos del lanzador. Comprueba los permisos de escritura o mueve PCL CE a una carpeta en la que puedas escribir y vuelve a intentarlo.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">Descarga completada - Se instalará al reiniciar</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">Esta actualización ha cambiado o se ha pausado. Vuelve a buscar actualizaciones.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">Esta distribución no admite actualizaciones desde la aplicación.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">No se ha podido verificar el paquete de instalación.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">Verificando los archivos de actualización…</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">Comprobando el repositorio de {0}…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">Aún no se ha configurado el repositorio.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">Usa el gestor de paquetes del sistema para actualizar PCL CE.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">Confirma que quieres instalar una versión anterior.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">Actualiza la configuración del repositorio y la clave de firma.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">Primero, actualiza la lista de paquetes.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">Instalación completada - Los cambios se aplicarán al reiniciar</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">La información de los paquetes ha caducado. Vuelve a intentarlo más tarde.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">Primero, cambia al repositorio del canal «{0}».</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">No hay paquetes de {0} disponibles en este canal.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">No se ha podido leer la configuración del repositorio.</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">Conectando con el servidor de salas…</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">Creando sala</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">Descargando módulo de salas</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">Servicios afectados: {0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">No se ha podido conectar con el servidor de salas. Se volverá a intentar automáticamente en breve.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Algunos servicios tienen problemas. La conexión puede ser inestable.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">El servidor está en mantenimiento. De momento no puedes crear una sala ni unirte a ella.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">No se ha podido consultar el estado de las salas. Se volverá a intentar automáticamente en breve.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">El servidor no respondió a tiempo.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">Ahora no puedes crear una sala ni unirte a ella. Inténtalo más tarde.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">Miembros de la sala ({0})</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">Miembros de la sala (obteniendo datos)</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">Error en la prueba</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">Actualizar</sys:String>
+    <sys:String x:Key="Update.Action">Ver actualización</sys:String>
     <sys:String x:Key="Update.Available">Hay una nueva versión del lanzador ({0} → {1}).&#xA;¿Quieres actualizar ahora?</sys:String>
     <sys:String x:Key="Update.Check.Failed">No se han podido obtener los datos de la última versión. Comprueba tu conexión a Internet.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">Estás usando PCL CE de PCL-Community. No comuniques los problemas de esta edición en el repositorio original.&#xA;PCL-Community y sus miembros no están vinculados a LTCat (龙腾猫跃) y no ofrecen garantías sobre el uso del programa.&#xA;&#xA;Si has descargado PCL CE por error, te recomendamos usar el PCL original.&#xA;Si has descargado PCL CE por error, te recomendamos usar el PCL original.&#xA;Si has descargado PCL CE por error, te recomendamos usar el PCL original.&#xA;&#xA;Diferencias respecto a la versión original:&#xA;- Temas: solo hay algunos temas azules predefinidos. No hay planes de añadir más.&#xA;- Utilidades: faltan algunas funciones de la versión original, como «Cueva del eco» y «No pulses».&#xA;&#xA;Este mensaje se mostrará una vez después de cada actualización del lanzador.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">Lo entiendo</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">Aviso de PCL CE</sys:String>
+    <sys:String x:Key="Update.Later">Recordármelo más tarde</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">Esta plataforma no permite instalar actualizaciones desde la aplicación. Descarga la actualización manualmente desde la página de versiones.</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} ya está listo. Reinicia el lanzador para completar la actualización.</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">Servicio de PCL CE</sys:String>
+    <sys:String x:Key="Update.Title">Actualización del lanzador</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">No se ha podido obtener la actualización del lanzador. Comprueba tu conexión a Internet.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">No se encuentra el archivo de actualización</sys:String>
+    <sys:String x:Key="Update.Error.Http">La solicitud ha fallado (HTTP {0}). Vuelve a intentarlo más tarde.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">Se ha producido un error al actualizar. Consulta los detalles a continuación.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">El SHA-256 del archivo de actualización no coincide. Valor esperado: {0}. Valor obtenido: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">No se ha podido obtener la información de actualización</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">Error al actualizar</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">PCL CE no se puede actualizar porque Seguridad de Windows lo ha bloqueado o porque no tiene permisos suficientes.&#xA;Añade la carpeta de PCL CE a la lista de exclusiones o sustituye manualmente el archivo actual por {0}PCL\Plain Craft Launcher Community Edition.exe.</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">Esta plataforma no permite instalar actualizaciones desde la aplicación. Descarga la actualización manualmente desde la página de versiones.</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">Servicio de PCL CE</sys:String>
-    <sys:String x:Key="Update.Title">Actualización del lanzador</sys:String>
 
     <!-- Update.Task -->
 

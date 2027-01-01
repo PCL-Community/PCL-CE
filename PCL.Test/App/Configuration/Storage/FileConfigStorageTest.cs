@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using PCL.Core.App;
 using PCL.Core.App.Configuration.Storage;
 using PCL.Core.Utils.Secret;
 
@@ -12,6 +13,43 @@ namespace PCL.Test.App.Configuration.Storage;
 [TestClass]
 public class FileConfigStorageTest
 {
+    [TestMethod]
+    [DataRow(null, UpdateChannel.Release)]
+    [DataRow("Dev", UpdateChannel.Nightly)]
+    [DataRow("2", UpdateChannel.Nightly)]
+    [DataRow("Nightly", UpdateChannel.Nightly)]
+    [DataRow("Release", UpdateChannel.Release)]
+    [DataRow("Beta", UpdateChannel.Beta)]
+    public void LocalUpdateChannelSurvivesReopening(string? channel, UpdateChannel expected)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        var path = Path.Combine(root.FullName, "config.v1.yml");
+        const string key = "SystemUpdateChannel";
+        try
+        {
+            if (channel is not null) File.WriteAllText(path, $"{key}: {channel}");
+            var storage = new FileConfigStorage(new YamlFileProvider(path));
+            try
+            {
+                var found = storage.GetValue<UpdateChannel>(key, out var actual);
+                Assert.AreEqual(channel is not null, found);
+                Assert.AreEqual(expected, actual);
+            }
+            finally
+            {
+                storage.Stop();
+            }
+
+            var reopened = new YamlFileProvider(path);
+            Assert.AreEqual(channel is not null, reopened.Exists(key));
+            if (channel is not null) Assert.AreEqual(expected, reopened.Get<UpdateChannel>(key));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
     [TestMethod]
     public void ReadsReflectLatestChangeDuringPendingSync()
     {

@@ -5,11 +5,38 @@ using System.Runtime.Versioning;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using PCL;
+using PCL.Core.ApiV3;
 using PCL.Core.App;
 using PCL.Core.IO;
 using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Platform;
+
+if (args is ["--verify-release-trust", var channel])
+{
+    var store = Environment.GetEnvironmentVariable("PCL_APIV3_TRUST_STORE");
+    var project = Environment.GetEnvironmentVariable("PCL_APIV3_PROJECT");
+    if (string.IsNullOrWhiteSpace(store))
+    {
+        Console.Error.WriteLine("APIV3_TRUST_STORE 未配置。");
+        return 1;
+    }
+
+    try
+    {
+        ApiV3TrustStore
+            .FromJson(store)
+            .RequireChannel(
+                string.IsNullOrWhiteSpace(project) ? ApiV3Options.DefaultProject : project.Trim(),
+                channel);
+        return 0;
+    }
+    catch (Exception)
+    {
+        Console.Error.WriteLine("更新频道授权无效或已过期，请检查 APIV3_TRUST_STORE。");
+        return 1;
+    }
+}
 
 var errors = new List<string>();
 CheckReferences(
@@ -151,6 +178,8 @@ void CheckServices()
         typeof(IRecycleBinService),
         typeof(IRuntimeEnvironmentService),
         typeof(IExternalCommandRunner),
+        typeof(INativeUpdateSession),
+        typeof(ISystemRepository),
         typeof(IElevationService),
         typeof(IProcessLauncher),
         typeof(IScrollGestureService)

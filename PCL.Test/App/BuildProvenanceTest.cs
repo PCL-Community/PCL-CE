@@ -11,6 +11,8 @@ namespace PCL.Test.App;
 [TestClass]
 public sealed class BuildProvenanceTest
 {
+    public TestContext TestContext { get; set; }
+
     [TestMethod]
     [DataRow("PCL.Launcher")]
     [DataRow("PCL.Launcher.dll")]
@@ -67,5 +69,27 @@ public sealed class BuildProvenanceTest
         }
     }
 
-    public TestContext TestContext { get; set; }
+    [TestMethod]
+    public async Task WindowsSingleFileRequiresOnlyTheSignedExecutableDigest()
+    {
+        var executable = Path.GetTempFileName();
+        try
+        {
+            var bytes = "portable"u8.ToArray();
+            await File.WriteAllBytesAsync(executable, bytes, TestContext.CancellationToken);
+            var manifest =
+                $"{Convert.ToHexStringLower(SHA256.HashData(bytes))}  win-arm64/PCL.Launcher.exe";
+            Assert.IsTrue(
+                await BuildProvenance.MatchesManifestAsync(manifest, "win-arm64", executable));
+            Assert.IsFalse(
+                await BuildProvenance.MatchesManifestAsync(manifest, "win-x64", executable));
+            await File.WriteAllTextAsync(executable, "modified", TestContext.CancellationToken);
+            Assert.IsFalse(
+                await BuildProvenance.MatchesManifestAsync(manifest, "win-arm64", executable));
+        }
+        finally
+        {
+            File.Delete(executable);
+        }
+    }
 }

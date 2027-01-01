@@ -24,9 +24,27 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
+EXTRA_ARGS=()
+case "$RID" in
+  win-*)
+    EXTRA_ARGS+=(
+      -p:PublishSingleFile=true
+      -p:IncludeNativeLibrariesForSelfExtract=true
+      -p:DebugType=None
+      -p:DebugSymbols=false
+    )
+    ;;
+  linux-*|osx-*)
+    EXTRA_ARGS+=(
+      -p:DebugType=None
+      -p:DebugSymbols=false
+    )
+    ;;
+esac
+
 "$DOTNET" publish "$ROOT/PCL.Launcher/PCL.Launcher.csproj" \
   -c "$CONFIG" -r "$RID" -p:Platform="$PLATFORM" \
-  --no-self-contained -o "$OUT"
+  --no-self-contained "${EXTRA_ARGS[@]}" -o "$OUT"
 
 find "$OUT" -name '*.pdb' -delete
 "$ROOT/scripts/verify-artifact.sh" "$RID" "$OUT"

@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-25T17:35:59. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:42:55. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">改囊案名有異字者，去其案，或更其名。凡命名，惟英字、數字、短橫、底線及點是許。</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">視礦藝之版及改囊所需，於啟戲之設中擇相宜之爪哇。</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">於啟戲之設中改用較舊之爪哇，復試之。</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">PCL CE 版舊，迭更或可解之。請循「置設 → 啟者 → 迭更」。</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">今所用 PCL CE 非最新版，往「置設 → 迭更」更之，或可解此患。</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">請察 MixinBootstrap、改囊載器及其前置備否。</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">試刪此改囊之置設案，復啟戲。猶未可，則迭更其囊，或禁之。</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">請於「戲例置設」易改囊載器之版，或重裝之。</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">欲用 PCL CE，須先許 PCL 之客契與免責告示。</sys:String>
     <sys:String x:Key="Main.Eula.Title">許契</sys:String>
     <sys:String x:Key="Main.Eula.View">閱客契與免責告示</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">所擇未能存。請察下列資料夾有無書入之權。&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">不得存資料夾之設</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">別用</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">復啟之後，可仍用此資料夾中之置設與戲例。&#xA;{0}&#xA;&#xA;若擇別用，則今所解之版將存其資於下列資料夾，舊案悉留。&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">已得 PCL CE 舊資</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">仍用而復啟</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">尚有諸案未畢下傳，果退乎？</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">還頁首</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">戲誌</sys:String>
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[WPF] 今日要聞（著者：EYicheng）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] OpenBMCLAPI 總覽簡版（著者：Silverteal、Mxmilu666）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM 總覽（著者：SALTWOOD）</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[WPF] PCL CE 佈告榜</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">PCL CE 佈告榜</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[WPF] PCL 新用之說（著者：WForst-Breeze）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">PCL 主葉之市（著者：凌云）</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">PCL 新聞捷報（著者：Joker2184）</sys:String>
@@ -3439,33 +3445,47 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">製者殆忘撮其大略矣⋯盍擊下鍵，觀迭更誌之全乎？</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">詳閱此番迭更⋯</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">PCL CE 二點一四點〇，舊觀爲之一新，又增 Pigeon 智能之用數端。往來諸例之間，事半而功倍。</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">此番迭更</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">未見迭更誌⋯</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">閱迭更誌</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">復察</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">察新版有謬</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">方察有新版否⋯</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">PCL CE 寓於暫用之資料夾，惟可讀而不可寫，故不得自更。&#xA;請移 PCL CE.app 至「應用程式」夾中，復啟而後試之。</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">不得自更</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">此版須親裝之。請取 DMG 案啟之，曳 PCL CE 入「應用程式」夾中，以代舊版。</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">行此令，則自 {0} 退至 {1}。果欲鈔之乎？</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">以管包之器迭更</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">下傳 .NET {0} 運行環境</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Message">啟者新出之版（{1}），非有 .NET {0} 不能行。&#xA;宜先裝 .NET {0} 而後更啟者。&#xA;&#xA;擊下鍵啟網葉，就「.NET 桌面運行時」下擇 {2} 取之。</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">啟者迭更 · 缺運行環境</sys:String>
-    <sys:String x:Key="Setup.Update.Error.NetworkFailed">未得最新版之詳，請察網路</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">請由 Flatpak 或軟件中心更之</sys:String>
-    <sys:String x:Key="Setup.Update.Install">下傳而裝之</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">已爲最新版</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">取 CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">Mirror 酱 CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">Mirror 酱（mirrorchyan.com）爲人分發程式。在中國境內，納直可疾取之。&#xA;用否惟君。雖不書 CDK，日用、迭更皆無所礙。&#xA;有 CDK 者書於此，則啟者每更，先取諸彼。君既得之速，社中無償供人下傳之勞亦稍紓矣。</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">啟下傳頁</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">PCL CE 之大更，自 AquaCL 三始。用新技，易舊觀，凡日用所及，悉更其制，於林檎、林納斯諸械綱亦愈相宜。</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">迭更別法 · 升至 AquaCL</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">復啟以裝</sys:String>
+    <sys:String x:Key="Setup.Update.Error.NetworkFailed">未得最新版之詳，請察網路。</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">未知此版尚可裝否，請通網而復試。</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">未能鈔迭更之令。</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">包源之址</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">公鑰指紋</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">將設之包源址</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">請於終端行下令</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">{0} 包源</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">啟者佈告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">擇所欲啟之鏈</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">欲以覽器啟此鏈乎？</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">暫無佈告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">暫不得取佈告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">閱其鏈</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">閱其鏈</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">更取</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">未能多取佈告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">置頂</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">已閱</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">俟後閱之</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">閱</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">未能更取佈告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">復試多取</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">啟者佈告</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">未閱</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">未閱之佈告</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">勿自察新版（不薦）</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">勿自察新版</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">不復自察新版，恐不得及時更之。</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">自下傳新版而裝之</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">啟者自察其版，有新出者，則下傳之，俟啟者閉乃自裝。</sys:String>
@@ -3473,29 +3493,107 @@
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">啟者自察其版，有新出者，則下傳之，既得乃告君裝之。</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly">有新版則告</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">啟者自察其版，有新出者，則告君下傳而裝之。</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">自迭更之設</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">自迭更</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">止下傳</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">閱所提之紀錄</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">迭更詳誌</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">此版迭更誌</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">復察</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">復下傳</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">即迭更</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">下傳 DMG</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">閱退版之令</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">已鈔</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">鈔令</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">包源之詳</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">復啟以裝</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">復啟啟者</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">復試</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">復試裝之</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">試版</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">諸用方試，行或未穩，惟稍諳其術而願助試者宜之。</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">今將改取啟者之試版。&#xA;後版所增，於此可先睹之。然試之或未周，行未必穩。&#xA;&#xA;既用試版，欲還完版，非俟新完版出，則須自下傳啟者。&#xA;惟稍諳其術者宜用之。製改囊集者，請用完版！</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">今將改取啟者之試版。&#xA;後版所增，於此可先睹之。然試之或未周，行未必穩。&#xA;&#xA;於此仍可復取完版，惟須盡取其包。&#xA;惟稍諳其術者宜用之。製改囊集者，請用完版！</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">知悉</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">且慢⋯</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">且慢……</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Release">完版</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">此版行之較穩，所更不過補其疵，易所附諸資之一二耳。人多宜之。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">此版行之穩，諸用皆經試而臻熟，衆人多宜之。</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Title">迭更之途</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">開發版</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">開發版 / Nightly</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">已知其險，定從此支</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">果欲改取開發版乎？&#xA;此版或有大疵，甚則不能啟！&#xA;&#xA;一從此途，即不得更易。欲還完版、試版，惟有自下傳啟者。&#xA;&#xA;非深諳其術者勿用。製改囊集者，請用完版！&#xA;意已決，請書「{0}」爲信。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">欲改取開發版，請書下文爲信。&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">呈</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">終問</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">所書有誤⋯</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">源碼甫更，即取其所製之版。行或甚不穩，非深諳其術者勿用。&#xA;循此途迭更，網路或須甚暢。</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">今將改取啟者之開發版。&#xA;源碼甫更，即可得其新製之版。然行之或極不穩，甚則不能啟。&#xA;&#xA;既用此版，欲還完版、試版，惟有自下傳啟者。&#xA;非深諳其術者勿用。製改囊集者，請用完版！</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">請悉書上文，毋有闕漏。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">開發版取 dev 一支最新之源碼製成，行或極不穩，惟深諳其術者宜用之。</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">今將改取開發版（Nightly）。此版取 dev 一支最新之源碼製成，行或極不穩，甚則不能啟。&#xA;&#xA;於此仍可復取完版或試版，惟須盡取其包。&#xA;惟深諳其術者宜用之。非有特需或他故，請勿用此版。製改囊集者，請用完版！</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">添訂閱碼</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">添訂閱碼，則取完版、試版之全包可速。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">已啟速傳。傳之不成，則自改取於本源。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">訂閱碼已逾期，今改取於本源。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">輸入訂閱碼（CDK）</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">訂閱碼無效，今改取於本源。請易其碼。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">開發版取於本源，訂閱碼惟用於完版、試版。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">今日所許之數已盡，今改取於本源。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">果欲刪 Mirror 醬訂閱碼乎？既刪，則迭更取於本源。欲復添之，隨時皆可。</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">刪 Mirror 醬訂閱碼</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">易訂閱碼</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">存</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">Mirror 醬速傳</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">Mirror 醬暫不得供此版，今改取於本源。</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">有新版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">試版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">開發版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">未設</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">完版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">暫未得迭更之詳。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">方察有新版否……</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">下傳未竟</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">方下傳 - 已得 {0}</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">前裝新版未成，請察啟者所在資料夾之權，或閉他啟者而復試。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">迭更之案或闕或損，請復取之。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">已爲最新版</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">須親裝之</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">請移 PCL CE 至「應用程式」夾中，而後更之。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">此途暫無 macOS 之安裝包。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">請親取 PCL CE 新版而裝之。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">「{0}」暫無可用於 {1} 之包。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">此途暫停迭更。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">此途暫停迭更，其故爲{0}。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">不得易啟者之案。請察書入之權，或移 PCL CE 至可書之資料夾而復試。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">下傳已畢 - 復啟乃裝</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">此次迭更或有變，或已暫停，請復察新版。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">由此途所取之版，不得自更。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">驗包未過。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">方驗迭更之案……</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">方察 {0} 包源……</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">尚未設包源。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">請用系統管包之器迭更 PCL CE。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">將裝較舊之版，請先審之。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">請更包源之設及簽署之鑰。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">請先更包目。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">既裝 - 復啟乃生效</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">包之詳已過時，請少俟復試。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">須先改用「{0}」包源。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">此途暫無 {0} 包可取。</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">不得讀包源之設。</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">方通會堂伺服器⋯</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">方建堂</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">方下傳眾戲組件⋯</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">所涉者：{0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">未能通於堂，少頃自試。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">諸事或有礙，聯機或不穩。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">方修繕，暫不可建堂、入堂。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">未知堂中情形，少頃自試。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">久候未應。</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">暫不可建堂、入堂，請少俟復試。</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">同堂諸人（凡 {0} 人）</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">同堂諸人（方求其詳）</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">試未舉</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">迭更</sys:String>
+    <sys:String x:Key="Update.Action">閱迭更之詳</sys:String>
     <sys:String x:Key="Update.Available">啟者有新版（{0} → {1}）&#xA;即迭更之乎？</sys:String>
-    <sys:String x:Key="Update.Check.Failed">未得最新版之詳，請察網路</sys:String>
+    <sys:String x:Key="Update.Check.Failed">未得最新版之詳，請察網路。</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">今所用者，PCL-Community 所製之 PCL CE 也。凡此版之失，勿誤投原版之庫！&#xA;PCL-Community 及其諸人與龙腾猫跃互無統屬，亦皆不爲君之用作保。&#xA;&#xA;誤取 PCL CE 者，宜更取原版 PCL 用之。&#xA;誤取 PCL CE 者，宜更取原版 PCL 用之。&#xA;誤取 PCL CE 者，宜更取原版 PCL 用之。&#xA;&#xA;此版之異於原版者，有二：&#xA;- 易主色，惟青色數種可擇，未擬增他色。&#xA;- 百寶匣，原版之「回聲洞」「千萬別點」等，今皆未備。&#xA;&#xA;啟者每更，此告一見。</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">知悉</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">PCL CE 版本之說</sys:String>
+    <sys:String x:Key="Update.Later">稍後復告我</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">此平臺尚不可就程中迭更，請往發行頁自行下傳。</sys:String>
+    <sys:String x:Key="Update.RestartRequired">PCL CE {0} 已備，復啟啟者即更畢。</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">PCL CE 服務</sys:String>
+    <sys:String x:Key="Update.Title">啟者迭更</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">取啟者新版未果，請察網路</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">未見迭更之案</sys:String>
+    <sys:String x:Key="Update.Error.Http">所請未成（HTTP {0}），請少俟復試。</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">未能迭更，詳見下文。</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">迭更之案 SHA256 不合，當爲 {0}，實得 {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">不得取新版</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">迭更未成</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">PCL CE 不得迭更，或阻於視窗安全中心，或限於所授之權。&#xA;請列 PCL CE 所在之資料夾於白名單，或自取 {0}PCL\Plain Craft Launcher Community Edition.exe 以易今案！</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">此平臺尚不可就程中迭更，請往發行頁自行下傳。</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">PCL CE 服務</sys:String>
-    <sys:String x:Key="Update.Title">啟者迭更</sys:String>
 
     <!-- Update.Task -->
 

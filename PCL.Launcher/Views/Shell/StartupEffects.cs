@@ -13,6 +13,7 @@ using PCL.Core.Platform;
 using PCL.Core.UI.Background;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Game;
+using PCL.Core.Updates;
 using PCL.Core.Utils.OS;
 using PCL.Navigation;
 using PCL.UI;
@@ -221,6 +222,8 @@ public sealed class StartupEffects(
             LogWrapper.Warn(ex, "UI", "窗口进场动画失败，直接显示窗口");
         }
 
+        return;
+
         void Finish()
         {
             _finishWindowAnimation = null;
@@ -282,7 +285,6 @@ public sealed class StartupEffects(
         {
             GameDownload.dlClientListMojangLoader.Start(
                 Config.Download.VersionListSource == 0 ? "notification" : null);
-            UpdateManager.serverLoader.Start(1);
             States.System.StartupCount += 1;
         }
         catch (Exception ex)
@@ -312,12 +314,49 @@ public sealed class StartupEffects(
             ShowSpecialVersionHint();
             await ShowEnvironmentWarningAsync();
             if (!await ShowEulaDialogAsync()) return;
+            if (await UseExistingDataAsync()) return;
             await ShowTelemetryDialogAsync();
+            UpdateManager.StartBackgroundChecks();
             HardwareInfo.GetHardwareInfo();
         }
         catch (Exception ex)
         {
             LogWrapper.Error(ex, "UI", "启动弹窗提示失败");
+        }
+    }
+
+    private static async Task<bool> UseExistingDataAsync()
+    {
+        if (Paths.ExistingDataDirectory is not { } existing) return false;
+
+        var result = await DialogService.Instance.ShowAsync(
+            new TextDialogRequest
+            {
+                Title = Lang.Text("Main.ExistingData.Title"),
+                Content = Lang.Text("Main.ExistingData.Message", existing, Paths.Data),
+                Buttons = DialogButtons.Create("Main.ExistingData.Use", "Main.ExistingData.Keep")
+            });
+        if (result.Button is not (1 or 2)) return false;
+
+        try
+        {
+            Paths.SavePortableDataChoice(result.IsConfirmed);
+            if (!result.IsConfirmed) return false;
+
+            UiInteraction.RunOnUi(UiInteraction.Restart);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogWrapper.Warn(ex, "UI", "无法保存启动器数据目录选择");
+            await DialogService.Instance.ShowAsync(
+                new TextDialogRequest
+                {
+                    Title = Lang.Text("Main.ExistingData.FailedTitle"),
+                    Content = Lang.Text("Main.ExistingData.Failed", Paths.Data),
+                    Buttons = DialogButtons.Ok
+                });
+            return false;
         }
     }
 
@@ -339,7 +378,7 @@ public sealed class StartupEffects(
                         Lang.Text("Main.SpecialVersion.OpenDownloadPageAndExit"),
                         () =>
                         {
-                            OpenWebsite("https://github.com/PCL-Community/PCL2-CE/releases/latest");
+                            OpenWebsite("https://github.com/PCL-Community/PCL-CE/releases/latest");
                             UiInteraction.Shutdown();
                         })),
                 IsWarn = true

@@ -12,6 +12,6 @@ public interface IClipboardService
     /// <summary>获取剪贴板文本；无文本时返回 <c>null</c>。</summary>
     Task<string?> GetTextAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>写入剪贴板文本。</summary>
-    Task SetTextAsync(string text, CancellationToken cancellationToken = default);
+    /// <summary>写入剪贴板文本，返回是否成功。</summary>
+    Task<bool> SetTextAsync(string text, CancellationToken cancellationToken = default);
 }

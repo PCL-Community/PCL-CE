@@ -55,10 +55,12 @@ public abstract class MyMsgDialogBase : UserControl
             Text = dialog.Title,
             FontSize = DialogTheme.TitleFontSize,
             Margin = new Thickness(7d, -1d, 70d, 9d),
-            TextWrapping = TextWrapping.NoWrap,
-            TextTrimming = TextTrimming.None,
+            TextWrapping = TextWrapping.Wrap,
+            MaxLines = 3,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Top
         };
+        ToolTip.SetTip(LabTitle, dialog.Title);
         DialogTheme.BindBrush(LabTitle, TextBlock.ForegroundProperty, titleBrushKey);
 
         var shapeLine = new Rectangle
@@ -353,6 +355,7 @@ public abstract class MyMsgDialogBase : UserControl
     private void OnDialogKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Handled || e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Source is MyTextBox { IsComposing: true }) return;
 
         // 下拉列表展开时把按键交给下拉框自己处理（回车选中、Esc 收起）
         if (KeyboardActivation.IsFromOpenComboBox(e))
@@ -360,6 +363,7 @@ public abstract class MyMsgDialogBase : UserControl
 
         if (e.Key == Key.Enter)
         {
+            if (e.Source is MyButton button && _buttons.Contains(button)) return;
             e.Handled = true;
             if (!Dialog.IsClosed) HandleButton(1);
             return;

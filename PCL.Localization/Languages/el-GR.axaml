@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-12-25T17:35:59. -->
+<!-- Formatted by xaml-lang-formatter at 2026-12-29T13:42:05. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -273,7 +273,7 @@
     <sys:String x:Key="Crash.Suggestion.InvalidModFileName">Αφαιρέστε ή αλλάξτε το αρχείο mod που επηρεάζει, έτσι ώστε το όνομα να περιλαμβάνει μόνο γράμματα αγγλικής γλώσσας, αριθμούς, υπογραμμισμένα, υπογραμμισμένα και ση</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaIncompatible">Επιλέξτε μια κατάλληλη έκδοση Java στις ρυθμίσεις εκκίνησης βάσει της έκδοσης Minecraft και των απαιτήσεων των mod.</sys:String>
     <sys:String x:Key="Crash.Suggestion.JavaTooNew">Μετάβαση σε παλαιότερη έκδοση Java στις ρυθμίσεις εκκίνησης και δοκιμάστε ξανά.</sys:String>
-    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Χρησιμοποιείτε μια παραγωγική έκδοση του PCL CE. Η ενημέρωση του PCL CE μπορεί να λύσει αυτό το πρόβλημα: Επιλογές → Εκκινητής → Ελέγχω ενημερώσεις.</sys:String>
+    <sys:String x:Key="Crash.Suggestion.LauncherOutdated">Δεν χρησιμοποιείτε την πιο πρόσφατη έκδοση του PCL CE. Η ενημέρωση από το μενού «Ρυθμίσεις → Ενημερώσεις» ίσως λύσει το πρόβλημα.</sys:String>
     <sys:String x:Key="Crash.Suggestion.MissingMixinBootstrap">Ελέγξτε ότι η εγκατάσταση MixinBootstrap, το φορτωτή mod, και οι συσχετισμένες εγκαταστάσεις είναι σωστά εγκαταστημένες.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModConfigCrash">Προσπαθήστε να διαγράψετε το αρχείο ρύθμισης του mod και να εκκινήσετε ξανά. Αν χρειαστεί, ενημερώστε ή απενεργοποιήστε το mod.</sys:String>
     <sys:String x:Key="Crash.Suggestion.ModLoaderIncompatible">Ανοίξτε τις ρυθμίσεις εγκατάστασης και προσαρμόστε ή επαναφορά της έκδοσης του mod loader.</sys:String>
@@ -1924,6 +1924,12 @@
     <sys:String x:Key="Main.Eula.Message">Πριν χρησιμοποιήσετε το PCL CE, παρακαλούμε να διαβάσετε και να συμφωνήσετε με τους Όρους Χρήσης και την Αποκλειστική Ανακοί</sys:String>
     <sys:String x:Key="Main.Eula.Title">Επιτήρηση Προσωρινού Και Αποκλεισμός Προσωρινού</sys:String>
     <sys:String x:Key="Main.Eula.View">ToS &amp; Αποκλεισμός</sys:String>
+    <sys:String x:Key="Main.ExistingData.Failed">Δεν ήταν δυνατή η αποθήκευση της επιλογής σας. Ελέγξτε τα δικαιώματα εγγραφής στον παρακάτω φάκελο.&#xA;{0}</sys:String>
+    <sys:String x:Key="Main.ExistingData.FailedTitle">Δεν ήταν δυνατή η αποθήκευση της ρύθμισης του φακέλου δεδομένων</sys:String>
+    <sys:String x:Key="Main.ExistingData.Keep">Ξεχωριστή χρήση</sys:String>
+    <sys:String x:Key="Main.ExistingData.Message">Μετά την επανεκκίνηση μπορείτε να συνεχίσετε να χρησιμοποιείτε τις ρυθμίσεις και τις εγκαταστάσεις παιχνιδιού από τον παρακάτω φάκελο.&#xA;{0}&#xA;&#xA;Αν επιλέξετε «Ξεχωριστή χρήση», η αποσυμπιεσμένη έκδοση θα αποθηκεύει τα δεδομένα της στον παρακάτω φάκελο. Τα υπάρχοντα αρχεία θα διατηρηθούν.&#xA;{1}</sys:String>
+    <sys:String x:Key="Main.ExistingData.Title">Βρέθηκαν δεδομένα του PCL CE</sys:String>
+    <sys:String x:Key="Main.ExistingData.Use">Χρήση και επανεκκίνηση</sys:String>
     <sys:String x:Key="Main.Exit.HasDownloadingTask">Υπάρχει μια εργασία λήψης σε εξέλιξη. Είστε σίγουροι ότι θέλετε να κλείσετε;</sys:String>
     <sys:String x:Key="Main.Extra.BackToTop.ToolTip">Επιστροφή στην κορυφή</sys:String>
     <sys:String x:Key="Main.Extra.GameLog.ToolTip">Εκκίνηση καταγραφής</sys:String>
@@ -2906,7 +2912,7 @@
     <sys:String x:Key="Setup.Launch.Memory.Title">Μνήμη παιχνιδιού</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.UsedTotal">Χρησιμοποιημένη / εγκατεστημένη μνήμη</sys:String>
     <sys:String x:Key="Setup.Launch.Memory.Warning.Java32Bit">Ο Java 32 bit μπορεί να διαθέτει μέχρι 1 GiB μνήμης. Επιτρέπεται ισχυρά να χρησιμοποιήσετε το Java 64 bit!</sys:String>
-    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Έχετε διαθέσει πάρα πολλή μνήμη στο παιχνίδι, η οποία μπορεί να προκαλέσει καταρρεύσεις. Συνιστάται να χρησιμοποιήσετε πρώτα το Auto!</sys:String>
+    <sys:String x:Key="Setup.Launch.Memory.Warning.TooMuch">Έχετε εκχωρήσει υπερβολική μνήμη στο παιχνίδι και ενδέχεται να τερματιστεί απροσδόκητα. Δοκιμάστε πρώτα την επιλογή «Αυτόματα»!</sys:String>
 
     <!-- Setup.Launch.Options -->
 
@@ -3363,7 +3369,7 @@
     <sys:String x:Key="Setup.Ui.Homepage.Preset.NewsToday">[ΕΠ] Ειδήσεις σήμερα (Συγγραφέας: EYicheng)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenBmclapi">[WPF] Πίνακας ελεγχού OpenBMCLAPI Lite (Συγγραφείς: Silverteal, Mxmilu666)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.OpenMcim">OpenMCIM Dashboard (Συγγραφέας: SALTWOOD)</sys:String>
-    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">[ΕΠ] Ανακοινώσεις PCL CE</sys:String>
+    <sys:String x:Key="Setup.Ui.Homepage.Preset.PclAnnouncement">Ανακοινώσεις PCL CE</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclManual">[ΕΠ] Νέα Λειτουργία PCL (Συγγραφέας: WForst-Breeze)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclMarket">Σελίδα Αρχικής Σελίδας PCL Παραγγελίας (Συγγραφέας: MoYuan-CN)</sys:String>
     <sys:String x:Key="Setup.Ui.Homepage.Preset.PclNews">Ειδοποίηση Πληροφοριών PCL (Συγγραφέας: Joker2184)</sys:String>
@@ -3439,63 +3445,155 @@
 
     <!-- Setup.Update -->
 
-    <sys:String x:Key="Setup.Update.Changelog.Empty">Οι προγραμματιστές φαίνεται να έχουν ξεχάσει να παρέχουν μια σύνοψη ενημέρωσης... Ίσως κάντε κλικ παρακάτω για να δείτε το πλήρες changelog;</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.MoreInfo">Περισσότερες πληροφορίες σχετικά με αυτήν την ενημέρωση…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Placeholder">Η εγκατάσταση PCL CE 2.14.0 φέρνει ένα νέο, ανανεωμένο σχεδιασμό, πολλά συντομογραφικά χαρακτηριστικά για τον Πιγόνα και ένα διασκεδαστικό διαδικαστικό ρεύμα μεταξύ εγκαταστ</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Title">Σχετικά με αυτήν την ενημέρωση</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.Unavailable">Δεν υπάρχει διαθέσιμο changelog…</sys:String>
-    <sys:String x:Key="Setup.Update.Changelog.View">Πλήρες changelog</sys:String>
-    <sys:String x:Key="Setup.Update.CheckAgain">Έλεγχος ξανά</sys:String>
-    <sys:String x:Key="Setup.Update.CheckFailed">Αποτυχία ελέγχου για ενημερώσεις</sys:String>
-    <sys:String x:Key="Setup.Update.Checking">Έλεγχος για ενημερώσεις…</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Message">Το PCL CE εκτελείται σε προσωρινό φάκελο μόνο για ανάγνωση και δεν μπορεί να ενημερωθεί αυτόματα.&#xA;Μετακινήστε το PCL CE.app στον φάκελο «Εφαρμογές», ανοίξτε το ξανά και δοκιμάστε πάλι.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.AppTranslocated.Title">Δεν είναι δυνατή η ενημέρωση μέσα από την εφαρμογή</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Mac.ManualInstall.Message">Αυτή η έκδοση απαιτεί μη αυτόματη εγκατάσταση. Κατεβάστε και ανοίξτε το αρχείο DMG και σύρετε το PCL CE στον φάκελο «Εφαρμογές» για να αντικαταστήσετε την τρέχουσα έκδοση.</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Message">Η εκτέλεση αυτής της εντολής θα επαναφέρει το PCL CE από την έκδοση {0} στην παλαιότερη έκδοση {1}. Θέλετε να αντιγράψετε την εντολή;</sys:String>
+    <sys:String x:Key="Setup.Update.Dialog.Repository.Downgrade.Title">Ενημέρωση μέσω του διαχειριστή πακέτων</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.DownloadRuntime">Κατέβασε την εκτέλεση .NET {0}</sys:String>
-    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Βρέθηκε ενημέρωση του εκκινητή (έκδοση {1}), αλλά η νέα έκδοση απαιτεί την εγκατάσταση του .NET {0} στο υπολογιστή σας.&#xA;Πρέπει να εγκαταστήσετε το .NET {0} πριν συνεχίσετε την ενημέρωση.&#xA;&#xA;Κάντε κλικ στο κουμπί παρακάτω για να ανοίξετε τη σελίδα, στη συνέχεια επιλέξτε {2} υπό το "Desktop Runtime .NET" για να το φορτώσετε.</sys:String>
+    <sys:String x:Key="Setup.Update.DotNetMissing.Message">Υπάρχει ενημέρωση για τον εκκινητή (έκδοση {1}), αλλά η νέα έκδοση απαιτεί το .NET {0}.&#xA;Εγκαταστήστε το .NET {0} για να συνεχίσετε την ενημέρωση.&#xA;&#xA;Πατήστε το κουμπί παρακάτω για να ανοίξετε την ιστοσελίδα και επιλέξτε «{2}» στην ενότητα «.NET Desktop Runtime» για να ξεκινήσει η λήψη.</sys:String>
     <sys:String x:Key="Setup.Update.DotNetMissing.Title">Ενημέρωση εκκινητή - χαμηλός χρόνος εκτέλεσης</sys:String>
-    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Αδυναμία ανάκτησης των πιο πρόσφατων πληροφοριών της έκδοσης. Παρακαλώ ελέγξτε τη σύνδεσή σας στο δίκτυο.</sys:String>
-    <sys:String x:Key="Setup.Update.Flatpak">Ενημέρωση μέσω Flatpak ή κέντρου λογισμικού</sys:String>
-    <sys:String x:Key="Setup.Update.Install">Λήψη και εγκατάσταση</sys:String>
-    <sys:String x:Key="Setup.Update.Latest">Ήδη ενημερωμένο</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Get">Λήψη CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.Label">MirrorChyan CDK</sys:String>
-    <sys:String x:Key="Setup.Update.MirrorChyanCdk.ToolTip">Το MirrorChyan (mirrorchyan.com) είναι μια πληρωμένη πλατφόρμα διανομής εφαρμογών τρίτων που παρέχει πηγές λήψης υψηλής ταχύτητας στην Κίνα.&#xA;Αυτή είναι μια προαιρετική υπηρεσία. Το να αφήσετε κενό το CDK δεν επηρεάζει την κανονική χρήση ή τις ενημερώσεις.&#xA;Αν έχετε ένα MirrorChyan CDK, μπορείτε να το παραδώσετε στο PCL CE, και το launcher θα προτιμήσει την ταχύτητα του διακομιστή για την επιλογή των ενημερώσεων. Αυτό μπορεί επίσης να βοηθήσει στην ελαχιστοποίηση της πίεσης στο διακομιστή των ενημερώσεων της κοινότητας</sys:String>
-    <sys:String x:Key="Setup.Update.OpenDownload">Άνοιγμα σελίδας λήψης</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Placeholder">Ο AquaCL 3 είναι η πρώτη μεγάλη ενημέρωση του PCL CE. Προσφέρει νέα σχεδιασμό, χρησιμοποιεί τις πιο προχωρημένες τεχνολογίες ανάπτυξης, ανακατασκευάζει πλήρως την βασική εμπειρία και προσφέρει υποστήριξη για macOS, Linux και άλλες πλατформές.</sys:String>
-    <sys:String x:Key="Setup.Update.OtherOptions.Title">Άλλες επιλογές ενημέρωσης - αναβάθμιση σε AquaCL</sys:String>
-    <sys:String x:Key="Setup.Update.RestartInstall">Επανεκκίνηση για εγκατάσταση</sys:String>
+    <sys:String x:Key="Setup.Update.Error.NetworkFailed">Δεν ήταν δυνατή η ανάκτηση πληροφοριών για την τελευταία έκδοση. Ελέγξτε τη σύνδεσή σας στο δίκτυο.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.ConfirmOnline">Δεν ήταν δυνατό να επιβεβαιωθεί αν η ενημέρωση μπορεί ακόμα να εγκατασταθεί. Συνδεθείτε στο διαδίκτυο και δοκιμάστε ξανά.</sys:String>
+    <sys:String x:Key="Setup.Update.Hint.Repository.CopyFailed">Αποτυχία αντιγραφής της εντολής ενημέρωσης.</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Address">Διεύθυνση αποθετηρίου</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Key">Αποτύπωμα δημόσιου κλειδιού</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.NewAddress">Διεύθυνση αποθετηρίου προς ρύθμιση</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Steps">Εκτελέστε την παρακάτω εντολή στο τερματικό</sys:String>
+    <sys:String x:Key="Setup.Update.Repository.Title">Αποθετήριο {0}</sys:String>
+
+    <!-- Setup.Update.Announcement -->
+
+    <sys:String x:Key="Setup.Update.Announcement.Browse">Ανακοινώσεις εκκινητή</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ChooseLink">Επιλέξτε τον σύνδεσμο που θέλετε να ανοίξετε</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ConfirmLink">Να ανοίξει αυτός ο σύνδεσμος στο πρόγραμμα περιήγησης;</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Empty">Δεν υπάρχουν ανακοινώσεις</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Failed">Οι ανακοινώσεις δεν μπορούν να φορτωθούν αυτή τη στιγμή</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Link">Προβολή συνδέσμου</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Links">Προβολή συνδέσμων</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.More">Φόρτωση περισσότερων</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.MoreFailed">Αποτυχία φόρτωσης περισσότερων ανακοινώσεων</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Pinned">Καρφιτσωμένη</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Read">Διαβασμένη</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadLater">Ανάγνωση αργότερα</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.ReadNow">Ανάγνωση</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RefreshFailed">Αποτυχία ανανέωσης ανακοινώσεων</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.RetryMore">Νέα προσπάθεια φόρτωσης</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Title">Ανακοινώσεις εκκινητή</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.Unread">Αδιάβαστη</sys:String>
+    <sys:String x:Key="Setup.Update.Announcement.UnreadTitle">Αδιάβαστες ανακοινώσεις</sys:String>
 
     <!-- Setup.Update.Auto -->
 
-    <sys:String x:Key="Setup.Update.Auto.Disabled">Να μην γίνεται αυτόματος έλεγχος για ενημερώσεις (δεν συνιστάται)</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Disabled">Απενεργοποίηση αυτόματου ελέγχου</sys:String>
     <sys:String x:Key="Setup.Update.Auto.Disabled.ToolTip">Απενεργοποίηση αυτόματου ελέγχου ενημερώσεων. Αυτό μπορεί να σας εμποδίσει να λαμβάνετε ενημερώσεις εγκαίρως.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall">Αυτόματη λήψη και εγκατάσταση ενημερώσεων</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndInstall.ToolTip">Ο εκκινητής θα ελέγχει αυτόματα για διαθέσιμες ενημερώσεις και θα τις καταλαμβάνει μετά την απόσυρση.</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify">Αυτόματη λήψη και προτροπή για ενημέρωση</sys:String>
     <sys:String x:Key="Setup.Update.Auto.DownloadAndNotify.ToolTip">Ο εκκινητής θα ελέγχει αυτόματα για διαθέσιμες ενημερώσεις και θα σας προτείνει να τις εγκαταστήσετε.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Προτροπή για ενημέρωση</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.NotifyOnly">Ειδοποίηση όταν υπάρχει ενημέρωση</sys:String>
     <sys:String x:Key="Setup.Update.Auto.NotifyOnly.ToolTip">Ο εκκινητής θα ελέγχει αυτόματα για διαθέσιμες ενημερώσεις και θα σας ενημερώσει να κατεβάσετε και να εγκαταστήσετε.</sys:String>
-    <sys:String x:Key="Setup.Update.Auto.Title">Ρυθμίσεις αυτόματης ενημέρωσης</sys:String>
+    <sys:String x:Key="Setup.Update.Auto.Title">Αυτόματες ενημερώσεις</sys:String>
+
+    <!-- Setup.Update.ButtonText -->
+
+    <sys:String x:Key="Setup.Update.ButtonText.CancelDownload">Ακύρωση λήψης</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Commits">Ιστορικό των commit</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.Details">Αναλυτικό ιστορικό αλλαγών</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Changelog.View">Αλλαγές τρέχουσας έκδοσης</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.CheckAgain">Νέος έλεγχος</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.DownloadAgain">Νέα λήψη</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Install">Ενημέρωση τώρα</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Mac.Download">Λήψη DMG</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.ConfirmDowngrade">Προβολή εντολής υποβάθμισης</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Copied">Αντιγράφηκε</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.CopyCommand">Αντιγραφή εντολής</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Repository.Details">Λεπτομέρειες αποθετηρίου</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartInstall">Επανεκκίνηση και εγκατάσταση</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RestartLauncher">Επανεκκίνηση εκκινητή</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.Retry">Δοκιμή ξανά</sys:String>
+    <sys:String x:Key="Setup.Update.ButtonText.RetryInstall">Νέα προσπάθεια εγκατάστασης</sys:String>
 
     <!-- Setup.Update.Channel -->
 
     <sys:String x:Key="Setup.Update.Channel.Beta">Βήτα</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Beta.ToolTip">Δυνητικά ασταθείς εκδόσεις beta για πρώιμο έλεγχο χαρακτηριστικών. Κατάλληλο για χρήστες που θέλουν να βοηθήσουν στη δοκιμή και να έχουν κάποια τεχνική ικανότητα.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Προσδιορίζετε την εκκινητής ενημέρωση στο βήμα.&#xA;Οι εκδόσεις Beta παρέχουν προεπισκοπήσεις των επερχόμενων ενημερώσεων, αλλά μπορεί να περιλαμβάνουν ανεπαρκώς δοκιμασμένα χαρακτηριστικά και να έχουν μειωμένη σταθερότητα.&#xA;&#xA;Μετά την αναβάθμιση στην Βήτα, θα πρέπει να περιμένετε την επόμενη έκδοση ή να αναβαθμίσετε χειροκίνητα το εκκινητής για να επιστρέψετε στην Έκδοση.&#xA;Αυτή η επιλογή είναι αποδεκτή μόνο για χρήστες με βασική γνώση και δυναμική. Αν δημιουργείτε ένα πακέτο mod, παρακαλώ χρησιμοποιήστε την έκδοση Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Beta.Warning.Message">Πρόκειται να αλλάξετε το κανάλι ενημερώσεων του εκκινητή σε Βήτα.&#xA;Με τις εκδόσεις Βήτα μπορείτε να δοκιμάσετε τις αλλαγές της επόμενης έκδοσης. Ορισμένες λειτουργίες ενδέχεται να μην έχουν δοκιμαστεί επαρκώς και να είναι ασταθείς.&#xA;&#xA;Μπορείτε να επιστρέψετε στη σταθερή έκδοση από εδώ, αλλά θα χρειαστεί να κατεβάσετε ολόκληρο το πακέτο εγκατάστασης.&#xA;Αυτή η επιλογή συνιστάται μόνο σε χρήστες με βασικές τεχνικές γνώσεις. Αν δημιουργείτε πακέτο mod, χρησιμοποιήστε τη σταθερή έκδοση!</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Confirm">Εννοώ</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Common.Warning.Title">Πριν συνεχίσετε…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release">Κυκλοφορία</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Μια σχετικά σταθερή έκδοση που λαμβάνει μόνο διορθώσεις σφαλμάτων και ορισμένες ενσωματωμένες ενημερώσεις πόρων. Κατάλληλο για τους περισσότερους χρήστες.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release">Σταθερή έκδοση</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Release.ToolTip">Σταθερή έκδοση του εκκινητή με δοκιμασμένες και ώριμες λειτουργίες. Κατάλληλη για τους περισσότερους χρήστες.</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Title">Ενημέρωση καναλιού</sys:String>
 
     <!-- Setup.Update.Channel.Dev -->
 
-    <sys:String x:Key="Setup.Update.Channel.Dev">Ντεβ</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Επιβεβαιώνω τη μετάβαση σε αυτόν τον κλάδο και γνωρίζω τους κινδύνους.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Είσαι σίγουρος ότι θέλεις να αλλάξεις στο κανάλι Ντεβ;&#xA;Οι εκδόσεις Dev μπορεί να έχουν σοβαρά ζητήματα ή ακόμα και να μην εκκινήσουν!&#xA;&#xA;Μετά την αναβάθμιση στο Dev, δεν θα μπορείτε να επιστρέψετε σε οποιοδήποτε άλλο κανάλι αναβάθμισης χωρίς να αναφέρετε το εκκινητής.&#xA;&#xA;Αυτή η επιλογή είναι αποδεκτή μόνο για προχωρημένους χρήστες. Αν δημιουργείτε ένα πακέτο mod, παρακαλώ χρησιμοποιήστε την έκδοση Release!&#xA;Παρακαλώ εισάγετε " {0} " για επιβεβαίωση.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev">Έκδοση ανάπτυξης / Nightly</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.ExpectedInput">Επιβεβαιώνω την αλλαγή καναλιού και γνωρίζω τους κινδύνους</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Message">Πληκτρολογήστε το παρακάτω κείμενο για να επιβεβαιώσετε τη μετάβαση στην έκδοση ανάπτυξης.&#xA;&#xA;{0}</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Submit">Υποβολή</sys:String>
     <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.Title">Τελική επιβεβαίωση</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Το περιεχόμενο που εισαγάγατε είναι λανθασμένο…</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Δυνητικά εξαιρετικά ασταθείς εκδόσεις ανάπτυξης που έχουν κατασκευαστεί απευθείας από τον πιο πρόσφατο πηγαίο κώδικα. Κατάλληλο για εξαιρετικά τεχνικούς χρήστες.&#xA;Μπορεί να απαιτείται καλή σύνδεση στο διαδίκτυο για τη λήψη ενημερώσεων από αυτό το κανάλι.</sys:String>
-    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Προσδιορίζετε την εκκινητή σε θέση ανάπτυξης.&#xA;Αυτό το κανάλι παρέχει πρώιμη πρόσβαση σε δομές ανάπτυξης από τον πιο πρόσφατο κώδικα, αλλά μπορεί να είναι εξαιρετικά ασταθές ή ακόμα και να αποτύχει να ξεκινήσει.&#xA;&#xA;Μετά την αναβάθμιση στο Dev, μπορείτε να επιλέξετε μόνο την αναβάθμιση χειροκίνητα του εκκινητή για να επιστρέψετε στην Release ή στην Beta.&#xA;Αυτή η επιλογή είναι αποδεκτή μόνο για προχωρημένους χρήστες. Αν δημιουργείτε ένα πακέτο mod, παρακαλώ χρησιμοποιήστε την έκδοση Release!</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.FinalConfirm.WrongInput">Πληκτρολογήστε ολόκληρο το παραπάνω κείμενο επιβεβαίωσης.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.ToolTip">Η έκδοση ανάπτυξης βασίζεται στον πιο πρόσφατο κώδικα του κλάδου «dev». Μπορεί να είναι εξαιρετικά ασταθής και συνιστάται μόνο σε έμπειρους χρήστες.</sys:String>
+    <sys:String x:Key="Setup.Update.Channel.Dev.Warning.Message">Πρόκειται να μεταβείτε στην έκδοση ανάπτυξης (Nightly). Βασίζεται στον πιο πρόσφατο κώδικα του κλάδου «dev» και μπορεί να είναι εξαιρετικά ασταθής ή να μην ξεκινά καν.&#xA;&#xA;Μπορείτε να επιστρέψετε στη σταθερή έκδοση ή στην έκδοση Βήτα από εδώ, αλλά θα χρειαστεί να κατεβάσετε ολόκληρο το πακέτο εγκατάστασης.&#xA;Η έκδοση ανάπτυξης συνιστάται μόνο σε έμπειρους χρήστες. Μην τη χρησιμοποιείτε αν δεν έχετε συγκεκριμένη ανάγκη ή λόγο. Αν δημιουργείτε πακέτο mod, χρησιμοποιήστε τη σταθερή έκδοση!</sys:String>
+
+    <!-- Setup.Update.MirrorChyan -->
+
+    <sys:String x:Key="Setup.Update.MirrorChyan.Add">Προσθήκη κωδικού συνδρομής</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Disabled">Προσθέστε έναν κωδικό συνδρομής για ταχύτερη λήψη των πλήρων πακέτων ενημέρωσης για τη σταθερή έκδοση και την έκδοση Βήτα.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Enabled">Η επιτάχυνση λήψεων είναι ενεργή. Αν η λήψη αποτύχει, το PCL CE θα χρησιμοποιήσει αυτόματα την επίσημη πηγή.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Expired">Ο κωδικός συνδρομής έληξε. Το PCL CE χρησιμοποιεί πλέον την επίσημη πηγή.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Input">Εισαγωγή κωδικού συνδρομής (CDK)</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Invalid">Ο κωδικός συνδρομής δεν είναι έγκυρος. Το PCL CE χρησιμοποιεί πλέον την επίσημη πηγή. Αντικαταστήστε τον κωδικό.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Nightly">Η έκδοση ανάπτυξης λαμβάνεται από την επίσημη πηγή. Ο κωδικός συνδρομής ισχύει μόνο για τη σταθερή έκδοση και την έκδοση Βήτα.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Quota">Συμπληρώθηκε το ημερήσιο όριο λήψεων. Το PCL CE χρησιμοποιεί πλέον την επίσημη πηγή.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveMessage">Θέλετε σίγουρα να αφαιρέσετε τον κωδικό συνδρομής του MirrorChyan; Οι ενημερώσεις θα λαμβάνονται από την επίσημη πηγή. Μπορείτε να προσθέσετε ξανά τον κωδικό όποτε θέλετε.</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.RemoveTitle">Αφαίρεση κωδικού συνδρομής MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Replace">Αλλαγή κωδικού συνδρομής</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Save">Αποθήκευση</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Title">Ταχύτερες λήψεις με το MirrorChyan</sys:String>
+    <sys:String x:Key="Setup.Update.MirrorChyan.Unavailable">Η ενημέρωση δεν είναι διαθέσιμη μέσω του MirrorChyan αυτή τη στιγμή. Το PCL CE χρησιμοποιεί πλέον την επίσημη πηγή.</sys:String>
+
+    <!-- Setup.Update.StatusText -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Available">Υπάρχει νέα έκδοση</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Beta">Βήτα</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Nightly">Έκδοση ανάπτυξης</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.None">Χωρίς ρύθμιση</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Channel.Release">Σταθερή έκδοση</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.CheckFailed">Οι πληροφορίες ενημέρωσης δεν είναι διαθέσιμες αυτή τη στιγμή.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Checking">Έλεγχος για ενημερώσεις…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.DownloadFailed">Η λήψη δεν ολοκληρώθηκε</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Downloading">Λήψη σε εξέλιξη – ολοκληρώθηκε το {0}</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InstallFailed">Η τελευταία εγκατάσταση ενημέρωσης απέτυχε. Ελέγξτε τα δικαιώματα του φακέλου του εκκινητή ή κλείστε τους άλλους εκκινητές και δοκιμάστε ξανά.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.InvalidStaging">Τα αρχεία ενημέρωσης λείπουν ή έχουν καταστραφεί. Κατεβάστε τα ξανά.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Latest">Έχετε ήδη την τελευταία έκδοση</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Available">Απαιτείται μη αυτόματη εγκατάσταση</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Move">Μετακινήστε το PCL CE στον φάκελο «Εφαρμογές» πριν από την ενημέρωση.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Mac.Unavailable">Δεν υπάρχει διαθέσιμο πακέτο εγκατάστασης για macOS σε αυτό το κανάλι αυτή τη στιγμή.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ManualOnly">Κατεβάστε και εγκαταστήστε μη αυτόματα τη νέα έκδοση του PCL CE.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PackageManager.Unavailable">Το κανάλι «{0}» δεν διαθέτει προς το παρόν πακέτο για την αρχιτεκτονική {1}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Paused">Οι ενημερώσεις σε αυτό το κανάλι έχουν ανασταλεί.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.PausedWithReason">Οι ενημερώσεις σε αυτό το κανάλι έχουν ανασταλεί: {0}.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.ReadOnly">Δεν ήταν δυνατή η αντικατάσταση των αρχείων του εκκινητή. Ελέγξτε τα δικαιώματα εγγραφής ή μετακινήστε το PCL CE σε φάκελο με δικαίωμα εγγραφής και δοκιμάστε ξανά.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Ready">Η λήψη ολοκληρώθηκε – εγκατάσταση μετά την επανεκκίνηση</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.RecheckBeforeInstall">Η ενημέρωση άλλαξε ή έχει ανασταλεί. Ελέγξτε ξανά για ενημερώσεις.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Unsupported">Αυτή η διανομή δεν υποστηρίζει ενημερώσεις μέσα από την εφαρμογή.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.VerificationFailed">Αποτυχία επαλήθευσης του πακέτου εγκατάστασης.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Verifying">Επαλήθευση αρχείων ενημέρωσης…</sys:String>
+
+    <!-- Setup.Update.StatusText.Repository -->
+
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Checking">Έλεγχος αποθετηρίου {0}…</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Configure">Το αποθετήριο δεν έχει ρυθμιστεί ακόμα.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.External">Ενημερώστε το PCL CE μέσω του διαχειριστή πακέτων του συστήματός σας.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Older">Πρόκειται να εγκατασταθεί παλαιότερη έκδοση. Επιβεβαιώστε για να συνεχίσετε.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Reconfigure">Ενημερώστε τις ρυθμίσεις του αποθετηρίου και το κλειδί υπογραφής.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Refresh">Ανανεώστε πρώτα τη λίστα πακέτων.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Restart">Εγκαταστάθηκε – θα ισχύσει μετά την επανεκκίνηση</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Stale">Οι πληροφορίες του πακέτου δεν είναι πλέον ενημερωμένες. Δοκιμάστε ξανά αργότερα.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Switch">Μεταβείτε πρώτα στο αποθετήριο «{0}».</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unavailable">Δεν υπάρχει διαθέσιμο πακέτο {0} σε αυτό το κανάλι αυτή τη στιγμή.</sys:String>
+    <sys:String x:Key="Setup.Update.StatusText.Repository.Unknown">Δεν ήταν δυνατή η ανάγνωση των ρυθμίσεων του αποθετηρίου.</sys:String>
 
     <!-- Speed -->
 
@@ -3592,6 +3690,13 @@
     <sys:String x:Key="Tools.GameLink.Loading.ConnectingServer">Σύνδεση στο λόμπι διακομιστή…</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.Creating">Δημιουργία λόμπι</sys:String>
     <sys:String x:Key="Tools.GameLink.Loading.DownloadingModule">Φόρτωση του μοντέλου του λόμπι</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Affected">Υπηρεσίες που επηρεάζονται: {0}</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.ConnectFailed">Δεν ήταν δυνατή η σύνδεση στον διακομιστή του λόμπι. Θα γίνει αυτόματη επανάληψη σε λίγο.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Degraded">Ορισμένες υπηρεσίες αντιμετωπίζουν προβλήματα. Η σύνδεση ενδέχεται να είναι ασταθής.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Maintenance">Ο διακομιστής βρίσκεται σε συντήρηση. Προς το παρόν δεν μπορείτε να δημιουργήσετε ή να μπείτε σε λόμπι.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.RefreshFailed">Η κατάσταση του λόμπι δεν είναι διαθέσιμη αυτή τη στιγμή. Θα γίνει αυτόματη επανάληψη σε λίγο.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Timeout">Ο διακομιστής δεν απάντησε εγκαίρως.</sys:String>
+    <sys:String x:Key="Tools.GameLink.LobbyStatus.Unavailable">Δεν μπορείτε να δημιουργήσετε ή να μπείτε σε λόμπι αυτή τη στιγμή. Δοκιμάστε ξανά αργότερα.</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListCount">Μέλη του λόμπι ({0} συνολικά)</sys:String>
     <sys:String x:Key="Tools.GameLink.Member.ListLoading">Μέλη του λόμπι (ανακτούν πληροφορίες)</sys:String>
     <sys:String x:Key="Tools.GameLink.Nat.Failed">Αποτυχία δοκιμής</sys:String>
@@ -3793,22 +3898,28 @@
 
     <!-- Update -->
 
-    <sys:String x:Key="Update.Action">Ενημέρωση</sys:String>
+    <sys:String x:Key="Update.Action">Προβολή ενημέρωσης</sys:String>
     <sys:String x:Key="Update.Available">Διαθέτεται νέα έκδοση του εκκινητή ({0} -&gt; {1})&#xA;Ενημέρωση τώρα;</sys:String>
-    <sys:String x:Key="Update.Check.Failed">Αδυναμία λήψης των πιο πρόσφατων πληροφοριών της έκδοσης. Παρακαλώ ελέγξτε τη σύνδεση του δικτύου σας.</sys:String>
+    <sys:String x:Key="Update.Check.Failed">Δεν ήταν δυνατή η ανάκτηση πληροφοριών για την τελευταία έκδοση. Ελέγξτε τη σύνδεσή σας στο δίκτυο.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Body">Χρησιμοποιείτε την PCL CE από την PCL-Community. Παρακαλώ ΔΕΝ αποστέλλετε προβλήματα στο αρχικό αποθετήριο!&#xA;Η PCL-Community και οι μέλη της δεν είναι συνδεδεμένη με το LTCat (Δρομολόγηση Κατά), και δεν παρέχουν ασφάλεια για τη χρήση σας.&#xA;&#xA;Αν κατέλαβες την PCL CE λάθος, συνιστάμε να χρησιμοποιήσεις την αρχική PCL.&#xA;Αν κατέλαβες την PCL CE λάθος, συνιστάμε να χρησιμοποιήσεις την αρχική PCL.&#xA;Αν κατέλαβες την PCL CE λάθος, συνιστάμε να χρησιμοποιήσεις την αρχική PCL.&#xA;&#xA;Διαφορές από την αρχική έκδοση:&#xA;- Θέματα: μόνο ορισμένα προκαθορισμένα μπλε θέματα, δεν υπάρχουν επιλογές για προσθήκη νέων θεμάτων&#xA;- Έργο: ορισμένα στοιχεία από την αρχική έκδοση μετακινούνται (Echo Cave, Don't Click)&#xA;&#xA;Αυτό το μήνυμα θα εμφανιστεί μία φορά μετά την ενημέρωση του εκκινητή.</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Confirm">Εννοώ</sys:String>
     <sys:String x:Key="Update.CommunityNotice.Title">Ειδοποίηση PCL CE</sys:String>
+    <sys:String x:Key="Update.Later">Υπενθύμιση αργότερα</sys:String>
+    <sys:String x:Key="Update.ManualDownloadRequired">Η εγκατάσταση ενημέρωσης εντός εφαρμογής δεν είναι διαθέσιμη σε αυτή την πλατφόρμα. Παρακαλώ κάντε λήψη της χειροκίνητα από τη σελίδα έκδοσης.</sys:String>
+    <sys:String x:Key="Update.RestartRequired">Το PCL CE {0} είναι έτοιμο. Επανεκκινήστε τον εκκινητή για να ολοκληρωθεί η ενημέρωση.</sys:String>
+    <sys:String x:Key="Update.Service.PclCe">Υπηρεσία PCL CE</sys:String>
+    <sys:String x:Key="Update.Title">Ενημέρωση εκκινητής</sys:String>
+
+    <!-- Update.Error -->
+
     <sys:String x:Key="Update.Error.FetchFailed">Αποτυγχάνει η ενημέρωση του εκκινητή. Παρακαλώ ελέγξτε τη σύνδεση στο δίκτυο.</sys:String>
     <sys:String x:Key="Update.Error.FileNotFound">Το αρχείο ενημέρωσης δεν βρέθηκε</sys:String>
+    <sys:String x:Key="Update.Error.Http">Το αίτημα απέτυχε (HTTP {0}). Δοκιμάστε ξανά αργότερα.</sys:String>
     <sys:String x:Key="Update.Error.OperationFailed">Μια λειτουργία ενημέρωσης απέτυχε. Δείτε τις παρακάτω λεπτομέρειες.</sys:String>
     <sys:String x:Key="Update.Error.Sha256Mismatch">Αποτυχία ενημέρωσης: η αντίστοιχη SHA256 δεν ταιριάζει. Προσδιορισμένη: {0}, πραγματική: {1}</sys:String>
     <sys:String x:Key="Update.Error.UnableToGetUpdate">Αδυναμία λήψης πληροφοριών ενημέρωσης</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlocked">Αποτυχία ενημέρωσης</sys:String>
     <sys:String x:Key="Update.Error.UpdateBlockedMessage">Ο PCL CE δεν μπορεί να ενημερωθεί επειδή αποκλείθηκε από το Windows Security ή δεν έχει αρκετά δικαιώματα.&#xA;Παρακαλώ προσθέστε το φάκελο PCL CE στη λίστα απαγόρευσης, ή αντικαταστήστε χειροκίνητα το παρόν αρχείο με {0}PCL\Plain Craft Launcher Community Edition.exe!</sys:String>
-    <sys:String x:Key="Update.ManualDownloadRequired">Η εγκατάσταση ενημέρωσης εντός εφαρμογής δεν είναι διαθέσιμη σε αυτή την πλατφόρμα. Παρακαλώ κάντε λήψη της χειροκίνητα από τη σελίδα έκδοσης.</sys:String>
-    <sys:String x:Key="Update.Service.PclCe">Υπηρεσία PCL CE</sys:String>
-    <sys:String x:Key="Update.Title">Ενημέρωση εκκινητής</sys:String>
 
     <!-- Update.Task -->
 
