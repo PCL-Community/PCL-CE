@@ -213,17 +213,9 @@
     <sys:String x:Key="Crash.Report.Environment.ProfileSection">- 檔案資訊 -</sys:String>
     <sys:String x:Key="Crash.Report.Environment.SelectedJava">選定的 Java 虛擬機器：{0}</sys:String>
 
-    <!-- Crash.Report.JarInJarMod -->
 
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListDirectory">目錄：{0}</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateEntry">{0} [{1}] &lt;-&gt; 內嵌於 {2}（{3}）</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateHeuristic">（按模組 ID 匹配，可能包含誤報）</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateDescription">以下模組可能與內嵌副本衝突並導致崩潰：</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateNone">無</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateSection">=== 潛在重複模組===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarNone">未發現 Jar-in-Jar 資訊</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarSection">=== Jar-in-Jar 資訊（僅啟用模組）===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListSection">=== 模組清單 ===</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Directory">目錄：{0}</sys:String>
+    <sys:String x:Key="Crash.Report.ModList.Section">=== 模組清單 ===</sys:String>
 
     <!-- Crash.Suggestion -->
 

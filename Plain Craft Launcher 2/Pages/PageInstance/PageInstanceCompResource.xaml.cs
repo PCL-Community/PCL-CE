@@ -1292,10 +1292,7 @@ public partial class PageInstanceCompResource : IRefreshable, IPageView, ILocalM
                 {
                     var exportContent = new List<string>();
                     foreach (var modEntity in LocalComp.CompResourceListLoader.output)
-                    {
                         exportContent.Add(modEntity.FileName);
-                        _AppendEmbeddedForExport(exportContent, modEntity.EmbeddedMods, 1);
-                    }
                     ExportText(exportContent.Join("\r\n"), PageInstanceLeft.McInstance.Name + "已安装的资源信息.txt");
                     break;
                 }
@@ -1306,35 +1303,10 @@ public partial class PageInstanceCompResource : IRefreshable, IPageView, ILocalM
                     exportContent.Add("文件名,资源名称,资源版本,此版本更新时间,Mod ID,对应平台工程 ID,文件大小（字节）,文件路径,内嵌模组");
                     foreach (var modEntity in LocalComp.CompResourceListLoader.output)
                         exportContent.Add(
-                            $"{modEntity.FileName},{modEntity.Comp?.TranslatedName},{modEntity.Version},{modEntity.CompFile?.ReleaseDate},{modEntity.ModId},{modEntity.Comp?.Id},{GetModFileInfo(modEntity.path).Length},{modEntity.path},{string.Join(";", _FlattenEmbeddedNames(modEntity.EmbeddedMods))}");
+                            $"{modEntity.FileName},{modEntity.Comp?.TranslatedName},{modEntity.Version},{modEntity.CompFile?.ReleaseDate},{modEntity.ModId},{modEntity.Comp?.Id},{GetModFileInfo(modEntity.path).Length},{modEntity.path},");
                     ExportText(exportContent.Join("\r\n"), PageInstanceLeft.McInstance.Name + "已安装的资源信息.csv");
                     break;
                 }
-        }
-    }
-
-    private static void _AppendEmbeddedForExport(List<string> lines, List<LocalComp.LocalCompFile> mods, int depth)
-    {
-        var indent = new string('\t', depth);
-        foreach (var mod in mods)
-        {
-            var line = indent + "└ " + (mod.Name ?? mod.ModId ?? mod.FileName);
-            if (!string.IsNullOrWhiteSpace(mod.Version))
-                line += $" ({mod.Version})";
-            lines.Add(line);
-            if (mod.EmbeddedMods is { Count: > 0 })
-                _AppendEmbeddedForExport(lines, mod.EmbeddedMods, depth + 1);
-        }
-    }
-
-    private static IEnumerable<string> _FlattenEmbeddedNames(List<LocalComp.LocalCompFile> mods)
-    {
-        foreach (var mod in mods)
-        {
-            yield return mod.Name ?? mod.ModId ?? mod.FileName;
-            if (mod.EmbeddedMods is { Count: > 0 })
-                foreach (var child in _FlattenEmbeddedNames(mod.EmbeddedMods))
-                    yield return child;
         }
     }
 
@@ -1728,127 +1700,14 @@ public partial class PageInstanceCompResource : IRefreshable, IPageView, ILocalM
 
     private void EdMods(IEnumerable<LocalComp.LocalCompFile> modList, bool isEnable)
     {
-        var list = modList.ToList();
-        if (!isEnable)
-        {
-            if (!_ConfirmCascadeReady()) return;
-            var affected = _JijFindAffected(list);
-            if (affected.Count > 0)
-            {
-                var choice = _AskJijCascade(affected, false);
-                if (choice is null) return;
-                if (choice == 1) list = list.Concat(affected).ToList();
-            }
-        }
-
-        EdModsCore(list, isEnable);
+        EdModsCore(modList, isEnable);
     }
 
     private void DeleteMods(IEnumerable<LocalComp.LocalCompFile> modList)
     {
         // 在弹出任何模态框之前捕获 Shift（永久删除意图），否则选完档位时 Shift 多半已松开
         var isShiftPressed = Keyboard.IsKeyDown(Key.LeftShift) || Keyboard.IsKeyDown(Key.RightShift);
-        if (!_ConfirmCascadeReady()) return;
-        var list = modList.ToList();
-        var affected = _JijFindAffected(list);
-        if (affected.Count > 0)
-        {
-            var choice = _AskJijCascade(affected, true);
-            if (choice is null) return;
-            switch (choice)
-            {
-                case 1:
-                    if (!EdModsCore(affected, false)) return;
-                    break;
-                case 2:
-                    // 先禁用依赖者；若后续删除部分失败，也不会留下启用但缺少前置的 Mod。
-                    if (!EdModsCore(affected, false)) return;
-                    list = list.Concat(affected).ToList();
-                    break;
-            }
-        }
-
-        DeleteModsCore(list, isShiftPressed);
-    }
-
-    private bool _ConfirmCascadeReady()
-    {
-        // 后台内嵌（Jar-in-Jar）解析未完成时，级联反查可能遗漏内嵌依赖，禁用/删除前提示确认
-        if (_vm.CompType != Comp.CompType.Mod || LocalComp.compJijResolved) return true;
-        if ((DialogService.Instance.Show(new TextDialogRequest
-        {
-            Title = Lang.Text("Instance.Resource.Mod.JarInJar.ParsePending.Title"),
-            Content = Lang.Text("Instance.Resource.Mod.JarInJar.ParsePending.Message"),
-            Buttons = DialogButtons.ContinueCancel,
-            IsWarn = true,
-            ForceWait = true
-        }).Result?.Button ?? 0) != 1)
-            return false;
-
-        // “继续”表示先同步补齐整份列表，再重新构建级联索引；不能在残缺 output 上直接计算 affected。
-        var output = LocalComp.CompResourceListLoader.output;
-        if (output is null) return false;
-        var completed = true;
-        try
-        {
-            JarInJarCache.UseInstance(PageInstanceLeft.McInstance?.PathInstance);
-            LocalComp.jijScanContext = new JarInJar.ScanContext();
-            foreach (var mod in output.Where(m => !m.IsFolder && m.JijPending))
-                completed &= mod.ResolveJijNow();
-            if (completed)
-            {
-                JarInJarCache.Prune(output.Where(m => !m.IsFolder).Select(m => m.path));
-                JarInJarCache.Flush();
-            }
-        }
-        finally
-        {
-            LocalComp.jijScanContext = null;
-            JarInJarCache.UseInstance(null);
-        }
-
-        LocalComp.compJijResolved = completed;
-        Launcher.frmInstanceModJarInJar?.OnJijResolved();
-        if (!completed)
-            HintService.Show(Hints.Error(Lang.Text("Instance.Resource.Ed.ToggleFailed")));
-        return completed;
-    }
-
-    private List<LocalComp.LocalCompFile> _JijFindAffected(List<LocalComp.LocalCompFile> targets)
-    {
-        if (_vm.CompType != Comp.CompType.Mod) return new List<LocalComp.LocalCompFile>();
-        var output = LocalComp.CompResourceListLoader.output;
-        if (output is null) return new List<LocalComp.LocalCompFile>();
-        var index = new JarInJarIndex(output, PageInstanceLeft.McInstance?.Info?.VanillaName);
-        return index.FindAffected(targets);
-    }
-
-    /// <summary>
-    /// 级联选择弹窗
-    /// </summary>
-    /// <returns>返回 0=仅此项 / 1=连带禁用 /（删除时）2=连带删除；null=取消</returns>
-
-    private int? _AskJijCascade(List<LocalComp.LocalCompFile> affected, bool isDelete)
-    {
-        var sels = new List<DialogOption>
-        {
-            new DialogOption { Text = Lang.Text("Instance.Resource.Mod.JarInJar.Cascade.OnlySelf") },
-            new DialogOption { Text = Lang.Text("Instance.Resource.Mod.JarInJar.Cascade.WithDisable") }
-        };
-        if (isDelete)
-            sels.Add(new DialogOption { Text = Lang.Text("Instance.Resource.Mod.JarInJar.Cascade.WithDelete") });
-
-        return (DialogService.Instance.Show(new SelectDialogRequest
-        {
-            Title = Lang.Text(isDelete
-                ? "Instance.Resource.Mod.JarInJar.Cascade.DeleteTitle"
-                : "Instance.Resource.Mod.JarInJar.Cascade.DisableTitle", affected.Count),
-            Options = sels,
-            Buttons = DialogButtons.OkCancel,
-            IsWarn = true,
-            HighLight = false,
-            ForceWait = true
-        }).Result?.SelectedIndex);
+        DeleteModsCore(modList, isShiftPressed);
     }
 
     private bool EdModsCore(IEnumerable<LocalComp.LocalCompFile> modList, bool isEnable)
@@ -1858,30 +1717,6 @@ public partial class PageInstanceCompResource : IRefreshable, IPageView, ILocalM
         {
             var modEntity = modE; // 仅用于去除迭代变量无法修改的限制
 
-            // 用户可能在 Phase 2 尚未完成时选择继续操作。重命名前先同步补齐该项，
-            // 否则后台仍持有旧路径实体，而新实体会复制空树并永久丢失本次会话的 JIJ 状态。
-            if (_vm.CompType == Comp.CompType.Mod && modEntity.JijPending)
-            {
-                var resolved = false;
-                try
-                {
-                    JarInJarCache.UseInstance(PageInstanceLeft.McInstance?.PathInstance);
-                    LocalComp.jijScanContext = new JarInJar.ScanContext();
-                    resolved = modEntity.ResolveJijNow();
-                    if (resolved) JarInJarCache.Flush();
-                }
-                finally
-                {
-                    LocalComp.jijScanContext = null;
-                    JarInJarCache.UseInstance(null);
-                }
-                if (!resolved)
-                {
-                    HintService.Show(Hints.Error(Lang.Text("Instance.Resource.Ed.ToggleFailed")));
-                    isSuccessful = false;
-                    continue;
-                }
-            }
             string newPath = null;
             if (modEntity.State == LocalComp.LocalCompFile.LocalFileStatus.Fine && !isEnable)
                 // 禁用
@@ -1943,7 +1778,6 @@ public partial class PageInstanceCompResource : IRefreshable, IPageView, ILocalM
             // 更改 Loader 中的列表
             var newModEntity = new LocalComp.LocalCompFile(newPath);
             newModEntity.FromJson(modEntity.ToJson());
-            newModEntity.CopyLoadedStateFrom(modEntity);
             if (LocalComp.CompResourceListLoader.output.Contains(modEntity))
             {
                 var indexOfLoader = LocalComp.CompResourceListLoader.output.IndexOf(modEntity);
