@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Install.Selection;
 
 namespace PCL.Views.Pages.Download;
@@ -388,9 +389,8 @@ internal sealed class InstallLoaderSelector : IDisposable
                 {
                     CompDownloadLoaders.DlFabricApiLoader.Start(source, forceRestart);
                     if (restoreOptiFabric
-                        || (!McVersionComparer.CompareVersionGe(MinecraftName, "1.20.5")
-                            && McInstanceInfo.VersionToDrop(MinecraftName, true) is not (>= 140
-                                and <= 150)))
+                        || (!McLoaderVersionPolicy.IsOptiFineIncompatibleWithFabric(MinecraftName)
+                            && !McLoaderVersionPolicy.RequiresOptiFabricOrigins(MinecraftName)))
                         CompDownloadLoaders.DlOptiFabricLoader.Start(source, forceRestart);
                     break;
                 }

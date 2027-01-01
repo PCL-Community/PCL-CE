@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Views.Pages.Download;
 
 namespace PCL.UI.Controls.Minecraft;
@@ -39,6 +40,7 @@ internal sealed class MinecraftVersionCatalog(
         GameDownload.dlClientListLoader.PreviewFinish += OnVersionListPreviewFinish;
         GameDownload.dlClientListLoader.OnStateChangedUi += OnVersionListStateChanged;
         GameFolders.McFolderListLoader.PreviewFinish += OnFolderListPreviewFinish;
+        McVersionTimelineStore.Default.TimelineUpdated += OnTimelineUpdated;
         Rebuild();
     }
 
@@ -51,6 +53,7 @@ internal sealed class MinecraftVersionCatalog(
         GameDownload.dlClientListLoader.PreviewFinish -= OnVersionListPreviewFinish;
         GameDownload.dlClientListLoader.OnStateChangedUi -= OnVersionListStateChanged;
         GameFolders.McFolderListLoader.PreviewFinish -= OnFolderListPreviewFinish;
+        McVersionTimelineStore.Default.TimelineUpdated -= OnTimelineUpdated;
     }
 
     public void Refresh()
@@ -205,6 +208,17 @@ internal sealed class MinecraftVersionCatalog(
     private void OnFolderListPreviewFinish(Loading.LoaderBase loader)
     {
         Dispatcher.UIThread.Post(RefreshInstalledMarks);
+    }
+
+    private void OnTimelineUpdated(McVersionTimeline _)
+    {
+        if (!_active)
+            return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_active && HasVersions)
+                RebuildCore(true);
+        });
     }
 
     private void RaiseStateChanged()

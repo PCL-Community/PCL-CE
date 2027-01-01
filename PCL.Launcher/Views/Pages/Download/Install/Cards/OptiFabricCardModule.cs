@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Install.Selection;
 
 namespace PCL.Views.Pages.Download;
@@ -39,25 +40,14 @@ internal sealed class OptiFabricCardModule(
 
     public string? GetError(InstallLoaderCardContext context)
     {
-        var drop = McInstanceInfo.VersionToDrop(context.MinecraftName, true);
-
-        var selectionError =
-            (drop, context.Selection.FabricVersion, context.Selection.OptiFine) switch
-            {
-                (>= 140 and <= 150, _, _)
-                    => Lang.Text("Download.Install.Compat.OptiFabricOriginsRequired"),
-                (_, null, null)
-                    => Lang.Text("Download.Install.Compat.RequiresOptiFineAndFabric"),
-                (_, null, _)
-                    => Lang.Text("Download.Install.Compat.RequiresFabric"),
-                (_, _, null)
-                    => Lang.Text("Download.Install.Compat.RequiresOptiFine"),
-                _
-                    => null
-            };
-
-        if (selectionError is not null)
-            return selectionError;
+        if (McLoaderVersionPolicy.RequiresOptiFabricOrigins(context.MinecraftName))
+            return Lang.Text("Download.Install.Compat.OptiFabricOriginsRequired");
+        if (context.Selection.FabricVersion is null && context.Selection.OptiFine is null)
+            return Lang.Text("Download.Install.Compat.RequiresOptiFineAndFabric");
+        if (context.Selection.FabricVersion is null)
+            return Lang.Text("Download.Install.Compat.RequiresFabric");
+        if (context.Selection.OptiFine is null)
+            return Lang.Text("Download.Install.Compat.RequiresOptiFine");
 
         var loaderError = itemFactory.GetLoaderStatusError(CompDownloadLoaders.DlOptiFabricLoader);
         return loaderError

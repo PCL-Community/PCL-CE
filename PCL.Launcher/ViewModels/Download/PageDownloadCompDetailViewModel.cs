@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Utils;
 using PCL.Core.ViewModel;
 
@@ -11,15 +12,10 @@ namespace PCL;
 /// <summary>资源详情页的视图模型。</summary>
 public partial class PageDownloadCompDetailViewModel : ViewModelBase
 {
-    private const string OtherGroupKey = "\u0001other";
-    private const string SnapshotGroupKey = "\u0001snapshot";
-    private const string OldGroupKey = "\u0001old";
-    private const string TargetGroupKey = "\u0001target";
-
     private readonly HashSet<string> _expandedTitles = [];
     private List<Comp.CompFile> _allResults = [];
     private bool _autoRetried;
-    private bool _groupedDrop;
+    private bool _groupedByFamily;
     private bool _groupedOld;
     private string? _loadedContextKey;
     private string? _loaderFilter;
@@ -366,21 +362,21 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
 
     private void BuildFilters()
     {
-        _groupedDrop = false;
+        _groupedByFamily = false;
         _groupedOld = false;
         var versionGroups = GetVersionGroups(false, false);
         if (versionGroups.Count >= 9)
         {
-            _groupedDrop = true;
+            _groupedByFamily = true;
             versionGroups = GetVersionGroups(true, false);
             if (versionGroups.Count >= 9)
             {
-                _groupedDrop = false;
+                _groupedByFamily = false;
                 _groupedOld = true;
                 versionGroups = GetVersionGroups(false, true);
                 if (versionGroups.Count >= 9)
                 {
-                    _groupedDrop = true;
+                    _groupedByFamily = true;
                     versionGroups = GetVersionGroups(true, true);
                 }
             }
@@ -409,7 +405,7 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
 
         var targetGroup = TargetGameVersion is null
             ? null
-            : GetGroupedVersionName(TargetGameVersion, _groupedDrop, _groupedOld);
+            : CompVersionGrouping.GetGroupKey(TargetGameVersion, _groupedByFamily, _groupedOld);
         if (targetGroup is not null && !versionGroups.Contains(targetGroup))
             targetGroup = null;
         _versionFilter = targetGroup;
@@ -428,7 +424,7 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
             InstanceFilterOptions.Add(
                 new CompFilterOption(
                     version,
-                    displayKey: GetVersionGroupDisplayKey(version)));
+                    displayKey: CompVersionGrouping.GetDisplayKey(version)));
 
         var isMod = TargetType == Comp.CompType.Mod;
         if (isMod)
@@ -467,121 +463,23 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
         FiltersChanged?.Invoke();
     }
 
-    private List<string> GetVersionGroups(bool groupedDrop, bool foldOld)
+    private List<string> GetVersionGroups(bool groupedByFamily, bool foldOld)
     {
         return
         [
             .. _allResults
                 .SelectMany(file => file.GameVersions)
-                .Select(version => GetGroupedVersionName(version, groupedDrop, foldOld))
+                .Select(version => CompVersionGrouping.GetGroupKey(version, groupedByFamily, foldOld))
                 .Distinct()
-                .OrderBy(name => name, VersionGroupComparer.Instance)
+                .OrderBy(name => name, CompVersionGrouping.GroupKeyComparer)
         ];
     }
 
-    private static string GetGroupedVersionName(string? name, bool groupedByDrop, bool foldOld)
-    {
-        if (name is null)
-            return OtherGroupKey;
-        if (name.Contains('w'))
-            return SnapshotGroupKey;
-        if (foldOld && McInstanceInfo.VersionToDrop(name, true) < 120)
-            return OldGroupKey;
-        if (groupedByDrop)
-        {
-            var drop = McInstanceInfo.VersionToDrop(name, true);
-            if (drop >= 0)
-                return McInstanceInfo.DropToVersion(drop);
-        }
-
-        return name;
-    }
-
-    /// <summary>把稳定的分组键转换为当前语言下的显示文本。</summary>
-    private static string GetVersionGroupDisplayName(string key)
-    {
-        if (key.Contains(OtherGroupKey, StringComparison.Ordinal))
-            return key.Replace(
-                OtherGroupKey,
-                Lang.Text("Download.Comp.Detail.VersionGroup.Other"),
-                StringComparison.Ordinal);
-        if (key.Contains(SnapshotGroupKey, StringComparison.Ordinal))
-            return key.Replace(
-                SnapshotGroupKey,
-                Lang.Text("Download.Comp.Detail.VersionGroup.Snapshot"),
-                StringComparison.Ordinal);
-        if (key.Contains(OldGroupKey, StringComparison.Ordinal))
-            return key.Replace(
-                OldGroupKey,
-                Lang.Text("Download.Comp.Detail.VersionGroup.Old"),
-                StringComparison.Ordinal);
-        return key;
-    }
-
-    private static string? GetVersionGroupDisplayKey(string key)
-    {
-        return key switch
-        {
-            OtherGroupKey => "Download.Comp.Detail.VersionGroup.Other",
-            SnapshotGroupKey => "Download.Comp.Detail.VersionGroup.Snapshot",
-            OldGroupKey => "Download.Comp.Detail.VersionGroup.Old",
-            _ => null
-        };
-    }
-
-    /// <summary>卡片排序：所选版本卡置顶，其余按版本号倒序，「其他/快照」等特殊项排在后。</summary>
+    /// <summary>卡片排序：所选版本卡置顶，其余按版本号倒序，「快照/愚人节/旧版本/其他」等特殊项排在后。</summary>
     public sealed class CardSorter(string topmost = "") : IComparer<string>
     {
-        public int Compare(string? x, string? y)
-        {
-            var sx = x ?? string.Empty;
-            var sy = y ?? string.Empty;
-
-            if (sx == sy) return 0;
-            if (sx == topmost) return -1;
-            if (sy == topmost) return 1;
-
-            var isXSpecial = !sx.Contains('.');
-            var isYSpecial = !sy.Contains('.');
-
-            if (isXSpecial && isYSpecial)
-                return string.Compare(sx, sy, StringComparison.Ordinal);
-            if (isXSpecial) return 1;
-            if (isYSpecial) return -1;
-
-            var versionCodeSort = -McVersionComparer.CompareVersion(
-                StripLoaderPrefix(sx),
-                StripLoaderPrefix(sy));
-            return versionCodeSort != 0
-                ? versionCodeSort
-                : -McVersionComparer.CompareVersion(sx, sy);
-        }
-
-        private static string StripLoaderPrefix(string value)
-        {
-            var space = value.IndexOf(' ');
-            return space >= 0 ? value[(space + 1)..] : value;
-        }
-    }
-
-    /// <summary>分组名排序：目标版本卡置顶，其余按版本号倒序，「其他/快照」等特殊项排在后。</summary>
-    private sealed class VersionGroupComparer : IComparer<string>
-    {
-        public static readonly VersionGroupComparer Instance = new();
-
-        public int Compare(string? x, string? y)
-        {
-            var sx = x ?? string.Empty;
-            var sy = y ?? string.Empty;
-            if (sx == sy) return 0;
-            var isXSpecial = !sx.Contains('.');
-            var isYSpecial = !sy.Contains('.');
-            if (isXSpecial && isYSpecial)
-                return string.Compare(sx, sy, StringComparison.Ordinal);
-            if (isXSpecial) return 1;
-            if (isYSpecial) return -1;
-            return -McVersionComparer.CompareVersion(sx, sy);
-        }
+        public int Compare(string? x, string? y) =>
+            CompVersionGrouping.CompareCardKeys(x, y, topmost);
     }
 
     #endregion
@@ -597,7 +495,7 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
                 new CardSorter(targetGroupKey))
             {
                 {
-                    OtherGroupKey, []
+                    CompVersionGrouping.OtherGroupKey, []
                 }
             };
             var duplicates = new Dictionary<string, HashSet<Comp.CompFile>>();
@@ -607,17 +505,28 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
 
             foreach (var file in _allResults)
             {
+                var passesLoaderFilter = _loaderFilter is null
+                    || file.Type != Comp.CompType.Mod
+                    || file.ModLoaders.Count == 0
+                    || file.ModLoaders.Any(loader =>
+                        (loader != Comp.CompLoaderType.Quilt || !ignoreQuilt)
+                        && loader.ToString() == _loaderFilter);
+
                 foreach (var gameVersion in file.GameVersions)
                 {
                     if (_versionFilter is not null
-                        && GetGroupedVersionName(gameVersion, _groupedDrop, _groupedOld)
+                        && CompVersionGrouping.GetGroupKey(gameVersion, _groupedByFamily, _groupedOld)
                         != _versionFilter)
                         continue;
 
-                    var exactVersion = GetGroupedVersionName(gameVersion, false, false);
+                    if (!passesLoaderFilter)
+                        continue;
+
+                    var exactVersion = CompVersionGrouping.GetGroupKey(gameVersion, false, false);
                     var prefixes = new List<string>();
                     if (hasMultipleLoaders
                         && file.Type == Comp.CompType.Mod
+                        && !CompVersionGrouping.IsSpecialGroup(exactVersion)
                         && McInstanceInfo.IsFormatFit(exactVersion))
                     {
                         prefixes.AddRange(
@@ -643,14 +552,16 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
 
                 if (string.IsNullOrEmpty(targetGroupKey)
                     || string.IsNullOrEmpty(TargetGameVersion)
-                    || !file.GameVersions.Contains(TargetGameVersion)
+                    || !MatchesTargetGameVersion(file.GameVersions, TargetGameVersion)
                     || (TargetModLoader != Comp.CompLoaderType.Any
                         && !file.ModLoaders.Contains(TargetModLoader)))
                     continue;
                 if (_versionFilter is not null
                     && file.GameVersions.All(version =>
-                        GetGroupedVersionName(version, _groupedDrop, _groupedOld)
+                        CompVersionGrouping.GetGroupKey(version, _groupedByFamily, _groupedOld)
                         != _versionFilter))
+                    continue;
+                if (!passesLoaderFilter)
                     continue;
                 AddFileToGroup(groups, duplicates, targetGroupKey, file);
             }
@@ -664,13 +575,13 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
 
                 var isTarget = key == targetGroupKey || _expandedTitles.Contains(key);
                 var isSwapped = !(isTarget || cardCount == 1);
-                var showRecognitionHint = key == OtherGroupKey;
+                var showRecognitionHint = key == CompVersionGrouping.OtherGroupKey;
                 result.Add(
                     CompFileGroupViewModel.Create(
                         key,
                         key == targetGroupKey
                             ? GetTargetCardTitle
-                            : () => GetVersionGroupDisplayName(key),
+                            : () => CompVersionGrouping.GetDisplayName(key),
                         files,
                         Project?.Type ?? TargetType,
                         isSwapped,
@@ -688,6 +599,19 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
                 LauncherLogLevel.Feedback,
                 userSummary: Lang.Text("Download.Comp.Error.OperationFailed"));
         }
+    }
+
+    private static bool MatchesTargetGameVersion(
+        IEnumerable<string> gameVersions,
+        string targetGameVersion)
+    {
+        var normalizedTarget = McVersionNormalizer.NormalizeForLookup(targetGameVersion);
+        return gameVersions.Any(version =>
+            string.Equals(version, targetGameVersion, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(
+                McVersionNormalizer.NormalizeForLookup(version),
+                normalizedTarget,
+                StringComparison.OrdinalIgnoreCase));
     }
 
     private static void AddFileToGroup(
@@ -712,7 +636,7 @@ public partial class PageDownloadCompDetailViewModel : ViewModelBase
         if (string.IsNullOrEmpty(TargetGameVersion)
             && TargetModLoader == Comp.CompLoaderType.Any)
             return string.Empty;
-        return TargetGroupKey;
+        return CompVersionGrouping.TargetGroupKey;
     }
 
     private string GetTargetCardTitle()

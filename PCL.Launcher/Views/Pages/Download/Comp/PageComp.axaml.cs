@@ -385,7 +385,7 @@ public partial class PageComp : UserControl
     private void BuildVersionCombo()
     {
         var anyItem = new CompCategoryFilterOption("Download.Comp.Filter.Version.Any", "");
-        var highest = ViewModel.GetHighestDropVersion();
+        var highest = ViewModel.GetHighestReleaseVersion();
         var common = PageCompViewModel.CommonGameVersions;
         object[] versions = string.IsNullOrEmpty(highest) || highest == common[0]
             ? [anyItem, .. common]

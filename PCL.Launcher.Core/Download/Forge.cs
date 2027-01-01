@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Utils;
 using PCL.Network;
 
@@ -531,7 +532,7 @@ public static partial class GameDownload
             if (other is null) return 1;
             return version != other.version
                 ? version.CompareTo(other.version)
-                : McVersionComparer.CompareVersion(VersionName, other.VersionName);
+                : VersionStringComparer.CompareVersion(VersionName, other.VersionName);
         }
     }
 

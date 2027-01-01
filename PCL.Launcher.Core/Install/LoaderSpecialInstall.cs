@@ -5,6 +5,7 @@ using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.Minecraft.Java;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Platform;
 using PCL.Core.Utils;
 using PCL.Download.Loaders;
@@ -106,15 +107,11 @@ internal static class LoaderSpecialInstall
             return;
         }
 
-        var isNewVersion = entry.Inherit is { } inherit
-            && (inherit.Contains('w') || McVersionComparer.CompareVersionGe(inherit, "1.14"));
+        var isNewVersion = McLoaderVersionPolicy.UsesModernOptiFineInstaller(entry.Inherit);
         var target = isNewVersion
             ? Path.Combine(tempFolder, "OptiFine.jar")
             : GetLegacyOptiFineTarget(instanceFolder, entry);
-        var javaVersion = entry.Inherit is { } inheritVersion
-            && McVersionComparer.CompareVersionGe(inheritVersion, "26.1.2")
-                ? new Version(21, 0, 0, 0)
-                : new Version(1, 8, 0, 0);
+        var javaVersion = McJavaVersionPolicy.GetOptiFineInstallerMinJava(entry.Inherit);
 
         loaders.Add(
             new Loading.LoaderTask<int, List<DownloadFile>>(

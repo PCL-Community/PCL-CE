@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Utils;
 
 namespace PCL;
@@ -13,8 +16,44 @@ public enum McVersionCategory
     AprilFools
 }
 
-public static class McVersionClassifier
+public static partial class McVersionClassifier
 {
+    private static readonly HashSet<string> AprilFoolsIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "2point0_blue",
+        "2point0_red",
+        "2point0_purple",
+        "2.0_blue",
+        "2.0_red",
+        "2.0_purple",
+        "2.0",
+        "15w14a",
+        "1.rv-pre1",
+        "3d shareware v1.34",
+        "20w14infinite",
+        "20w14∞",
+        "22w13oneblockatatime",
+        "23w13a_or_b",
+        "24w14potato",
+        "25w14craftmine",
+        "26w14a"
+    };
+
+    /// <summary>
+    /// 命名形态不像常规快照、但实际属于预览/测试版的特例修正（如 UVMC 中未正式发布的 1.2、不规范命名的 13w12~）。
+    /// </summary>
+    private static readonly HashSet<string> SpecialSnapshotIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "1.2",
+        "13w12~",
+        "pending"
+    };
+
+    private static readonly Regex WeeklySnapshotPattern = _WeeklySnapshotPattern();
+
+    [GeneratedRegex(@"^\d{2}w\d{2}[a-z]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex _WeeklySnapshotPattern();
+
     public static string GetCategoryKey(McVersionCategory cat)
     {
         return cat switch
@@ -27,24 +66,85 @@ public static class McVersionClassifier
         };
     }
 
-    public static McVersionCategory ClassifyVersion(JsonObject version)
+    /// <summary>
+    /// 根据 mc-versions 列表位置、关键字/周快照规则与愚人节特征对 Minecraft 版本进行分类：
+    /// <list type="number">
+    /// <item>愚人节：优先匹配硬编码特征；以及发布时间为 4 月 1 日（UTC+2）的非常规正式版。</item>
+    /// <item>远古版本：直接对比其在 mc-versions 列表中的位置是否早于 <c>1.0</c>。</item>
+    /// <item>预览版：包含 <c>rc</c>、<c>snapshot</c>、<c>pre</c> 关键字，或符合 <c>NNwNNa</c> 格式，或为特殊测试版（如 combat / experimental / 13w12~ / 1.2）。</item>
+    /// <item>其余为正式版（同时修正官方将 1.3 / 1.4 / 1.5 / 1.6 / 1.7 等版本错标为 snapshot 的情况）。</item>
+    /// </list>
+    /// </summary>
+    public static McVersionCategory Classify(
+        string? versionId,
+        DateTime? releaseTime = null,
+        McVersionTimeline? timeline = null)
     {
-        var type = _GetString(version, "type");
-        var idLower = _GetString(version, "id").ToLowerInvariant();
+        if (McVersionNormalizer.IsUnknown(versionId))
+            return McVersionCategory.Release;
 
-        return type switch
-        {
-            "release" => McVersionCategory.Release,
-            "special" => _RefreshAprilFools(version, idLower),
-            "snapshot" or "pending" => _ClassifySnapshotOrPending(version, idLower),
-            _ => McVersionCategory.BeforeRelease
-        };
+        var effectiveTimeline = timeline ?? McVersionTimelineStore.Default.Current;
+        var baseId = McVersionNormalizer.StripUnobfuscatedSuffix(versionId!);
+        var idLower = baseId.ToLowerInvariant();
+
+        // 1. 愚人节（硬编码特征，优先于快照和远古判断）
+        if (AprilFoolsIds.Contains(idLower))
+            return McVersionCategory.AprilFools;
+
+        // 2. 远古版本（直接对比在 mc-versions 列表中的位置是否比 1.0 更靠前）
+        if (effectiveTimeline.IsBeforeRelease10(baseId))
+            return McVersionCategory.BeforeRelease;
+
+        // 3. 愚人节（按发布时间判定：排除 26.1.1 这类恰好在 4 月 1 日发布的常规正式版）
+        if (_IsAprilFoolsByReleaseDate(baseId, releaseTime))
+            return McVersionCategory.AprilFools;
+
+        // 4. 预览版（关键字、周快照格式及不规范命名修正）
+        if (_IsSnapshotId(idLower))
+            return McVersionCategory.Snapshot;
+
+        // 5. 其余均为正式版（含未知未来正式版如 26.9）
+        return McVersionCategory.Release;
     }
 
-    private static McVersionCategory _RefreshAprilFools(JsonObject version, string idLower)
+    public static McVersionCategory ClassifyVersion(JsonObject version, McVersionTimeline? timeline = null)
     {
-        _TryMarkAprilFoolsVersion(version, idLower);
-        return McVersionCategory.AprilFools;
+        var rawId = _GetString(version, "id");
+        var releaseTime = GetReleaseTime(version);
+        var category = Classify(rawId, releaseTime, timeline);
+
+        switch (category)
+        {
+            case McVersionCategory.AprilFools:
+                _ApplyAprilFoolsMetadata(version, rawId);
+                break;
+            case McVersionCategory.Release:
+                version["type"] = "release";
+                break;
+            case McVersionCategory.Snapshot:
+                version["type"] = "snapshot";
+                break;
+            case McVersionCategory.BeforeRelease:
+                if (_GetString(version, "type") is not ("old_alpha" or "old_beta"))
+                    version["type"] = "old_beta";
+                break;
+        }
+
+        return category;
+    }
+
+    public static bool IsBeforeRelease(string? versionId, McVersionTimeline? timeline = null)
+    {
+        return (timeline ?? McVersionTimelineStore.Default.Current).IsBeforeRelease10(versionId);
+    }
+
+    public static bool IsAprilFools(string? versionId, DateTime? releaseTime = null)
+    {
+        if (McVersionNormalizer.IsUnknown(versionId))
+            return false;
+
+        var baseId = McVersionNormalizer.StripUnobfuscatedSuffix(versionId!);
+        return AprilFoolsIds.Contains(baseId) || _IsAprilFoolsByReleaseDate(baseId, releaseTime);
     }
 
     public static DateTime GetReleaseTime(JsonObject version)
@@ -52,74 +152,42 @@ public static class McVersionClassifier
         return _GetDateTime(version, "releaseTime");
     }
 
-    private static McVersionCategory _ClassifySnapshotOrPending(JsonObject version, string idLower)
+    private static bool _IsSnapshotId(string idLower)
     {
-        var category = McVersionCategory.Snapshot;
-
-        if (
-            idLower.StartsWith("1.") &&
-            !idLower.Contains("combat") &&
-            !idLower.Contains("rc") &&
-            !idLower.Contains("experimental") &&
-            idLower != "1.2" &&
-            !idLower.Contains("pre")
-        )
-        {
-            category = McVersionCategory.Release;
-            version["type"] = "release";
-        }
-
-        return _TryMarkAprilFoolsVersion(version, idLower)
-            ? McVersionCategory.AprilFools
-            : category;
+        return idLower.Contains("rc", StringComparison.Ordinal)
+            || idLower.Contains("snapshot", StringComparison.Ordinal)
+            || idLower.Contains("pre", StringComparison.Ordinal)
+            || idLower.Contains("combat", StringComparison.Ordinal)
+            || idLower.Contains("experimental", StringComparison.Ordinal)
+            || WeeklySnapshotPattern.IsMatch(idLower)
+            || SpecialSnapshotIds.Contains(idLower);
     }
 
-    private static bool _TryMarkAprilFoolsVersion(JsonObject version, string idLower)
+    private static bool _IsAprilFoolsByReleaseDate(string baseId, DateTime? releaseTime)
     {
-        switch (idLower)
-        {
-            case "2point0_blue":
-            case "2point0_red":
-            case "2point0_purple":
-            case "2.0_blue":
-            case "2.0_red":
-            case "2.0_purple":
-            case "2.0":
-                version["id"] = _GetString(version, "id").Replace("point", ".");
-                _MarkAsAprilFools(version, true);
-                return true;
+        if (!releaseTime.HasValue || releaseTime.Value.Year < 2001)
+            return false;
 
-            case "20w14infinite":
-            case "20w14∞":
-                version["id"] = "20w14∞";
-                _MarkAsAprilFools(version, true);
-                return true;
+        // 常规数字正式版（如 26.1.1 在 2026-04-01 发布）不应被误判为愚人节版本
+        if (McVersionNormalizer.IsPureReleasePattern(baseId))
+            return false;
 
-            case "3d shareware v1.34":
-            case "1.rv-pre1":
-            case "15w14a":
-            case "22w13oneblockatatime":
-            case "23w13a_or_b":
-            case "24w14potato":
-            case "25w14craftmine":
-            case "26w14a":
-                _MarkAsAprilFools(version, true);
-                return true;
-
-            default:
-                var releaseDate = GetReleaseTime(version).ToUniversalTime().AddHours(2d);
-                if (releaseDate is not { Month: 4, Day: 1 }) return false;
-                _MarkAsAprilFools(version, false);
-                return true;
-        }
+        var releaseDate = releaseTime.Value.ToUniversalTime().AddHours(2d);
+        return releaseDate is { Month: 4, Day: 1 };
     }
 
-    private static void _MarkAsAprilFools(JsonObject version, bool addLore)
+    private static void _ApplyAprilFoolsMetadata(JsonObject version, string rawId)
     {
+        var idLower = rawId.ToLowerInvariant();
+        if (idLower.StartsWith("2point0", StringComparison.Ordinal))
+            version["id"] = rawId.Replace("point", ".", StringComparison.OrdinalIgnoreCase);
+        else if (idLower is "20w14infinite" or "20w14∞")
+            version["id"] = "20w14∞";
+
         version["type"] = "special";
-
-        if (addLore)
-            version["lore"] = GetMcFoolNameKey(_GetString(version, "id"));
+        var loreKey = GetMcFoolNameKey(_GetString(version, "id"));
+        if (!string.IsNullOrEmpty(loreKey))
+            version["lore"] = loreKey;
     }
 
     public static string GetMcFoolNameKey(string name)
@@ -128,13 +196,8 @@ public static class McVersionClassifier
 
         return name switch
         {
-            _ when name.StartsWith("2.0") || name.StartsWith("2point0") => name switch
-            {
-                _ when name.EndsWith("red") => "Minecraft.Fool.Description.2013",
-                _ when name.EndsWith("blue") => "Minecraft.Fool.Description.2013",
-                _ when name.EndsWith("purple") => "Minecraft.Fool.Description.2013",
-                _ => "Minecraft.Fool.Description.2013"
-            },
+            _ when name.StartsWith("2.0", StringComparison.Ordinal)
+                || name.StartsWith("2point0", StringComparison.Ordinal) => "Minecraft.Fool.Description.2013",
 
             "15w14a" => "Minecraft.Fool.Description.2015",
 
@@ -142,7 +205,8 @@ public static class McVersionClassifier
 
             "3d shareware v1.34" => "Minecraft.Fool.Description.2019",
 
-            _ when name.StartsWith("20w14inf") || name == "20w14∞" => "Minecraft.Fool.Description.2020",
+            _ when name.StartsWith("20w14inf", StringComparison.Ordinal)
+                || name == "20w14∞" => "Minecraft.Fool.Description.2020",
 
             "22w13oneblockatatime" => "Minecraft.Fool.Description.2022",
 
@@ -164,13 +228,15 @@ public static class McVersionClassifier
         if (string.IsNullOrEmpty(key)) return "";
 
         var lower = name.ToLowerInvariant();
-        if (!(lower.StartsWith("2.0") || lower.StartsWith("2point0"))) return Lang.Text(key);
+        if (!(lower.StartsWith("2.0", StringComparison.Ordinal)
+              || lower.StartsWith("2point0", StringComparison.Ordinal)))
+            return Lang.Text(key);
 
         var tagKey = lower switch
         {
-            _ when lower.EndsWith("red") => "Minecraft.Fool.Tag.Red",
-            _ when lower.EndsWith("blue") => "Minecraft.Fool.Tag.Blue",
-            _ when lower.EndsWith("purple") => "Minecraft.Fool.Tag.Purple",
+            _ when lower.EndsWith("red", StringComparison.Ordinal) => "Minecraft.Fool.Tag.Red",
+            _ when lower.EndsWith("blue", StringComparison.Ordinal) => "Minecraft.Fool.Tag.Blue",
+            _ when lower.EndsWith("purple", StringComparison.Ordinal) => "Minecraft.Fool.Tag.Purple",
             _ => null
         };
         return Lang.Text(key) + (tagKey is null ? "" : Lang.Text(tagKey));

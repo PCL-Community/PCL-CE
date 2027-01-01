@@ -188,8 +188,9 @@ public static partial class GameLaunch
     private static bool McLaunchNeedsLegacyFix(McInstance mc)
     {
         if (!Config.Launch.DisableLF && !Config.Instance.DisableLF[mc.PathInstance])
-            return mc.releaseTime < new DateTime(2013, 6, 25)
-                && mc.releaseTime.Year > 2000;
+            return McVersionComparer.IsRecognizedVersion(mc.Info.VanillaName)
+                ? McVersionComparer.CompareVersionLt(mc.Info.VanillaName, "1.6")
+                : mc.releaseTime < new DateTime(2013, 6, 25) && mc.releaseTime.Year > 2000;
 
         LauncherCommon.Log("[Launch] LegacyFix 已被禁用");
         return false;
@@ -352,7 +353,10 @@ public static partial class GameLaunch
             : options.ServerIp;
         if (string.IsNullOrWhiteSpace(worldName) && !string.IsNullOrWhiteSpace(server))
         {
-            if (mc.releaseTime > new DateTime(2023, 4, 4))
+            var useQuickPlay = McVersionComparer.IsRecognizedVersion(mc.Info.VanillaName)
+                ? McVersionComparer.CompareVersionGe(mc.Info.VanillaName, "23w14a")
+                : mc.releaseTime > new DateTime(2023, 4, 4);
+            if (useQuickPlay)
             {
                 finalArguments += $" --quickPlayMultiplayer \"{server}\"";
                 return finalArguments;

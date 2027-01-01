@@ -68,7 +68,8 @@ public sealed class ProfileUiBridge : IProfileUi
                 Lang.Text("Launch.Account.Profile.Validation.QuoteInUsername"),
 
             ProfileType.Offline when
-                InstanceList.McMcInstanceSelected is { Info.Drop: >= 203 }
+                InstanceList.McMcInstanceSelected is { Info: { HasValidVanillaName: true } info }
+                && McVersionComparer.CompareVersionGe(info.VanillaName, "1.20.3")
                 && userName is not null
                 && userName.Trim().Length > 16 =>
                 Lang.Text("Launch.Account.Profile.Validation.UsernameTooLong"),

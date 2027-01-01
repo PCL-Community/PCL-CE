@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Utils;
 using PCL.InstanceCategories;
 
@@ -170,29 +171,17 @@ public class McInstance
 
             try
             {
-                // 获取发布时间并判断是否为老版本
+                // 获取发布时间
                 try
                 {
                     if (JsonObject["releaseTime"] is null)
                         releaseTime = new DateTime(1970, 1, 1, 15, 0, 0); // 未知版本也可能显示为 1970 年
                     else
                         releaseTime = JsonObject["releaseTime"].ToObject<DateTime>();
-                    if (releaseTime.Year > 2000 && releaseTime.Year < 2013)
-                    {
-                        field.VanillaName = "Old";
-                        goto VersionSearchFinish;
-                    }
                 }
                 catch
                 {
                     releaseTime = new DateTime(1970, 1, 1, 15, 0, 0);
-                }
-
-                // 实验性快照
-                if (JsonObject["type"]?.ToString() == "pending")
-                {
-                    field.VanillaName = "pending";
-                    goto VersionSearchFinish;
                 }
 
                 // 从 PCL 下载的版本信息中获取版本号
@@ -307,8 +296,15 @@ public class McInstance
                     goto VersionSearchFinish;
                 }
 
-                // 从 JSON 的 ID 中获取
-                regex = (JsonObject["id"]?.ToString() ?? "").RegexSeek(
+                // 从 JSON 的 ID 中获取（先精确查 mc-versions 列表以识别远古版、愚人节版及特殊快照）
+                var jsonId = JsonObject["id"]?.ToString() ?? "";
+                if (McVersionTimelineStore.Default.Current.IsKnown(jsonId))
+                {
+                    field.VanillaName = jsonId;
+                    goto VersionSearchFinish;
+                }
+
+                regex = jsonId.RegexSeek(
                     RegexPatterns.MinecraftJsonVersion,
                     RegexOptions.IgnoreCase);
                 if (regex is not null)
@@ -321,6 +317,12 @@ public class McInstance
                 LauncherCommon.Log("[Minecraft] 无法完全确认 MC 版本号的版本：" + Name);
                 field.Reliable = false;
                 // 从文件夹名中获取
+                if (McVersionTimelineStore.Default.Current.IsKnown(Name))
+                {
+                    field.VanillaName = Name;
+                    goto VersionSearchFinish;
+                }
+
                 regex = Name.RegexSeek(RegexPatterns.MinecraftJsonVersion, RegexOptions.IgnoreCase);
                 if (regex is not null)
                 {
@@ -338,6 +340,13 @@ public class McInstance
                 if (regex is not null)
                 {
                     field.VanillaName = regex;
+                    goto VersionSearchFinish;
+                }
+
+                // 仅当无法提取具体版本名且类型为 pending 时，按实验性快照兜底
+                if (string.Equals(JsonObject["type"]?.ToString(), "pending", StringComparison.OrdinalIgnoreCase))
+                {
+                    field.VanillaName = "pending";
                     goto VersionSearchFinish;
                 }
 
@@ -359,29 +368,7 @@ public class McInstance
             if (field.VanillaName.StartsWithF("20.") || field.VanillaName.StartsWithF("21."))
                 field.VanillaName = "1." + field.VanillaName;
 
-            field.VanillaName =
-                field.VanillaName.Replace("_unobfuscated", "").Replace(" Unobfuscated", "");
-            // 获取版本号
-            if (field.VanillaName.StartsWithF("1."))
-            {
-                var segments = field.VanillaName.Split(" _-.".ToCharArray());
-                field.vanilla = new Version(
-                    (int)Math.Round(LauncherText.Val(segments.Count() >= 2 ? segments[1] : "0")),
-                    0,
-                    (int)Math.Round(LauncherText.Val(segments.Count() >= 3 ? segments[2] : "0")));
-            }
-            else if (field.VanillaName.RegexCheck(@"^[2-9][0-9]\."))
-            {
-                var segments = field.VanillaName.Split(" _-.".ToCharArray());
-                field.vanilla = new Version(
-                    (int)Math.Round(LauncherText.Val(segments[0])),
-                    (int)Math.Round(LauncherText.Val(segments.Count() >= 2 ? segments[1] : "0")),
-                    (int)Math.Round(LauncherText.Val(segments.Count() >= 3 ? segments[2] : "0")));
-            }
-            else
-            {
-                field.vanilla = new Version(9999, 0, 0);
-            }
+            field.VanillaName = McVersionNormalizer.StripUnobfuscatedSuffix(field.VanillaName);
 
             return field;
         }
@@ -752,29 +739,27 @@ public class McInstance
 
             #region 确定实例分类
 
-            switch (Info.VanillaName ?? "") // 在获取 Version.Original 对象时会完成它的加载
+            if (!Info.HasValidVanillaName)
             {
-                case McInstanceInfo.UnknownVanillaName:
+                state = McInstanceState.Error;
+            }
+            else
+            {
+                var realJson = JsonObject is not null ? JsonObject.ToString() : JsonText;
+                var category = string.Equals(
+                    JsonObject!["type"]?.ToString(),
+                    "fool",
+                    StringComparison.OrdinalIgnoreCase)
+                    ? McVersionCategory.AprilFools
+                    : McVersionClassifier.Classify(Info.VanillaName, releaseTime);
+                state = category switch
                 {
-                    state = McInstanceState.Error;
-                    break;
-                }
-                case "Old":
-                {
-                    state = McInstanceState.Old; // 根据 API 进行筛选
-                    break;
-                }
-
-                default:
-                {
-                    var realJson = JsonObject is not null ? JsonObject.ToString() : JsonText;
-                    // 愚人节与快照版本
-                    if (JsonObject!["type"]?.ToString() == "fool"
-                        || !string.IsNullOrEmpty(
-                            McVersionClassifier.GetMcFoolName(Info.VanillaName ?? "")))
-                        state = McInstanceState.Fool;
-                    else if (IsSnapshot()) state = McInstanceState.Snapshot;
-                    // OptiFine
+                    McVersionCategory.AprilFools => McInstanceState.Fool,
+                    McVersionCategory.BeforeRelease => McInstanceState.Old,
+                    McVersionCategory.Snapshot => McInstanceState.Snapshot,
+                    _ => McInstanceState.Original
+                };
+                // OptiFine
                     if (realJson.Contains("optifine"))
                     {
                         state = McInstanceState.OptiFine;
@@ -852,9 +837,6 @@ public class McInstance
                         Info.HasNeoForge = true;
                         Info.NeoForge = realJson.RegexSeek(RegexPatterns.NeoForgeVersion);
                     }
-
-                    break;
-                }
             }
 
             #endregion
@@ -989,7 +971,6 @@ public class McInstance
                 States.Instance.NeoForgeVersion[PathInstance] = Info.NeoForge ?? "";
                 States.Instance.CleanroomVersion[PathInstance] = Info.Cleanroom ?? "";
                 States.Instance.VanillaVersionName[PathInstance] = Info.VanillaName ?? "";
-                States.Instance.VanillaVersion[PathInstance] = Info.vanilla.ToString();
             }
         }
         catch (Exception ex)
@@ -1014,22 +995,8 @@ public class McInstance
 
     private bool IsSnapshot()
     {
-        var vanillaName = Info.VanillaName ?? string.Empty;
-        if (new[]
-            {
-                "w",
-                "snapshot",
-                "rc",
-                "pre",
-                "experimental",
-                "-"
-            }.Any(s =>
-                vanillaName.ContainsF(s, true))
-            || Name.ContainsF("combat", true))
-            return true;
-        if (JsonObject is null) return false;
-        var type = (JsonObject["type"] ?? "").ToString();
-        return type is "snapshot" or "pending";
+        return McVersionClassifier.Classify(Info.VanillaName, releaseTime) == McVersionCategory.Snapshot
+            || Name.ContainsF("combat", true);
     }
 
     /// <summary>获取实例的默认描述。</summary>

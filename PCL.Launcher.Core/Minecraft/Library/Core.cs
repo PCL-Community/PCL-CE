@@ -1,5 +1,6 @@
 ﻿using System.Runtime.InteropServices;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Platform;
 
 namespace PCL;
@@ -99,7 +100,8 @@ public static partial class Libraries
             var originalInstance = mcInstance;
             if (!(
                     (mcInstance.Info.HasForge || mcInstance.Info.HasNeoForge)
-                    && mcInstance.Info.Drop >= 170))
+                    && McVersionComparer.IsRecognizedVersion(mcInstance.Info.VanillaName)
+                    && McVersionComparer.CompareVersionGe(mcInstance.Info.VanillaName, "1.17")))
                 while (!string.IsNullOrEmpty(originalInstance.InheritInstanceName))
                 {
                     if (originalInstance.InheritInstanceName == originalInstance.Name)
@@ -397,7 +399,7 @@ public static partial class Libraries
                     LauncherCommon.Log(
                         $"[Minecraft] 发现重复的支持库：{token} ({basicArrayVersion}) "
                         + $"与 {resultArray[key]} ({resultArrayVersion})，已忽略其中之一");
-                    if (McVersionComparer.CompareVersionGe(basicArrayVersion, resultArrayVersion))
+                    if (VersionStringComparer.CompareGe(basicArrayVersion, resultArrayVersion))
                         resultArray[key] = token;
                 }
             }

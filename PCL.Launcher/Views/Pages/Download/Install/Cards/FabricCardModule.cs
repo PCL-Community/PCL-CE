@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
 
@@ -27,12 +28,8 @@ internal sealed class FabricCardModule(
         return GameDownload.DlFabricListLoader;
     }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
-    {
-        var drop = McInstanceInfo.VersionToDrop(minecraftName, true);
-        return drop >= 130
-            && (drop > 130 || McVersionComparer.CompareVersionGe(minecraftName, "18w43b"));
-    }
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
+        McLoaderVersionPolicy.IsFabricApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
     {
@@ -42,7 +39,7 @@ internal sealed class FabricCardModule(
     public string? GetError(InstallLoaderCardContext context)
     {
         if (context.Selection.OptiFine is not null
-            && McVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.20.5"))
+            && McLoaderVersionPolicy.IsOptiFineIncompatibleWithFabric(context.MinecraftName))
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
 
         var loaderError = itemFactory.GetLoaderStatusError(GameDownload.DlFabricListLoader);

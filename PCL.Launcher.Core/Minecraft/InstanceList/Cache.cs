@@ -46,8 +46,6 @@ public static partial class InstanceList
 
         if (instance.state != McInstanceState.Error
             && !instanceCfg.VanillaVersionNameConfig
-                .IsDefault(instance.PathInstance)
-            && !instanceCfg.VanillaVersionConfig
                 .IsDefault(instance.PathInstance))
         {
             var instanceInfo = new McInstanceInfo
@@ -62,9 +60,7 @@ public static partial class InstanceList
                 Cleanroom = instanceCfg.CleanroomVersion[instance.PathInstance],
                 OptiFine = instanceCfg.OptiFineVersion[instance.PathInstance],
                 HasLiteLoader = instanceCfg.HasLiteLoader[instance.PathInstance],
-                VanillaName = instanceCfg.VanillaVersionName[instance.PathInstance],
-                vanilla = new Version(
-                    instanceCfg.VanillaVersion[instance.PathInstance])
+                VanillaName = instanceCfg.VanillaVersionName[instance.PathInstance]
             };
             instanceInfo.HasFabric = !string.IsNullOrEmpty(instanceInfo.Fabric);
             instanceInfo.HasLegacyFabric =

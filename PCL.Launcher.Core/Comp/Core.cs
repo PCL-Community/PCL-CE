@@ -210,7 +210,8 @@ public static partial class Comp
                 McInstanceInfo.UnknownVanillaName,
                 StringComparison.OrdinalIgnoreCase))
             return CompFile.UnknownGameVersion;
-        if (version.StartsWith("b1.", StringComparison.OrdinalIgnoreCase))
+        if (!McVersionClassifier.IsAprilFools(version)
+            && McVersionClassifier.IsBeforeRelease(version))
             return CompFile.AncientGameVersion;
         return version;
     }

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Install.Selection;
 
 namespace PCL.Views.Pages.Download;
@@ -25,10 +26,8 @@ internal sealed class LegacyFabricCardModule(IInstallLoaderItemFactory itemFacto
         return GameDownload.DlLegacyFabricListLoader;
     }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
-    {
-        return McInstanceInfo.VersionToDrop(minecraftName, true) is >= 30 and <= 130;
-    }
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
+        McLoaderVersionPolicy.IsLegacyFabricApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
     {

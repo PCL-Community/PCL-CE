@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
 
@@ -29,10 +30,8 @@ internal sealed class OptiFineCardModule(
         return GameDownload.DlOptiFineListLoader;
     }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
-    {
-        return McVersionComparer.CompareVersionGe(minecraftName, "1.7.2");
-    }
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
+        McLoaderVersionPolicy.IsOptiFineApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
     {
@@ -77,12 +76,11 @@ internal sealed class OptiFineCardModule(
         }
 
         if (selection.Forge is not null
-            && McVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.13")
-            && McVersionComparer.CompareVersionGe("1.14.3", context.MinecraftName ?? ""))
+            && McLoaderVersionPolicy.IsOptiFineIncompatibleWithForge(context.MinecraftName))
             return Lang.Text("Download.Install.Compat.IncompatibleWithLoader", "Forge");
 
         if (selection.FabricVersion is not null
-            && McVersionComparer.CompareVersionGe(context.MinecraftName ?? "", "1.20.5")
+            && McLoaderVersionPolicy.IsOptiFineIncompatibleWithFabric(context.MinecraftName)
             && selection.OptiFabric is null)
             return Lang.Text("Download.Install.Compat.IncompatibleWithLoader", "Fabric");
 
@@ -197,7 +195,7 @@ internal sealed class OptiFineCardModule(
                 .OrderBy(version => version.IsPreview)
                 .ThenByDescending(
                     version => version.DisplayName ?? version.NameVersion ?? "",
-                    new McVersionComparer.VersionComparer())
+                    VersionStringComparer.Instance)
         ];
     }
 }

@@ -1,4 +1,5 @@
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.IO;
 using PCL.Core.UI.Hints;
 using PCL.Network;
@@ -45,7 +46,7 @@ public static class McInstallPipeline
                 selectedMain[1].Name);
 
         if (selectedMain.Any(loader => loader.Name == "Cleanroom")
-            && !string.Equals(minecraftName, "1.12.2", StringComparison.Ordinal))
+            && !McLoaderVersionPolicy.IsCleanroomApplicable(minecraftName))
             return Lang.Text("Download.Install.State.NoVersion");
 
         if (request.optiFabric is not null
@@ -93,7 +94,7 @@ public static class McInstallPipeline
 
         if (hasOptiFine
             && request.fabricVersion is not null
-            && McVersionComparer.CompareVersionGe(minecraftName, "1.20.5"))
+            && McLoaderVersionPolicy.IsOptiFineIncompatibleWithFabric(minecraftName))
             return Lang.Text("Download.Install.Compat.IncompatibleWithOptiFine");
 
         return null;
@@ -107,7 +108,7 @@ public static class McInstallPipeline
     private static bool IsOptiFineNeoRequirementMatched(string required, string selected)
     {
         if (required.Contains('.'))
-            return McVersionComparer.CompareVersion(selected, required) == 0;
+            return VersionStringComparer.CompareVersion(selected, required) == 0;
         return int.TryParse(required, out var revision)
             && int.TryParse(selected.BeforeFirst("-").Split('.').Last(), out var last)
             && last == revision;

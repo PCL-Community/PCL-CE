@@ -312,7 +312,9 @@ internal sealed class CrashReportExporter
             {
                 modsFolder
             };
-            if (instance.Info.HasForge && instance.Info.Drop < 130)
+            if (instance.Info.HasForge
+                && instance.Info.HasValidVanillaName
+                && McVersionComparer.CompareVersionLt(instance.Info.VanillaName, "1.13"))
             {
                 var versionSubFolder = Path.Combine(modsFolder, instance.Info.VanillaName);
                 if (Directory.Exists(versionSubFolder))

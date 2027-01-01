@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Download.Loaders;
 using PCL.Install.Selection;
 using PCL.UI.Controls;
@@ -29,12 +30,8 @@ internal sealed class LiteLoaderCardModule(
         return GameDownload.DlLiteLoaderListLoader;
     }
 
-    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection)
-    {
-        return McInstanceInfo.IsFormatFit(minecraftName)
-            && McVersionComparer.CompareVersionGe(minecraftName, "1.5.2")
-            && McVersionComparer.CompareVersionGe("1.12.2", minecraftName);
-    }
+    public bool IsApplicable(string minecraftName, InstallLoaderSelection selection) =>
+        McLoaderVersionPolicy.IsLiteLoaderApplicable(minecraftName);
 
     public string? GetSelectedText(InstallLoaderSelection selection, string? minecraftName)
     {

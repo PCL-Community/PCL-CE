@@ -1,16 +1,12 @@
+using PCL.Core.Minecraft.Versioning;
+
 namespace PCL.Download.Loaders;
 
-/// <summary>按 Minecraft 正式版主版本/Drop 分组 OptiFine 版本，快照版本置顶。</summary>
+/// <summary>按 Minecraft 正式版主版本系列分组 OptiFine 版本，快照版本置顶。</summary>
 public sealed class OptiFineVersionGrouper(IMcReleaseVersionParser releaseParser)
     : ILoaderVersionGrouper<GameDownload.DlOptiFineListEntry>
 {
     public const string SnapshotGroupKey = "Snapshot";
-
-    private static readonly IComparer<string?> NullableVersionComparer =
-        Comparer<string?>.Create(McVersionComparer.CompareVersion);
-
-    private static readonly IComparer<string> VersionComparer =
-        Comparer<string>.Create(McVersionComparer.CompareVersion);
 
     public IReadOnlyList<LoaderVersionGroup<GameDownload.DlOptiFineListEntry>> Group(
         IEnumerable<GameDownload.DlOptiFineListEntry>? entries)
@@ -44,20 +40,20 @@ public sealed class OptiFineVersionGrouper(IMcReleaseVersionParser releaseParser
                     SnapshotGroupKey,
                     true,
                     [
-                        .. snapshotEntries.OrderByDescending(
-                            entry => entry.DisplayName,
-                            NullableVersionComparer)
+                        .. snapshotEntries
+                            .OrderByDescending(entry => entry.Inherit ?? string.Empty, McVersionComparer.Instance)
+                            .ThenByDescending(entry => entry.DisplayName, VersionStringComparer.Instance)
                     ]));
 
-        foreach (var (key, list) in releaseGroups.OrderByDescending(pair => pair.Key, VersionComparer))
+        foreach (var (key, list) in releaseGroups.OrderByDescending(pair => pair.Key, McVersionComparer.Instance))
             result.Add(
                 new LoaderVersionGroup<GameDownload.DlOptiFineListEntry>(
                     key,
                     false,
                     [
-                        .. list.OrderByDescending(
-                            entry => entry.DisplayName,
-                            NullableVersionComparer)
+                        .. list
+                            .OrderByDescending(entry => entry.Inherit ?? string.Empty, McVersionComparer.Instance)
+                            .ThenByDescending(entry => entry.DisplayName, VersionStringComparer.Instance)
                     ]));
 
         return result;

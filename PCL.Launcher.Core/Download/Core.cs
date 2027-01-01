@@ -1,6 +1,7 @@
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
+using PCL.Core.Minecraft.Versioning;
 using PCL.Core.Utils;
 using PCL.Network;
 using PCL.Network.Loaders;
@@ -21,8 +22,6 @@ public static partial class GameDownload
         AlwaysDownload
     }
 
-    private static readonly Lock AllDropsLock = new();
-
     /// <summary>Minecraft 客户端 版本列表，主加载器。 若要求镜像源必须包含某个版本，则将该版本 ID 作为输入。</summary>
     public static Loading.LoaderTask<string, DlClientListResult> dlClientListLoader =
         new("DlClientList Main", DlClientListMain);
@@ -41,39 +40,26 @@ public static partial class GameDownload
             "DlClientList Bmclapi",
             DlClientListBmclapiMain);
 
-    /// <summary>所有正式版的 Minecraft Drop 序数。 若从未完成过获取，返回 Nothing；否则必定存在元素，且从高到低排列。</summary>
-    public static List<int>? AllDrops
+    /// <summary>启动后台任务刷新 mc-versions 列表（不阻塞当前线程）。</summary>
+    public static void StartVersionTimelineRefresh(bool force = false)
     {
-        get
+        var preferMirror = Config.Download.VersionListSource == 0;
+        _ = Task.Run(async () =>
         {
-            lock (AllDropsLock)
+            try
             {
-                field ??= _LoadAllDrops();
-                return field.Count != 0 ? field : null;
+                await McVersionTimelineStore.Default
+                    .RefreshAsync(
+                        static (url, ct) => Requester.FetchStringAsync(url, default, ct),
+                        preferMirror,
+                        force)
+                    .ConfigureAwait(false);
             }
-        }
-        set
-        {
-            lock (AllDropsLock)
+            catch (Exception ex)
             {
-                field = value;
-                States.Game.Drops = (value ?? []).Join(",");
+                LauncherCommon.Log(ex, "[Download] 后台刷新 mc-versions 列表失败");
             }
-        }
-    }
-
-    private static List<int> _LoadAllDrops()
-    {
-        var rawData = States.Game.Drops;
-        if (string.IsNullOrEmpty(rawData))
-            return [];
-
-        return
-        [
-            .. rawData
-                .Split([","], StringSplitOptions.RemoveEmptyEntries)
-                .Select(d => (int)Math.Round(LauncherText.Val(d)))
-        ];
+        });
     }
 
     /// <summary>返回某 Minecraft 版本对应的原版主 Jar 文件的下载信息，要求对应依赖实例已存在。 失败则抛出异常，不需要下载则返回 Nothing。</summary>
@@ -408,12 +394,6 @@ public static partial class GameDownload
             loader,
             _GetClientListSources(),
             loader.isForceRestarting);
-
-        var drops = (loader.output.Value["versions"]?.AsArray() ?? [])
-            .OfType<JsonObject>()
-            .Select(version => McInstanceInfo.VersionToDrop(version["id"]?.ToString() ?? ""))
-            .ToList();
-        AllDrops = [.. drops.Distinct().OrderByDescending(d => d)];
     }
 
     private static List<KeyValuePair<Loading.LoaderTask<string, DlClientListResult>, int>>
@@ -466,7 +446,7 @@ public static partial class GameDownload
         {
             var versions = json["versions"] as JsonArray ?? [];
             _ValidateVersionList(versions, "Mojang", json);
-            await _MergeUnlistedVersionsAsync(versions, "官方源", cancellationToken)
+            await _MergeUnlistedVersionsAsync(json, versions, "官方源", cancellationToken)
                 .ConfigureAwait(false);
 
             var result = new DlClientListResult
@@ -499,58 +479,96 @@ public static partial class GameDownload
     }
 
     private static async Task _MergeUnlistedVersionsAsync(
+        JsonObject primaryManifest,
         JsonArray versions,
         string sourceDescription,
         CancellationToken cancellationToken)
     {
         var cacheFilePath = Path.Combine(LauncherPaths.Temp, "Cache", "uvmc-download.json");
         JsonObject? unlisted = null;
-        if (!File.Exists(cacheFilePath))
+
+        foreach (var url in McVersionListGenerator.GetUvmcUrls(Config.Download.VersionListSource == 0))
+        {
             try
             {
                 unlisted = await Requester
-                    .FetchAsync<JsonObject>(
-                        "https://alist.8mi.tech/d/mirror/unlisted-versions-of-minecraft/Auto/version_manifest.json",
-                        default,
-                        cancellationToken)
+                    .FetchAsync<JsonObject>(url, default, cancellationToken)
                     .ConfigureAwait(false);
+                break;
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                LauncherCommon.Log($"[Download] 未列出的版本（{sourceDescription}）从 {url} 下载失败：{ex.Message}");
+            }
+        }
+
+        if (unlisted is not null)
+        {
+            McVersionTimelineStore.Default.ApplyManifests(primaryManifest, unlisted);
+            try
+            {
                 var tempPath = $"{cacheFilePath}.{Guid.NewGuid():N}.tmp";
                 Directory.CreateDirectory(Path.GetDirectoryName(cacheFilePath)!);
                 try
                 {
                     await File
-                        .WriteAllTextAsync(tempPath, unlisted.ToString(), cancellationToken)
+                        .WriteAllTextAsync(tempPath, unlisted.ToJsonString(), cancellationToken)
                         .ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
                     File.Move(tempPath, cacheFilePath, true);
                 }
                 catch
                 {
-                    File.Delete(tempPath);
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
                     throw;
                 }
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                LauncherCommon.Log($"[Download] 未列出的版本{sourceDescription}下载失败: {ex.Message}");
+                LauncherCommon.Log($"[Download] 写入 UVMC 临时缓存失败：{ex.Message}");
             }
+
+            _MergeUniqueVersionEntries(versions, unlisted["versions"] as JsonArray);
+            return;
+        }
+
+        if (!File.Exists(cacheFilePath))
+            return;
 
         try
         {
-            if (unlisted is null)
-            {
-                var text = await File
-                    .ReadAllTextAsync(cacheFilePath, cancellationToken)
-                    .ConfigureAwait(false);
-                unlisted = (JsonObject)LauncherCommon.GetJson(text);
-            }
-
+            var text = await File
+                .ReadAllTextAsync(cacheFilePath, cancellationToken)
+                .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            versions.Merge(unlisted["versions"]);
+            var cached = (JsonObject)LauncherCommon.GetJson(text);
+            _MergeUniqueVersionEntries(versions, cached["versions"] as JsonArray);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            LauncherCommon.Log(ex, "[Download] UVMC 列表加载失败，忽略列表内容");
+            LauncherCommon.Log(ex, "[Download] UVMC 缓存列表加载失败，忽略列表内容");
+        }
+    }
+
+    private static void _MergeUniqueVersionEntries(JsonArray target, JsonArray? extra)
+    {
+        if (extra is null)
+            return;
+
+        var existingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in target)
+            if (node is JsonObject obj && obj["id"]?.ToString() is { Length: > 0 } id)
+                existingIds.Add(id);
+
+        foreach (var node in extra)
+        {
+            if (node is not JsonObject obj)
+                continue;
+            var id = obj["id"]?.ToString();
+            if (string.IsNullOrEmpty(id) || !existingIds.Add(id))
+                continue;
+            target.Add(obj.DeepClone());
         }
     }
 
@@ -623,7 +641,7 @@ public static partial class GameDownload
         {
             var versions = json["versions"] as JsonArray ?? [];
             _ValidateVersionList(versions, "BMCLAPI", json);
-            await _MergeUnlistedVersionsAsync(versions, "镜像源", cancellationToken)
+            await _MergeUnlistedVersionsAsync(json, versions, "镜像源", cancellationToken)
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             _EnsureBmclapiHasInputVersion(versions, input);

@@ -283,6 +283,7 @@ public sealed class StartupEffects(
     {
         try
         {
+            GameDownload.StartVersionTimelineRefresh();
             GameDownload.dlClientListMojangLoader.Start(
                 Config.Download.VersionListSource == 0 ? "notification" : null);
             States.System.StartupCount += 1;

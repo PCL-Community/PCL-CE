@@ -585,8 +585,8 @@ public partial class PageInstanceOverallViewModel : ViewModelBase
         {
             var instance = Instance;
             var currentVersion = instance.Info;
-            if (currentVersion.Drop != 99
-                && McVersionComparer.CompareVersion(currentVersion.VanillaName, "1.5.2") == -1
+            if (currentVersion.HasValidVanillaName
+                && McVersionComparer.CompareVersionLt(currentVersion.VanillaName, "1.5.2")
                 && currentVersion.HasForge)
             {
                 HintService.Show(Hints.Info(Lang.Text("Instance.Overall.Reset.NotSupported")));
