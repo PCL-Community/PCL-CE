@@ -40,4 +40,24 @@ public static class Secrets
     /// 当前版本的 Git 提交 SHA
     /// </summary>
     public static string CommitHash { get; } = EnvironmentInterop.GetSecret("GITHUB_SHA", readEnvDebugOnly: true).ReplaceNullOrEmpty();
+
+    /// <summary>
+    /// APIv3 service endpoint. Empty values fall back to the public endpoint.
+    /// </summary>
+    public static string ApiV3BaseUrl { get; } = EnvironmentInterop.GetSecret("PCL_APIV3_BASE_URL", readEnvDebugOnly: true).ReplaceNullOrEmpty();
+
+    /// <summary>
+    /// APIv3 organization slug.
+    /// </summary>
+    public static string ApiV3Org { get; } = EnvironmentInterop.GetSecret("PCL_APIV3_ORG", readEnvDebugOnly: true).ReplaceNullOrEmpty();
+
+    /// <summary>
+    /// APIv3 project slug.
+    /// </summary>
+    public static string ApiV3Project { get; } = EnvironmentInterop.GetSecret("PCL_APIV3_PROJECT", readEnvDebugOnly: true).ReplaceNullOrEmpty();
+
+    /// <summary>
+    /// Optional APIv3 trust-store override. The embedded trust store is used by default.
+    /// </summary>
+    public static string ApiV3TrustStoreJson { get; } = EnvironmentInterop.GetSecret("PCL_APIV3_TRUST_STORE", readEnvDebugOnly: true).ReplaceNullOrEmpty();
 }

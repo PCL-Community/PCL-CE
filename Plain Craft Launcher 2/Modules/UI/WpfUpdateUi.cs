@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using PCL.Core.ApiV3;
 using PCL.Core.Platform;
 
 namespace PCL;
@@ -87,6 +89,17 @@ public sealed class WpfAnnouncementActions : IAnnouncementActionHandler
 {
     public void Execute(string command, string? parameter)
     {
+        if (string.Equals(command, "OpenUrl", StringComparison.Ordinal)
+            && AnnouncementManager.IsSafeActionUrl(parameter))
+        {
+            Process.Start(
+                new ProcessStartInfo(parameter!)
+                {
+                    UseShellExecute = true
+                });
+            return;
+        }
+
         if (EventTypeMapper.TryParse(command, out var eventType))
             CustomEvent.Raise(eventType, parameter);
     }
