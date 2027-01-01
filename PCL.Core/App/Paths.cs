@@ -50,6 +50,11 @@ public static class Paths
     public static string Temp { get => _temp; set => _temp = value; }
 
     /// <summary>
+    /// Persistent state used by the current launcher installation.
+    /// </summary>
+    public static string State => Path.Combine(Data, "State");
+
+    /// <summary>
     /// Get path string relative to a special folder.
     /// </summary>
     /// <param name="folder">the special folder</param>
@@ -88,5 +93,6 @@ public static class Paths
         Directory.CreateDirectory(_sharedData);
         Directory.CreateDirectory(_sharedLocalData);
         Directory.CreateDirectory(_temp);
+        Directory.CreateDirectory(State);
     }
 }

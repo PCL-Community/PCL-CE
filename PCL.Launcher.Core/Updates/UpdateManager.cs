@@ -14,6 +14,7 @@ public static class UpdateManager
     public static UpdatesWrapperModel remoteServer = new(
         new List<IUpdateSource>
         {
+            new ApiV3UpdateSource(),
             new UpdatesMirrorChyanModel(),
             new UpdatesRandomModel(
             [

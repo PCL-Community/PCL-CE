@@ -17,9 +17,9 @@ public class VersionAnnouncementContentModel
 
     [JsonPropertyName("date")] public string Date { get; set; }
 
-    [JsonPropertyName("btn1")] public AnnouncementBtnInfoModel Btn1 { get; set; }
+    [JsonPropertyName("btn1")] public AnnouncementBtnInfoModel? Btn1 { get; set; }
 
-    [JsonPropertyName("btn2")] public AnnouncementBtnInfoModel Btn2 { get; set; }
+    [JsonPropertyName("btn2")] public AnnouncementBtnInfoModel? Btn2 { get; set; }
 }
 
 public class AnnouncementBtnInfoModel
