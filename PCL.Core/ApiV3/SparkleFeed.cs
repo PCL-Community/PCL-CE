@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,7 +27,7 @@ public sealed partial class ApiV3Client
             + $"arch={arch}"
             + $"&package_format=macos-app"
             + $"&release_id={release.ReleaseId}");
-        using var request = _CreateRequest(HttpMethod.Get, uri, null);
+        using var request = CreateGetRequest(uri);
         using var response =
             await _SendAsync(request, token, 2 * 1024 * 1024).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, token).ConfigureAwait(false);
@@ -51,7 +50,7 @@ public sealed partial class ApiV3Client
                     $"<{link}>; rel=\"signature\"",
                     StringComparison.Ordinal)))
                 throw new InvalidDataException("Sparkle 签名地址不匹配");
-            using var get = _CreateRequest(HttpMethod.Get, new Uri(pinned, link), null);
+            using var get = CreateGetRequest(new Uri(pinned, link));
             using var result = await _SendAsync(get, token, 8192).ConfigureAwait(false);
             await _EnsureSuccessAsync(result, token).ConfigureAwait(false);
             return await result.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);

@@ -36,11 +36,11 @@ public sealed class ApiV3ClientAndRollbackTests
             new StubHttpMessageHandler(async (request, token) =>
             {
                 var response = await transport.SendAsync(request, token);
+                TestContext.WriteLine(
+                    $"{response.Headers.Date:O} {request.RequestUri?.AbsolutePath} HTTP/{response.Version} "
+                    + $"{(int)response.StatusCode} {response.Content.Headers.ContentType}");
                 if (!response.IsSuccessStatusCode)
                 {
-                    TestContext.WriteLine(
-                        $"{response.Headers.Date:O} {request.RequestUri?.AbsolutePath} HTTP/{response.Version} "
-                        + $"{(int)response.StatusCode} {response.Content.Headers.ContentType}");
                     foreach (var field in new[]
                              {
                                  "Server",
@@ -851,6 +851,8 @@ public sealed class ApiV3ClientAndRollbackTests
 
         private HttpResponseMessage Respond(HttpRequestMessage request)
         {
+            Assert.AreEqual(HttpVersion.Version20, request.Version);
+            Assert.AreEqual(HttpVersionPolicy.RequestVersionOrLower, request.VersionPolicy);
             Assert.AreEqual(
                 $"PCL-Community/PCL-CE/{Basics.VersionName} (pclc.cc)",
                 request.Headers.NonValidated["User-Agent"].ToString());

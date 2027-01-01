@@ -50,7 +50,7 @@ public sealed partial class ApiV3Client(
         var uri = Options.BuildProjectUri($"channels/{Uri.EscapeDataString(channel)}/head");
         for (var attempt = 0;; attempt++)
         {
-            using var request = _CreateRequest(HttpMethod.Get, uri, null);
+            using var request = CreateGetRequest(uri);
             if (requireFresh)
                 request.Headers.CacheControl = new CacheControlHeaderValue
                 {
@@ -108,10 +108,8 @@ public sealed partial class ApiV3Client(
                 }
                 else
                 {
-                    using var fetch = _CreateRequest(
-                        HttpMethod.Get,
-                        Options.BuildProjectUri($"indexes/{head.Index.Sha256}.json"),
-                        null);
+                    using var fetch = CreateGetRequest(
+                        Options.BuildProjectUri($"indexes/{head.Index.Sha256}.json"));
                     using var result = await _SendAsync(fetch, cancellationToken, head.Index.Bytes)
                         .ConfigureAwait(false);
                     await _EnsureSuccessAsync(result, cancellationToken).ConfigureAwait(false);
@@ -169,10 +167,7 @@ public sealed partial class ApiV3Client(
         if (cached is not null && Convert.ToHexStringLower(SHA256.HashData(cached)) == digest)
             return cached;
 
-        using var request = _CreateRequest(
-            HttpMethod.Get,
-            Options.BuildProjectUri($"delegations/{digest}.json"),
-            null);
+        using var request = CreateGetRequest(Options.BuildProjectUri($"delegations/{digest}.json"));
         using var result =
             await _SendAsync(request, cancellationToken, 512 * 1024).ConfigureAwait(false);
         await _EnsureSuccessAsync(result, cancellationToken).ConfigureAwait(false);
@@ -258,7 +253,7 @@ public sealed partial class ApiV3Client(
         var uri = Options.BuildProjectUri(
             $"releases/{Uri.EscapeDataString(releaseId)}/notes?locale={Uri.EscapeDataString(effectiveLocale)}");
 
-        using var request = _CreateRequest(HttpMethod.Get, uri, effectiveLocale);
+        using var request = CreateGetRequest(uri, effectiveLocale);
         using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -298,7 +293,7 @@ public sealed partial class ApiV3Client(
             queryParts.Add($"cursor={Uri.EscapeDataString(cursor)}");
 
         var uri = Options.BuildProjectUri($"announcements?{string.Join("&", queryParts)}");
-        using var request = _CreateRequest(HttpMethod.Get, uri, effectiveLocale);
+        using var request = CreateGetRequest(uri, effectiveLocale);
         using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -314,7 +309,7 @@ public sealed partial class ApiV3Client(
         CancellationToken cancellationToken = default)
     {
         var uri = Options.BuildProjectUri("lobby/status");
-        using var request = _CreateRequest(HttpMethod.Get, uri, null);
+        using var request = CreateGetRequest(uri);
         using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -330,7 +325,7 @@ public sealed partial class ApiV3Client(
         CancellationToken cancellationToken = default)
     {
         var uri = Options.BuildProjectUri(string.Empty);
-        using var request = _CreateRequest(HttpMethod.Get, uri, null);
+        using var request = CreateGetRequest(uri);
         using var response = await _SendAsync(request, cancellationToken).ConfigureAwait(false);
         await _EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
@@ -341,9 +336,14 @@ public sealed partial class ApiV3Client(
             ?? throw new ApiV3Exception(response.StatusCode, "INVALID_RESPONSE", "项目元数据响应为空");
     }
 
-    private HttpRequestMessage _CreateRequest(HttpMethod method, Uri uri, string? locale)
+    internal static HttpRequestMessage CreateGetRequest(Uri uri, string? locale = null)
     {
-        var request = new HttpRequestMessage(method, uri);
+        var request = new HttpRequestMessage(HttpMethod.Get, uri)
+        {
+            Version = HttpVersion.Version20,
+            VersionPolicy = HttpVersionPolicy.RequestVersionOrLower
+        };
+
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
         if (!string.IsNullOrWhiteSpace(locale))
             request.Headers.TryAddWithoutValidation("Accept-Language", locale);

@@ -251,8 +251,7 @@ public sealed partial class UpdateArtifactDownloader(
 
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.TryAddWithoutValidation("User-Agent", ApiV3Client.UserAgent);
+                using var request = ApiV3Client.CreateGetRequest(new Uri(url));
 
                 using var response = await client
                     .SendAsync(
