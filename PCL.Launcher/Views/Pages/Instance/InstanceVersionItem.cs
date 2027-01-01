@@ -9,6 +9,22 @@ namespace PCL.Views.Pages.Instance;
 /// </summary>
 internal static class InstanceVersionItem
 {
+    private static readonly char[] LineSeparators = "\r\n\v\f\u0085\u2028\u2029".ToCharArray();
+
+    internal static void BindDescription(MyListItem item, Func<string> description)
+    {
+        LocalizedText.Bind(item, MyListItem.InfoProperty, () => FormatDescription(description()));
+    }
+
+    private static string FormatDescription(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        if (!text.AsSpan().ContainsAny(LineSeparators)) return text;
+
+        return string.Join(' ', text.Split(LineSeparators,
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+    }
+
     public static MyListItem Create(McInstance instance)
     {
         var item = new MyListItem
@@ -18,7 +34,7 @@ internal static class InstanceVersionItem
             Tag = instance,
             Type = MyListItem.CheckType.Clickable
         };
-        LocalizedText.TryBind(item, "Info", () => instance.Desc);
+        BindDescription(item, () => instance.Desc);
 
         var info = instance.Info;
         var tags = new List<string>
