@@ -5,11 +5,6 @@ namespace PCL;
 /// <summary>本地资源 UI 交互桥接。</summary>
 public sealed class WpfCompLocalUi : ICompLocalUi
 {
-    public void OnJijResolved()
-    {
-        PlatformServices.UiDispatcher?.Post(() => Launcher.frmInstanceModJarInJar?.OnJijResolved());
-    }
-
     public bool IsUpdating(string compPath)
     {
         return PageInstanceCompResource.updatingVersions.Contains(compPath);

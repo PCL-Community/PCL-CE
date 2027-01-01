@@ -181,11 +181,6 @@ public partial class PageInstanceLeft : IRefreshable, IPageView
                     Launcher.frmInstanceModDisabled ??= new PageInstanceModDisabled();
                     return Launcher.frmInstanceModDisabled;
                 }
-            case FormMain.PageSubType.VersionModJarInJar:
-                {
-                    Launcher.frmInstanceModJarInJar ??= new PageInstanceCompJarInJar();
-                    return Launcher.frmInstanceModJarInJar;
-                }
             case FormMain.PageSubType.VersionSetup:
                 {
                     Launcher.frmInstanceSetup ??= new PageInstanceSetup();

@@ -57,7 +57,6 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
 
     [ObservableProperty] private bool _showManageDownload = true;
     [ObservableProperty] private bool _showHintDownload = true;
-    [ObservableProperty] private bool _showManageJarInJar = true;
 
     public Comp.CompType CompType { get; private set; } = Comp.CompType.Mod;
 
@@ -81,7 +80,6 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             ShowHintDownload = false;
         }
 
-        if (compType != Comp.CompType.Mod) ShowManageJarInJar = false;
     }
 
     public void SetCurrentFolder(string path) => CurrentFolderPath = path;
@@ -114,12 +112,6 @@ public partial class PageInstanceCompResourceViewModel : ViewModelBase
             else if (index != i)
                 Mods.Move(index, i);
         }
-    }
-
-    [RelayCommand]
-    private void OpenJarInJar()
-    {
-        Launcher.frmInstanceLeft?.PageChange(FormMain.PageSubType.VersionModJarInJar);
     }
 
     [RelayCommand]
