@@ -61,18 +61,15 @@ public sealed partial class RpcService
         }
     }
 
-    [LifecycleDependencyInjection("rpc-property", AttributeTargets.Property)]
-    private static void _CollectRpcPropertyRegistry(ImmutableList<(PropertyAccessor<string> prop, string name)> items)
+    [DependencyInjectionPoint("rpc-property")]
+    private static void _CollectRpcPropertyRegistry(PropertyAccessor<string> prop, string name)
     {
-        foreach (var (prop, name) in items)
-        {
-            AddProperty(new RpcProperty(
-                name,
-                () => prop.Value,
-                value => prop.Value = value ?? "",
-                prop.CanSet
-            ));
-        }
+        AddProperty(new RpcProperty(
+            name,
+            () => prop.Value,
+            value => prop.Value = value ?? "",
+            prop.CanSet
+        ));
     }
 
     public const string PipePrefix = "PCLCE_RPC";
