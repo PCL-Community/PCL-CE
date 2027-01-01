@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -54,7 +55,103 @@ public static class JsonCompat
 
     public static JsonNode ParseNode(string text)
     {
-        return JsonNode.Parse(text, NodeOptions, DocumentOptions)!;
+        return JsonNode.Parse(_NormalizeJsonText(text), NodeOptions, DocumentOptions)!;
+    }
+
+    /// <summary>
+    ///     处理常见的非标准 JSON 文本。
+    ///     部分本地缓存会保留 UTF-8 BOM，部分 Minecraft 模组会在字符串中写入未转义的控制字符。
+    /// </summary>
+    private static string _NormalizeJsonText(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text;
+
+        var builder = new StringBuilder(text.Length + 16);
+        var changed = false;
+        var inString = false;
+        var escaped = false;
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            var current = text[i];
+
+            if (i == 0 && current == '\uFEFF')
+            {
+                changed = true;
+                continue;
+            }
+
+            if (inString)
+            {
+                if (escaped)
+                {
+                    // 兼容字符串中出现的“反斜杠 + 真实换行”写法。
+                    if (current < 0x20)
+                    {
+                        changed = true;
+                        _AppendEscapedControl(builder, current);
+                    }
+                    else
+                    {
+                        builder.Append(current);
+                    }
+
+                    escaped = false;
+                    continue;
+                }
+
+                if (current == '\\')
+                {
+                    escaped = true;
+                    builder.Append(current);
+                    continue;
+                }
+
+                if (current == '"')
+                    inString = false;
+                else if (current < 0x20)
+                {
+                    changed = true;
+                    _AppendEscapedControl(builder, current);
+                    continue;
+                }
+            }
+            else if (current == '"')
+            {
+                inString = true;
+            }
+
+            builder.Append(current);
+        }
+
+        return changed ? builder.ToString() : text;
+    }
+
+    private static void _AppendEscapedControl(StringBuilder builder, char value)
+    {
+        switch (value)
+        {
+            case '\b':
+                builder.Append("\\b");
+                break;
+            case '\f':
+                builder.Append("\\f");
+                break;
+            case '\n':
+                builder.Append("\\n");
+                break;
+            case '\r':
+                builder.Append("\\r");
+                break;
+            case '\t':
+                builder.Append("\\t");
+                break;
+            default:
+                builder.Append("\\u");
+                builder.Append(((int)value).ToString("x4", CultureInfo.InvariantCulture));
+                break;
+        }
     }
 
     public static T? ToObject<T>(this JsonNode? node)
